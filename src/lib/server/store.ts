@@ -69,9 +69,10 @@ export function freshMemory(): Mem {
 }
 
 export function memoryStore(mem: Mem): Store {
+  // Newest first; rows are reversed before the (stable) sort so same-millisecond ties keep insertion order.
   const newest = (table: Table, rows: Row[]) => {
-    if (table === "events") return [...rows].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 60);
-    if (table === "agent_messages") return [...rows].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 120);
+    if (table === "events") return [...rows].reverse().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 60);
+    if (table === "agent_messages") return [...rows].reverse().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 120);
     return rows;
   };
   return {
