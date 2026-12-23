@@ -1,5 +1,6 @@
 // View models shared by the three dashboards. Pure: snapshot in, plain numbers out.
 import { journeyDay } from "./dates";
+import { computeHealth } from "./health";
 import { expectedProgress, overdueTasks, phaseProgress, progress } from "./rules";
 import type { Employee, Phase, Snapshot, Task } from "./types";
 
@@ -35,6 +36,7 @@ export function joinerSummary(snap: Snapshot, joiner: Employee) {
     manager: byId(joiner.manager_id),
     buddy: byId(joiner.buddy_id),
     feedback: snap.feedback.filter((f) => f.employee_id === joiner.id),
+    health: computeHealth(joiner, tasks, snap.feedback, snap.today),
   };
 }
 export type JoinerSummary = ReturnType<typeof joinerSummary>;

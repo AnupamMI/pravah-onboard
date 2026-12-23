@@ -98,3 +98,16 @@ export async function addFeedback(
   }
   return row;
 }
+
+/** Time slider: move the simulated "today". HR only. Moving the date never undoes work — it only changes what's due. */
+export async function setClock(input: { actorId: string; today: string; source?: string }, store: Store = getStore()) {
+  const { byId } = await load(store);
+  const actor = byId.get(input.actorId);
+  if (!actor) throw new ActionError("Unknown person", 404);
+  if (actor.role !== "hr") throw new ActionError("Only HR can move the simulated date", 403);
+  const before = await getToday(store);
+  if (before === input.today) return { today: before };
+  await store.update("app_clock", 1, { today: input.today, updated_at: new Date().toISOString() });
+  await logEvent(store, { actor: actor.id, action: "clock.moved", entity: "app_clock", entity_id: "1", before: { today: before }, after: { today: input.today }, source: input.source });
+  return { today: input.today };
+}

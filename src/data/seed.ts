@@ -5,8 +5,9 @@ import { generateTasks, matchTemplate } from "@/lib/journey";
 import type { DocumentRow, Employee, Feedback, Task } from "@/lib/types";
 import { buildTemplates } from "./plan";
 
-/** The simulated "today" the seed is designed around. Progress in the brief's table holds at this date. */
-export const DEMO_TODAY = "2026-12-23";
+import { DEMO_TODAY } from "./constants";
+
+export { DEMO_TODAY };
 export const HR_PARTNER_ID = "emp_meera";
 
 const emp = (e: Omit<Employee, "email">): Employee => ({

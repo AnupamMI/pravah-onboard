@@ -22,7 +22,18 @@ export function useTheme(): Theme {
   return useSyncExternalStore(
     (cb) => {
       listeners.add(cb);
-      return () => listeners.delete(cb);
+      // Another tab or the /demo parent page changed the theme: follow it.
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === KEY) {
+          document.documentElement.dataset.theme = e.newValue === "light" ? "light" : "dark";
+          cb();
+        }
+      };
+      window.addEventListener("storage", onStorage);
+      return () => {
+        listeners.delete(cb);
+        window.removeEventListener("storage", onStorage);
+      };
     },
     read,
     () => "dark",

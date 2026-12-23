@@ -1,6 +1,6 @@
 // RULES decide every number on screen. The LLM never computes progress, overdue or health — it only explains.
 // Every threshold lives here so a live change is a one-line edit.
-import { diffDays } from "./dates";
+import { addDays, diffDays } from "./dates";
 import type { Phase, Task } from "./types";
 
 export const RULES = {
@@ -8,10 +8,6 @@ export const RULES = {
   IN_PROGRESS_CREDIT: 0.5,
   /** Overdue compliance tasks older than this escalate to HR (Nudge agent). */
   COMPLIANCE_ESCALATION_DAYS: 3,
-  /** A manager note is expected by this journey day. */
-  MANAGER_FEEDBACK_DUE_DAY: 21,
-  /** "Upcoming milestone without prep" looks this many days ahead. */
-  MILESTONE_LOOKAHEAD_DAYS: 7,
   /** Pre-joining readiness check runs this many days before Day 0. */
   PREJOIN_CHECK_DAYS: 3,
 } as const;
@@ -82,4 +78,24 @@ export const SURVEY_ACTIVITY = { day30_survey: "survey30", day90_survey: "survey
 export function surveyOpen(kind: keyof typeof SURVEY_ACTIVITY, tasks: Task[], today: string): boolean {
   const t = tasks.find((x) => x.id.endsWith(`__${SURVEY_ACTIVITY[kind]}`));
   return !!t && t.start_date <= today && t.status !== "completed";
+}
+
+/** Open-overdue count on each of the last `days` days (task counts as open until its completed_at). */
+export function overdueTrend(tasks: Task[], today: string, days = 14): { date: string; overdue: number }[] {
+  const out = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = addDays(today, -i);
+    const n = tasks.filter((t) => t.due_date < d && (!t.completed_at || t.completed_at.slice(0, 10) > d)).length;
+    out.push({ date: d, overdue: n });
+  }
+  return out;
+}
+
+/** Most urgent first: overdue (mandatory first, then most days late), then by due date. Completed last. */
+export function byUrgency(today: string) {
+  const rank = (t: Task) => (t.status === "completed" ? 2 : isOverdue(t, today) ? 0 : 1);
+  return (a: Task, b: Task) =>
+    rank(a) - rank(b) ||
+    (rank(a) === 0 ? Number(b.mandatory) - Number(a.mandatory) || daysOverdue(b, today) - daysOverdue(a, today) : 0) ||
+    a.due_date.localeCompare(b.due_date);
 }

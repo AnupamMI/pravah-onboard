@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { canAddFeedback, canUpdateTask, visibleJoiners } from "@/lib/permissions";
 import { progress, surveyOpen } from "@/lib/rules";
 import type { Employee, Task } from "@/lib/types";
-import { addFeedback, updateTaskStatus } from "./actions";
+import { addFeedback, setClock, updateTaskStatus } from "./actions";
 import { freshMemory, loadSnapshot, memoryStore, type Store } from "./store";
 
 let store: Store;
@@ -91,5 +91,15 @@ describe("writes", () => {
 
   it("events are append-only", async () => {
     await expect(store.update("events", "ev_seed", { action: "x" })).rejects.toThrow(/append-only/);
+  });
+});
+
+describe("time slider", () => {
+  it("only HR can move the clock, and it is logged", async () => {
+    await expect(setClock({ actorId: "emp_sneha", today: "2027-01-10" }, store)).rejects.toMatchObject({ status: 403 });
+    await setClock({ actorId: "emp_meera", today: "2027-01-10" }, store);
+    const snap = await loadSnapshot(store);
+    expect(snap.today).toBe("2027-01-10");
+    expect(snap.events[0]).toMatchObject({ action: "clock.moved", before: { today: "2026-12-23" }, after: { today: "2027-01-10" } });
   });
 });

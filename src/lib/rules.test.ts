@@ -106,3 +106,17 @@ describe("template matching", () => {
     expect(matchTemplate({ department: "Technology", designation: "Software Engineer" }, withDesig).id).toBe("tpl_tech");
   });
 });
+
+describe("urgency", () => {
+  it("puts overdue mandatory first, then most late, then by due date, completed last", async () => {
+    const { byUrgency } = await import("./rules");
+    const list = [
+      task({ id: "done", status: "completed", due_date: "2026-01-01" }),
+      task({ id: "future", due_date: "2026-02-01" }),
+      task({ id: "late2", due_date: "2026-01-08" }),
+      task({ id: "late9", due_date: "2026-01-01" }),
+      task({ id: "lateMandatory", due_date: "2026-01-09", mandatory: true }),
+    ];
+    expect([...list].sort(byUrgency("2026-01-10")).map((t) => t.id)).toEqual(["lateMandatory", "late9", "late2", "future", "done"]);
+  });
+});

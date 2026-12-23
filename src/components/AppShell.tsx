@@ -6,6 +6,7 @@ import { useData } from "@/lib/client/data";
 import { dashboardFor, useEmbed } from "@/lib/client/identity";
 import { formatDate } from "@/lib/dates";
 import type { Employee } from "@/lib/types";
+import { AssistantButton } from "./Assistant";
 import { ThemeToggle } from "./ThemeToggle";
 
 const NAV = [
@@ -22,8 +23,8 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
-        <div className={`mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 ${embed ? "py-2" : "py-3"}`}>
+      <header className="sticky top-0 z-30 bg-bg/85 backdrop-blur">
+        <div className={`mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 sm:px-6 ${embed ? "py-2" : "py-3"}`}>
           <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
             <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent text-sm font-bold text-accent-fg">P</span>
             <span className={embed ? "hidden sm:inline" : ""}>Pravah Onboard</span>
@@ -54,10 +55,11 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:py-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-24 sm:px-6 sm:pt-8">
         {error && <div className="card mb-4 border-bad/40 text-sm text-bad">Couldn&apos;t load data: {error}</div>}
         {!snap ? <p className="text-sm text-fg-3">Loading…</p> : children}
       </main>
+      {snap && me && !embed && <AssistantButton me={me} />}
 
       {!embed && (
         <footer className="border-t border-line">
@@ -91,7 +93,7 @@ function RoleSwitcher({ me, people }: { me: Employee; people: Employee[] }) {
     <label className="flex items-center gap-1.5">
       <span className="sr-only">View as</span>
       <select
-        className="max-w-[11rem] rounded-lg border border-line-strong bg-surface-2 px-2 py-1.5 text-sm text-fg"
+        className="max-w-[11rem] rounded-lg bg-surface-2 px-2 py-1.5 text-sm text-fg"
         value={me.id}
         onChange={(e) => {
           const next = people.find((p) => p.id === e.target.value);

@@ -1,12 +1,10 @@
 "use client";
 // Pieces that appear on more than one dashboard: activity log, feedback form, task row, document viewer.
-import { BookOpen, History, X } from "lucide-react";
+import { History } from "lucide-react";
 import { useState } from "react";
 import { describeEvent, useData } from "@/lib/client/data";
-import { canUpdateTask } from "@/lib/permissions";
-import type { DocumentRow, Employee, FeedbackKind, Snapshot, Task } from "@/lib/types";
-import { OWNER_LABEL, ownerName } from "@/lib/views";
-import { DueLabel, Empty, Section, StatusControl, Tag } from "./ui";
+import type { DocumentRow, Employee, FeedbackKind, Snapshot } from "@/lib/types";
+import { Empty, Modal, Section, Tag } from "./ui";
 
 export function timeAgo(iso: string): string {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -17,14 +15,15 @@ export function timeAgo(iso: string): string {
 }
 
 /** Recent `events` rows — every write in the app lands here. Optionally filtered to some joiners. */
-export function ActivityPanel({ snap, joinerIds, limit = 12 }: { snap: Snapshot; joinerIds?: string[]; limit?: number }) {
+export function ActivityPanel({ snap, joinerIds, limit = 5 }: { snap: Snapshot; joinerIds?: string[]; limit?: number }) {
+  const [all, setAll] = useState(false);
   const events = snap.events
     .filter((e) => {
       if (!joinerIds) return true;
       const after = (e.after ?? {}) as { employee_id?: string };
       return !after.employee_id || joinerIds.includes(after.employee_id);
     })
-    .slice(0, limit);
+    .slice(0, all ? 30 : limit);
   return (
     <Section title="Activity" hint="Every change is an append-only event" action={<History className="h-4 w-4 text-fg-3" aria-hidden />}>
       {events.length === 0 ? (
@@ -42,62 +41,21 @@ export function ActivityPanel({ snap, joinerIds, limit = 12 }: { snap: Snapshot;
           ))}
         </ol>
       )}
+      <button type="button" className="mt-3 text-xs font-medium text-accent-text hover:underline" onClick={() => setAll((a) => !a)}>
+        {all ? "Show fewer" : "Show more"}
+      </button>
     </Section>
-  );
-}
-
-export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { task: Task; snap: Snapshot; me: Employee; showJoiner?: boolean; onOpenDoc?: (id: string) => void }) {
-  const { post } = useData();
-  const joiner = snap.employees.find((e) => e.id === task.employee_id)!;
-  const activity = snap.activities.find((a) => a.id === task.activity_id);
-  const editable = canUpdateTask(me, task, joiner);
-  const ownerIsMe = task.owner_id === me.id;
-  return (
-    <li className="flex flex-col gap-2 rounded-xl border border-line p-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {showJoiner && <span className="text-xs font-medium text-accent-text">{joiner.name} ·</span>}
-          <span className="text-sm font-medium">{task.title}</span>
-          {task.mandatory && <Tag tone="bad">Mandatory</Tag>}
-          {task.tags.includes("compliance") && <Tag>Compliance</Tag>}
-          {task.origin === "agent_plan_change" && <Tag tone="accent">Plan change</Tag>}
-        </div>
-        {activity?.what_to_expect && <p className="mt-0.5 text-xs text-fg-3">{activity.what_to_expect}</p>}
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <DueLabel task={task} today={snap.today} />
-          <span className="text-xs text-fg-3">Owner: {ownerIsMe ? "You" : `${ownerName(snap, task)}${task.owner_role !== "it" ? ` (${OWNER_LABEL[task.owner_role] === "You" ? "Joiner" : OWNER_LABEL[task.owner_role]})` : ""}`}</span>
-          {activity?.resources.map((r) =>
-            r.doc_id && onOpenDoc ? (
-              <button key={r.title} type="button" onClick={() => onOpenDoc(r.doc_id!)} className="inline-flex items-center gap-1 text-xs text-accent-text hover:underline">
-                <BookOpen className="h-3 w-3" aria-hidden /> {r.title}
-              </button>
-            ) : null,
-          )}
-        </div>
-      </div>
-      <StatusControl task={task} canEdit={editable} onChange={(status) => post("/api/tasks", { actorId: me.id, taskId: task.id, status })} />
-    </li>
   );
 }
 
 export function DocViewer({ doc, onClose }: { doc: DocumentRow | null; onClose: () => void }) {
   if (!doc) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={doc.title}>
-      <div className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-t-2xl border border-line bg-surface p-5 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <div>
-            <div className="label">{doc.kind.replace("_", " ")}</div>
-            <h3 className="text-base font-semibold">{doc.title}</h3>
-          </div>
-          <button type="button" className="btn px-2" onClick={onClose} aria-label="Close">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <Markdown text={doc.body} />
-        <p className="mt-4 text-xs text-fg-3">Questions: {doc.owner}</p>
-      </div>
-    </div>
+    <Modal title={doc.title} onClose={onClose}>
+      <div className="label mb-2">{doc.kind.replace("_", " ")}{doc.department ? ` · ${doc.department}` : ""}</div>
+      <Markdown text={doc.body} />
+      <p className="mt-4 text-xs text-fg-3">Questions: {doc.owner}</p>
+    </Modal>
   );
 }
 
@@ -174,7 +132,8 @@ export function FeedbackForm({ me, joiner, kind, title, hint, onDone }: { me: Em
               type="button"
               aria-pressed={rating === n}
               onClick={() => setRating(rating === n ? null : n)}
-              className={`h-9 w-9 rounded-lg border text-sm font-medium ${rating === n ? "border-accent bg-accent-soft text-accent-text" : "border-line text-fg-2 hover:bg-surface-2"}`}
+              aria-label={`Rating ${n}`}
+              className={`h-10 w-10 rounded-lg text-sm font-medium transition-colors ${rating === n ? "bg-accent text-accent-fg" : "bg-surface-2 text-fg-2 hover:text-fg"}`}
             >
               {n}
             </button>
@@ -191,3 +150,38 @@ export function FeedbackForm({ me, joiner, kind, title, hint, onDone }: { me: Em
     </form>
   );
 }
+
+export function FeedbackList({ snap, ids, limit = 4, kinds }: { snap: Snapshot; ids: string[]; limit?: number; kinds?: FeedbackKind[] }) {
+  const [all, setAll] = useState(false);
+  const list = snap.feedback.filter((f) => ids.includes(f.employee_id) && (!kinds || kinds.includes(f.kind)));
+  if (list.length === 0) return <Empty>No feedback yet</Empty>;
+  return (
+    <div>
+      <ul className="space-y-4">
+        {list.slice(0, all ? list.length : limit).map((f) => {
+          const author = snap.employees.find((e) => e.id === f.author_id);
+          const about = snap.employees.find((e) => e.id === f.employee_id);
+          return (
+            <li key={f.id} className="text-sm">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Tag tone={f.rating !== null && f.rating <= 2 ? "bad" : "default"}>{FEEDBACK_LABEL[f.kind]}</Tag>
+                {f.rating !== null && <span className="text-xs font-medium text-fg-2">{f.rating}/5</span>}
+                <span className="text-xs text-fg-3">
+                  {about && about.id !== f.author_id ? `${about.name} · ` : ""}by {author?.name} · {timeAgo(f.created_at)}
+                </span>
+              </div>
+              {f.text && <p className="mt-1 text-fg-2">“{f.text}”</p>}
+            </li>
+          );
+        })}
+      </ul>
+      {list.length > limit && (
+        <button type="button" className="mt-3 text-xs font-medium text-accent-text hover:underline" onClick={() => setAll((a) => !a)}>
+          {all ? "Show fewer" : `Show all (${list.length})`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export const FEEDBACK_LABEL: Record<FeedbackKind, string> = { manager_note: "Manager note", buddy_note: "Buddy note", day30_survey: "Day-30 survey", day90_survey: "Day-90 survey" };

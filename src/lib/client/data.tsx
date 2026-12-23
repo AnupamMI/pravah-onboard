@@ -4,6 +4,7 @@
 // subscribed browser → each refetches /api/state → all three dashboards re-render within ~1 s.
 import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { formatDate } from "@/lib/dates";
 import type { AppEvent, Snapshot } from "@/lib/types";
 
 const REALTIME_TABLES = ["tasks", "feedback", "nudges", "events", "agent_messages", "app_clock"] as const;
@@ -119,6 +120,8 @@ export function describeEvent(e: AppEvent, snap: Snapshot): string {
       return `${who} marked “${after.title}”${whom && whom !== who ? ` for ${whom}` : ""} ${String(after.status).replace("_", " ")}`;
     case "feedback.added":
       return `${who} added ${String(after.kind).replace("_", " ")}${whom && whom !== who ? ` for ${whom}` : ""}`;
+    case "clock.moved":
+      return `${who} moved the simulated date to ${formatDate(String(after.today))}`;
     case "seed":
       return "Demo data loaded";
     default:

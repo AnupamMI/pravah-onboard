@@ -1,0 +1,110 @@
+// Health score 0–100: an EARLY-WARNING INDICATOR, not a performance judgement.
+// Pure rules, every point explained. The LLM may describe these signals but never changes the number.
+import { diffDays, journeyDay } from "./dates";
+import { daysOverdue, expectedProgress, overdueTasks, progress } from "./rules";
+import type { Employee, Feedback, Task } from "./types";
+
+export const HEALTH = {
+  /** Behind schedule: points per percentage point below expected, after a grace margin. */
+  BEHIND_GRACE_PCT: 5,
+  BEHIND_POINTS_PER_PCT: 0.8,
+  BEHIND_MAX: 25,
+  /** Each overdue mandatory / compliance task: base points + 1 point per 7 days late. */
+  MANDATORY_BASE: 4,
+  MANDATORY_DAYS_PER_POINT: 7,
+  MANDATORY_MAX: 40,
+  /** Each other overdue task. */
+  OTHER_OVERDUE_POINTS: 3,
+  OTHER_OVERDUE_MAX: 12,
+  /** Latest survey rating → penalty. */
+  SURVEY_PENALTY: { 1: 20, 2: 15, 3: 5, 4: 0, 5: 0 } as Record<number, number>,
+  /** Manager note expected by this journey day. */
+  MANAGER_FEEDBACK_DUE_DAY: 21,
+  MANAGER_FEEDBACK_MISSING: 10,
+  /** Milestone due within this many days and not started. */
+  MILESTONE_LOOKAHEAD_DAYS: 7,
+  MILESTONE_UNPREPARED: 5,
+  /** Bands. */
+  ON_TRACK_MIN: 75,
+  WATCH_MIN: 50,
+} as const;
+
+export type Band = "on_track" | "watch" | "needs_support";
+export const BAND_LABEL: Record<Band, string> = { on_track: "On track", watch: "Watch", needs_support: "Needs support" };
+
+export interface Signal {
+  key: string;
+  label: string;
+  detail: string;
+  points: number; // negative = lowers the score
+}
+
+export interface Health {
+  score: number;
+  band: Band;
+  signals: Signal[]; // only signals that cost points, biggest first
+}
+
+export function bandOf(score: number): Band {
+  if (score >= HEALTH.ON_TRACK_MIN) return "on_track";
+  if (score >= HEALTH.WATCH_MIN) return "watch";
+  return "needs_support";
+}
+
+export function computeHealth(joiner: Employee, tasks: Task[], feedback: Feedback[], today: string): Health {
+  const signals: Signal[] = [];
+  const day = joiner.joining_date ? journeyDay(joiner.joining_date, today) : 0;
+
+  // 1. Completion vs expected-by-today
+  const actual = progress(tasks);
+  const expected = expectedProgress(tasks, today);
+  const gap = expected - actual;
+  if (gap > HEALTH.BEHIND_GRACE_PCT) {
+    const pts = Math.min(HEALTH.BEHIND_MAX, Math.round((gap - HEALTH.BEHIND_GRACE_PCT) * HEALTH.BEHIND_POINTS_PER_PCT));
+    if (pts > 0) signals.push({ key: "behind", label: "Behind schedule", detail: `${actual}% done vs ${expected}% expected by today`, points: -pts });
+  }
+
+  // 2. Overdue mandatory / compliance tasks, weighted by days overdue
+  const overdue = overdueTasks(tasks, today);
+  const critical = overdue.filter((t) => t.mandatory || t.tags.includes("compliance"));
+  if (critical.length) {
+    const raw = critical.reduce((s, t) => s + HEALTH.MANDATORY_BASE + Math.floor(daysOverdue(t, today) / HEALTH.MANDATORY_DAYS_PER_POINT), 0);
+    const worst = critical.reduce((a, b) => (daysOverdue(a, today) >= daysOverdue(b, today) ? a : b));
+    signals.push({
+      key: "mandatory_overdue",
+      label: "Mandatory / compliance overdue",
+      detail: `${critical.length} task${critical.length > 1 ? "s" : ""}, worst: ${worst.title} (${daysOverdue(worst, today)}d late)`,
+      points: -Math.min(HEALTH.MANDATORY_MAX, raw),
+    });
+  }
+
+  // 3. Other overdue tasks
+  const other = overdue.length - critical.length;
+  if (other > 0) {
+    signals.push({ key: "other_overdue", label: "Other overdue tasks", detail: `${other} task${other > 1 ? "s" : ""} past due`, points: -Math.min(HEALTH.OTHER_OVERDUE_MAX, other * HEALTH.OTHER_OVERDUE_POINTS) });
+  }
+
+  // 4. Latest survey rating
+  const survey = feedback
+    .filter((f) => f.employee_id === joiner.id && (f.kind === "day30_survey" || f.kind === "day90_survey") && f.rating !== null)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  if (survey && HEALTH.SURVEY_PENALTY[survey.rating!] > 0) {
+    signals.push({ key: "survey", label: "Low survey rating", detail: `${survey.kind === "day30_survey" ? "Day-30" : "Day-90"} survey: ${survey.rating}/5`, points: -HEALTH.SURVEY_PENALTY[survey.rating!] });
+  }
+
+  // 5. Manager feedback missing past due
+  const hasManagerNote = feedback.some((f) => f.employee_id === joiner.id && f.kind === "manager_note");
+  if (day >= HEALTH.MANAGER_FEEDBACK_DUE_DAY && !hasManagerNote) {
+    signals.push({ key: "manager_feedback", label: "Manager feedback missing", detail: `Expected by Day ${HEALTH.MANAGER_FEEDBACK_DUE_DAY}, now Day ${day}`, points: -HEALTH.MANAGER_FEEDBACK_MISSING });
+  }
+
+  // 6. Upcoming milestone without prep
+  const milestone = tasks.find((t) => t.tags.includes("milestone") && t.status === "not_started" && diffDays(today, t.due_date) >= 0 && diffDays(today, t.due_date) <= HEALTH.MILESTONE_LOOKAHEAD_DAYS);
+  if (milestone) {
+    signals.push({ key: "milestone", label: "Milestone without prep", detail: `${milestone.title.split(",")[0]} in ${diffDays(today, milestone.due_date)}d, not started`, points: -HEALTH.MILESTONE_UNPREPARED });
+  }
+
+  signals.sort((a, b) => a.points - b.points);
+  const score = Math.max(0, Math.min(100, 100 + signals.reduce((s, x) => s + x.points, 0)));
+  return { score, band: bandOf(score), signals };
+}

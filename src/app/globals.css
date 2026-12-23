@@ -23,6 +23,7 @@
   --color-warn-soft: var(--warn-soft);
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
+  --color-neutral: var(--neutral);
 }
 
 :root,
@@ -42,10 +43,12 @@
   --accent-soft: rgba(200, 169, 106, 0.12);
   --ok: #76b892;
   --ok-soft: rgba(118, 184, 146, 0.12);
-  --warn: #d6bc85;
-  --warn-soft: rgba(214, 188, 133, 0.12);
+  --warn: #e0a458;
+  --warn-soft: rgba(224, 164, 88, 0.13);
   --bad: #d48c8c;
   --bad-soft: rgba(212, 140, 140, 0.13);
+  --neutral: #3a3a40;
+  --card-shadow: none;
 }
 
 [data-theme="light"] {
@@ -64,10 +67,12 @@
   --accent-soft: rgba(200, 169, 106, 0.16);
   --ok: #2f6a44;
   --ok-soft: rgba(47, 106, 68, 0.1);
-  --warn: #8a6d30;
-  --warn-soft: rgba(138, 109, 48, 0.12);
+  --warn: #9a5b13;
+  --warn-soft: rgba(154, 91, 19, 0.1);
   --bad: #a04545;
   --bad-soft: rgba(160, 69, 69, 0.1);
+  --neutral: #d4d4d8;
+  --card-shadow: 0 1px 2px rgba(10, 10, 11, 0.04), 0 0 0 1px rgba(10, 10, 11, 0.05);
 }
 
 html {
@@ -92,8 +97,10 @@ h3 {
 }
 
 @layer components {
+  /* Cards separate by surface tone, not borders. Light mode gets a whisper of shadow instead. */
   .card {
-    @apply rounded-2xl border border-line bg-surface p-4 sm:p-5;
+    @apply min-w-0 rounded-2xl bg-surface p-5 sm:p-6;
+    box-shadow: var(--card-shadow);
   }
   .label {
     @apply text-[11px] font-medium uppercase tracking-[0.08em] text-fg-3;
