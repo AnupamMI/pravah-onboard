@@ -1,15 +1,20 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
 
-/* Design tokens adapted from Pravah: matte black + one muted gold accent, hairline borders, calm surfaces.
-   Semantic names (bg-surface, text-fg-2, border-line, text-accent…) so both themes come from one set of classes. */
+/* ------------------------------------------------------------------ Soft neo-brutalism
+   Warm paper surfaces, ink borders, hard offset shadows, one teal accent, muted status colours.
+   Status colours are used ONLY for status. Semantic class names: bg-surface, text-fg-2, border-edge… */
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-grotesk), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "SF Mono", Menlo, monospace;
+
   --color-bg: var(--bg);
   --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
+  --color-raised: var(--raised);
+  --color-surface-2: var(--muted);
   --color-line: var(--hairline);
-  --color-line-strong: var(--hairline-strong);
+  --color-edge: var(--edge);
+  --color-ink: var(--ink);
   --color-fg: var(--fg);
   --color-fg-2: var(--fg-2);
   --color-fg-3: var(--fg-3);
@@ -24,55 +29,68 @@
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
   --color-neutral: var(--neutral);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-tip: var(--tip-bg);
+  --color-tip-fg: var(--tip-fg);
 }
 
 :root,
-[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0a0a0b;
-  --surface: #111113;
-  --surface-2: #17171a;
-  --hairline: rgba(255, 255, 255, 0.08);
-  --hairline-strong: rgba(255, 255, 255, 0.16);
-  --fg: #f5f5f4;
-  --fg-2: #a1a1aa;
-  --fg-3: #7a7a83;
-  --accent: #c8a96a;
-  --accent-fg: #0a0a0b;
-  --accent-text: #d6bc85;
-  --accent-soft: rgba(200, 169, 106, 0.12);
-  --ok: #76b892;
-  --ok-soft: rgba(118, 184, 146, 0.12);
-  --warn: #e0a458;
-  --warn-soft: rgba(224, 164, 88, 0.13);
-  --bad: #d48c8c;
-  --bad-soft: rgba(212, 140, 140, 0.13);
-  --neutral: #3a3a40;
-  --card-shadow: none;
-}
-
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #fafafa;
-  --surface: #ffffff;
-  --surface-2: #f4f4f5;
-  --hairline: rgba(10, 10, 11, 0.09);
-  --hairline-strong: rgba(10, 10, 11, 0.16);
-  --fg: #0a0a0b;
-  --fg-2: #52525b;
-  --fg-3: #71717a;
-  --accent: #c8a96a;
-  --accent-fg: #0a0a0b;
-  --accent-text: #7a5f27;
-  --accent-soft: rgba(200, 169, 106, 0.16);
-  --ok: #2f6a44;
-  --ok-soft: rgba(47, 106, 68, 0.1);
-  --warn: #9a5b13;
-  --warn-soft: rgba(154, 91, 19, 0.1);
-  --bad: #a04545;
-  --bad-soft: rgba(160, 69, 69, 0.1);
-  --neutral: #d4d4d8;
-  --card-shadow: 0 1px 2px rgba(10, 10, 11, 0.04), 0 0 0 1px rgba(10, 10, 11, 0.05);
+  --bg: #f3efe6;
+  --surface: #fbf8f2;
+  --raised: #fffdf8;
+  --muted: #e8e3d8;
+  --hairline: #d9d2c3;
+  --edge: #1c1b19; /* borders of cards, buttons, chips */
+  --shadow-ink: #1c1b19; /* hard offset shadows */
+  --ink: #1c1b19;
+  --fg: #1c1b19;
+  --fg-2: #5b574f;
+  --fg-3: #6e695f;
+  --accent: #1f5f5b;
+  --accent-fg: #fbf8f2;
+  --accent-text: #1f5f5b;
+  --accent-soft: #dceae6;
+  --ok: #3e7b57;
+  --ok-soft: #ddebdf;
+  --warn: #b7791f;
+  --warn-soft: #f5e6c8;
+  --bad: #a3443b;
+  --bad-soft: #f2dcd8;
+  --neutral: #8a8478;
+  --neutral-soft: #e8e3d8;
+  --tip-bg: #1c1b19;
+  --tip-fg: #f3efe6;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #151412;
+  --surface: #1e1d1a;
+  --raised: #26241f;
+  --muted: #2c2a25;
+  --hairline: #34312a;
+  --edge: #3a372f;
+  --shadow-ink: #000000;
+  --ink: #f3efe6;
+  --fg: #f3efe6;
+  --fg-2: #c2bcb0;
+  --fg-3: #a19b8f;
+  --accent: #286f6a;
+  --accent-fg: #f3efe6;
+  --accent-text: #7cc4bc;
+  --accent-soft: #1d3633;
+  --ok: #6fae88;
+  --ok-soft: #1f3127;
+  --warn: #d9a24a;
+  --warn-soft: #3a2f1a;
+  --bad: #d27a70;
+  --bad-soft: #3b211e;
+  --neutral: #8f897d;
+  --neutral-soft: #2c2a25;
+  --tip-bg: #f3efe6;
+  --tip-fg: #1c1b19;
 }
 
 html {
@@ -82,14 +100,17 @@ html {
 }
 body {
   background: var(--bg);
-}
-::selection {
-  background: color-mix(in oklab, var(--accent) 35%, transparent);
+  font-size: 15px;
+  line-height: 22px;
 }
 h1,
 h2,
 h3 {
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+::selection {
+  background: var(--accent-soft);
 }
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -97,26 +118,105 @@ h3 {
 }
 
 @layer components {
-  /* Cards separate by surface tone, not borders. Light mode gets a whisper of shadow instead. */
+  /* Card: 2px ink border, 14px radius, hard 4px offset shadow. */
   .card {
-    @apply min-w-0 rounded-2xl bg-surface p-5 sm:p-6;
-    box-shadow: var(--card-shadow);
+    @apply min-w-0 rounded-[14px] border-2 border-edge bg-surface p-5 sm:p-6;
+    box-shadow: 4px 4px 0 var(--shadow-ink);
+  }
+  /* Inner panel inside a card: flat, hairline border, no shadow. */
+  .panel {
+    @apply rounded-[10px] border-[1.5px] border-line bg-raised;
   }
   .label {
-    @apply text-[11px] font-medium uppercase tracking-[0.08em] text-fg-3;
+    @apply text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-3;
+  }
+  .meta {
+    @apply text-[13px] leading-[18px] text-fg-2;
+  }
+  .num {
+    @apply font-mono font-semibold tabular-nums;
+  }
+  /* Buttons: 2px border, hard 3px shadow, lift on hover, press on active. */
+  .btn,
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-[10px] border-2 border-edge px-3.5 py-1.5 text-sm font-semibold transition-[transform,box-shadow] duration-100 ease-out disabled:cursor-not-allowed disabled:opacity-50;
+    box-shadow: 3px 3px 0 var(--shadow-ink);
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-sm font-medium text-fg transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply bg-surface text-fg;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply bg-accent text-accent-fg;
+  }
+  .btn:hover:not(:disabled),
+  .btn-primary:hover:not(:disabled) {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--shadow-ink);
+  }
+  .btn:active:not(:disabled),
+  .btn-primary:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 0 0 0 var(--shadow-ink);
+  }
+  .btn-sm {
+    @apply px-2.5 py-1 text-xs;
+    box-shadow: 2px 2px 0 var(--shadow-ink);
+  }
+  /* Chips: 1.5px border, flat tint, uppercase 11px. Text stays ink for contrast. */
+  .chip {
+    @apply inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-[1.5px] border-edge px-2 py-px text-[11px] font-semibold uppercase leading-[18px] tracking-[0.06em] text-fg;
   }
   .input {
-    @apply w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-fg placeholder:text-fg-3;
+    @apply w-full rounded-[10px] border-2 border-edge bg-raised px-3 py-2 text-[15px] text-fg placeholder:text-fg-3;
   }
-  .chip {
-    @apply inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-fg-2;
+  .select {
+    @apply rounded-[10px] border-2 border-edge bg-raised px-2 py-1.5 text-sm font-medium text-fg;
   }
+}
+
+/* Expand / collapse: animates height via grid rows, 180ms ease-out. */
+.expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 180ms ease-out;
+}
+.expand[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.expand > div {
+  overflow: hidden;
+}
+
+/* Tooltips / popovers (Radix, portalled). */
+.tip-content {
+  z-index: 50;
+  max-width: 280px;
+  border-radius: 10px;
+  border: 2px solid var(--edge);
+  background: var(--tip-bg);
+  color: var(--tip-fg);
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 18px;
+  box-shadow: 3px 3px 0 var(--shadow-ink);
+  animation: tip-in 120ms ease-out;
+}
+.pop-content {
+  z-index: 50;
+  width: min(340px, calc(100vw - 24px));
+  border-radius: 14px;
+  border: 2px solid var(--edge);
+  background: var(--raised);
+  color: var(--fg);
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: 4px 4px 0 var(--shadow-ink);
+  animation: tip-in 140ms ease-out;
+}
+@keyframes tip-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes live-ping {
@@ -125,4 +225,13 @@ h3 {
 }
 .live-ping {
   animation: live-ping 1.2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,5 +1,5 @@
 "use client";
-// Light/dark theme (copied from Pravah, adapted). The root layout applies the saved theme before first paint.
+// Light/dark theme (adapted from Pravah). Light is the default; the saved choice is applied before first paint.
 import { useSyncExternalStore } from "react";
 
 export type Theme = "light" | "dark";
@@ -7,7 +7,7 @@ const KEY = "pravah-onboard:theme";
 const listeners = new Set<() => void>();
 
 function read(): Theme {
-  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
 export function setTheme(t: Theme) {
@@ -25,7 +25,7 @@ export function useTheme(): Theme {
       // Another tab or the /demo parent page changed the theme: follow it.
       const onStorage = (e: StorageEvent) => {
         if (e.key === KEY) {
-          document.documentElement.dataset.theme = e.newValue === "light" ? "light" : "dark";
+          document.documentElement.dataset.theme = e.newValue === "dark" ? "dark" : "light";
           cb();
         }
       };
@@ -36,8 +36,8 @@ export function useTheme(): Theme {
       };
     },
     read,
-    () => "dark",
+    () => "light",
   );
 }
 
-export const THEME_SCRIPT = `try{var t=localStorage.getItem("${KEY}");document.documentElement.dataset.theme=t==="light"?"light":"dark"}catch(e){}`;
+export const THEME_SCRIPT = `try{var t=localStorage.getItem("${KEY}");document.documentElement.dataset.theme=t==="dark"?"dark":"light"}catch(e){}`;

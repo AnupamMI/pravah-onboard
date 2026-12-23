@@ -1,5 +1,5 @@
 "use client";
-import { Flag, MessageSquarePlus } from "lucide-react";
+import { AlertTriangle, Flag, ListChecks, MessageSquarePlus, MessageSquareText, TrendingUp, UserCheck, Users } from "lucide-react";
 import { useState } from "react";
 import { whoNeedsAttention } from "@/lib/attention";
 import { useData } from "@/lib/client/data";
@@ -11,10 +11,10 @@ import type { Employee, Snapshot, Task, TaskStatus } from "@/lib/types";
 import { joinersOf, type JoinerSummary } from "@/lib/views";
 import { AppShell } from "./AppShell";
 import { OverdueTrend } from "./charts";
-import { Hover, HoverBody } from "./Hover";
 import { ActivityPanel, FeedbackForm, FeedbackList } from "./shared";
 import { dueText, GroupedPending } from "./TaskList";
-import { Avatar, Bar, Empty, HealthBadge, Modal, Section, StatusChip, Tag } from "./ui";
+import { InfoButton, Tip, TipBody } from "./Tip";
+import { Avatar, Bar, Empty, HealthBadge, Metric, MetricStrip, Modal, PageHeader, Section, StatusChip, Tag } from "./ui";
 
 export function ManagerDashboard() {
   const { snap } = useData();
@@ -27,46 +27,40 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
   const [feedbackFor, setFeedbackFor] = useState<Employee | null>(null);
   const ids = mine.map((m) => m.joiner.id);
   const attention = whoNeedsAttention(mine);
-  const overdueCount = mine.reduce((n, s) => n + s.overdue.length, 0);
+  const overdue = mine.flatMap((s) => s.overdue);
+  const avg = mine.length ? Math.round(mine.reduce((n, s) => n + s.progress, 0) / mine.length) : 0;
 
   return (
-    <div className="space-y-6">
-      <header>
-        <p className="label">Hiring manager · {me.department}</p>
-        <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">{me.name.split(" ")[0]}&apos;s joiners</h1>
-        <p className="mt-1 text-sm text-fg-2">
-          {mine.length} onboarding · {overdueCount} overdue item{overdueCount === 1 ? "" : "s"} · {attention.length} need{attention.length === 1 ? "s" : ""} attention
-        </p>
-      </header>
+    <div className="space-y-8">
+      <PageHeader eyebrow={`Hiring manager · ${me.department}`} title={`${me.name.split(" ")[0]}'s joiners`} subtitle="Who needs you this week, what you owe them, and what's late." />
 
-      {mine.length === 0 ? (
-        <Empty>No joiners report to you right now.</Empty>
-      ) : (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {mine.map((s) => (
-            <JoinerCard key={s.joiner.id} s={s} today={snap.today} onFeedback={() => setFeedbackFor(s.joiner)} />
-          ))}
-        </div>
-      )}
+      <MetricStrip>
+        <Metric label="Joiners" value={mine.length} unit={mine.length === 1 ? "person" : "people"} sub="onboarding with you" />
+        <Metric label="Avg progress" value={avg} unit="%" sub="across your joiners" info="progress" />
+        <Metric label="Overdue" value={overdue.length} unit={overdue.length === 1 ? "task" : "tasks"} sub={`${overdue.filter((t) => t.owner_id === me.id).length} owned by you`} info="overdue" tone={overdue.length ? "bad" : undefined} />
+        <Metric label="Need attention" value={attention.length} unit={attention.length === 1 ? "person" : "people"} sub="based on health signals" info="health" />
+      </MetricStrip>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Section title="Who needs attention" hint="From the health signals, worst first, with 1–2 concrete actions each" className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
+        <Section title="Who needs attention" subtitle="Who needs your attention this week, why, and one or two things to do" icon={AlertTriangle} info="attention" className="lg:col-span-2">
           {attention.length === 0 ? (
-            <Empty>Everyone is on track.</Empty>
+            <Empty title="Everyone is on track">No joiner has a warning signal worth acting on right now.</Empty>
           ) : (
-            <ul className="space-y-5">
+            <ul className="space-y-4">
               {attention.map((a) => (
-                <li key={a.joiner.id}>
+                <li key={a.joiner.id} className="panel p-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Avatar person={a.joiner} size={28} />
-                    <span className="text-sm font-semibold">{a.joiner.name}</span>
-                    <HealthBadge health={a.health} name={a.joiner.name} />
+                    <Avatar person={a.joiner} size={32} />
+                    <span className="text-lg font-semibold">{a.joiner.name}</span>
+                    <span className="ml-auto">
+                      <HealthBadge health={a.health} name={a.joiner.name} />
+                    </span>
                   </div>
-                  <p className="mt-1.5 text-sm text-fg-2">Why: {a.reason}.</p>
-                  <ul className="mt-1.5 space-y-1">
+                  <p className="meta mt-2">Why: {a.reason}.</p>
+                  <ul className="mt-2 space-y-1.5">
                     {a.actions.map((x) => (
-                      <li key={x} className="flex gap-2 text-sm">
-                        <span className="text-accent-text">→</span>
+                      <li key={x} className="flex gap-2">
+                        <span className="font-bold text-accent-text" aria-hidden>→</span>
                         {x}
                       </li>
                     ))}
@@ -76,36 +70,45 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
             </ul>
           )}
         </Section>
-        <Section title="Team overdue trend">
-          <OverdueTrend data={overdueTrend(mine.flatMap((s) => s.tasks), snap.today)} height={200} />
+        <Section title="Overdue trend" subtitle="Is late work piling up or clearing?" icon={TrendingUp} info="overdue_trend">
+          <OverdueTrend data={overdueTrend(mine.flatMap((s) => s.tasks), snap.today)} height={180} />
         </Section>
       </div>
 
-      <section aria-label="My responsibilities">
-        <h2 className="mb-1 text-[15px] font-semibold">My responsibilities</h2>
-        <p className="mb-4 text-xs text-fg-3">The four things only you can do for each joiner. One click moves a task to its next step.</p>
+      <Section title="My joiners" subtitle="Each person's progress, health and next milestone at a glance" icon={Users} info="health">
+        {mine.length === 0 ? (
+          <Empty title="No joiners right now">When someone joins your team, their onboarding appears here automatically.</Empty>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {mine.map((s) => (
+              <JoinerCard key={s.joiner.id} s={s} today={snap.today} onFeedback={() => setFeedbackFor(s.joiner)} />
+            ))}
+          </div>
+        )}
+      </Section>
+
+      <Section title="My responsibilities" subtitle="The four things only you can do for each joiner — one click moves each forward" icon={UserCheck} info="responsibilities">
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {mine.map((s) => (
             <Responsibilities key={s.joiner.id} s={s} snap={snap} me={me} onFeedback={() => setFeedbackFor(s.joiner)} />
           ))}
         </div>
-      </section>
+      </Section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Section title="Pending & overdue" hint="Top 3 most urgent per joiner. Tap a row to see details and update it." className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
+        <Section title="Pending & overdue" subtitle="Open work due this week or already late — top 3 per joiner" icon={ListChecks} info="pending" className="lg:col-span-2">
           <GroupedPending snap={snap} me={me} groups={mine.map((s) => ({ joiner: s.joiner, health: s.health, tasks: s.tasks.filter((t) => t.status !== "completed" && diffDays(snap.today, t.due_date) <= 7) }))} />
         </Section>
-        <div className="min-w-0 space-y-6">
-          <Section title="Recent feedback">
-            <FeedbackList snap={snap} ids={ids} limit={3} />
-          </Section>
-          <ActivityPanel snap={snap} joinerIds={ids} />
-        </div>
+        <Section title="Recent feedback" subtitle="Notes and surveys about your joiners" icon={MessageSquareText}>
+          <FeedbackList snap={snap} ids={ids} limit={2} />
+        </Section>
       </div>
+
+      <ActivityPanel snap={snap} joinerIds={ids} />
 
       {feedbackFor && (
         <Modal title={`Feedback for ${feedbackFor.name}`} onClose={() => setFeedbackFor(null)}>
-          <FeedbackForm me={me} joiner={feedbackFor} kind="manager_note" title="Manager note" hint="Visible live on the joiner's and HR's dashboards. Feeds the health score." onDone={() => setTimeout(() => setFeedbackFor(null), 600)} />
+          <FeedbackForm me={me} joiner={feedbackFor} kind="manager_note" title="Manager note" hint="Shows up live on the joiner's and HR's dashboards, and feeds the health score." onDone={() => setTimeout(() => setFeedbackFor(null), 600)} />
         </Modal>
       )}
     </div>
@@ -114,36 +117,42 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
 
 function JoinerCard({ s, today, onFeedback }: { s: JoinerSummary; today: string; onFeedback: () => void }) {
   const m = s.nextMilestone;
+  const behind = s.progress < s.expected - 15;
   return (
-    <div className="card flex flex-col gap-4">
+    <div className="panel flex flex-col gap-4 border-2 border-edge p-5">
       <div className="flex items-center gap-3">
-        <Avatar person={s.joiner} size={40} />
+        <Avatar person={s.joiner} size={44} />
         <div className="min-w-0 flex-1">
-          <div className="truncate font-semibold">{s.joiner.name}</div>
-          <div className="truncate text-xs text-fg-3">Day {s.day} · {s.joiner.designation}</div>
+          <div className="truncate text-lg leading-6 font-semibold">{s.joiner.name}</div>
+          <div className="meta truncate">Day {s.day} · {s.joiner.designation}</div>
         </div>
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="label">Health</span>
         <HealthBadge health={s.health} name={s.joiner.name} />
       </div>
-      <Hover
-        as="div"
-        className="block rounded-lg"
-        content={<HoverBody title={`Progress ${s.progress}%`} rows={[["Expected by today", `${s.expected}%`], ["Overdue", `${s.overdue.length} (${s.overdueMandatory.length} mandatory)`], ["Done", `${s.tasks.filter((t) => t.status === "completed").length} of ${s.tasks.length}`]]} />}
-      >
-        <div className="mb-1.5 flex items-baseline justify-between text-sm">
-          <span className="text-fg-2">Progress</span>
-          <span className="font-semibold">{s.progress}%</span>
-        </div>
-        <Bar pct={s.progress} color={s.progress < s.expected - 15 ? "var(--bad)" : "var(--accent)"} label={`${s.joiner.name} progress`} />
-      </Hover>
-      <div className="flex flex-wrap gap-1.5">
-        {s.overdue.length > 0 ? <Tag tone="bad">{s.overdue.length} overdue</Tag> : <Tag tone="ok">Nothing overdue</Tag>}
-        {m && (
-          <span className="inline-flex items-center gap-1 text-xs text-fg-2">
-            <Flag className="h-3 w-3 text-accent-text" aria-hidden />
-            {m.title.split(",")[0].replace(" with People Partner", "")} · {diffDays(today, m.due_date) >= 0 ? `in ${diffDays(today, m.due_date)}d` : `${-diffDays(today, m.due_date)}d late`}
+      <Tip content={<TipBody title={`Progress ${s.progress}%`} lines={[`Expected by today: ${s.expected}%`, `${s.tasks.filter((t) => t.status === "completed").length} of ${s.tasks.length} tasks done`, `${s.overdue.length} overdue (${s.overdueMandatory.length} mandatory)`]} />}>
+        <button type="button" className="block w-full rounded-[8px] text-left">
+          <span className="mb-1.5 flex items-baseline justify-between">
+            <span className="label">Progress</span>
+            <span className="num">
+              {s.progress}% <span className="meta">/ {s.expected}% expected</span>
+            </span>
           </span>
-        )}
+          <Bar pct={s.progress} label={`${s.joiner.name} progress`} />
+        </button>
+      </Tip>
+      <div className="flex flex-wrap items-center gap-2">
+        {s.overdue.length > 0 ? <Tag tone="bad">{s.overdue.length} overdue</Tag> : <Tag tone="ok">Nothing overdue</Tag>}
+        {behind && <Tag tone="warn">Behind plan</Tag>}
       </div>
+      {m && (
+        <p className="meta flex items-center gap-1.5">
+          <Flag className="h-3.5 w-3.5 text-accent-text" aria-hidden />
+          Next: {m.title.split(",")[0].replace(" with People Partner", "")} ·{" "}
+          {diffDays(today, m.due_date) >= 0 ? `in ${diffDays(today, m.due_date)} days` : <b className="font-semibold text-bad">{-diffDays(today, m.due_date)} days late</b>}
+        </p>
+      )}
       <button type="button" className="btn mt-auto w-full" onClick={onFeedback}>
         <MessageSquarePlus className="h-4 w-4" aria-hidden /> Add feedback
       </button>
@@ -159,6 +168,7 @@ const NEXT: Record<TaskStatus, { to: TaskStatus; label: string }> = {
 
 function Responsibilities({ s, snap, me, onFeedback }: { s: JoinerSummary; snap: Snapshot; me: Employee; onFeedback: () => void }) {
   const { post } = useData();
+  const [busy, setBusy] = useState<string | null>(null);
   const find = (key: string) => s.tasks.find((t) => t.id.endsWith(`__${key}`));
   const rows: { label: string; task?: Task }[] = [
     { label: "Goal setting (KRA)", task: find("kra") },
@@ -170,37 +180,50 @@ function Responsibilities({ s, snap, me, onFeedback }: { s: JoinerSummary; snap:
   const feedbackLate = !note && s.day >= HEALTH.MANAGER_FEEDBACK_DUE_DAY;
 
   return (
-    <div className="card">
-      <div className="mb-3 flex items-center gap-2">
-        <Avatar person={s.joiner} size={24} />
-        <span className="text-sm font-semibold">{s.joiner.name}</span>
+    <div className="panel border-2 border-edge p-4">
+      <div className="mb-2 flex items-center gap-2">
+        <Avatar person={s.joiner} size={28} />
+        <span className="text-lg leading-6 font-semibold">{s.joiner.name}</span>
+        <span className="ml-auto">
+          <InfoButton k="responsibilities" />
+        </span>
       </div>
-      <ul className="divide-y divide-line">
+      <ul className="divide-y-[1.5px] divide-line">
         {rows.map(({ label, task }) => (
-          <li key={label} className="flex items-center gap-2 py-2.5">
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium">{label}</div>
-              <div className="text-xs text-fg-3">{task ? dueText(task, snap.today) : "Not in this plan"}</div>
+          <li key={label} className="flex flex-wrap items-center gap-x-2 gap-y-2 py-3">
+            <div className="min-w-[10rem] flex-1">
+              <div className="font-semibold">{label}</div>
+              <div className="meta">{task ? dueText(task, snap.today) : "Not part of this plan"}</div>
             </div>
             {task && (
               <>
                 <StatusChip task={task} today={snap.today} />
-                <button type="button" className="w-20 shrink-0 rounded-lg bg-surface-2 px-2 py-1 text-xs font-medium text-fg-2 hover:text-fg" onClick={() => post("/api/tasks", { actorId: me.id, taskId: task.id, status: NEXT[task.status].to })}>
-                  {NEXT[task.status].label}
+                <button
+                  type="button"
+                  className="btn btn-sm w-[5.5rem]"
+                  disabled={busy === task.id}
+                  onClick={async () => {
+                    setBusy(task.id);
+                    try {
+                      await post("/api/tasks", { actorId: me.id, taskId: task.id, status: NEXT[task.status].to });
+                    } finally {
+                      setBusy(null);
+                    }
+                  }}
+                >
+                  {busy === task.id ? "…" : NEXT[task.status].label}
                 </button>
               </>
             )}
           </li>
         ))}
-        <li className="flex items-center gap-2 py-2.5">
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium">Feedback</div>
-            <div className={`text-xs ${feedbackLate ? "text-bad" : "text-fg-3"}`}>{note ? `Last note ${formatDate(note.created_at.slice(0, 10))}` : `Manager note due ${feedbackDue} (Day ${HEALTH.MANAGER_FEEDBACK_DUE_DAY})`}</div>
+        <li className="flex flex-wrap items-center gap-x-2 gap-y-2 py-3">
+          <div className="min-w-[10rem] flex-1">
+            <div className="font-semibold">Feedback</div>
+            <div className={`meta ${feedbackLate ? "font-semibold text-bad" : ""}`}>{note ? `Last note ${formatDate(note.created_at.slice(0, 10))}` : `Due ${feedbackDue} (Day ${HEALTH.MANAGER_FEEDBACK_DUE_DAY})`}</div>
           </div>
-          <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${note ? "bg-ok-soft text-ok" : feedbackLate ? "bg-bad-soft text-bad" : "bg-surface-2 text-fg-3"}`}>
-            {note ? "Given" : feedbackLate ? "Overdue" : "Not yet"}
-          </span>
-          <button type="button" className="w-20 shrink-0 rounded-lg bg-surface-2 px-2 py-1 text-xs font-medium text-fg-2 hover:text-fg" onClick={onFeedback}>
+          <span className={`chip ${note ? "bg-ok-soft" : feedbackLate ? "bg-bad-soft" : "bg-neutral-soft"}`}>{note ? "Given" : feedbackLate ? "Late" : "Not yet"}</span>
+          <button type="button" className="btn btn-sm w-[5.5rem]" onClick={onFeedback}>
             Add
           </button>
         </li>

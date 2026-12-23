@@ -27,6 +27,15 @@ If the database password has special characters, percent-encode them in `DATABAS
 | `npm run db:inspect` | Shows Realtime publication membership, anon grants and RLS policies |
 | `npm test`, `npm run lint`, `npm run typecheck` | Quality gates |
 
+## Design system
+
+"Soft neo-brutalism": warm off-white surfaces, ink borders with hard offset shadows, one teal accent, and muted status colours used only for status. Light is the default; dark mode keeps the same structure.
+
+- Tokens and component classes (`.card`, `.btn`, `.btn-primary`, `.chip`, `.input`, `.expand`, `.tip-content`, `.pop-content`) live in `src/app/globals.css`. Fonts are Space Grotesk, Inter and JetBrains Mono, loaded with `next/font` in `src/app/layout.tsx`.
+- Tooltips and popovers are Radix components in a portal at z-index 50 (`src/components/Tip.tsx`). They are keyboard-reachable, and a tap opens them on touch screens. Recharts tooltips use `wrapperStyle.zIndex = 50` plus `allowEscapeViewBox`.
+- Each "ⓘ" button explains what a figure means, how it is calculated and what to do about it. The text lives in `src/lib/explain.ts` and quotes the same constants the rules use, so the explanation cannot drift from the maths.
+- Every dashboard opens with a metric strip, followed by sections in priority order. Long lists collapse to the top 3 with a "Show all (n)" button.
+
 ## Rules vs AI (so far)
 
 | Decided by rules (`src/lib/`) | Explained or drafted by the LLM (step 4+) |

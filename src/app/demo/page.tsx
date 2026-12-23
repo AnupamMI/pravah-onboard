@@ -32,31 +32,31 @@ export default function DemoPage() {
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-        <Link href="/" className="flex items-center gap-2 font-semibold">
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent text-sm font-bold text-accent-fg">P</span>
-          Live sync demo
+      <header className="flex flex-wrap items-center gap-3 border-b-2 border-edge bg-surface px-4 py-2.5">
+        <Link href="/" className="flex items-center gap-2">
+          <span className="grid h-8 w-8 place-items-center rounded-[8px] border-2 border-edge bg-accent font-display text-base font-bold text-accent-fg" style={{ boxShadow: "2px 2px 0 var(--shadow-ink)" }}>P</span>
+          <span className="font-display text-lg font-bold">Live sync demo</span>
         </Link>
-        <p className="hidden text-xs text-fg-3 xl:block">Change anything in one pane — the other two update within ~1 s, no refresh.</p>
+        <p className="meta hidden xl:block">Change anything in one pane — the other two update within about a second, no refresh.</p>
         <div className="ml-auto flex items-center gap-2">
-          <select className="rounded-lg bg-surface-2 px-2 py-1.5 text-sm" value={i} onChange={(e) => setI(Number(e.target.value))} aria-label="Joiner and manager pair">
+          <select className="select" value={i} onChange={(e) => setI(Number(e.target.value))} aria-label="Joiner and manager pair">
             {PAIRS.map((x, idx) => (
               <option key={x.label} value={idx}>{x.label}</option>
             ))}
           </select>
-          <button type="button" className="btn lg:hidden" onClick={() => setHrMobile((o) => !o)} aria-pressed={hrMobile}>
+          <button type="button" className="btn btn-sm lg:hidden" onClick={() => setHrMobile((o) => !o)} aria-pressed={hrMobile}>
             <ToggleIcon open={hrMobile} /> {hrMobile ? "Hide HR" : "Show HR"}
           </button>
-          <button type="button" className="btn hidden lg:inline-flex" onClick={() => setHrDesktop((o) => !o)} aria-pressed={hrDesktop}>
+          <button type="button" className="btn btn-sm hidden lg:inline-flex" onClick={() => setHrDesktop((o) => !o)} aria-pressed={hrDesktop}>
             <ToggleIcon open={hrDesktop} /> {hrDesktop ? "Hide HR" : "Show HR"}
           </button>
           <ThemeToggle />
         </div>
       </header>
-      <div className={`grid flex-1 gap-px bg-line lg:grid-rows-1 ${hrMobile ? "grid-rows-3" : "grid-rows-2"} ${hrDesktop ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
+      <div className={`grid min-h-0 flex-1 gap-3 bg-bg p-3 lg:grid-rows-1 ${hrMobile ? "grid-rows-3" : "grid-rows-2"} ${hrDesktop ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
         {panes.map((pane) => (
-          <div key={pane.key} className={`${pane.cls} min-h-0 flex-col bg-bg`}>
-            <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-fg-3">{pane.title}</div>
+          <div key={pane.key} className={`${pane.cls} min-h-0 min-w-0 flex-col overflow-hidden rounded-[14px] border-2 border-edge bg-bg`} style={{ boxShadow: "3px 3px 0 var(--shadow-ink)" }}>
+            <div className="label border-b-2 border-edge bg-accent-soft px-3 py-1.5 text-fg">{pane.title}</div>
             <iframe src={pane.src} title={pane.title} className="min-h-0 w-full flex-1" />
           </div>
         ))}

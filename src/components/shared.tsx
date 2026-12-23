@@ -4,7 +4,7 @@ import { History } from "lucide-react";
 import { useState } from "react";
 import { describeEvent, useData } from "@/lib/client/data";
 import type { DocumentRow, Employee, FeedbackKind, Snapshot } from "@/lib/types";
-import { Empty, Modal, Section, Tag } from "./ui";
+import { Empty, Modal, Section, ShowAll, Tag } from "./ui";
 
 export function timeAgo(iso: string): string {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -15,35 +15,32 @@ export function timeAgo(iso: string): string {
 }
 
 /** Recent `events` rows — every write in the app lands here. Optionally filtered to some joiners. */
-export function ActivityPanel({ snap, joinerIds, limit = 5 }: { snap: Snapshot; joinerIds?: string[]; limit?: number }) {
+export function ActivityPanel({ snap, joinerIds, limit = 3 }: { snap: Snapshot; joinerIds?: string[]; limit?: number }) {
   const [all, setAll] = useState(false);
-  const events = snap.events
-    .filter((e) => {
-      if (!joinerIds) return true;
-      const after = (e.after ?? {}) as { employee_id?: string };
-      return !after.employee_id || joinerIds.includes(after.employee_id);
-    })
-    .slice(0, all ? 30 : limit);
+  const events = snap.events.filter((e) => {
+    if (!joinerIds) return true;
+    const after = (e.after ?? {}) as { employee_id?: string };
+    return !after.employee_id || joinerIds.includes(after.employee_id);
+  });
+  const shown = events.slice(0, all ? 30 : limit);
   return (
-    <Section title="Activity" hint="Every change is an append-only event" action={<History className="h-4 w-4 text-fg-3" aria-hidden />}>
-      {events.length === 0 ? (
-        <Empty>No activity yet</Empty>
+    <Section title="Activity" subtitle="Every change anyone makes, newest first — it's an append-only log" icon={History}>
+      {shown.length === 0 ? (
+        <Empty title="No activity yet">Changes to tasks, feedback and the clock will appear here.</Empty>
       ) : (
-        <ol className="space-y-2.5">
-          {events.map((e) => (
-            <li key={e.id} className="flex gap-2 text-sm">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+        <ol className="space-y-3">
+          {shown.map((e) => (
+            <li key={e.id} className="flex gap-3">
+              <span className="mt-2 h-2 w-2 shrink-0 rounded-full border border-edge bg-accent" aria-hidden />
               <div className="min-w-0">
-                <p className="text-fg-2">{describeEvent(e, snap)}</p>
-                <p className="text-[11px] text-fg-3">{timeAgo(e.at)}</p>
+                <p>{describeEvent(e, snap)}</p>
+                <p className="meta">{timeAgo(e.at)}</p>
               </div>
             </li>
           ))}
         </ol>
       )}
-      <button type="button" className="mt-3 text-xs font-medium text-accent-text hover:underline" onClick={() => setAll((a) => !a)}>
-        {all ? "Show fewer" : "Show more"}
-      </button>
+      <ShowAll total={Math.min(events.length, 30)} shown={limit} open={all} onToggle={() => setAll((a) => !a)} />
     </Section>
   );
 }
@@ -52,9 +49,9 @@ export function DocViewer({ doc, onClose }: { doc: DocumentRow | null; onClose: 
   if (!doc) return null;
   return (
     <Modal title={doc.title} onClose={onClose}>
-      <div className="label mb-2">{doc.kind.replace("_", " ")}{doc.department ? ` · ${doc.department}` : ""}</div>
+      <div className="mb-3"><Tag tone="accent">{doc.kind.replace("_", " ")}{doc.department ? ` · ${doc.department}` : ""}</Tag></div>
       <Markdown text={doc.body} />
-      <p className="mt-4 text-xs text-fg-3">Questions: {doc.owner}</p>
+      <p className="meta mt-4">Questions: {doc.owner}</p>
     </Modal>
   );
 }
@@ -73,20 +70,20 @@ export function Markdown({ text }: { text: string }) {
       i--;
       const cells = rows.filter((r) => !/^\|[-| ]+\|$/.test(r)).map((r) => r.split("|").slice(1, -1).map((c) => c.trim()));
       out.push(
-        <table key={i} className="my-2 w-full text-left text-xs">
+        <table key={i} className="my-2 w-full text-left text-[13px]">
           <tbody>
             {cells.map((r, ri) => (
               <tr key={ri} className="border-b border-line">
-                {r.map((c, ci) => (ri === 0 ? <th key={ci} className="py-1.5 pr-2 font-semibold">{c}</th> : <td key={ci} className="py-1.5 pr-2 text-fg-2">{c}</td>))}
+                {r.map((c, ci) => (ri === 0 ? <th key={ci} className="py-2 pr-2 font-semibold">{c}</th> : <td key={ci} className="py-1.5 pr-2 text-fg-2">{c}</td>))}
               </tr>
             ))}
           </tbody>
         </table>,
       );
     } else if (/^(- |\d+\. )/.test(l)) {
-      out.push(<p key={i} className="my-1 pl-3 text-sm text-fg-2">• {bold(l.replace(/^(- |\d+\. )/, ""))}</p>);
+      out.push(<p key={i} className="my-1 pl-3 text-fg-2">• {bold(l.replace(/^(- |\d+\. )/, ""))}</p>);
     } else if (l.trim()) {
-      out.push(<p key={i} className="my-1.5 text-sm text-fg-2">{bold(l)}</p>);
+      out.push(<p key={i} className="my-1.5 text-fg-2">{bold(l)}</p>);
     }
   }
   return <div>{out}</div>;
@@ -120,11 +117,11 @@ export function FeedbackForm({ me, joiner, kind, title, hint, onDone }: { me: Em
       }}
     >
       <div>
-        <div className="text-sm font-medium">{title}</div>
-        {hint && <p className="text-xs text-fg-3">{hint}</p>}
+        <div className="text-lg leading-6 font-semibold">{title}</div>
+        {hint && <p className="meta mt-0.5">{hint}</p>}
       </div>
       <fieldset>
-        <legend className="label mb-1.5">{isSurvey ? "How was it? (1 = poor, 5 = great)" : "Rating (optional)"}</legend>
+        <legend className="label mb-2">{isSurvey ? "How was it? (1 = poor, 5 = great)" : "Rating (optional)"}</legend>
         <div className="flex gap-1.5">
           {[1, 2, 3, 4, 5].map((n) => (
             <button
@@ -133,7 +130,7 @@ export function FeedbackForm({ me, joiner, kind, title, hint, onDone }: { me: Em
               aria-pressed={rating === n}
               onClick={() => setRating(rating === n ? null : n)}
               aria-label={`Rating ${n}`}
-              className={`h-10 w-10 rounded-lg text-sm font-medium transition-colors ${rating === n ? "bg-accent text-accent-fg" : "bg-surface-2 text-fg-2 hover:text-fg"}`}
+              className={`num h-11 w-11 rounded-[10px] border-2 border-edge text-base transition-colors ${rating === n ? "bg-accent text-accent-fg" : "bg-raised text-fg hover:bg-surface-2"}`}
             >
               {n}
             </button>
@@ -145,16 +142,16 @@ export function FeedbackForm({ me, joiner, kind, title, hint, onDone }: { me: Em
         <button className="btn-primary" disabled={busy || (isSurvey ? rating === null : rating === null && !text.trim())}>
           {busy ? "Saving…" : isSurvey ? "Submit survey" : "Add feedback"}
         </button>
-        {msg && <span className={`text-xs ${msg.ok ? "text-ok" : "text-bad"}`}>{msg.text}</span>}
+        {msg && <span role="status" className={`text-[13px] font-semibold ${msg.ok ? "text-ok" : "text-bad"}`}>{msg.text}</span>}
       </div>
     </form>
   );
 }
 
-export function FeedbackList({ snap, ids, limit = 4, kinds }: { snap: Snapshot; ids: string[]; limit?: number; kinds?: FeedbackKind[] }) {
+export function FeedbackList({ snap, ids, limit = 3, kinds }: { snap: Snapshot; ids: string[]; limit?: number; kinds?: FeedbackKind[] }) {
   const [all, setAll] = useState(false);
   const list = snap.feedback.filter((f) => ids.includes(f.employee_id) && (!kinds || kinds.includes(f.kind)));
-  if (list.length === 0) return <Empty>No feedback yet</Empty>;
+  if (list.length === 0) return <Empty title="No feedback yet">Notes and survey answers will appear here as soon as they&apos;re written.</Empty>;
   return (
     <div>
       <ul className="space-y-4">
@@ -162,24 +159,20 @@ export function FeedbackList({ snap, ids, limit = 4, kinds }: { snap: Snapshot; 
           const author = snap.employees.find((e) => e.id === f.author_id);
           const about = snap.employees.find((e) => e.id === f.employee_id);
           return (
-            <li key={f.id} className="text-sm">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <li key={f.id} className="border-l-[3px] border-line pl-3">
+              <div className="flex flex-wrap items-center gap-2">
                 <Tag tone={f.rating !== null && f.rating <= 2 ? "bad" : "default"}>{FEEDBACK_LABEL[f.kind]}</Tag>
-                {f.rating !== null && <span className="text-xs font-medium text-fg-2">{f.rating}/5</span>}
-                <span className="text-xs text-fg-3">
+                {f.rating !== null && <span className="num text-[13px]">{f.rating}/5</span>}
+                <span className="meta">
                   {about && about.id !== f.author_id ? `${about.name} · ` : ""}by {author?.name} · {timeAgo(f.created_at)}
                 </span>
               </div>
-              {f.text && <p className="mt-1 text-fg-2">“{f.text}”</p>}
+              {f.text && <p className="mt-1.5 text-fg-2">“{f.text}”</p>}
             </li>
           );
         })}
       </ul>
-      {list.length > limit && (
-        <button type="button" className="mt-3 text-xs font-medium text-accent-text hover:underline" onClick={() => setAll((a) => !a)}>
-          {all ? "Show fewer" : `Show all (${list.length})`}
-        </button>
-      )}
+      <ShowAll total={list.length} shown={limit} open={all} onToggle={() => setAll((a) => !a)} />
     </div>
   );
 }

@@ -1,15 +1,14 @@
 "use client";
 // Phase Gantt (like AceVector's plan PDF): three lanes, one bar per activity on a week axis,
-// colour = status, a today marker, and a hover card per bar. Fits its container — no horizontal scroll.
-import { ChevronDown } from "lucide-react";
+// colour = status, a teal today marker, and a portalled tooltip per bar. Fits its container — no horizontal scroll.
 import { useState } from "react";
 import { diffDays, formatDate } from "@/lib/dates";
 import { daysOverdue } from "@/lib/rules";
 import type { Phase, Snapshot, Task } from "@/lib/types";
 import { ownerName } from "@/lib/views";
-import { Hover, HoverBody } from "./Hover";
 import { TaskTags } from "./TaskList";
-import { Legend, STATUS_COLOR, STATUS_LABEL, visualStatus } from "./ui";
+import { Tip, TipBody } from "./Tip";
+import { Chevron, Collapse, Legend, STATUS_COLOR, STATUS_LABEL, visualStatus } from "./ui";
 
 const MIN = -14;
 const MAX = 98; // 16 weeks: 2 before joining + 14 after
@@ -21,8 +20,8 @@ const LANES: { phase: Phase; label: string }[] = [
 ];
 const pct = (day: number) => ((Math.min(MAX, Math.max(MIN, day)) - MIN) / SPAN) * 100;
 // Label column width, shared by rows and the overlay so the today line lines up.
-const LABEL_W = "w-[38%] sm:w-56";
-const LABEL_LEFT = "left-[38%] sm:left-56";
+const LABEL_W = "w-[36%] sm:w-60";
+const LABEL_LEFT = "left-[36%] sm:left-60";
 
 export function Gantt({ snap, tasks, joining }: { snap: Snapshot; tasks: Task[]; joining: string }) {
   const [closed, setClosed] = useState<Record<string, boolean>>({});
@@ -33,15 +32,11 @@ export function Gantt({ snap, tasks, joining }: { snap: Snapshot; tasks: Task[];
     <div>
       <div className="relative">
         {/* week axis */}
-        <div className="flex items-end pb-1.5">
-          <div className={`${LABEL_W} shrink-0 text-[11px] text-fg-3`}>Activity</div>
-          <div className="relative h-4 flex-1">
+        <div className="flex items-end pb-2">
+          <div className={`${LABEL_W} label shrink-0`}>Activity</div>
+          <div className="relative h-5 flex-1">
             {weeks.map((w, i) => (
-              <span
-                key={w}
-                className={`absolute -translate-x-1/2 text-[10px] text-fg-3 ${i % 4 === 2 ? "" : "hidden sm:inline"}`}
-                style={{ left: `${pct(w * 7 + 3.5)}%` }}
-              >
+              <span key={w} className={`num absolute -translate-x-1/2 text-[11px] text-fg-2 ${i % 4 === 2 ? "" : "hidden sm:inline"}`} style={{ left: `${pct(w * 7 + 3.5)}%` }}>
                 {w < 0 ? `${w}w` : `W${w + 1}`}
               </span>
             ))}
@@ -51,45 +46,38 @@ export function Gantt({ snap, tasks, joining }: { snap: Snapshot; tasks: Task[];
         {LANES.map((lane) => {
           const list = tasks.filter((t) => t.phase === lane.phase).sort((a, b) => a.start_date.localeCompare(b.start_date) || a.due_date.localeCompare(b.due_date));
           const done = list.filter((t) => t.status === "completed").length;
-          const isClosed = closed[lane.phase];
+          const open = !closed[lane.phase];
           return (
-            <div key={lane.phase} className="border-t border-line first-of-type:border-t-0">
-              <button
-                type="button"
-                aria-expanded={!isClosed}
-                onClick={() => setClosed((c) => ({ ...c, [lane.phase]: !c[lane.phase] }))}
-                className="flex w-full items-center gap-2 py-2 text-left"
-              >
-                <ChevronDown className={`h-3.5 w-3.5 text-fg-3 transition-transform ${isClosed ? "-rotate-90" : ""}`} aria-hidden />
-                <span className="text-xs font-semibold">{lane.label}</span>
-                <span className="text-[11px] text-fg-3">{done}/{list.length} done</span>
+            <div key={lane.phase} className="border-t-2 border-edge">
+              <button type="button" aria-expanded={open} onClick={() => setClosed((c) => ({ ...c, [lane.phase]: !c[lane.phase] }))} className="flex w-full items-center gap-2 py-2.5 text-left">
+                <Chevron open={open} />
+                <span className="font-display text-[15px] font-bold">{lane.label}</span>
+                <span className="meta num">{done}/{list.length} done</span>
               </button>
-              {!isClosed && (
-                <ul className="pb-2">
+              <Collapse open={open}>
+                <ul className="pb-3">
                   {list.map((t) => (
                     <GanttRow key={t.id} t={t} snap={snap} joining={joining} />
                   ))}
                 </ul>
-              )}
+              </Collapse>
             </div>
           );
         })}
 
-        {/* week grid + today marker overlay */}
+        {/* week grid + today marker (behind the bars; tooltips are portalled above everything) */}
         <div className={`pointer-events-none absolute inset-y-0 right-0 ${LABEL_LEFT}`} aria-hidden>
           {weeks.map((w) => (
-            <span key={w} className="absolute inset-y-6 w-px bg-line" style={{ left: `${pct(w * 7)}%` }} />
+            <span key={w} className="absolute top-7 bottom-0 w-px bg-line" style={{ left: `${pct(w * 7)}%` }} />
           ))}
           {today >= MIN && today <= MAX && (
-            <span className="absolute top-5 bottom-0 w-0.5 rounded bg-accent" style={{ left: `${pct(today + 0.5)}%` }}>
-              <span className="absolute -top-5 -translate-x-1/2 whitespace-nowrap rounded bg-accent px-1.5 py-px text-[10px] font-semibold text-accent-fg">
-                Today · Day {today}
-              </span>
+            <span className="absolute top-6 bottom-0 w-[3px] -translate-x-1/2 bg-accent" style={{ left: `${pct(today + 0.5)}%` }}>
+              <span className="num absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border-2 border-edge bg-accent px-1.5 text-[11px] text-accent-fg">Day {today}</span>
             </span>
           )}
         </div>
       </div>
-      <div className="mt-3">
+      <div className="mt-4">
         <Legend items={(["completed", "in_progress", "overdue", "not_started"] as const).map((s) => [STATUS_LABEL[s], STATUS_COLOR[s]])} />
       </div>
     </div>
@@ -102,39 +90,38 @@ function GanttRow({ t, snap, joining }: { t: Task; snap: Snapshot; joining: stri
   const end = diffDays(joining, t.due_date);
   const v = visualStatus(t, snap.today);
   const left = pct(start);
-  const width = Math.max(pct(end + 1) - left, 0.9);
-  const card = (
-    <HoverBody
-      title={t.title}
-      rows={[
-        ["Status", <span key="s" style={{ color: STATUS_COLOR[v] === "var(--neutral)" ? undefined : STATUS_COLOR[v] }}>{v === "overdue" ? `Overdue by ${daysOverdue(t, snap.today)}d` : STATUS_LABEL[v]}</span>],
-        ["Due", `${formatDate(t.due_date)} (Day ${end})`],
-        ["Window", start === end ? `Day ${start}` : `Day ${start} → ${end}`],
-        ["Owner", ownerName(snap, t)],
-      ]}
-    >
-      {activity?.what_to_expect && <p>{activity.what_to_expect}</p>}
-      <div className="flex flex-wrap gap-1">
-        <TaskTags task={t} />
-      </div>
-    </HoverBody>
-  );
+  const width = Math.max(pct(end + 1) - left, 1);
   return (
-    <li className="flex h-7 items-center">
-      <div className={`${LABEL_W} shrink-0 truncate pr-2 text-xs text-fg-2`} title={t.title}>
+    <li className="flex h-8 items-center">
+      <div className={`${LABEL_W} shrink-0 truncate pr-3 text-[13px] text-fg-2`} title={t.title}>
         {t.title}
       </div>
       <div className="relative h-full flex-1">
-        <Hover
-          content={card}
-          width={280}
-          as="span"
-          label={`${t.title}: ${STATUS_LABEL[v]}, due Day ${end}`}
-          className="absolute top-1/2 block h-3.5 min-w-1.5 -translate-y-1/2 cursor-default rounded-full transition-[filter] hover:brightness-110"
-          style={{ left: `${left}%`, width: `${width}%`, background: STATUS_COLOR[v] }}
+        <Tip
+          content={
+            <TipBody
+              title={t.title}
+              lines={[
+                `${v === "overdue" ? `Overdue by ${daysOverdue(t, snap.today)} days` : STATUS_LABEL[v]} · due ${formatDate(t.due_date)} (Day ${end})`,
+                `Owner: ${ownerName(snap, t)}`,
+                activity?.what_to_expect,
+              ]}
+            >
+              {(t.mandatory || t.tags.includes("compliance")) && (
+                <div className="flex flex-wrap gap-1 pt-1 [&_.chip]:border-tip-fg/60 [&_.chip]:bg-transparent [&_.chip]:text-tip-fg">
+                  <TaskTags task={t} />
+                </div>
+              )}
+            </TipBody>
+          }
         >
-          {null}
-        </Hover>
+          <button
+            type="button"
+            aria-label={`${t.title}: ${STATUS_LABEL[v]}, due Day ${end}`}
+            className="absolute top-1/2 h-4 min-w-2 -translate-y-1/2 rounded-full border-[1.5px] border-edge transition-transform hover:-translate-y-[calc(50%+1px)]"
+            style={{ left: `${left}%`, width: `${width}%`, background: STATUS_COLOR[v] }}
+          />
+        </Tip>
       </div>
     </li>
   );

@@ -1,20 +1,28 @@
 "use client";
-// Small presentational building blocks shared by the dashboards.
-import { ChevronDown, HelpCircle, X } from "lucide-react";
+// Design-system primitives (soft neo-brutalism). Every dashboard is built from these.
+import { ChevronDown, HelpCircle, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import type { ExplainKey } from "@/lib/explain";
 import { BAND_LABEL, type Band, type Health } from "@/lib/health";
 import { daysOverdue, isOverdue } from "@/lib/rules";
 import type { Employee, Task, TaskStatus } from "@/lib/types";
-import { Hover, HoverBody } from "./Hover";
+import { InfoButton, Pop } from "./Tip";
 
 // ------------------------------------------------------------------ status (one visual language everywhere)
 export type VisualStatus = TaskStatus | "overdue";
+/** Fill colours. Status colours are only ever used for status. In-progress = brand teal ("active"). */
 export const STATUS_COLOR: Record<VisualStatus, string> = {
   completed: "var(--ok)",
   in_progress: "var(--accent)",
   overdue: "var(--bad)",
   not_started: "var(--neutral)",
+};
+export const STATUS_TINT: Record<VisualStatus, string> = {
+  completed: "bg-ok-soft",
+  in_progress: "bg-accent-soft",
+  overdue: "bg-bad-soft",
+  not_started: "bg-neutral-soft",
 };
 export const STATUS_LABEL: Record<VisualStatus, string> = { completed: "Completed", in_progress: "In progress", overdue: "Overdue", not_started: "Not started" };
 
@@ -27,25 +35,20 @@ export function visualStatus(t: Task, today: string): VisualStatus {
 /** The ONE status chip per row. Overdue wins over in-progress / not-started. */
 export function StatusChip({ task, today }: { task: Task; today: string }) {
   const v = visualStatus(task, today);
-  const cls = {
-    completed: "bg-ok-soft text-ok",
-    in_progress: "bg-accent-soft text-accent-text",
-    overdue: "bg-bad-soft text-bad",
-    not_started: "bg-surface-2 text-fg-3",
-  }[v];
   return (
-    <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${cls}`}>
-      {v === "overdue" ? `${daysOverdue(task, today)}d overdue` : STATUS_LABEL[v]}
+    <span className={`chip ${STATUS_TINT[v]}`}>
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: STATUS_COLOR[v] }} aria-hidden />
+      {v === "overdue" ? `${daysOverdue(task, today)}d late` : STATUS_LABEL[v]}
     </span>
   );
 }
 
 export function Legend({ items }: { items: [string, string][] }) {
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-fg-3">
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-fg-2">
       {items.map(([label, color]) => (
         <span key={label} className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full" style={{ background: color }} /> {label}
+          <span className="h-2.5 w-2.5 rounded-[3px] border border-edge" style={{ background: color }} aria-hidden /> {label}
         </span>
       ))}
     </div>
@@ -53,72 +56,143 @@ export function Legend({ items }: { items: [string, string][] }) {
 }
 
 // ------------------------------------------------------------------ layout
-export function Section({ title, hint, action, children, className = "", id }: { title: string; hint?: string; action?: React.ReactNode; children: React.ReactNode; className?: string; id?: string }) {
+/** Section card: teal-tint icon tab + title (24/30) + one-line subtitle + optional ⓘ. */
+export function Section({
+  title,
+  subtitle,
+  icon: Icon,
+  info,
+  action,
+  children,
+  className = "",
+  id,
+}: {
+  title: string;
+  subtitle: string;
+  icon: LucideIcon;
+  info?: ExplainKey;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  id?: string;
+}) {
   return (
     <section className={`card ${className}`} id={id} aria-label={title}>
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold">{title}</h2>
-          {hint && <p className="mt-0.5 text-xs text-fg-3">{hint}</p>}
+      <header className="mb-5 flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border-2 border-edge bg-accent-soft text-accent-text" aria-hidden>
+          <Icon className="h-5 w-5" strokeWidth={2.2} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1">
+            <h2 className="text-xl leading-[26px] font-bold sm:text-2xl sm:leading-[30px]">{title}</h2>
+            {info && <InfoButton k={info} />}
+          </div>
+          <p className="meta mt-0.5">{subtitle}</p>
         </div>
-        {action}
-      </div>
+        {action && <div className="shrink-0">{action}</div>}
+      </header>
       {children}
     </section>
   );
 }
 
-export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-xl bg-surface-2 px-3 py-4 text-center text-sm text-fg-3">{children}</p>;
+export function PageHeader({ eyebrow, title, subtitle }: { eyebrow: string; title: string; subtitle: string }) {
+  return (
+    <header>
+      <p className="label">{eyebrow}</p>
+      <h1 className="mt-1 text-3xl leading-[38px] font-bold sm:text-[40px] sm:leading-[44px]">{title}</h1>
+      <p className="meta mt-2 text-[15px] leading-[22px]">{subtitle}</p>
+    </header>
+  );
 }
 
-export function Bar({ pct, color = "var(--accent)", label }: { pct: number; color?: string; label?: string }) {
+/** One metric in the strip: label, big mono number with unit, sub line, ⓘ. */
+export function Metric({ label, value, unit, sub, info, tone }: { label: string; value: string | number; unit?: string; sub?: string; info?: ExplainKey; tone?: "bad" | "ok" }) {
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-      <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: color }} />
+    <div className="card flex flex-col gap-1 p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-1">
+        <span className="label">{label}</span>
+        {info && <InfoButton k={info} />}
+      </div>
+      <div className="flex items-baseline gap-1.5">
+        <span className={`num text-[32px] leading-none sm:text-[40px] ${tone === "bad" ? "text-bad" : ""}`}>{value}</span>
+        {unit && <span className="text-sm font-medium text-fg-2">{unit}</span>}
+      </div>
+      {sub && <span className="meta">{sub}</span>}
     </div>
   );
 }
 
-export function Tag({ children, tone = "default" }: { children: React.ReactNode; tone?: "default" | "bad" | "accent" | "ok" }) {
-  const cls = { default: "bg-surface-2 text-fg-2", bad: "bg-bad-soft text-bad", accent: "bg-accent-soft text-accent-text", ok: "bg-ok-soft text-ok" }[tone];
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${cls}`}>{children}</span>;
+export function MetricStrip({ children }: { children: React.ReactNode }) {
+  return <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">{children}</div>;
+}
+
+export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <div className="rounded-[10px] border-2 border-dashed border-line px-4 py-6 text-center">
+      <div className="font-semibold">{title}</div>
+      {children && <p className="meta mt-1">{children}</p>}
+    </div>
+  );
+}
+
+export function Bar({ pct, color = "var(--accent)", label, height = 10 }: { pct: number; color?: string; label?: string; height?: number }) {
+  return (
+    <div className="w-full overflow-hidden rounded-full border-[1.5px] border-edge bg-surface-2" style={{ height }} role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <div className="h-full transition-[width] duration-500" style={{ width: `${pct}%`, background: color }} />
+    </div>
+  );
+}
+
+export function Tag({ children, tone = "default" }: { children: React.ReactNode; tone?: "default" | "bad" | "accent" | "ok" | "warn" }) {
+  const cls = { default: "bg-neutral-soft", bad: "bg-bad-soft", accent: "bg-accent-soft", ok: "bg-ok-soft", warn: "bg-warn-soft" }[tone];
+  return <span className={`chip ${cls}`}>{children}</span>;
 }
 
 export function Avatar({ person, size = 36 }: { person: Pick<Employee, "name">; size?: number }) {
   const initials = person.name.split(" ").map((p) => p[0]).slice(0, 2).join("");
   return (
-    <span className="grid shrink-0 place-items-center rounded-full bg-accent-soft font-semibold text-accent-text" style={{ width: size, height: size, fontSize: size / 2.8 }} aria-hidden>
+    <span className="grid shrink-0 place-items-center rounded-full border-2 border-edge bg-accent-soft font-display font-bold text-accent-text" style={{ width: size, height: size, fontSize: size / 2.7 }} aria-hidden>
       {initials}
     </span>
   );
 }
 
 export function PersonRow({ person, role }: { person: Employee | null; role: string }) {
-  if (!person) return <div className="py-2 text-sm text-fg-3">No {role.toLowerCase()} assigned</div>;
+  if (!person) return <div className="meta py-3">No {role.toLowerCase()} assigned yet.</div>;
   return (
-    <div className="flex items-center gap-3 py-2">
-      <Avatar person={person} />
+    <div className="flex items-center gap-3 py-3">
+      <Avatar person={person} size={40} />
       <div className="min-w-0">
-        <div className="text-[11px] text-fg-3">{role}</div>
-        <div className="truncate text-sm font-medium">{person.name}</div>
-        <div className="truncate text-xs text-fg-3">{person.designation}</div>
+        <div className="label">{role}</div>
+        <div className="truncate font-semibold">{person.name}</div>
+        <div className="meta truncate">{person.designation}</div>
       </div>
     </div>
   );
 }
 
-/** Click-to-expand container used instead of long lists. */
-export function Expandable({ summary, children, defaultOpen = false }: { summary: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
+/** Animated open/close region (180ms ease-out; instant with prefers-reduced-motion). */
+export function Collapse({ open, children }: { open: boolean; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl transition-colors hover:bg-surface-2/60">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-2 px-2 py-2 text-left">
-        <div className="min-w-0 flex-1">{summary}</div>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-fg-3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
-      </button>
-      {open && <div className="px-2 pb-3">{children}</div>}
+    // Children stay mounted so closing animates too; `inert` keeps hidden content out of tab order.
+    <div className="expand" data-open={open} inert={!open}>
+      <div>{children}</div>
     </div>
+  );
+}
+
+export function Chevron({ open }: { open: boolean }) {
+  return <ChevronDown className={`h-4 w-4 shrink-0 text-fg-2 transition-transform duration-200 ease-out ${open ? "rotate-180" : ""}`} aria-hidden />;
+}
+
+/** "Show all (n)" for lists that collapse to their top items. */
+export function ShowAll({ total, shown, open, onToggle }: { total: number; shown: number; open: boolean; onToggle: () => void }) {
+  if (total <= shown) return null;
+  return (
+    <button type="button" className="btn btn-sm mt-3" onClick={onToggle} aria-expanded={open}>
+      {open ? "Show fewer" : `Show all (${total})`}
+    </button>
   );
 }
 
@@ -128,8 +202,8 @@ export function StatusControl({ task, onChange }: { task: Task; onChange: (s: Ta
   const [err, setErr] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-1">
-      <div className="inline-flex w-fit rounded-lg bg-surface-2 p-0.5" role="radiogroup" aria-label={`Status of ${task.title}`}>
-        {(["not_started", "in_progress", "completed"] as TaskStatus[]).map((s) => {
+      <div className="inline-flex w-fit overflow-hidden rounded-[10px] border-2 border-edge" role="radiogroup" aria-label={`Status of ${task.title}`}>
+        {(["not_started", "in_progress", "completed"] as TaskStatus[]).map((s, i) => {
           const active = task.status === s;
           return (
             <button
@@ -150,75 +224,86 @@ export function StatusControl({ task, onChange }: { task: Task; onChange: (s: Ta
                   setBusy(null);
                 }
               }}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${active ? "bg-surface text-fg shadow-sm" : "text-fg-3 hover:text-fg"}`}
+              className={`px-3 py-1.5 text-[13px] font-semibold transition-colors ${i > 0 ? "border-l-2 border-edge" : ""} ${active ? "bg-accent text-accent-fg" : "bg-raised text-fg hover:bg-surface-2"}`}
             >
               {busy === s ? "Saving…" : STATUS_LABEL[s]}
             </button>
           );
         })}
       </div>
-      {err && <span className="text-[11px] text-bad">{err}</span>}
+      {err && <span className="text-[13px] font-medium text-bad" role="alert">{err}</span>}
     </div>
   );
 }
 
 // ------------------------------------------------------------------ health
 export const BAND_COLOR: Record<Band, string> = { on_track: "var(--ok)", watch: "var(--warn)", needs_support: "var(--bad)" };
-export const BAND_SOFT: Record<Band, string> = { on_track: "bg-ok-soft text-ok", watch: "bg-warn-soft text-warn", needs_support: "bg-bad-soft text-bad" };
-
-export function BandChip({ band }: { band: Band }) {
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${BAND_SOFT[band]}`}>{BAND_LABEL[band]}</span>;
-}
-
+export const BAND_TINT: Record<Band, string> = { on_track: "bg-ok-soft", watch: "bg-warn-soft", needs_support: "bg-bad-soft" };
 export const HEALTH_DISCLAIMER = "Early-warning indicator, not a performance judgement.";
 
-export function WhyList({ health }: { health: Health }) {
+export function BandChip({ band }: { band: Band }) {
   return (
-    <div className="space-y-2">
-      <div className="flex items-baseline justify-between">
-        <span className="text-sm font-semibold text-fg">Health {health.score}/100</span>
+    <span className={`chip ${BAND_TINT[band]}`}>
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: BAND_COLOR[band] }} aria-hidden />
+      {BAND_LABEL[band]}
+    </span>
+  );
+}
+
+/** Signal breakdown as a mini bar list: each bar's length = points lost. */
+export function WhyList({ health }: { health: Health }) {
+  const max = Math.max(10, ...health.signals.map((s) => -s.points));
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-display text-base font-bold">
+          Health <span className="num">{health.score}</span>
+          <span className="text-fg-3">/100</span>
+        </span>
         <BandChip band={health.band} />
       </div>
       {health.signals.length === 0 ? (
         <p className="text-fg-2">No warning signals — every check passes.</p>
       ) : (
-        <ul className="space-y-1.5">
-          <li className="flex justify-between text-fg-3"><span>Start</span><span>100</span></li>
+        <ul className="space-y-2.5">
           {health.signals.map((s) => (
-            <li key={s.key} className="flex justify-between gap-3">
-              <span>
-                <span className="font-medium text-fg">{s.label}</span>
-                <span className="block text-fg-3">{s.detail}</span>
-              </span>
-              <span className="shrink-0 font-semibold text-bad">{s.points}</span>
+            <li key={s.key}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-semibold">{s.label}</span>
+                <span className="num text-bad">{s.points}</span>
+              </div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2">
+                <div className="h-full rounded-full bg-bad" style={{ width: `${(-s.points / max) * 100}%` }} />
+              </div>
+              <div className="meta mt-0.5">{s.detail}</div>
             </li>
           ))}
         </ul>
       )}
-      <p className="border-t border-line pt-2 text-[11px] text-fg-3">{HEALTH_DISCLAIMER} Rules in src/lib/health.ts.</p>
+      <p className="meta border-t border-line pt-2">100 − signals = score. {HEALTH_DISCLAIMER}</p>
     </div>
   );
 }
 
-/** Score + band, hover for a preview, "Why?" for the full breakdown. */
+/** Score dot + number, and a "Why?" popover with the breakdown. */
 export function HealthBadge({ health, name }: { health: Health; name: string }) {
-  const [open, setOpen] = useState(false);
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <Hover content={<WhyList health={health} />} width={300}>
-        <span className="inline-flex items-center gap-1.5 rounded-full py-0.5 text-sm font-semibold" style={{ color: BAND_COLOR[health.band] }}>
-          <span className="h-2 w-2 rounded-full" style={{ background: BAND_COLOR[health.band] }} aria-hidden />
-          {health.score}
-        </span>
-      </Hover>
-      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-0.5 text-[11px] font-medium text-accent-text hover:underline">
-        <HelpCircle className="h-3 w-3" aria-hidden /> Why?
-      </button>
-      {open && (
-        <Modal title={`Why is ${name.split(" ")[0]}'s health ${health.score}?`} onClose={() => setOpen(false)}>
-          <WhyList health={health} />
-        </Modal>
-      )}
+    <span className="inline-flex items-center gap-2">
+      <span className={`chip ${BAND_TINT[health.band]}`} aria-label={`${name}'s health ${health.score}, ${BAND_LABEL[health.band]}`}>
+        <span className="h-1.5 w-1.5 rounded-full" style={{ background: BAND_COLOR[health.band] }} aria-hidden />
+        <span className="num normal-case tracking-normal">{health.score}</span>
+      </span>
+      <Pop
+        label={`Why is ${name}'s health ${health.score}?`}
+        align="end"
+        trigger={
+          <button type="button" className="inline-flex items-center gap-0.5 rounded text-[13px] font-semibold text-accent-text underline-offset-2 hover:underline">
+            <HelpCircle className="h-3.5 w-3.5" aria-hidden /> Why?
+          </button>
+        }
+      >
+        <WhyList health={health} />
+      </Pop>
     </span>
   );
 }
@@ -231,11 +316,11 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   }, [onClose]);
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
-      <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-surface p-5 text-sm shadow-2xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
+      <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-[14px] border-2 border-edge bg-raised p-6 sm:rounded-[14px]" style={{ boxShadow: "6px 6px 0 var(--shadow-ink)" }} onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-start justify-between gap-3">
-          <h3 className="text-base font-semibold">{title}</h3>
-          <button type="button" className="rounded-lg p-1 text-fg-3 hover:bg-surface-2 hover:text-fg" onClick={onClose} aria-label="Close">
+          <h3 className="text-lg leading-6 font-bold">{title}</h3>
+          <button type="button" className="btn btn-sm px-1.5" onClick={onClose} aria-label="Close">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -245,5 +330,3 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     document.body,
   );
 }
-
-export { HoverBody };

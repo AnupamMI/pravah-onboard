@@ -1,0 +1,124 @@
+// Plain-English explainers behind every "ⓘ" button: what it means, how it's calculated, what to do.
+// Numbers quoted here come from the same constants the rules use, so the text can't drift.
+import { HEALTH } from "./health";
+import { RULES } from "./rules";
+
+export interface Explainer {
+  title: string;
+  what: string;
+  how: string;
+  todo?: string;
+}
+
+export const EXPLAIN = {
+  progress: {
+    title: "Progress",
+    what: "How much of the 90-day plan is done.",
+    how: `Completed tasks count 1, in-progress tasks count ${RULES.IN_PROGRESS_CREDIT}. Divided by all tasks in the plan, including ones not due yet.`,
+    todo: "Compare it with “expected by today”: a big gap matters more than the number itself.",
+  },
+  expected: {
+    title: "Expected by today",
+    what: "The share of the plan that is due on or before today.",
+    how: "Tasks with a due date ≤ today ÷ all tasks. It rises as the calendar moves, whether or not work gets done.",
+  },
+  health: {
+    title: "Health score",
+    what: "An early-warning indicator (0–100), not a performance judgement.",
+    how: `Starts at 100. Points come off for: being behind schedule, overdue mandatory/compliance tasks (more the later they are), other overdue tasks, a low survey rating, a missing manager note after Day ${HEALTH.MANAGER_FEEDBACK_DUE_DAY}, and a milestone in the next ${HEALTH.MILESTONE_LOOKAHEAD_DAYS} days that hasn't started. ${HEALTH.ON_TRACK_MIN}+ = On track, ${HEALTH.WATCH_MIN}–${HEALTH.ON_TRACK_MIN - 1} = Watch, below ${HEALTH.WATCH_MIN} = Needs support.`,
+    todo: "Open “Why?” to see each signal and its points, then fix the biggest one first.",
+  },
+  overdue: {
+    title: "Overdue",
+    what: "Tasks that are not completed and whose due date has passed.",
+    how: "Status ≠ completed and due date < today. Mandatory and compliance tasks are flagged separately because they carry legal or safety weight.",
+    todo: `Compliance tasks overdue more than ${RULES.COMPLIANCE_ESCALATION_DAYS} days should go to HR.`,
+  },
+  overdue_trend: {
+    title: "Overdue trend",
+    what: "How many tasks were overdue on each of the last 14 days.",
+    how: "For each day: tasks due before that day and not completed by then.",
+    todo: "A rising line means work is piling up faster than it's cleared.",
+  },
+  outcomes: {
+    title: "By Day 90 outcomes",
+    what: "The four goals of the AceVector plan: know the business, know your people, own your role, be ready to make an impact.",
+    how: "Each bar is the progress of the activities tagged with that outcome. Hover a bar to see which activities feed it.",
+  },
+  this_week: {
+    title: "This week",
+    what: "Everything that starts or is due in the next 7 days, plus anything already late.",
+    how: "Sorted by urgency: overdue mandatory first, then most days late, then by due date.",
+    todo: "Open a task to see what to expect and update its status.",
+  },
+  journey: {
+    title: "Journey timeline",
+    what: "Your whole plan on one page: pre-joining, Day 1–30 and Day 30–90.",
+    how: "Each bar spans the activity's window. Colour shows status; the teal line is today.",
+  },
+  surveys: {
+    title: "Experience surveys",
+    what: "Two short surveys: after Day 30 and after Day 90.",
+    how: "A survey opens on Day 31 / Day 91 and closes when you submit it. Your rating feeds the health score.",
+  },
+  documents: {
+    title: "Documents & learning",
+    what: "Joining guides, policies and your department's learning path.",
+    how: "Searches titles and full text. “For:” shows which of your activities link to each document.",
+  },
+  attention: {
+    title: "Who needs attention",
+    what: "Joiners who aren't on track, or who have one big warning signal.",
+    how: "Chosen by the health rules, worst first. The actions are picked from the top two signals.",
+    todo: "Do the first action this week. The list updates live as things get done.",
+  },
+  responsibilities: {
+    title: "My responsibilities",
+    what: "The four things only the manager can do: goal setting (KRA), buddy coordination, role shadowing, feedback.",
+    how: `Each row is the matching task in the joiner's plan; feedback is due by Day ${HEALTH.MANAGER_FEEDBACK_DUE_DAY}.`,
+    todo: "One click moves a task to its next step: Start → Mark done.",
+  },
+  pending: {
+    title: "Pending & overdue",
+    what: "Open tasks due in the next 7 days or already late, grouped by joiner.",
+    how: "Top 3 most urgent per joiner; “Show all” lists the rest.",
+  },
+  phase_matrix: {
+    title: "Phase-wise completion",
+    what: "How far each joiner is through each phase: pre-joining, onboarding (Day 1–30), post-onboarding (Day 30–90).",
+    how: "Same formula as progress, per phase. Deeper teal = more complete. A brick-red outline means something in that phase is overdue.",
+  },
+  dept_trends: {
+    title: "Department trends",
+    what: "Where onboarding work stands in each department.",
+    how: "All tasks of the department's joiners, split by status, as a share of 100%.",
+  },
+  survey_score: {
+    title: "Survey score",
+    what: "Average rating of all submitted Day-30 and Day-90 surveys (1–5).",
+    how: "Simple mean. Any rating of 2 or below is highlighted under Feedback & survey insights.",
+  },
+  bands: {
+    title: "Health bands",
+    what: "How many joiners are On track, on Watch, or Need support.",
+    how: `From the health score: ${HEALTH.ON_TRACK_MIN}+ On track, ${HEALTH.WATCH_MIN}–${HEALTH.ON_TRACK_MIN - 1} Watch, below ${HEALTH.WATCH_MIN} Needs support.`,
+  },
+  time_slider: {
+    title: "Time slider",
+    what: "A demo control that moves the simulated “today” for everyone.",
+    how: "Due, overdue, health and survey windows recompute. Work already done stays done — only the calendar moves.",
+    todo: "Follow Sneha and jump to Day 8 vs Day 31 to see the early-warning signals appear.",
+  },
+  ai_summary: {
+    title: "Summary & interventions",
+    what: "A short read-out of the org and the top three things HR could do.",
+    how: "Today it's assembled from the rules (labelled “rules-based draft”). The Insight agent and an LLM-written summary replace the wording later; the facts stay rule-based.",
+  },
+  feedback_insights: {
+    title: "Feedback & survey insights",
+    what: "What joiners, managers and buddies are saying.",
+    how: "Low ratings (≤ 2) are pulled to the top with the quote as evidence.",
+  },
+} satisfies Record<string, Explainer>;
+
+export type ExplainKey = keyof typeof EXPLAIN;

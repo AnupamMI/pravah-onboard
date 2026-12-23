@@ -39,16 +39,16 @@ export function TimeSlider({ snap, me }: { snap: Snapshot; me: Employee }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-fg-3">Follow</span>
-        <select className="rounded-lg bg-surface-2 px-2 py-1 text-sm" value={anchor.id} onChange={(e) => setAnchorId(e.target.value)} aria-label="Joiner to follow">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="meta">Follow</span>
+        <select className="select" value={anchor.id} onChange={(e) => setAnchorId(e.target.value)} aria-label="Joiner to follow">
           {joiners.map((j) => (
             <option key={j.id} value={j.id}>{j.name}</option>
           ))}
         </select>
-        <span className="ml-auto font-semibold">
-          Day {day} · {formatDate(date)}
-          {busy && <span className="ml-1 text-xs font-normal text-fg-3">applying…</span>}
+        <span className="ml-auto text-right">
+          <span className="num text-2xl">Day {day}</span>
+          <span className="meta block">{busy ? "applying…" : formatDate(date)}</span>
         </span>
       </div>
       <input
@@ -59,11 +59,11 @@ export function TimeSlider({ snap, me }: { snap: Snapshot; me: Employee }) {
         onChange={(e) => setDraft(Number(e.target.value))}
         onPointerUp={() => draft !== null && commit(addDays(anchor.joining_date!, draft))}
         onKeyUp={() => draft !== null && commit(addDays(anchor.joining_date!, draft))}
-        className="w-full accent-[var(--accent)]"
+        className="h-2 w-full cursor-pointer accent-[var(--accent)]"
         aria-label={`Simulated journey day for ${anchor.name}`}
         aria-valuetext={`Day ${day}, ${formatDate(date)}`}
       />
-      <div className="flex justify-between text-[10px] text-fg-3">
+      <div className="num flex justify-between text-[11px] text-fg-2">
         <span>Day −7</span>
         <span>Day 30</span>
         <span>Day 60</span>
@@ -76,17 +76,17 @@ export function TimeSlider({ snap, me }: { snap: Snapshot; me: Employee }) {
           ["Day 31", 31],
           ["Day 89", 89],
         ].map(([label, d]) => (
-          <button key={label} type="button" className="rounded-full bg-surface-2 px-2.5 py-1 text-xs text-fg-2 hover:text-fg" onClick={() => commit(addDays(anchor.joining_date!, Number(d)))}>
+          <button key={label} type="button" className="btn btn-sm" onClick={() => commit(addDays(anchor.joining_date!, Number(d)))}>
             {label}
           </button>
         ))}
-        <button type="button" className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-accent-text hover:underline" onClick={() => commit("reset")} disabled={snap.today === DEMO_TODAY}>
-          <RotateCcw className="h-3 w-3" aria-hidden /> Reset to demo day ({formatDate(DEMO_TODAY)})
+        <button type="button" className="btn btn-sm ml-auto bg-accent-soft" onClick={() => commit("reset")} disabled={snap.today === DEMO_TODAY}>
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Reset to {formatDate(DEMO_TODAY)}
         </button>
       </div>
-      <p className="text-xs text-fg-3">
-        Moves the simulated date for everyone: due, overdue, health and survey windows recompute. Work already done stays done.
-        {err && <span className="block text-bad">{err}</span>}
+      <p className="meta">
+        Moves the date for everyone. Due dates, overdue, health and survey windows recompute; work already done stays done.
+        {err && <span className="block font-semibold text-bad" role="alert">{err}</span>}
       </p>
     </div>
   );

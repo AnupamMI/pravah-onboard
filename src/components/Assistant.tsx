@@ -4,6 +4,7 @@
 import { Send, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Employee } from "@/lib/types";
+import { Tip } from "./Tip";
 
 export const SUGGESTED: Record<"joiner" | "manager" | "hr", string[]> = {
   joiner: ["What should I complete this week?", "When is my POSH training due?", "Who do I ask about payroll?"],
@@ -18,14 +19,17 @@ export function AssistantButton({ me }: { me: Employee }) {
   const role = me.role === "hr" ? "hr" : me.role === "manager" ? "manager" : "joiner";
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Open the onboarding assistant"
-        className="fixed right-4 bottom-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-accent text-accent-fg shadow-xl transition-transform hover:scale-105 sm:right-6 sm:bottom-6"
-      >
-        <Sparkles className="h-6 w-6" aria-hidden />
-      </button>
+      <Tip content={<b>Ask Pravah</b>} side="left">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Ask Pravah — open the onboarding assistant"
+          className="fixed right-4 bottom-4 z-40 grid h-14 w-14 place-items-center rounded-full border-2 border-edge bg-accent text-accent-fg transition-[transform,box-shadow] duration-100 hover:-translate-x-px hover:-translate-y-px hover:shadow-[5px_5px_0_var(--shadow-ink)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none sm:right-6 sm:bottom-6"
+          style={{ boxShadow: "4px 4px 0 var(--shadow-ink)" }}
+        >
+          <Sparkles className="h-6 w-6" aria-hidden />
+        </button>
+      </Tip>
       {open && <Drawer me={me} role={role} onClose={() => setOpen(false)} />}
     </>
   );
@@ -53,30 +57,30 @@ function Drawer({ me, role, onClose }: { me: Employee; role: "joiner" | "manager
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose} role="dialog" aria-modal="true" aria-label="Onboarding assistant">
-      <div className="flex h-full w-full max-w-md flex-col bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-3 px-5 py-4">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-accent-soft text-accent-text">
+    <div className="fixed inset-0 z-50 flex justify-end bg-ink/40" onClick={onClose} role="dialog" aria-modal="true" aria-label="Ask Pravah — onboarding assistant">
+      <div className="flex h-full w-full max-w-md flex-col border-l-2 border-edge bg-surface" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-3 border-b-2 border-edge px-5 py-4">
+          <span className="grid h-10 w-10 place-items-center rounded-[10px] border-2 border-edge bg-accent-soft text-accent-text">
             <Sparkles className="h-4 w-4" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-semibold">Onboarding assistant</div>
-            <div className="truncate text-xs text-fg-3">
+            <div className="font-display text-lg font-bold">Ask Pravah</div>
+            <div className="meta truncate">
               Answering as {me.name} · {role === "hr" ? "HR" : role === "manager" ? "Hiring manager" : "New joiner"}
             </div>
           </div>
-          <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-fg-3">Not connected</span>
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-fg-3 hover:bg-surface-2 hover:text-fg" aria-label="Close assistant">
+          <span className="chip bg-neutral-soft">Not connected</span>
+          <button type="button" onClick={onClose} className="btn btn-sm px-1.5" aria-label="Close assistant">
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className="flex-1 space-y-3 overflow-y-auto px-5 py-2">
           {msgs.length === 0 && (
             <div className="space-y-3 pt-6">
-              <p className="text-sm text-fg-2">Ask about tasks, deadlines, policies or who needs help. Try:</p>
+              <p className="text-fg-2">Ask about your tasks, deadlines, policies or who needs help. Answers will only use data your role is allowed to see. Try one of these:</p>
               <div className="flex flex-col items-start gap-2">
                 {SUGGESTED[role].map((q) => (
-                  <button key={q} type="button" onClick={() => ask(q)} className="rounded-full bg-accent-soft px-3 py-1.5 text-left text-sm text-accent-text hover:brightness-110">
+                  <button key={q} type="button" onClick={() => ask(q)} className="btn btn-sm bg-accent-soft py-1.5 text-left text-[13px]">
                     {q}
                   </button>
                 ))}
@@ -84,7 +88,7 @@ function Drawer({ me, role, onClose }: { me: Employee; role: "joiner" | "manager
             </div>
           )}
           {msgs.map((m, i) => (
-            <div key={i} className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${m.from === "you" ? "ml-auto bg-accent text-accent-fg" : "bg-surface-2 text-fg-2"}`}>
+            <div key={i} className={`max-w-[85%] rounded-[12px] border-2 border-edge px-3.5 py-2 ${m.from === "you" ? "ml-auto bg-accent text-accent-fg" : "bg-raised text-fg"}`}>
               {m.text}
             </div>
           ))}
@@ -92,14 +96,14 @@ function Drawer({ me, role, onClose }: { me: Employee; role: "joiner" | "manager
         {msgs.length > 0 && (
           <div className="flex gap-2 overflow-x-auto px-5 pb-2">
             {SUGGESTED[role].map((q) => (
-              <button key={q} type="button" onClick={() => ask(q)} className="shrink-0 rounded-full bg-surface-2 px-3 py-1 text-xs text-fg-2 hover:text-fg">
+              <button key={q} type="button" onClick={() => ask(q)} className="chip shrink-0 bg-accent-soft normal-case tracking-normal">
                 {q}
               </button>
             ))}
           </div>
         )}
         <form
-          className="flex gap-2 px-5 pt-2 pb-5"
+          className="flex gap-2 border-t-2 border-edge px-5 pt-3 pb-5"
           onSubmit={(e) => {
             e.preventDefault();
             ask(text);
