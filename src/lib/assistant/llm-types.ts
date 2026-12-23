@@ -1,0 +1,30 @@
+// Provider-neutral chat types (OpenAI-style function calling, which Groq and Gemini both speak).
+export interface ToolCallMsg {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+}
+
+export type ChatMessage =
+  | { role: "system" | "user"; content: string }
+  | { role: "assistant"; content: string | null; tool_calls?: ToolCallMsg[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+export interface ToolDef {
+  type: "function";
+  function: { name: string; description: string; parameters: Record<string, unknown> };
+}
+
+export interface ChatResult {
+  content: string | null;
+  tool_calls: ToolCallMsg[];
+}
+
+export interface LlmProvider {
+  name: string;
+  model: string | null;
+  available: boolean;
+  /** Why it isn't available (shown next to the "AI offline" badge). Never contains secrets. */
+  reason?: string;
+  chat(messages: ChatMessage[], tools: ToolDef[]): Promise<ChatResult>;
+}

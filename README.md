@@ -3,7 +3,7 @@
 AI-native 90-day onboarding for AceVector: three connected dashboards (New Joiner, Hiring Manager, HR) on one live Supabase database.
 **Rules decide the numbers, agents propose, people approve.** All people and data are fictional.
 
-> Work in progress: steps 1–3 of 7 are done (schema and seed, three live dashboards, health score with "Why?", overdue rules, HR matrix, time slider).
+> Work in progress: steps 1–4 of 7 are done (schema and seed, three live dashboards, health score with "Why?", overdue rules, HR matrix, time slider, and the role-aware assistant with grounded document search).
 > The full README (architecture diagram, agent team, live-change playbook, walkthrough) comes in step 7.
 
 ## Run it
@@ -44,6 +44,34 @@ If the database password has special characters, percent-encode them in `DATABAS
 | Overdue = open and past its due date (`rules.ts`) | Nudge wording |
 | Health 0–100 and its bands, every point itemised (`health.ts`) | HR summary prose |
 | Who needs attention, with 1–2 actions each (`attention.ts`) | |
+| Which documents answer a question: BM25 + a grounding check (`docs/search.ts`) | Wording of the answer, citing the titles it used |
+| What a role may see: tool permissions (`assistant/tools.ts`) | Which allowed tool to call for a question |
+
+## Assistant ("Ask Pravah")
+
+- **Tools** (`src/lib/assistant/tools.ts`) are typed with zod and scoped by role:
+  - joiner: `get_my_tasks`, `get_my_journey`, `get_overdue(mine)`, `search_docs`
+  - manager: their own joiners only, plus `get_team_status` and `get_health`
+  - HR: everything, including `get_bottlenecks` and organisation-wide overdue work
+
+  `runTool` checks the role on every call. The model is only offered its role's tools, and even if it asks for another, the server refuses (tested). Tools return numbers from the rules; the model only words the answer.
+- **Grounded answers** (`src/lib/docs/search.ts`): BM25 over one-line passages, and every passage keeps its document title and owner. A question counts as answerable only if:
+  1. each topic word appears somewhere in the documents, and
+  2. one passage covers at least 75% of the question.
+
+  Otherwise the reply is exactly "I don't know — ask {owner}". The server enforces this even if the model writes its own answer, and cites only the documents the answer names.
+- **Guardrails** (`src/lib/assistant/run.ts`):
+  - An answer that didn't check any data is replaced by the rules-based answer.
+  - At most 4 tool rounds.
+  - The assistant is read-only: it never sends messages, approves anything or changes plans.
+- **Provider** (`src/lib/server/llm.ts`):
+  - `LLM_PROVIDER=groq|gemini|anthropic|none`, with a 15 s timeout and one retry (it waits for a short `retry-after` on rate limits).
+  - Groq has retired `llama-3.3-70b-versatile`, which the brief names. The wrapper tries it first and moves to `openai/gpt-oss-120b` on `model_not_found`. `LLM_MODEL` overrides both.
+  - The `anthropic` adapter isn't wired yet; choosing it reports "AI offline".
+- **AI offline**: no key, `none`, a timeout or any error gives the same answer from the rules (`src/lib/assistant/offline.ts`), with an "AI offline" badge and the reason on hover. The three required questions are tested on this path:
+  - joiner: "What should I complete this week?"
+  - manager: "Who needs attention?"
+  - HR: "Where are the onboarding bottlenecks?"
 
 Health is an **early-warning indicator, not a performance judgement**. Every score has a "Why?" breakdown, and the signals always add up to 100 − score (tested). Scores have a floor of 20: past that point, more points only alarm without adding information. When the floor applies, "Why?" shows it as its own "+n" line, so the sum still holds. Tests check that no seeded joiner drops below the floor at any time-slider date from Day −7 to Day 95.
 
@@ -101,10 +129,10 @@ Status key: ✅ built · 🟡 partly built · ⏳ planned (the build step is nam
 | Brief item | Status | Where |
 |---|---|---|
 | Health score 0–100 with "Why?" | ✅ | `src/lib/health.ts`, `HealthBadge` / `WhyList` in `ui.tsx` |
-| Role-aware assistant with tool calling | ⏳ step 4 | Drawer UI ready (`Assistant.tsx`) |
-| Grounded policy answers from `documents` | ⏳ step 4 | 9 seeded documents |
+| Role-aware assistant with tool calling | ✅ | "Ask Pravah" button on every dashboard (`Assistant.tsx`), `/api/assistant`, `src/lib/assistant/` (tools, loop, fallback) |
+| Grounded policy answers from `documents` | ✅ | `src/lib/docs/search.ts` (BM25 + grounding check); sources open the document |
 | HR insights (themes and evidence) | ⏳ step 5 | — |
-| Deterministic fallback and "AI offline" badge | ⏳ step 4 | — |
+| Deterministic fallback and "AI offline" badge | ✅ | `src/lib/assistant/offline.ts`; badge in the assistant header and on each fallback answer |
 
 ### Innovation
 | Brief item | Status | Where |

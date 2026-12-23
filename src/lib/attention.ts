@@ -26,7 +26,7 @@ export function whoNeedsAttention(items: { joiner: Employee; health: Health }[])
     .sort((a, b) => a.health.score - b.health.score)
     .map(({ joiner, health }) => {
       const first = joiner.name.split(" ")[0];
-      const top = health.signals.slice(0, 2);
+      const top = health.signals.filter((s) => s.points < 0).slice(0, 2); // the floor line is not a reason
       return {
         joiner,
         health,
