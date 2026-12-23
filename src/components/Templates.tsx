@@ -3,8 +3,10 @@
 import { Layers } from "lucide-react";
 import { useState } from "react";
 import { describeMatch } from "@/lib/journey";
-import type { Phase, Snapshot } from "@/lib/types";
+import type { Phase, Snapshot, VerifyKind } from "@/lib/types";
 import { Chevron, Collapse, Section, Tag } from "./ui";
+
+const EVIDENCE: Record<VerifyKind, string> = { none: "—", quiz: "Quiz", quiz_ack: "Quiz + ack", confirm: "Confirm", hr_verify: "HR verifies" };
 
 const PHASE: Record<Phase, string> = { pre: "Pre-joining", onboarding: "Day 1–30", post: "Day 30–90" };
 const OWNER: Record<string, string> = { joiner: "Joiner", manager: "Manager", buddy: "Buddy", hr: "HR", it: "IT" };
@@ -40,6 +42,7 @@ export function JourneyTemplates({ snap }: { snap: Snapshot }) {
                         <th className="py-1.5 pr-3 font-semibold">Activity</th>
                         <th className="py-1.5 pr-3 font-semibold">Phase</th>
                         <th className="py-1.5 pr-3 font-semibold">Owner</th>
+                        <th className="py-1.5 pr-3 font-semibold">Evidence</th>
                         <th className="py-1.5 font-semibold">Days</th>
                       </tr>
                     </thead>
@@ -51,6 +54,7 @@ export function JourneyTemplates({ snap }: { snap: Snapshot }) {
                           </td>
                           <td className="py-1.5 pr-3 whitespace-nowrap text-fg-2">{PHASE[a.phase]}</td>
                           <td className="py-1.5 pr-3 text-fg-2">{OWNER[a.owner_role]}</td>
+                          <td className="py-1.5 pr-3 whitespace-nowrap text-fg-2">{EVIDENCE[a.verify ?? "none"]}</td>
                           <td className="num py-1.5 whitespace-nowrap text-fg-2">
                             {a.start_day === a.end_day ? `Day ${a.start_day}` : `Day ${a.start_day} → ${a.end_day}`}
                           </td>

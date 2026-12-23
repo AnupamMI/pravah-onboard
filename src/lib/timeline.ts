@@ -8,7 +8,9 @@
 //   nudges.created_on / decided_on             proposals made (or decided) later are hidden
 //   agent_messages.content.on                  runs made later are hidden from the board
 //   events.on_date                             activity made later is hidden
-import type { AgentMessage, AppEvent, Feedback, Nudge, Snapshot, Task } from "./types";
+//   quiz_attempts.on_date                      knowledge-check attempts made later are hidden
+//   tasks.verified_at / opened_at              evidence and opened material from later are cleared
+import type { AgentMessage, AppEvent, Feedback, Nudge, QuizAttemptSummary, Snapshot, Task } from "./types";
 
 const day = (iso: string | null | undefined) => (iso ? String(iso).slice(0, 10) : null);
 const after = (d: string | null | undefined, today: string) => !!d && d > today;
@@ -26,6 +28,12 @@ export function taskAsOf(t: Task, today: string): Task | null {
     out = { ...out, start_date: t.adapted_prev.start_date, due_date: t.adapted_prev.due_date, origin: "template", adapted_note: null, adapted_on: null, adapted_prev: null };
   }
   if (out.status === "completed" && after(day(out.completed_at), today)) out = { ...out, status: "not_started", completed_at: null };
+  if (after(day(out.verified_at), today)) out = { ...out, verified_by: null, verified_at: null };
+  if (after(day(out.opened_at), today)) {
+    // A knowledge-check task only moves to In progress by opening its material, so that goes back too.
+    const quiz = out.verify === "quiz" || out.verify === "quiz_ack";
+    out = { ...out, opened_docs: [], opened_at: null, time_spent_s: 0, status: quiz && out.status === "in_progress" ? "not_started" : out.status };
+  }
   return out;
 }
 
@@ -33,6 +41,7 @@ export const feedbackAsOf = (f: Feedback[], today: string) => f.filter((x) => !a
 export const nudgesAsOf = (n: Nudge[], today: string) => n.filter((x) => !after(x.created_on, today) && !after(x.decided_on, today));
 export const messagesAsOf = (m: AgentMessage[], today: string) => m.filter((x) => !after((x.content as { on?: string }).on, today));
 export const eventsAsOf = (e: AppEvent[], today: string) => e.filter((x) => !after(x.on_date, today));
+export const attemptsAsOf = (a: QuizAttemptSummary[], today: string) => a.filter((x) => !after(x.on_date, today));
 export const tasksAsOf = (t: Task[], today: string) => t.map((x) => taskAsOf(x, today)).filter((x): x is Task => x !== null);
 
 export function asOf(snap: Snapshot): Snapshot {
@@ -44,5 +53,6 @@ export function asOf(snap: Snapshot): Snapshot {
     nudges: nudgesAsOf(snap.nudges, today),
     agent_messages: messagesAsOf(snap.agent_messages, today),
     events: eventsAsOf(snap.events, today),
+    quiz_attempts: attemptsAsOf(snap.quiz_attempts ?? [], today),
   };
 }

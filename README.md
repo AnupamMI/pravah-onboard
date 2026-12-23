@@ -47,26 +47,29 @@ flowchart LR
 |---|---|
 | `employees` | People: role joiner / manager / buddy / hr, department, manager, buddy, joining date, `demo_added` |
 | `journey_templates` | Templates with `match_rules` (department, designation, designation contains, `any` of several) |
-| `template_activities` | Activities per template: phase, owner role, start/end day offset, mandatory, tags, resources |
-| `tasks` | A joiner's dated, owned copy of each activity: status, `completed_at`, `origin` (template / agent_plan_change), `adapted_note`, `adapted_on`, `adapted_prev` |
+| `template_activities` | Activities per template: phase, owner role, start/end day offset, mandatory, tags, resources, `verify` (none / quiz / quiz_ack / confirm / hr_verify) |
+| `tasks` | A joiner's dated, owned copy of each activity: status (not started / in progress / awaiting verification / completed), `completed_at`, `verify`, `verified_by`, `verified_at`, `opened_docs`, `opened_at`, `time_spent_s`, `origin` (template / agent_plan_change), `adapted_note`, `adapted_on`, `adapted_prev` |
 | `feedback` | Manager notes, buddy notes, Day-30 / Day-90 surveys |
 | `nudges` | Agent proposals: kind (reminder / escalation / plan_change), signals, draft, proposed changes, status (proposed → sent / approved / dismissed), who decided |
 | `agent_messages` | What agents said to each other, per run (the agent board) |
 | `events` | Append-only log of every write |
-| `documents` | Policies, joining docs, learning paths (assistant search) |
+| `documents` | Policies, joining docs, learning paths (assistant search, knowledge checks): `version`, `approved` |
+| `quiz_attempts` | Knowledge-check attempts: questions with correct answers, answers, score, pass, duration, reflection. **No anon access** (RLS, no policy), so the browser never sees answers |
+| `quiz_cache` | LLM-written question pools, one row per document version |
 | `app_clock` | The simulated "today" |
 
 ## Rules vs LLM
 
 | Decided by rules (`src/lib/`) | Explained or drafted by the LLM |
 |---|---|
-| Progress = (completed + ½ · in-progress) / tasks (`rules.ts`) | Assistant answers, using role-scoped tools |
+| Progress = (completed + ½ · in-progress or awaiting verification) / tasks (`rules.ts`) | Assistant answers, using role-scoped tools |
 | Overdue = open and past its due date (`rules.ts`) | Nudge wording (one batched call per agent run) |
 | Health 0–100 and its bands, every point itemised (`health.ts`) | HR summary and interventions (Insight agent) |
 | Who gets nudged, when to escalate, when to change a plan (`agentRules.ts`) | |
 | Feedback themes and evidence quotes (`agents/insight.ts`) | |
 | Which documents answer a question: BM25 + a grounding check (`docs/search.ts`) | Wording of the answer, citing the titles it used |
 | What a role may see and do (`permissions.ts`, `assistant/tools.ts`) | Which allowed tool to call for a question |
+| Whether a task is done: evidence rule, pass mark, grading, who confirms (`verification.ts`, `quiz.ts`) | Knowledge-check questions, only from the linked approved documents, each with a quote that must appear word for word |
 
 **Guardrails**
 - The LLM never decides a number. It only explains, summarises, answers and drafts.
@@ -89,6 +92,26 @@ Health is an **early-warning indicator, not a performance judgement**. Every sco
   - agent proposals and runs, and activity events
 
   Sneha's Day-30 survey doesn't exist at Day 8, so no plan change can be based on it (tested).
+
+## Evidence-based completion
+
+A tick isn't proof. Each activity has an evidence rule (`template_activities.verify`, copied onto the task); `src/lib/verification.ts` decides what a status click actually does, and the server enforces it.
+
+| Rule | Activities | How it's completed |
+|---|---|---|
+| `quiz` | Learning and policy reading (support directory, learning paths, HRMS & ATS, product training) | The joiner opens the linked documents (the task moves to In progress on its own), then passes a knowledge check: **70 %** |
+| `quiz_ack` | POSH & PII, business orientation, data-confidentiality sign-off, labour-law basics | As above, **80 %** plus an acknowledgement checkbox |
+| `confirm` | Buddy lunch, KRA, skip-level, manager & buddy calls (and Journey-agent check-ins) | Joiner marks it done → **awaiting verification** → the owner (buddy or manager) confirms or says "Not yet" |
+| `hr_verify` | Joining documents | Joiner marks it done → HR approves |
+| `none` | Everything else | The owner marks it done (self-reported) |
+
+- **Knowledge checks:** the LLM writes a pool of 8 questions per document version, from that document only. Each question cites a section and a quote; zod checks the shape, and the quote and section must appear word for word in the document, or the question is dropped. Fewer than 3 valid questions, no key, a timeout or a 429 → the pre-written bank. Retries are unlimited, and each attempt draws unseen questions first. The correct answers stay on the server (`quiz_attempts` can't be read with the anon key); a failed attempt shows every answer with its explanation and source.
+- **Trust signals:** completed tasks show **Verified** (quiz, counterpart, HR, survey, or seed) or **Self-reported**. In the health score, a mandatory item completed without its evidence (for example, a manager ticking POSH) counts half. A pass in under 30 s is a **flag** for managers and HR in "Why?" and in HR › "Evidence & knowledge checks": it never costs points and never blocks.
+- **Activity:** every attempt is an event ("Sneha Iyer passed the POSH & PII knowledge check (4/5) — Verified"), and so are opened material, confirmation requests, confirmations and send-backs.
+- **Reflection:** after a check, the joiner can add one optional line. The Insight agent reads it as evidence for themes; it's never part of pass/fail.
+- **Who confirms where:** managers and HR have "Waiting for your confirmation". Buddies use the manager page in a slim buddy view (`/manager?as=emp_pooja`).
+- **Seed:** completions made before the demo date are "verified by seed", so the brief's progress table (75 / 45 / 90 / 35 / 60) is unchanged (tested).
+- **Change it:** pass marks, question counts, the fast-pass limit and the half weight are `VERIFY` in `src/lib/verification.ts`; an activity's rule is `verify` in `src/data/plan.ts` (or the `template_activities` row).
 
 ## Agent team
 
@@ -276,6 +299,7 @@ Status key: ✅ built · 🟡 partly built.
 | Day-30 / Day-90 surveys | ✅ | "Feedback & surveys": cards that are locked, open or done; opens on Day 31 / 91 (`rules.ts › surveyOpen`) |
 | Feedback received | ✅ | "Feedback & surveys" › Feedback you received |
 | Assistant | ✅ | "Ask Pravah": role-aware, tool-calling, grounded answers with sources (`Assistant.tsx`) |
+| Evidence-based completion | ✅ | Knowledge checks, buddy / manager confirmation, HR approval; "Verified" / "Self-reported" on every completed task (`Verification.tsx`) |
 
 ### B. Hiring Manager dashboard (`/manager`, `src/components/ManagerDashboard.tsx`)
 | Brief item | Status | Where |
@@ -319,6 +343,7 @@ Status key: ✅ built · 🟡 partly built.
 | Health score 0–100 with "Why?" | ✅ | `src/lib/health.ts`, `HealthBadge` / `WhyList` in `ui.tsx` |
 | Role-aware assistant with tool calling | ✅ | "Ask Pravah" button on every dashboard (`Assistant.tsx`), `/api/assistant`, `src/lib/assistant/` (tools, loop, fallback) |
 | Grounded policy answers from `documents` | ✅ | `src/lib/docs/search.ts` (BM25 + grounding check); sources open the document |
+| AI-generated learning (knowledge checks) | ✅ | `src/lib/quiz.ts`: 4–5 multiple-choice questions written by the LLM only from the linked approved documents, validated with zod and a word-for-word quote check, cached per document version; pre-written bank as the fallback (`src/data/questionBank.ts`) |
 | HR insights (themes and evidence) | ✅ | Insight agent (`agents/insight.ts`) feeds HR › "AI summary & interventions": labelled "Insight agent" when the LLM ran, rules fallback otherwise |
 | Agentic onboarding | ✅ | Coordinator + Journey, Nudge, Risk, Insight (`src/lib/agents/`); agent board and approval queue on the HR and manager dashboards (`Agents.tsx`) |
 | Deterministic fallback and "AI offline" badge | ✅ | `src/lib/assistant/offline.ts`; badge in the assistant header and on each fallback answer |
@@ -336,7 +361,7 @@ Status key: ✅ built · 🟡 partly built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 126 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners) |
+| Tests (40+) | ✅ 147 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification) |
 | Vercel deploy | 🟡 | Build verified with env vars only; deploy steps above |
 | README: architecture, playbook, walkthrough | ✅ | This file, [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) |
 
@@ -357,4 +382,5 @@ Status key: ✅ built · 🟡 partly built.
 | Identity | Server-side permission checks on every write and every assistant tool | No login: the role switcher picks who you are |
 | Time | Simulated "today" in `app_clock`, time-travel-consistent views | The date itself (time slider) |
 | Agents | Rules, proposals, idempotency, guards, approvals, plan changes applied to tasks | Sending: approved reminders and escalations are "Sent (SIMULATED)" and logged; no email, Slack or call goes out |
-| AI | LLM wording, tool-calling assistant, grounded document answers, deterministic fallback | — |
+| AI | LLM wording, tool-calling assistant, grounded document answers, grounded knowledge checks, deterministic fallback | — |
+| Learning | Opening documents, reading time, knowledge checks graded on the server, confirmations, HR approval | The e-learning content itself: the documents are short fictional summaries |

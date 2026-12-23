@@ -5,8 +5,9 @@ import { queueFor, runsFor } from "@/lib/agents/view";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { addDays } from "@/lib/dates";
 import { runAgents } from "@/lib/server/agents";
-import { addFeedback, updateTaskStatus } from "@/lib/server/actions";
+import { addFeedback } from "@/lib/server/actions";
 import { approveNudge } from "@/lib/server/approvals";
+import { openMaterial, startQuiz, submitQuiz } from "@/lib/server/quiz";
 import { freshMemory, loadSnapshot, memoryStore, type Store } from "@/lib/server/store";
 import type { Nudge } from "@/lib/types";
 import { DEMO_TODAY } from "@/data/constants";
@@ -20,6 +21,13 @@ const DAY31 = DEMO_TODAY;
 const setToday = (d: string) => ((mem.app_clock[0] as { today: string }).today = d);
 const run = () => runAgents({ trigger: "time_slider", actorId: "emp_meera" }, store, OFFLINE);
 const sneha = (snap: Awaited<ReturnType<typeof loadSnapshot>>) => snap.employees.find((e) => e.id === "emp_sneha")!;
+/** Sneha completes POSH the only way she can: open both documents, pass the knowledge check. */
+async function snehaPassesPosh() {
+  for (const docId of ["doc_posh", "doc_pii"]) await openMaterial({ actorId: "emp_sneha", docId }, store);
+  const q = await startQuiz({ actorId: "emp_sneha", taskId: "emp_sneha__posh_pii" }, store, OFFLINE);
+  const row = (mem.quiz_attempts as unknown as { id: string; questions: { answer: number }[] }[]).find((a) => a.id === q.attemptId)!;
+  return submitQuiz({ actorId: "emp_sneha", attemptId: q.attemptId, answers: row.questions.map((x) => x.answer), acknowledged: true }, store);
+}
 
 beforeEach(() => {
   mem = freshMemory();
@@ -67,7 +75,7 @@ describe("time travel: Day 8 vs Day 31 for Sneha", () => {
     await run();
     const pc = (mem.nudges as unknown as Nudge[]).find((n) => n.kind === "plan_change" && n.employee_id === "emp_sneha")!;
     await approveNudge({ actorId: "emp_ananya", nudgeId: pc.id }, store);
-    await updateTaskStatus({ actorId: "emp_sneha", taskId: "emp_sneha__posh_pii", status: "completed" }, store);
+    expect((await snehaPassesPosh()).passed).toBe(true);
 
     setToday(DAY8);
     let snap = await loadSnapshot(store);
@@ -75,13 +83,17 @@ describe("time travel: Day 8 vs Day 31 for Sneha", () => {
     const fbo = snap.tasks.find((t) => t.id === "emp_sneha__functional_overview")!;
     expect(fbo.origin).toBe("template");
     expect(fbo.due_date).toBe(addDays(SNEHA_JOINED, 28));
-    expect(snap.tasks.find((t) => t.id === "emp_sneha__posh_pii")!.status).not.toBe("completed");
+    const posh8 = snap.tasks.find((t) => t.id === "emp_sneha__posh_pii")!;
+    expect(posh8.status).toBe("not_started"); // completed, verified and opened later → none of it has happened yet
+    expect([posh8.verified_by, posh8.opened_docs.length]).toEqual([null, 0]);
+    expect(snap.quiz_attempts).toHaveLength(0);
     expect(snap.events.some((e) => e.action === "nudge.plan_change_approved")).toBe(false);
 
     setToday(DAY31);
     snap = await loadSnapshot(store);
     expect(snap.tasks.some((t) => t.id === "emp_sneha__adapt_buddy_checkin")).toBe(true);
-    expect(snap.tasks.find((t) => t.id === "emp_sneha__posh_pii")!.status).toBe("completed");
+    expect(snap.tasks.find((t) => t.id === "emp_sneha__posh_pii")!).toMatchObject({ status: "completed", verified_by: "quiz" });
+    expect(snap.quiz_attempts).toHaveLength(1);
   });
 
   it("feedback written at a date is stamped with that simulated date", async () => {

@@ -3,6 +3,7 @@
 import { AGENT_RULES } from "./agentRules";
 import { HEALTH } from "./health";
 import { RULES } from "./rules";
+import { VERIFY } from "./verification";
 
 export interface Explainer {
   title: string;
@@ -15,7 +16,7 @@ export const EXPLAIN = {
   progress: {
     title: "Progress",
     what: "How much of the 90-day plan is done.",
-    how: `Completed tasks count 1, in-progress tasks count ${RULES.IN_PROGRESS_CREDIT}. Divided by all tasks in the plan, including ones not due yet.`,
+    how: `Completed tasks count 1; in-progress and awaiting-verification tasks count ${RULES.IN_PROGRESS_CREDIT}. Divided by all tasks in the plan, including ones not due yet.`,
     todo: "Compare it with “expected by today”: a big gap matters more than the number itself.",
   },
   expected: {
@@ -26,7 +27,7 @@ export const EXPLAIN = {
   health: {
     title: "Health score",
     what: "An early-warning indicator (0–100), not a performance judgement.",
-    how: `Starts at 100. Points come off for: being behind schedule, overdue mandatory/compliance tasks (more the later they are), other overdue tasks, a low survey rating, a missing manager note after Day ${HEALTH.MANAGER_FEEDBACK_DUE_DAY}, and a milestone in the next ${HEALTH.MILESTONE_LOOKAHEAD_DAYS} days that hasn't started. Scores never go below ${HEALTH.FLOOR}; if the floor applies, “Why?” shows it as its own line. ${HEALTH.ON_TRACK_MIN}+ = On track, ${HEALTH.WATCH_MIN}–${HEALTH.ON_TRACK_MIN - 1} = Watch, below ${HEALTH.WATCH_MIN} = Needs support.`,
+    how: `Starts at 100. Points come off for: being behind schedule, overdue mandatory/compliance tasks (more the later they are), other overdue tasks, a low survey rating, a missing manager note after Day ${HEALTH.MANAGER_FEEDBACK_DUE_DAY}, and a milestone in the next ${HEALTH.MILESTONE_LOOKAHEAD_DAYS} days that hasn't started. A mandatory item marked done without its evidence (self-reported) counts ${VERIFY.SELF_REPORTED_MANDATORY_WEIGHT} in the schedule check. A knowledge check passed in under ${VERIFY.FAST_PASS_SECONDS} s shows as a flag for managers and HR — never points. Scores never go below ${HEALTH.FLOOR}; if the floor applies, “Why?” shows it as its own line. ${HEALTH.ON_TRACK_MIN}+ = On track, ${HEALTH.WATCH_MIN}–${HEALTH.ON_TRACK_MIN - 1} = Watch, below ${HEALTH.WATCH_MIN} = Needs support.`,
     todo: "Open “Why?” to see each signal and its points, then fix the biggest one first.",
   },
   overdue: {
@@ -148,6 +149,12 @@ export const EXPLAIN = {
     what: "The plans the Journey agent can pick from.",
     how: "Each template is a row with match rules (department, designation or designation contains) plus activity rows with a phase, owner role and day offsets from the joining date.",
     todo: "To change a journey, edit its activity rows — no code change needed.",
+  },
+  verification: {
+    title: "Evidence-based completion",
+    what: "Some activities need proof, not a tick: a knowledge check, a confirmation from your buddy or manager, or HR's approval. Completed tasks show “Verified” or “Self-reported”.",
+    how: `Reading activities: open the linked documents (the task moves to In progress), then pass a knowledge check written only from those documents — ${VERIFY.QUIZ_PASS_PCT}% to pass, ${VERIFY.QUIZ_ACK_PASS_PCT}% plus an acknowledgement for POSH, PII and other compliance. Retries are unlimited, with fresh questions. Meetings (buddy lunch, KRA, skip-level, manager calls): the joiner marks them done, the buddy or manager confirms. Joining documents: HR approves. Self-reported mandatory items count half in the health score.`,
+    todo: "Managers and buddies: confirm in “Waiting for your confirmation”. HR: check “Evidence & knowledge checks” for anything flagged.",
   },
   agents: {
     title: "Agent board",

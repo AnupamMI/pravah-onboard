@@ -11,6 +11,7 @@ import { overdueTrend } from "@/lib/rules";
 import type { Employee, Phase, Snapshot } from "@/lib/types";
 import { joinersOf, type JoinerSummary } from "@/lib/views";
 import { AgentBoard, AgentChip, ApprovalQueue } from "./Agents";
+import { EvidenceOverview, VerifyQueue } from "./Verification";
 import { AddJoiner } from "./AddJoiner";
 import { AppShell } from "./AppShell";
 import { DeptStackedBars, HealthGauge, OverdueTrend, statusCounts } from "./charts";
@@ -105,6 +106,11 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
         >
           <Summary all={all} snap={snap} />
         </Section>
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
+        <VerifyQueue snap={snap} me={me} />
+        <EvidenceOverview snap={snap} joiners={all.map((s) => s.joiner)} />
       </div>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">

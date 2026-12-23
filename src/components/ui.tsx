@@ -15,16 +15,18 @@ export type VisualStatus = TaskStatus | "overdue";
 export const STATUS_COLOR: Record<VisualStatus, string> = {
   completed: "var(--ok)",
   in_progress: "var(--accent)",
+  awaiting_verification: "var(--warn)",
   overdue: "var(--bad)",
   not_started: "var(--neutral)",
 };
 export const STATUS_TINT: Record<VisualStatus, string> = {
   completed: "bg-ok-soft",
   in_progress: "bg-accent-soft",
+  awaiting_verification: "bg-warn-soft",
   overdue: "bg-bad-soft",
   not_started: "bg-neutral-soft",
 };
-export const STATUS_LABEL: Record<VisualStatus, string> = { completed: "Completed", in_progress: "In progress", overdue: "Overdue", not_started: "Not started" };
+export const STATUS_LABEL: Record<VisualStatus, string> = { completed: "Completed", in_progress: "In progress", awaiting_verification: "Awaiting verification", overdue: "Overdue", not_started: "Not started" };
 
 export function visualStatus(t: Task, today: string): VisualStatus {
   if (t.status === "completed") return "completed";
@@ -38,7 +40,7 @@ export function StatusChip({ task, today }: { task: Task; today: string }) {
   return (
     <span className={`chip ${STATUS_TINT[v]}`}>
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: STATUS_COLOR[v] }} aria-hidden />
-      {v === "overdue" ? `${daysOverdue(task, today)}d late` : STATUS_LABEL[v]}
+      {v === "overdue" ? `${daysOverdue(task, today)}d late` : v === "awaiting_verification" ? "To verify" : STATUS_LABEL[v]}
     </span>
   );
 }
@@ -197,13 +199,13 @@ export function ShowAll({ total, shown, open, onToggle }: { total: number; shown
 }
 
 // ------------------------------------------------------------------ status control
-export function StatusControl({ task, onChange }: { task: Task; onChange: (s: TaskStatus) => Promise<void> }) {
+export function StatusControl({ task, onChange, options = ["not_started", "in_progress", "completed"] }: { task: Task; onChange: (s: TaskStatus) => Promise<void>; options?: TaskStatus[] }) {
   const [busy, setBusy] = useState<TaskStatus | null>(null);
   const [err, setErr] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={`Status of ${task.title}`}>
-        {(["not_started", "in_progress", "completed"] as TaskStatus[]).map((s) => {
+        {options.map((s) => {
           const active = task.status === s;
           return (
             <button
@@ -276,6 +278,19 @@ export function WhyList({ health }: { health: Health }) {
                 <div className={`h-full rounded-full ${s.points > 0 ? "bg-ok" : "bg-bad"}`} style={{ width: `${(Math.abs(s.points) / max) * 100}%` }} />
               </div>
               <div className="meta mt-0.5">{s.detail}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {health.flags.length > 0 && (
+        <ul className="space-y-1.5 border-t border-line pt-2">
+          {health.flags.map((f) => (
+            <li key={f.key} className="flex gap-2">
+              <span className="chip shrink-0 bg-warn-soft">Flag</span>
+              <span>
+                <span className="font-semibold">{f.label}</span>
+                <span className="meta block">{f.detail} · a flag to look at, not points</span>
+              </span>
             </li>
           ))}
         </ul>

@@ -24,7 +24,9 @@ export function canUpdateTask(actor: Employee, task: Task, joiner: Employee): bo
   if (actor.role === "hr") return true;
   if (isManagerOf(actor, joiner)) return true; // a manager can update any task of their joiner
   if (isBuddyOf(actor, joiner)) return task.owner_id === actor.id;
-  if (actor.id === joiner.id) return task.owner_role === "joiner"; // joiners update their own tasks only
+  // Joiners update their own tasks, and act on evidence-based ones whoever owns them (take the knowledge check,
+  // mark a meeting done for the buddy / manager to confirm). What each action does: src/lib/verification.ts.
+  if (actor.id === joiner.id) return task.owner_role === "joiner" || (task.verify ?? "none") !== "none";
   return false;
 }
 

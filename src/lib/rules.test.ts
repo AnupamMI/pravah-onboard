@@ -11,7 +11,7 @@ const tasksOf = (id: string) => seed.tasks.filter((t) => t.employee_id === id);
 const task = (over: Partial<Task>): Task => ({
   id: "t", employee_id: "e", activity_id: null, title: "T", phase: "onboarding", owner_role: "joiner", owner_id: "e",
   mandatory: false, tags: [], start_date: "2026-01-01", due_date: "2026-01-05", status: "not_started",
-  completed_at: null, updated_by: null, origin: "template", ...over,
+  completed_at: null, updated_by: null, origin: "template", verify: "none", verified_by: null, verified_at: null, opened_docs: [], opened_at: null, time_spent_s: 0, ...over,
 });
 
 describe("seed matches the brief", () => {

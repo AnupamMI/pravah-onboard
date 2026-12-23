@@ -6,7 +6,7 @@ import "server-only";
 import { AGENT_RULES } from "@/lib/agentRules";
 import { capLines, planRun } from "@/lib/agents/coordinator";
 import { draftAll } from "@/lib/agents/drafts";
-import { feedbackFingerprint, llmReport, rulesReport } from "@/lib/agents/insight";
+import { feedbackFingerprint, insightItems, llmReport, rulesReport } from "@/lib/agents/insight";
 import { TRIGGER_LABEL, type BandInfo, type InsightReport, type Line, type Planned, type Trigger } from "@/lib/agents/types";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import type { AgentMessage, Nudge } from "@/lib/types";
@@ -150,7 +150,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
   // ---- Insight agent (full runs only; at most one LLM call, none if feedback didn't change)
   let insight: RunSummary["llm"]["insight"] = "skipped";
   if (full) {
-    const fp = feedbackFingerprint(snap.feedback);
+    const fp = feedbackFingerprint(insightItems(snap));
     const prev = lastInsight?.content as { fingerprint?: string; report?: InsightReport } | undefined;
     let report: InsightReport;
     if (prev?.fingerprint === fp && prev.report) {

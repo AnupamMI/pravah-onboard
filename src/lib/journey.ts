@@ -92,5 +92,11 @@ export function generateTasks(
       completed_at: null,
       updated_by: null,
       origin: "template" as const,
+      verify: a.verify ?? "none",
+      verified_by: null,
+      verified_at: null,
+      opened_docs: [],
+      opened_at: null,
+      time_spent_s: 0,
     }));
 }

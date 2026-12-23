@@ -22,6 +22,13 @@ export function applyPlanChanges(changes: PlanChange[], tasks: Task[], actorId: 
         adapted_note: `Added by the ${agentLabel}: ${c.why}`,
         adapted_on: today,
         adapted_prev: null,
+        // A check-in with the buddy / manager is confirmed by them, like the other meetings.
+        verify: c.task.owner_role === "buddy" || c.task.owner_role === "manager" ? "confirm" : "none",
+        verified_by: null,
+        verified_at: null,
+        opened_docs: [],
+        opened_at: null,
+        time_spent_s: 0,
       });
     } else {
       const t = tasks.find((x) => x.id === c.task_id);

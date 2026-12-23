@@ -47,7 +47,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (lastEventId.current && newest && newest.id !== lastEventId.current) {
         // Everything new since the last refresh, from other tabs; people's decisions before agent runs.
         const seen = next.events.findIndex((e) => e.id === lastEventId.current);
-        const fresh = next.events.slice(0, seen < 0 ? 1 : seen).filter((e) => e.source !== TAB_ID && (!e.action.startsWith("task.") || e.action === "task.status_changed"));
+        const fresh = next.events.slice(0, seen < 0 ? 1 : seen).filter((e) => e.source !== TAB_ID && !e.action.endsWith("_by_plan_change") && e.action !== "quiz.reflection_added");
         const picked = [...fresh.filter((e) => e.action !== "agents.run"), ...fresh.filter((e) => e.action === "agents.run")].slice(0, TOAST_MAX).reverse();
         for (const ev of picked) {
           const toast = { id: ++toastSeq.current, text: describeEvent(ev, next) };
@@ -126,7 +126,7 @@ export function describeEvent(e: AppEvent, snap: Snapshot): string {
   const whom = snap.employees.find((p) => p.id === after.employee_id)?.name;
   switch (e.action) {
     case "task.status_changed":
-      return `${who} marked “${after.title}”${whom && whom !== who ? ` for ${whom}` : ""} ${String(after.status).replace("_", " ")}`;
+      return `${who} marked “${after.title}”${whom && whom !== who ? ` for ${whom}` : ""} ${String(after.status).replace(/_/g, " ")}${after.status === "completed" && !after.verified_by && after.verified_by !== undefined ? " (self-reported)" : ""}`;
     case "feedback.added":
       return `${who} added ${String(after.kind).replace("_", " ")}${whom && whom !== who ? ` for ${whom}` : ""}`;
     case "clock.moved":
@@ -149,6 +149,20 @@ export function describeEvent(e: AppEvent, snap: Snapshot): string {
       return `${who} removed demo joiner ${String(after.name)}`;
     case "nudge.edited":
       return `${who} edited an agent draft`;
+    case "task.material_opened":
+      return `${who} opened ${String(after.doc_title)}${after.status === "in_progress" ? ` — “${after.title}” is in progress` : ""}`;
+    case "quiz.attempted":
+      return after.passed
+        ? `${who} passed the ${String(after.check)} (${after.score}/${after.total}) — Verified`
+        : `${who} didn't pass the ${String(after.check)} yet (${after.score}/${after.total})${after.score !== undefined && !after.acknowledged && Number(after.score) / Number(after.total) >= 0.8 ? " — acknowledgement missing" : ""}`;
+    case "quiz.reflection_added":
+      return `${who} added a reflection after a knowledge check`;
+    case "task.verification_requested":
+      return `${who} marked “${after.title}” done — waiting for confirmation`;
+    case "task.verified":
+      return `${who} confirmed “${after.title}”${whom && whom !== who ? ` for ${whom}` : ""} — Verified`;
+    case "task.verification_rejected":
+      return `${who} sent “${after.title}”${whom && whom !== who ? ` back to ${whom.split(" ")[0]}` : " back"} — not confirmed yet`;
     default:
       return `${who}: ${e.action.replace(/[._]/g, " ")}`;
   }

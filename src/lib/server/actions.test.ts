@@ -20,8 +20,8 @@ describe("permissions", () => {
   it("a joiner may update their own joiner-owned task", () => {
     expect(canUpdateTask(person("emp_sneha"), taskById("emp_sneha__posh_pii"), person("emp_sneha"))).toBe(true);
   });
-  it("a joiner may not update a manager-owned task", () => {
-    expect(canUpdateTask(person("emp_sneha"), taskById("emp_sneha__kra"), person("emp_sneha"))).toBe(false);
+  it("a joiner may not update a manager-owned task without an evidence step", () => {
+    expect(canUpdateTask(person("emp_sneha"), taskById("emp_sneha__functional_overview"), person("emp_sneha"))).toBe(false);
   });
   it("a joiner may not update another joiner's task", () => {
     expect(canUpdateTask(person("emp_aarav"), taskById("emp_sneha__posh_pii"), person("emp_sneha"))).toBe(false);
@@ -53,11 +53,13 @@ describe("permissions", () => {
 describe("writes", () => {
   it("completing a task updates progress and logs an event", async () => {
     const before = progress((await loadSnapshot(store)).tasks.filter((t) => t.employee_id === "emp_sneha"));
-    await updateTaskStatus({ actorId: "emp_sneha", taskId: "emp_sneha__posh_pii", status: "completed", source: "tab1" }, store);
+    // People-Ops project: joiner-owned, no evidence step → completed straight away, labelled self-reported.
+    await updateTaskStatus({ actorId: "emp_sneha", taskId: "emp_sneha__hr_project", status: "completed", source: "tab1" }, store);
     const snap = await loadSnapshot(store);
     expect(progress(snap.tasks.filter((t) => t.employee_id === "emp_sneha"))).toBeGreaterThan(before);
-    expect(snap.events[0]).toMatchObject({ action: "task.status_changed", entity_id: "emp_sneha__posh_pii", actor: "emp_sneha", source: "tab1" });
+    expect(snap.events[0]).toMatchObject({ action: "task.status_changed", entity_id: "emp_sneha__hr_project", actor: "emp_sneha", source: "tab1" });
     expect(snap.events[0].before).toEqual({ status: "not_started" });
+    expect(snap.tasks.find((t) => t.id === "emp_sneha__hr_project")!.verified_by).toBeNull();
   });
 
   it("rejects a forbidden update with 403 and writes nothing", async () => {

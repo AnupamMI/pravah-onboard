@@ -4,7 +4,9 @@
 export type Role = "joiner" | "manager" | "buddy" | "hr";
 export type OwnerRole = "joiner" | "manager" | "buddy" | "hr" | "it";
 export type Phase = "pre" | "onboarding" | "post";
-export type TaskStatus = "not_started" | "in_progress" | "completed";
+export type TaskStatus = "not_started" | "in_progress" | "awaiting_verification" | "completed";
+/** How a completion is evidenced (template_activities.verify, copied onto each task). See src/lib/verification.ts. */
+export type VerifyKind = "none" | "quiz" | "quiz_ack" | "confirm" | "hr_verify";
 export type FeedbackKind = "manager_note" | "buddy_note" | "day30_survey" | "day90_survey";
 export type NudgeKind = "reminder" | "escalation" | "plan_change";
 export type NudgeStatus = "proposed" | "approved" | "dismissed" | "sent";
@@ -59,6 +61,8 @@ export interface TemplateActivity {
   resources: Resource[];
   mandatory: boolean;
   tags: string[]; // compliance, posh, pii, milestone, survey, and outcome tags: business | people | role | impact
+  /** Evidence needed to complete it: none | quiz | quiz_ack | confirm (counterpart = owner) | hr_verify. */
+  verify: VerifyKind;
 }
 
 export interface Task {
@@ -83,6 +87,15 @@ export interface Task {
   /** Simulated date the plan change was applied, and the dates before it (time travel restores them). */
   adapted_on?: string | null;
   adapted_prev?: { start_date: string; due_date: string } | null;
+  /** Evidence rule, copied from the activity. */
+  verify: VerifyKind;
+  /** Who or what verified the completion: "quiz" | "seed" | "survey" | an employee id. null on a completed task = self-reported. */
+  verified_by: string | null;
+  verified_at: string | null;
+  /** Linked documents the joiner has opened (quiz tasks unlock once all are opened), first open, seconds spent reading. */
+  opened_docs: string[];
+  opened_at: string | null;
+  time_spent_s: number;
 }
 
 export interface Feedback {
@@ -163,6 +176,35 @@ export interface DocumentRow {
   department: string | null;
   owner: string; // who to ask when the doc doesn't answer
   body: string;
+  /** Bumped when the body changes; generated quiz questions are cached per version. */
+  version: number;
+  /** Only approved documents are used for answers and knowledge checks. */
+  approved: boolean;
+}
+
+/** One knowledge-check question. The source quote must appear word for word in the cited document. */
+export interface QuizQuestion {
+  id: string;
+  q: string;
+  options: string[];
+  answer: number; // index into options
+  explanation: string; // one line, cites the section
+  source: { doc_id: string; section: string; quote: string };
+}
+
+/** A knowledge-check attempt as the dashboards see it (questions and answers stay on the server). */
+export interface QuizAttemptSummary {
+  id: string;
+  task_id: string;
+  employee_id: string;
+  score: number | null; // null while the attempt is open
+  total: number;
+  passed: boolean;
+  duration_s: number | null;
+  source: "llm" | "bank";
+  reflection: string | null;
+  on_date: string;
+  submitted_at: string | null;
 }
 
 /** Everything the dashboards need, in one payload. Small enough for a demo org. */
@@ -178,4 +220,5 @@ export interface Snapshot {
   events: AppEvent[];
   agent_messages: AgentMessage[];
   documents: DocumentRow[];
+  quiz_attempts: QuizAttemptSummary[];
 }

@@ -6,7 +6,7 @@ import { BAND_LABEL, type Health } from "@/lib/health";
 import type { Task } from "@/lib/types";
 import { BAND_COLOR, BandChip, HEALTH_DISCLAIMER, Legend, STATUS_COLOR, STATUS_LABEL, visualStatus, type VisualStatus } from "./ui";
 
-const ORDER: VisualStatus[] = ["completed", "in_progress", "overdue", "not_started"];
+const ORDER: VisualStatus[] = ["completed", "awaiting_verification", "in_progress", "overdue", "not_started"];
 
 // Recharts tooltips keep chart-relative positioning, so instead of a portal they get z-index 50 and may escape
 // the chart box; the centre labels sit below them. Styled like every other tooltip (ink, hard shadow).

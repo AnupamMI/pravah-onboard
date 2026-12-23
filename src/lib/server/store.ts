@@ -6,11 +6,11 @@ import "server-only";
 import { asOf } from "@/lib/timeline";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildSeed } from "@/data/seed";
-import type { Snapshot } from "@/lib/types";
+import type { QuizAttemptSummary, Snapshot } from "@/lib/types";
 
 export type Table =
   | "employees" | "journey_templates" | "template_activities" | "tasks" | "feedback"
-  | "nudges" | "agent_messages" | "events" | "documents" | "app_clock";
+  | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache";
 
 type Row = Record<string, unknown> & { id?: string | number };
 
@@ -71,6 +71,8 @@ export function freshMemory(): Mem {
     documents: clone(s.documents) as unknown as Row[],
     nudges: [],
     agent_messages: [],
+    quiz_attempts: [],
+    quiz_cache: [],
     events: [{ id: "ev_seed", actor: "system", action: "seed", entity: "database", entity_id: "all", before: null, after: { tasks: s.tasks.length }, at: new Date().toISOString(), source: null }],
     app_clock: [{ id: 1, today: s.today }],
   };
@@ -108,7 +110,7 @@ export function memoryStore(mem: Mem): Store {
       mem[table] = mem[table].filter((r) => r.id !== id);
       if (table === "employees") {
         // Same as the Postgres ON DELETE CASCADE rules.
-        for (const t of ["tasks", "feedback", "nudges"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
+        for (const t of ["tasks", "feedback", "nudges", "quiz_attempts"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
       }
     },
   };
@@ -130,7 +132,7 @@ export function getStore(): Store {
 }
 
 export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot> {
-  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock] = await Promise.all([
+  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts] = await Promise.all([
     store.all<Snapshot["employees"][number]>("employees"),
     store.all<Snapshot["templates"][number]>("journey_templates"),
     store.all<Snapshot["activities"][number]>("template_activities"),
@@ -141,6 +143,7 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     store.all<Snapshot["agent_messages"][number]>("agent_messages"),
     store.all<Snapshot["documents"][number]>("documents"),
     store.all<{ today: string }>("app_clock"),
+    store.all<QuizAttemptSummary & { questions?: unknown; answers?: unknown }>("quiz_attempts"),
   ]);
   // Time travel: hide everything stamped after the simulated date (src/lib/timeline.ts).
   return asOf({
@@ -155,5 +158,10 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     events,
     agent_messages,
     documents,
+    // Questions and correct answers never leave the server: the snapshot carries scores only.
+    quiz_attempts: attempts
+      .filter((a) => a.submitted_at)
+      .map(({ id, task_id, employee_id, score, total, passed, duration_s, source, reflection, on_date, submitted_at }) => ({ id, task_id, employee_id, score, total, passed, duration_s, source, reflection, on_date: String(on_date).slice(0, 10), submitted_at }))
+      .sort((a, b) => String(b.submitted_at ?? "").localeCompare(String(a.submitted_at ?? ""))),
   });
 }

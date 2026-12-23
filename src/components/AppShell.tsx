@@ -11,6 +11,7 @@ import type { Employee } from "@/lib/types";
 import { QueueBadge } from "./Agents";
 import { AssistantButton } from "./Assistant";
 import { ThemeToggle } from "./ThemeToggle";
+import { QuizHost } from "./Verification";
 
 const NAV = [
   { href: "/joiner", label: "New Joiner" },
@@ -62,6 +63,7 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
         {!snap ? <LoadingSkeleton /> : children}
       </main>
       {snap && me && <AssistantButton me={me} />}
+      {snap && <QuizHost snap={snap} />}
       <Toasts />
 
       {!embed && (
@@ -90,6 +92,7 @@ function RoleSwitcher({ me, people }: { me: Employee; people: Employee[] }) {
   const groups: [string, Employee[]][] = [
     ["New joiners", people.filter((p) => p.role === "joiner")],
     ["Hiring managers", people.filter((p) => p.role === "manager")],
+    ["Buddies", people.filter((p) => p.role === "buddy")],
     ["HR", people.filter((p) => p.role === "hr")],
   ];
   return (

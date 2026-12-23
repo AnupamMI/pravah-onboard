@@ -6,7 +6,17 @@ import type { LlmProvider } from "../assistant/llm-types";
 import type { Employee, Feedback, FeedbackKind, Snapshot } from "../types";
 import type { InsightReport, Theme } from "./types";
 
-const SOURCE: Record<FeedbackKind, string> = { day30_survey: "Day-30 survey", day90_survey: "Day-90 survey", manager_note: "Manager note", buddy_note: "Buddy note" };
+type ItemKind = FeedbackKind | "reflection";
+const SOURCE: Record<ItemKind, string> = { day30_survey: "Day-30 survey", day90_survey: "Day-90 survey", manager_note: "Manager note", buddy_note: "Buddy note", reflection: "Knowledge-check reflection" };
+
+/** What the Insight agent reads: feedback, surveys and the optional one-line reflections after knowledge checks. */
+type Item = { id: string; employee_id: string; kind: ItemKind; rating: number | null; text: string };
+export function insightItems(snap: Pick<Snapshot, "feedback" | "quiz_attempts">): Item[] {
+  return [
+    ...snap.feedback,
+    ...(snap.quiz_attempts ?? []).filter((a) => a.reflection?.trim()).map((a) => ({ id: `refl_${a.id}`, employee_id: a.employee_id, kind: "reflection" as const, rating: null, text: a.reflection! })),
+  ];
+}
 
 const CATALOGUE: { id: string; title: string; match: RegExp; negative: boolean; intervention: string }[] = [
   { id: "compliance_timing", title: "Compliance deadlines weren't clear", match: /posh|pii|compliance|deadline|nobody told me when/i, negative: true, intervention: "Send every joiner a Day-1 checklist with the POSH & PII deadline (by Day 7), and track it on the dashboard." },
@@ -16,13 +26,13 @@ const CATALOGUE: { id: string; title: string; match: RegExp; negative: boolean; 
   { id: "positive", title: "What's working", match: /good start|great|helpful|enjoy|smooth|settling in|welcom/i, negative: false, intervention: "Share what worked (early buddy contact, clear first project) with other managers." },
 ];
 
-export function feedbackFingerprint(feedback: Feedback[]): string {
+export function feedbackFingerprint(feedback: Pick<Feedback, "id" | "rating">[]): string {
   return feedback.map((f) => `${f.id}:${f.rating ?? ""}`).sort().join("|");
 }
 
 export function extractThemes(snap: Snapshot, joiners: Employee[]): Theme[] {
   const ids = new Set(joiners.map((j) => j.id));
-  const items = snap.feedback.filter((f) => ids.has(f.employee_id) && f.text.trim());
+  const items = insightItems(snap).filter((f) => ids.has(f.employee_id) && f.text.trim());
   const themes: Theme[] = [];
   for (const c of CATALOGUE) {
     const hits = items.filter((f) => c.match.test(f.text) && (c.negative ? f.rating === null || f.rating <= 3 : f.rating === null || f.rating >= 3));

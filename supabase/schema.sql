@@ -1,8 +1,8 @@
 -- Pravah Onboard schema. Safe to re-run: drops and recreates every demo table.
 -- Writes happen only in server routes with the secret key; the browser (anon / publishable key) can only SELECT.
 
-drop table if exists agent_messages, events, nudges, feedback, tasks, template_activities, journey_templates,
-  documents, employees, app_clock cascade;
+drop table if exists quiz_attempts, quiz_cache, agent_messages, events, nudges, feedback, tasks, template_activities,
+  journey_templates, documents, employees, app_clock cascade;
 
 create table employees (
   id text primary key,
@@ -36,7 +36,9 @@ create table template_activities (
   end_day int not null,
   resources jsonb not null default '[]'::jsonb,
   mandatory boolean not null default false,
-  tags text[] not null default '{}'
+  tags text[] not null default '{}',
+  -- evidence needed to complete it (src/lib/verification.ts)
+  verify text not null default 'none' check (verify in ('none', 'quiz', 'quiz_ack', 'confirm', 'hr_verify'))
 );
 
 create table tasks (
@@ -51,13 +53,19 @@ create table tasks (
   tags text[] not null default '{}',
   start_date date not null,
   due_date date not null,
-  status text not null default 'not_started' check (status in ('not_started', 'in_progress', 'completed')),
+  status text not null default 'not_started' check (status in ('not_started', 'in_progress', 'awaiting_verification', 'completed')),
   completed_at timestamptz,
   updated_by text,
   origin text not null default 'template' check (origin in ('template', 'agent_plan_change')),
   adapted_note text,                -- why the Journey agent changed this task (shown as a tooltip)
   adapted_on date,                  -- simulated date of the plan change (time travel)
-  adapted_prev jsonb                -- {start_date, due_date} before a reschedule
+  adapted_prev jsonb,               -- {start_date, due_date} before a reschedule
+  verify text not null default 'none' check (verify in ('none', 'quiz', 'quiz_ack', 'confirm', 'hr_verify')),
+  verified_by text,                 -- 'quiz' | 'seed' | 'survey' | employee id; null on a completed task = self-reported
+  verified_at timestamptz,
+  opened_docs text[] not null default '{}', -- linked documents the joiner has opened
+  opened_at timestamptz,
+  time_spent_s int not null default 0
 );
 create index tasks_employee_idx on tasks(employee_id);
 
@@ -126,7 +134,41 @@ create table documents (
   kind text not null check (kind in ('policy', 'learning', 'joining_doc')),
   department text,
   owner text not null,
-  body text not null
+  body text not null,
+  version int not null default 1,          -- generated quiz questions are cached per version
+  approved boolean not null default true   -- only approved documents feed answers and knowledge checks
+);
+
+-- Knowledge-check attempts. Questions + correct answers live here and are NOT readable with the anon key
+-- (no select policy below), so the browser can't see the answers; the snapshot carries scores only.
+create table quiz_attempts (
+  id text primary key default gen_random_uuid()::text,
+  task_id text not null references tasks(id) on delete cascade,
+  employee_id text not null references employees(id) on delete cascade,
+  doc_ids text[] not null default '{}',
+  questions jsonb not null,
+  answers jsonb,
+  score int,
+  total int not null,
+  passed boolean not null default false,
+  acknowledged boolean not null default false,
+  source text not null check (source in ('llm', 'bank')),
+  duration_s int,                   -- real seconds from start to submit
+  reflection text,                  -- optional one line, read by the Insight agent; never a pass/fail gate
+  started_at timestamptz not null default now(),
+  submitted_at timestamptz,
+  on_date date not null             -- simulated date (time travel)
+);
+create index quiz_attempts_task_idx on quiz_attempts(task_id);
+
+-- LLM-written question pools, one row per document version.
+create table quiz_cache (
+  id text primary key,              -- '<doc_id>@v<version>'
+  doc_id text not null,
+  version int not null,
+  questions jsonb not null,
+  model text,
+  created_at timestamptz not null default now()
 );
 
 create table app_clock (
@@ -145,6 +187,7 @@ create trigger events_no_update before update or delete on events for each row e
 -- ---------------------------------------------------------------- Row Level Security
 -- RLS on everywhere. anon may only read (needed for Realtime + browser reads of this fictional demo data).
 -- No INSERT/UPDATE/DELETE policies exist for anon, so those are denied. The secret key bypasses RLS (server only).
+-- quiz_attempts and quiz_cache get RLS with NO policy at all: they hold correct answers, so anon can't even read them.
 do $$
 declare t text;
 begin
@@ -154,6 +197,10 @@ begin
     execute format('create policy %I on %I for select to anon, authenticated using (true)', t || '_read', t);
     -- Defense in depth: also remove the table-level write grants Supabase gives anon by default.
     execute format('revoke insert, update, delete, truncate on %I from anon, authenticated', t);
+  end loop;
+  foreach t in array array['quiz_attempts', 'quiz_cache'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('revoke all on %I from anon, authenticated', t);
   end loop;
 end $$;
 

@@ -3,6 +3,7 @@
 import { addDays } from "@/lib/dates";
 import { generateTasks, matchTemplate } from "@/lib/journey";
 import type { DocumentRow, Employee, Feedback, Task } from "@/lib/types";
+import { materialDocs } from "@/lib/verification";
 import { buildTemplates } from "./plan";
 
 import { DEMO_TODAY } from "./constants";
@@ -96,7 +97,7 @@ export const FEEDBACK: Feedback[] = [
   { id: "fb_kabir_mgr", employee_id: "emp_kabir", author_id: "emp_vikram", kind: "manager_note", rating: 3, text: "Good start. KRA draft in progress.", created_at: at(dayOf("emp_kabir", 11)) },
 ];
 
-export const DOCUMENTS: DocumentRow[] = [
+const DOCS: Omit<DocumentRow, "version" | "approved">[] = [
   { id: "doc_leave", title: "Leave policy summary", kind: "policy", department: null, owner: "Meera Joshi (People Partner)", body: `# Leave policy summary\n\n- **Earned leave:** 18 days a year, accrued monthly (1.5 days/month). Usable after your first month.\n- **Casual / sick leave:** 12 days a year, available from Day 1. A medical certificate is needed for more than 2 consecutive sick days.\n- **Public holidays:** 10 fixed holidays plus 2 optional holidays from the published list.\n- **How to apply:** apply on HRMS at least 3 working days ahead for planned leave; your manager approves.\n- **During probation (first 90 days):** earned leave can be taken with manager approval; unused leave carries forward.\n- **Questions:** your People Partner, Meera Joshi.` },
   { id: "doc_posh", title: "POSH overview", kind: "policy", department: null, owner: "Meera Joshi (People Partner)", body: `# POSH overview (Prevention of Sexual Harassment)\n\n- AceVector has zero tolerance for sexual harassment, in the office, at offsites and online.\n- **Training is mandatory** and must be completed within your **first week (by Day 7)** on the learning portal. It takes about 60 minutes.\n- **Internal Committee (IC):** complaints can be raised in writing to ic@acevector.example. The IC must complete an inquiry within 90 days.\n- Complaints are confidential and retaliation is itself misconduct.\n- **Questions:** Meera Joshi or any IC member.` },
   { id: "doc_pii", title: "PII & data handling", kind: "policy", department: null, owner: "Security team (security@acevector.example)", body: `# PII & data handling\n\n- PII = anything that identifies a person: name + phone, email, PAN, Aadhaar, bank details, health data.\n- **PII training is mandatory** in your first week, together with POSH (about 30 minutes).\n- Never paste customer or employee PII into personal tools, public AI tools or chat outside approved channels.\n- Share files only through company Drive with named access, never "anyone with the link".\n- Report a suspected data leak within **24 hours** to security@acevector.example.` },
@@ -105,9 +106,13 @@ export const DOCUMENTS: DocumentRow[] = [
   { id: "doc_support", title: "Employee support directory", kind: "joining_doc", department: null, owner: "Meera Joshi (People Partner)", body: `# Employee support directory\n\n| Need | Who | How |\n|---|---|---|\n| Laptop, access, passwords | IT Helpdesk | it-help@acevector.example, #it-help |\n| Payroll, salary, tax declarations | Payroll team | payroll@acevector.example |\n| Leave, policies, onboarding questions | Meera Joshi, People Partner | meera@acevector.example |\n| Seat, ID card, parking | Facilities | facilities@acevector.example |\n| POSH concerns | Internal Committee | ic@acevector.example |\n| Anything else | Your buddy or your manager | — |` },
   { id: "doc_learn_tech", title: "Technology learning path", kind: "learning", department: "Technology", owner: "Rahul Verma (Engineering Manager)", body: `# Technology learning path\n\n1. **Week 1:** dev environment setup (README in the platform repo), ship a starter PR.\n2. **Week 1–2:** code-review norms — two approvals, small PRs, tests required.\n3. **Week 2–3:** architecture walkthrough with your buddy; on-call shadowing for one shift.\n4. **Week 4:** own a small feature end-to-end.\n5. **By Day 90:** be on the on-call rotation.` },
   { id: "doc_learn_hr", title: "HR learning path", kind: "learning", department: "HR", owner: "Ananya Sharma (HR Manager)", body: `# HR learning path\n\n1. **Week 1:** HRMS and ATS training; confidentiality sign-off for employee data.\n2. **Week 2:** labour-law basics — PF, ESI, gratuity, Shops & Establishments.\n3. **Week 3–4:** shadow a full hiring or people-ops cycle with your buddy.\n4. **Day 50–88:** run one People-Ops improvement project.\n5. **By Day 90:** handle a hiring pipeline or employee query queue independently.` },
+  { id: "doc_labour", title: "Labour law & statutory basics", kind: "policy", department: "HR", owner: "Ananya Sharma (HR Manager)", body: `# Labour law & statutory basics\n\n- **Provident Fund (PF):** 12% of basic salary from the employee, matched by the employer; mandatory for basic salary up to ₹15,000 a month.\n- **ESI:** covers employees earning up to ₹21,000 a month; the employer contributes 3.25% and the employee 0.75%.\n- **Gratuity:** payable after 5 years of continuous service: 15 days' wages for each completed year.\n- **Shops & Establishments Act:** registers the office with the state and sets working hours, weekly offs and leave records.\n- **Your role:** never promise a candidate or employee a statutory benefit; check with Ananya Sharma first.\n- **Questions:** Ananya Sharma (HR Manager).` },
   { id: "doc_learn_cs", title: "Customer Success learning path", kind: "learning", department: "Customer Success", owner: "Vikram Singh (CS Manager)", body: `# Customer Success learning path\n\n1. **Week 1:** product training (demo certification) and the CS playbook.\n2. **Week 2:** CRM hygiene and the escalation matrix (P1 within 2 hours).\n3. **Week 3–4:** sit in on renewals and QBR calls with your buddy.\n4. **Day 35–60:** own your first small book of accounts.\n5. **By Day 90:** run a QBR on your own.` },
   { id: "doc_learn_product", title: "Product learning path", kind: "learning", department: "Product", owner: "Kavya Rao (Head of Product)", body: `# Product learning path\n\n1. **Week 1:** roadmap & metrics walkthrough with your manager; analytics and Jira access.\n2. **Week 1–2:** shadow one discovery cycle with your buddy (problem framing → solution review).\n3. **Week 2–3:** sit in on at least three customer interviews; share the top insights.\n4. **Day 35–50:** write and present a PRD for a small feature.\n5. **By Day 90:** own one roadmap item end-to-end.` },
 ];
+
+/** Seeded documents are approved, version 1 (generated quiz questions are cached per version). */
+export const DOCUMENTS: DocumentRow[] = DOCS.map((d) => ({ ...d, version: 1, approved: true }));
 
 /** Build every seeded table. Used by the SQL generator and the in-memory store. */
 export function buildSeed() {
@@ -120,10 +125,15 @@ export function buildSeed() {
     for (const t of generated) {
       const key = t.id.split("__")[1];
       if (states.completed.includes(key)) {
+        // Completions that predate the demo count as verified ("seed"); new ones need real evidence.
         const doneOn = t.due_date < DEMO_TODAY ? t.due_date : DEMO_TODAY;
-        tasks.push({ ...t, status: "completed", completed_at: `${doneOn}T12:00:00.000Z`, updated_by: t.owner_id ?? "it" });
+        const stamp = `${doneOn}T12:00:00.000Z`;
+        const docs = materialDocs(t, activities);
+        tasks.push({ ...t, status: "completed", completed_at: stamp, updated_by: t.owner_id ?? "it", verified_by: "seed", verified_at: stamp, opened_docs: docs, opened_at: docs.length ? `${t.start_date}T10:00:00.000Z` : null, time_spent_s: docs.length ? 900 : 0 });
       } else if (states.in_progress.includes(key)) {
-        tasks.push({ ...t, status: "in_progress", updated_by: t.owner_id ?? "it" });
+        // In-progress knowledge-check tasks: the joiner has opened the material (that's what started them).
+        const docs = t.verify === "quiz" || t.verify === "quiz_ack" ? materialDocs(t, activities) : [];
+        tasks.push({ ...t, status: "in_progress", updated_by: t.owner_id ?? "it", opened_docs: docs, opened_at: docs.length ? `${t.start_date}T10:00:00.000Z` : null, time_spent_s: docs.length ? 420 : 0 });
       } else {
         tasks.push(t);
       }

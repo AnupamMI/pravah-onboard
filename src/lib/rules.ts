@@ -12,17 +12,19 @@ export const RULES = {
   PREJOIN_CHECK_DAYS: 3,
 } as const;
 
-const credit = (t: Task) => (t.status === "completed" ? 1 : t.status === "in_progress" ? RULES.IN_PROGRESS_CREDIT : 0);
+/** Completed = 1; in progress and awaiting verification = ½ (done by the joiner, not yet evidenced). */
+const credit = (t: Task) => (t.status === "completed" ? 1 : t.status === "in_progress" || t.status === "awaiting_verification" ? RULES.IN_PROGRESS_CREDIT : 0);
 
-/** Journey progress 0–100: (completed + ½ · in-progress) / all tasks, rounded. */
+/** Journey progress 0–100: (completed + ½ · in-progress / awaiting verification) / all tasks, rounded. */
 export function progress(tasks: Task[]): number {
   if (tasks.length === 0) return 0;
   const earned = tasks.reduce((sum, t) => sum + credit(t), 0);
   return Math.round((earned / tasks.length) * 100);
 }
 
+/** Open and past its due date. Awaiting verification isn't overdue: the joiner did their part, the counterpart confirms. */
 export function isOverdue(task: Task, today: string): boolean {
-  return task.status !== "completed" && task.due_date < today;
+  return task.status !== "completed" && task.status !== "awaiting_verification" && task.due_date < today;
 }
 
 export function daysOverdue(task: Task, today: string): number {
@@ -60,14 +62,14 @@ export function outcomeProgress(tasks: Task[]) {
   return OUTCOMES.map((o) => ({ ...o, pct: progress(tasks.filter((t) => t.tags.includes(o.tag))) }));
 }
 
-/** Tasks active in the 7-day window starting today (or overdue and still open). */
+/** Tasks active in the 7-day window starting today, overdue and still open, or waiting for someone to verify. */
 export function thisWeek(tasks: Task[], today: string): Task[] {
   return tasks
     .filter((t) => {
       const startsIn = diffDays(today, t.start_date);
       const dueIn = diffDays(today, t.due_date);
       const activeThisWeek = startsIn <= 6 && dueIn >= 0;
-      return activeThisWeek || isOverdue(t, today);
+      return activeThisWeek || isOverdue(t, today) || t.status === "awaiting_verification";
     })
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
 }

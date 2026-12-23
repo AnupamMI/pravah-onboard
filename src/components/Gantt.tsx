@@ -136,7 +136,7 @@ function GanttChart({ snap, tasks, joining }: { snap: Snapshot; tasks: Task[]; j
         </div>
       </div>
       <div className="mt-4">
-        <Legend items={(["completed", "in_progress", "overdue", "not_started"] as const).map((s) => [STATUS_LABEL[s], STATUS_COLOR[s]])} />
+        <Legend items={(["completed", "awaiting_verification", "in_progress", "overdue", "not_started"] as const).map((s) => [STATUS_LABEL[s], STATUS_COLOR[s]])} />
       </div>
     </div>
   );

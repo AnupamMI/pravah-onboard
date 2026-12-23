@@ -3,15 +3,16 @@
 // Collapsed: status chip · title · due/overdue · owner · chevron. Expanded: description, tags, resources, status control.
 import { BookOpen, Route } from "lucide-react";
 import { useState } from "react";
-import { useData } from "@/lib/client/data";
 import { diffDays, formatDate } from "@/lib/dates";
 import type { Health } from "@/lib/health";
 import { canUpdateTask } from "@/lib/permissions";
 import { byUrgency, daysOverdue, isOverdue } from "@/lib/rules";
 import type { Employee, Snapshot, Task } from "@/lib/types";
+import { isQuiz } from "@/lib/verification";
 import { ownerName } from "@/lib/views";
+import { TaskEvidence, TrustChip } from "./Verification";
 import { Tip, TipBody } from "./Tip";
-import { Avatar, Chevron, Collapse, Empty, HealthBadge, ShowAll, StatusChip, StatusControl, Tag } from "./ui";
+import { Avatar, Chevron, Collapse, Empty, HealthBadge, ShowAll, STATUS_LABEL, StatusChip, Tag } from "./ui";
 
 export function dueText(t: Task, today: string): string {
   if (t.status === "completed") return t.completed_at ? `Done ${formatDate(t.completed_at.slice(0, 10))}` : "Done";
@@ -44,7 +45,6 @@ export function AdaptedTag({ task, compact = false }: { task: Task; compact?: bo
 }
 
 export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { task: Task; snap: Snapshot; me: Employee; showJoiner?: boolean; onOpenDoc?: (id: string) => void }) {
-  const { post } = useData();
   const [open, setOpen] = useState(false);
   const joiner = snap.employees.find((e) => e.id === task.employee_id)!;
   const activity = snap.activities.find((a) => a.id === task.activity_id);
@@ -65,6 +65,7 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { tas
               Adapted
             </span>
           )}
+          {task.status === "completed" && <span className="ml-2 align-[1px]"><TrustChip task={task} snap={snap} /></span>}
         </span>
         <span className={`hidden shrink-0 text-[13px] sm:inline ${late ? "font-semibold text-bad" : "text-fg-2"}`}>{dueText(task, snap.today)}</span>
         <span className="hidden w-28 shrink-0 truncate text-right text-[13px] text-fg-2 md:inline">{owner}</span>
@@ -76,12 +77,12 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { tas
           <div className="flex flex-wrap items-center gap-2">
             <TaskTags task={task} />
             <span className="meta">
-              {dueText(task, snap.today)}
+              {STATUS_LABEL[task.status]} · {dueText(task, snap.today)}
               {late && ` · ${daysOverdue(task, snap.today)} days late`} · Owner: {owner}
               {task.owner_role === "it" ? "" : ` (${task.owner_role})`}
             </span>
           </div>
-          {activity && activity.resources.length > 0 && (
+          {activity && activity.resources.length > 0 && !isQuiz(task.verify) && (
             <div className="flex flex-wrap gap-3">
               {activity.resources.map((r) =>
                 r.doc_id && onOpenDoc ? (
@@ -94,8 +95,8 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { tas
               )}
             </div>
           )}
-          {editable ? (
-            <StatusControl task={task} onChange={(status) => post("/api/tasks", { actorId: me.id, taskId: task.id, status })} />
+          {editable || task.verify !== "none" ? (
+            <TaskEvidence task={task} snap={snap} me={me} onOpenDoc={onOpenDoc} />
           ) : (
             <p className="meta">Only {owner === "IT Helpdesk" ? "IT" : owner}, the manager or HR can update this.</p>
           )}

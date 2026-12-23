@@ -11,6 +11,8 @@ import type { Employee, Snapshot, Task, TaskStatus } from "@/lib/types";
 import { joinersOf, type JoinerSummary } from "@/lib/views";
 import { AgentBoard, ApprovalQueue } from "./Agents";
 import { AppShell } from "./AppShell";
+import { BuddyView } from "./BuddyView";
+import { VerifyQueue } from "./Verification";
 import { OverdueTrend } from "./charts";
 import { ActivityPanel, FeedbackForm, FeedbackList } from "./shared";
 import { dueText, GroupedPending } from "./TaskList";
@@ -20,7 +22,7 @@ import { Avatar, Bar, Empty, HealthBadge, Metric, MetricStrip, Modal, PageHeader
 export function ManagerDashboard() {
   const { snap } = useData();
   const me = useIdentity(snap, "manager");
-  return <AppShell me={me}>{snap && me && <ManagerView snap={snap} me={me} />}</AppShell>;
+  return <AppShell me={me}>{snap && me && (me.role === "buddy" ? <BuddyView snap={snap} me={me} /> : <ManagerView snap={snap} me={me} />)}</AppShell>;
 }
 
 function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
@@ -105,9 +107,12 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Section title="Pending & overdue" subtitle="Open work due this week or already late — top 3 per joiner" icon={ListChecks} info="pending" className="lg:col-span-2">
           <GroupedPending snap={snap} me={me} groups={mine.map((s) => ({ joiner: s.joiner, health: s.health, tasks: s.tasks.filter((t) => t.status !== "completed" && diffDays(snap.today, t.due_date) <= 7) }))} />
         </Section>
-        <Section title="Recent feedback" subtitle="Notes and surveys about your joiners" icon={MessageSquareText} info="recent_feedback">
-          <FeedbackList snap={snap} ids={ids} limit={2} />
-        </Section>
+        <div className="space-y-6 lg:space-y-8">
+          <VerifyQueue snap={snap} me={me} />
+          <Section title="Recent feedback" subtitle="Notes and surveys about your joiners" icon={MessageSquareText} info="recent_feedback">
+            <FeedbackList snap={snap} ids={ids} limit={2} />
+          </Section>
+        </div>
       </div>
 
       <ActivityPanel snap={snap} joinerIds={ids} />
@@ -169,6 +174,7 @@ function JoinerCard({ s, today, onFeedback }: { s: JoinerSummary; today: string;
 const NEXT: Record<TaskStatus, { to: TaskStatus; label: string }> = {
   not_started: { to: "in_progress", label: "Start" },
   in_progress: { to: "completed", label: "Mark done" },
+  awaiting_verification: { to: "completed", label: "Confirm" },
   completed: { to: "in_progress", label: "Reopen" },
 };
 

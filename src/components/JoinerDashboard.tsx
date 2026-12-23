@@ -23,7 +23,19 @@ export function JoinerDashboard() {
 
 function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
   const s = joinerSummary(snap, me);
+  const { post } = useData();
   const [docId, setDocId] = useState<string | null>(null);
+  const [openedAt, setOpenedAt] = useState(0);
+  // Opening a document is evidence: it moves a knowledge-check task to In progress and records reading time.
+  const openDoc = (id: string) => {
+    setDocId(id);
+    setOpenedAt(Date.now());
+    post("/api/docs/open", { actorId: me.id, docId: id }).catch(() => undefined);
+  };
+  const closeDoc = () => {
+    if (docId) post("/api/docs/open", { actorId: me.id, docId, seconds: Math.round((Date.now() - openedAt) / 1000) }).catch(() => undefined);
+    setDocId(null);
+  };
   const week = thisWeek(s.tasks, snap.today).sort(byUrgency(snap.today));
   const dueThisWeek = dueSoon(s.tasks, snap.today).length;
 
@@ -44,7 +56,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
         <Section title="This week" subtitle="What to do next — the most urgent first" icon={ClipboardList} info="this_week" className="lg:col-span-2">
-          <TaskList tasks={week} snap={snap} me={me} onOpenDoc={setDocId} limit={3} emptyTitle="Nothing due this week" emptyText="No tasks start or fall due in the next 7 days, and nothing is late." />
+          <TaskList tasks={week} snap={snap} me={me} onOpenDoc={openDoc} limit={3} emptyTitle="Nothing due this week" emptyText="No tasks start or fall due in the next 7 days, and nothing is late." />
         </Section>
         <Section title="Your people" subtitle="Who to ask, and for what" icon={Users} info="people">
           <div className="divide-y-[1.5px] divide-line">
@@ -77,12 +89,12 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
           </div>
         </Section>
         <Section title="Documents & learning" subtitle="Joining guides, policies and your learning path, in one place" icon={BookOpen} info="documents">
-          <Documents snap={snap} s={s} onOpen={setDocId} />
+          <Documents snap={snap} s={s} onOpen={openDoc} />
         </Section>
       </div>
 
       <ActivityPanel snap={snap} joinerIds={[me.id]} />
-      <DocViewer doc={snap.documents.find((d) => d.id === docId) ?? null} onClose={() => setDocId(null)} />
+      <DocViewer doc={snap.documents.find((d) => d.id === docId) ?? null} onClose={closeDoc} />
     </div>
   );
 }

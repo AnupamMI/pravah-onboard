@@ -4,7 +4,8 @@ import { DEMO_TODAY } from "@/data/constants";
 import { canAddFeedback, canUpdateTask } from "@/lib/permissions";
 import { SURVEY_ACTIVITY, surveyOpen } from "@/lib/rules";
 import { simStamp, tasksAsOf } from "@/lib/timeline";
-import type { Employee, Feedback, FeedbackKind, Task, TaskStatus } from "@/lib/types";
+import type { DocumentRow, Employee, Feedback, FeedbackKind, TemplateActivity, Task, TaskStatus } from "@/lib/types";
+import { materialDocs, resolveStatusChange, VerifyError } from "@/lib/verification";
 import { getStore, type Store } from "./store";
 
 export class ActionError extends Error {
@@ -19,7 +20,7 @@ export async function getToday(store: Store): Promise<string> {
 }
 
 /** People and tasks as they were on the simulated date (see src/lib/timeline.ts). */
-async function load(store: Store) {
+export async function load(store: Store) {
   const [employees, raw, today] = await Promise.all([store.all<Employee>("employees"), store.all<Task>("tasks"), getToday(store)]);
   const byId = new Map(employees.map((e) => [e.id, e]));
   return { employees, tasks: tasksAsOf(raw, today), byId, today };
@@ -46,19 +47,33 @@ export async function updateTaskStatus(
   if (!canUpdateTask(actor, task, joiner)) throw new ActionError(`${actor.name} can't update “${task.title}”`, 403);
   if (task.status === input.status) return task;
 
+  // Evidence rules (src/lib/verification.ts): a knowledge check can't be ticked off, a meeting needs its counterpart.
+  const [activities, documents] = await Promise.all([store.all<TemplateActivity>("template_activities"), store.all<DocumentRow>("documents")]);
+  const approved = new Set(documents.filter((d) => d.approved !== false).map((d) => d.id));
+  let r;
+  try {
+    r = resolveStatusChange(actor, task, joiner, input.status, materialDocs(task, activities, approved));
+  } catch (e) {
+    if (e instanceof VerifyError) throw new ActionError(e.message, e.status);
+    throw e;
+  }
+  if (r.status === task.status) return task;
+  const stamp = simStamp(today);
   const patch = {
-    status: input.status,
-    completed_at: input.status === "completed" ? simStamp(today) : null,
+    status: r.status,
+    completed_at: r.status === "completed" ? stamp : null,
+    verified_by: r.status === "completed" ? r.verified_by : null,
+    verified_at: r.status === "completed" && r.verified_by ? stamp : null,
     updated_by: actor.id,
   };
   await store.update("tasks", task.id, patch);
   await logEvent(store, {
     actor: actor.id,
-    action: "task.status_changed",
+    action: r.action,
     entity: "task",
     entity_id: task.id,
     before: { status: task.status },
-    after: { status: input.status, title: task.title, employee_id: task.employee_id },
+    after: { status: r.status, title: task.title, employee_id: task.employee_id, verified_by: patch.verified_by },
     source: input.source,
   });
   return { ...task, ...patch };
@@ -96,7 +111,7 @@ export async function addFeedback(
   if (isSurvey) {
     const surveyTask = own.find((t) => t.id.endsWith(`__${SURVEY_ACTIVITY[input.kind as keyof typeof SURVEY_ACTIVITY]}`));
     if (surveyTask) {
-      await store.update("tasks", surveyTask.id, { status: "completed", completed_at: row.created_at, updated_by: actor.id });
+      await store.update("tasks", surveyTask.id, { status: "completed", completed_at: row.created_at, updated_by: actor.id, verified_by: "survey", verified_at: row.created_at });
       await logEvent(store, { actor: actor.id, action: "task.status_changed", entity: "task", entity_id: surveyTask.id, before: { status: surveyTask.status }, after: { status: "completed", title: surveyTask.title, employee_id: joiner.id }, source: input.source });
     }
   }

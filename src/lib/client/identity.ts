@@ -13,13 +13,14 @@ export const DEFAULT_AS: Record<"joiner" | "manager" | "hr", string> = {
 export function useIdentity(snap: Snapshot | null, page: "joiner" | "manager" | "hr"): Employee | null {
   const params = useSearchParams();
   const wanted = params.get("as") ?? DEFAULT_AS[page];
-  const allowed: Role[] = page === "hr" ? ["hr"] : page === "manager" ? ["manager"] : ["joiner"];
+  // Buddies use the manager page in a slim "buddy" mode (their joiners, what they confirm).
+  const allowed: Role[] = page === "hr" ? ["hr"] : page === "manager" ? ["manager", "buddy"] : ["joiner"];
   const found = snap?.employees.find((e) => e.id === wanted && allowed.includes(e.role));
   return found ?? snap?.employees.find((e) => e.id === DEFAULT_AS[page]) ?? null;
 }
 
 export function dashboardFor(e: Employee): string {
-  const page = e.role === "hr" ? "hr" : e.role === "manager" ? "manager" : "joiner";
+  const page = e.role === "hr" ? "hr" : e.role === "manager" || e.role === "buddy" ? "manager" : "joiner";
   return `/${page}?as=${e.id}`;
 }
 

@@ -20,15 +20,22 @@ Order follows the brief's "Final walkthrough". Each step: **what to click** → 
 | Manager pane | *Who needs attention* → Sneha, **Why?** popover | "Ananya sees who needs her and why — every point of the score is explained." |
 | HR pane | *Organisation overview*, *Phase-wise completion* heat-map | "HR sees the whole org: bands, overdue trend and an employee × phase matrix." |
 
-## 2. Move an activity to completed and show where it appears (1 min)
+## 2. Move an activity to completed — with evidence — and show where it appears (2 min)
+
+A tick isn't proof: POSH can only be completed by passing a knowledge check written from the policy documents.
 
 | Click | Point at | Say |
 |---|---|---|
-| Joiner pane → *This week* → **POSH & PII Training** → *Completed* | The toast bottom-left in the other panes | "Sneha completes POSH…" |
-| Manager pane | Sneha's progress and health number change; the overdue count drops | "…Ananya's view updates within a second: progress up, health up, one less overdue item." |
-| HR pane | Heat-map cell for Sneha · Onboarding, *Activity* panel | "HR's matrix and the activity log update too — every write is logged." |
+| Joiner pane → **Expand** → *This week* → **POSH & PII Training** | *Evidence: knowledge check · 5 questions · pass 80 % + acknowledgement*; both documents "not opened yet"; the button is locked | "Sneha can't just tick POSH: she has to read it and show she understood it." |
+| Click **POSH overview** → close; click **PII & data handling** → close | The row's meta now says *In progress*; both documents ✓ opened; Activity: "opened POSH overview — … is in progress" | "Opening the material moves it to In progress on its own, and reading time is recorded." |
+| **Take the knowledge check** → **Start** | "questions written by the AI from the documents, each checked against a quote" (or "pre-written bank (AI offline)") | "The LLM writes questions only from these two documents; any question whose quote isn't in the document is thrown away." |
+| Answer two or three **wrong** on purpose, tick the acknowledgement → **Submit answers** | *Not passed yet*; each question with the right answer, a one-line explanation and *Source: POSH overview › Internal Committee (IC)* | "A fail teaches: every answer cites the section it comes from." |
+| **Try again with new questions** → answer correctly → **Submit** | *4/5 — Passed · Verified*; optional reflection line → **Save reflection** | "Fresh questions every retry. The reflection goes to the Insight agent, never to pass/fail." |
+| Manager pane and HR pane | Toast and Activity: "Sneha Iyer passed the POSH & PII knowledge check (4/5) — Verified"; Sneha's health goes up (30 → 35); HR › *Evidence & knowledge checks* row | "Manager and HR see it live — and it's Verified, not self-reported." |
+| HR → *Evidence & knowledge checks* (or Manager → Sneha → **Why?**) | If you answered very fast: **Passed fast** flag | "A pass under 30 seconds is flagged for a human to look at — a flag, never a block or a penalty." |
+| (Optional) Joiner → **Performance & Success Alignment (KRA)** → *Mark done — Ananya confirms* → Manager → *Waiting for your confirmation* → **Confirm** | Chip *To verify* → *Completed* + **Verified** | "Meetings are confirmed by the other person; joining documents are approved by HR." |
 
-> Tip: if you want the adaptive-journey step to show the "move Functional Business Overview" change too, do step 2 **after** step 4, or set POSH back to *In progress* first.
+> Tip: the Day-30 plan change in step 4 also moves Functional Business Overview after POSH. If POSH is already passed, the Journey agent proposes only the buddy check-in — both are fine to show. If you rehearsed, `npm run db:reset` puts POSH back.
 
 ## 3. AI assistant (1½ min)
 
@@ -54,7 +61,7 @@ Order follows the brief's "Final walkthrough". Each step: **what to click** → 
 | 9 | Manager → a **Reminder** → **Edit** → change a few words → **Save & approve** → *Recently decided* | **Sent (SIMULATED)** | "Managers can reword it; sending is clearly simulated." |
 | 10 | HR → **Escalation** card → **Dismiss** → reason "Spoke to her today" | Card leaves the queue | "Escalations to HR are never automatic — a person decides." |
 
-## 5. Beyond the brief (2 min)
+## 5. Beyond the brief (1½ min)
 
 | Click | Point at | Say |
 |---|---|---|
@@ -76,7 +83,7 @@ Order follows the brief's "Final walkthrough". Each step: **what to click** → 
 Use this if time is short or the network is slow. If the LLM is slow or offline, everything still works with "Template draft" / "AI offline" labels: say so, it's a feature.
 
 1. `/demo` → "Joiner, manager and HR on one live database." (10 s)
-2. Joiner → POSH → *Completed* → point at Manager and HR updating. "Live, no refresh." (20 s)
+2. Joiner → **KRA** → *Mark done — Ananya confirms* → Manager → *Waiting for your confirmation* → **Confirm** → **Verified** appears in all panes. "Completion needs evidence: the other person confirms. POSH needs a knowledge check." (20 s)
 3. Ask Pravah (Joiner) → "What should I complete this week?" "Grounded in her tasks." (20 s)
 4. HR → Time slider → **Day 31** → Agent board fills. "Agents find the problems and propose." (25 s)
 5. Manager → Plan change → **Approve plan change** → Joiner shows **Adapted**. "A person approves; the plan changes everywhere." (30 s)

@@ -108,7 +108,7 @@ describe("bands and trend", () => {
   });
 
   it("overdue trend counts tasks open past due on each day", () => {
-    const t = (over: Partial<Task>): Task => ({ id: "t", employee_id: "e", activity_id: null, title: "T", phase: "onboarding", owner_role: "joiner", owner_id: "e", mandatory: false, tags: [], start_date: "2026-01-01", due_date: "2026-01-05", status: "not_started", completed_at: null, updated_by: null, origin: "template", ...over });
+    const t = (over: Partial<Task>): Task => ({ id: "t", employee_id: "e", activity_id: null, title: "T", phase: "onboarding", owner_role: "joiner", owner_id: "e", mandatory: false, tags: [], start_date: "2026-01-01", due_date: "2026-01-05", status: "not_started", completed_at: null, updated_by: null, origin: "template", verify: "none", verified_by: null, verified_at: null, opened_docs: [], opened_at: null, time_spent_s: 0, ...over });
     const trend = overdueTrend([t({}), t({ status: "completed", completed_at: "2026-01-07T09:00:00Z" })], "2026-01-09", 5);
     expect(trend.map((x) => x.overdue)).toEqual([0, 2, 1, 1, 1]);
   });

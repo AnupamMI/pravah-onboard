@@ -1,8 +1,9 @@
 // Health score 0–100: an EARLY-WARNING INDICATOR, not a performance judgement.
 // Pure rules, every point explained. The LLM may describe these signals but never changes the number.
 import { diffDays, journeyDay } from "./dates";
-import { daysOverdue, expectedProgress, overdueTasks, progress } from "./rules";
-import type { Employee, Feedback, Task } from "./types";
+import { daysOverdue, expectedProgress, overdueTasks, progress, RULES } from "./rules";
+import type { Employee, Feedback, QuizAttemptSummary, Task } from "./types";
+import { checkName, fastPasses, VERIFY } from "./verification";
 
 export const HEALTH = {
   /** Behind schedule: points per percentage point below expected, after a grace margin. */
@@ -41,10 +42,28 @@ export interface Signal {
   points: number; // negative = lowers the score; the floor line is the only positive one
 }
 
+export interface Flag {
+  key: string;
+  label: string;
+  detail: string;
+}
+
 export interface Health {
   score: number;
   band: Band;
   signals: Signal[]; // only signals that cost points, biggest first
+  /** Shown to managers and HR next to the score; they never change it (a flag, not a block). */
+  flags: Flag[];
+}
+
+/** A mandatory item completed without the evidence its activity asks for (e.g. a manager marked POSH done). */
+export const selfReportedMandatory = (t: Task) => t.status === "completed" && t.mandatory && t.verify !== "none" && !t.verified_by;
+
+/** Progress as the health score counts it: self-reported mandatory completions earn VERIFY.SELF_REPORTED_MANDATORY_WEIGHT. */
+export function evidencedProgress(tasks: Task[]): number {
+  if (tasks.length === 0) return 0;
+  const earned = tasks.reduce((s, t) => s + (selfReportedMandatory(t) ? VERIFY.SELF_REPORTED_MANDATORY_WEIGHT : t.status === "completed" ? 1 : t.status === "in_progress" || t.status === "awaiting_verification" ? RULES.IN_PROGRESS_CREDIT : 0), 0);
+  return Math.round((earned / tasks.length) * 100);
 }
 
 export function bandOf(score: number): Band {
@@ -53,17 +72,19 @@ export function bandOf(score: number): Band {
   return "needs_support";
 }
 
-export function computeHealth(joiner: Employee, tasks: Task[], feedback: Feedback[], today: string): Health {
+export function computeHealth(joiner: Employee, tasks: Task[], feedback: Feedback[], today: string, attempts: QuizAttemptSummary[] = []): Health {
   const signals: Signal[] = [];
   const day = joiner.joining_date ? journeyDay(joiner.joining_date, today) : 0;
 
-  // 1. Completion vs expected-by-today
-  const actual = progress(tasks);
+  // 1. Completion vs expected-by-today. Self-reported mandatory items count half here (evidence-based completion).
+  const selfReported = tasks.filter(selfReportedMandatory);
+  const actual = selfReported.length ? evidencedProgress(tasks) : progress(tasks);
   const expected = expectedProgress(tasks, today);
   const gap = expected - actual;
   if (gap > HEALTH.BEHIND_GRACE_PCT) {
     const pts = Math.min(HEALTH.BEHIND_MAX, Math.round((gap - HEALTH.BEHIND_GRACE_PCT) * HEALTH.BEHIND_POINTS_PER_PCT));
-    if (pts > 0) signals.push({ key: "behind", label: "Behind schedule", detail: `${actual}% done vs ${expected}% expected by today`, points: -pts });
+    const half = selfReported.length ? ` (${selfReported.length} self-reported mandatory item${selfReported.length > 1 ? "s count" : " counts"} half)` : "";
+    if (pts > 0) signals.push({ key: "behind", label: "Behind schedule", detail: `${actual}% done vs ${expected}% expected by today${half}`, points: -pts });
   }
 
   // 2. Overdue mandatory / compliance tasks, weighted by days overdue
@@ -113,5 +134,15 @@ export function computeHealth(joiner: Employee, tasks: Task[], feedback: Feedbac
     signals.push({ key: "floor", label: "Score floor", detail: `Signals add up to ${100 - raw} points; scores never go below ${HEALTH.FLOOR}`, points: HEALTH.FLOOR - raw });
   }
   const score = Math.min(100, Math.max(HEALTH.FLOOR, raw));
-  return { score, band: bandOf(score), signals };
+
+  // Flags: worth a look, never points.
+  const flags: Flag[] = [];
+  for (const a of fastPasses(attempts, joiner.id)) {
+    const t = tasks.find((x) => x.id === a.task_id);
+    flags.push({ key: `fast_${a.id}`, label: `Quiz passed unusually fast (<${VERIFY.FAST_PASS_SECONDS} s)`, detail: `${t ? checkName(t.title) : "Knowledge check"}: ${a.score}/${a.total} in ${a.duration_s} s` });
+  }
+  if (selfReported.length) {
+    flags.push({ key: "self_reported", label: "Self-reported mandatory item", detail: `${selfReported.map((t) => t.title).join(", ")} — marked done without the evidence step` });
+  }
+  return { score, band: bandOf(score), signals, flags };
 }
