@@ -1,0 +1,158 @@
+-- Pravah Onboard schema. Safe to re-run: drops and recreates every demo table.
+-- Writes happen only in server routes with the secret key; the browser (anon / publishable key) can only SELECT.
+
+drop table if exists agent_messages, events, nudges, feedback, tasks, template_activities, journey_templates,
+  documents, employees, app_clock cascade;
+
+create table employees (
+  id text primary key,
+  name text not null,
+  department text not null,
+  designation text not null,
+  manager_id text references employees(id),
+  buddy_id text references employees(id),
+  joining_date date,
+  role text not null check (role in ('joiner', 'manager', 'buddy', 'hr')),
+  email text not null
+);
+
+create table journey_templates (
+  id text primary key,
+  name text not null,
+  match_rules jsonb not null default '{}'::jsonb, -- {"department": "...", "designation": "..."}; {} = matches all
+  is_default boolean not null default false
+);
+
+create table template_activities (
+  id text primary key,
+  template_id text not null references journey_templates(id) on delete cascade,
+  seq int not null,
+  phase text not null check (phase in ('pre', 'onboarding', 'post')),
+  title text not null,
+  what_to_expect text not null default '',
+  owner_role text not null check (owner_role in ('joiner', 'manager', 'buddy', 'hr', 'it')),
+  start_day int not null,
+  end_day int not null,
+  resources jsonb not null default '[]'::jsonb,
+  mandatory boolean not null default false,
+  tags text[] not null default '{}'
+);
+
+create table tasks (
+  id text primary key,
+  employee_id text not null references employees(id) on delete cascade,
+  activity_id text references template_activities(id) on delete set null,
+  title text not null,
+  phase text not null check (phase in ('pre', 'onboarding', 'post')),
+  owner_role text not null check (owner_role in ('joiner', 'manager', 'buddy', 'hr', 'it')),
+  owner_id text references employees(id),
+  mandatory boolean not null default false,
+  tags text[] not null default '{}',
+  start_date date not null,
+  due_date date not null,
+  status text not null default 'not_started' check (status in ('not_started', 'in_progress', 'completed')),
+  completed_at timestamptz,
+  updated_by text,
+  origin text not null default 'template' check (origin in ('template', 'agent_plan_change'))
+);
+create index tasks_employee_idx on tasks(employee_id);
+
+create table feedback (
+  id text primary key default gen_random_uuid()::text,
+  employee_id text not null references employees(id) on delete cascade,
+  author_id text not null references employees(id),
+  kind text not null check (kind in ('manager_note', 'buddy_note', 'day30_survey', 'day90_survey')),
+  rating int check (rating between 1 and 5),
+  text text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create table nudges (
+  id text primary key default gen_random_uuid()::text,
+  employee_id text not null references employees(id) on delete cascade,
+  task_id text references tasks(id) on delete set null,
+  agent text not null,
+  kind text not null check (kind in ('reminder', 'escalation', 'plan_change')),
+  recipient_role text not null,
+  reason text not null,
+  draft_text text not null,
+  signals jsonb not null default '{}'::jsonb,
+  proposed_changes jsonb,
+  status text not null default 'proposed' check (status in ('proposed', 'approved', 'dismissed', 'sent')),
+  decided_by text,
+  created_at timestamptz not null default now()
+);
+-- Idempotency: one open proposal per (employee, task, reason).
+create unique index nudges_open_unique on nudges(employee_id, coalesce(task_id, ''), reason) where status = 'proposed';
+
+create table agent_messages (
+  id text primary key default gen_random_uuid()::text,
+  run_id text not null,
+  from_agent text not null,
+  to_agent text not null,
+  content jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table events (
+  id text primary key default gen_random_uuid()::text,
+  actor text not null,
+  action text not null,
+  entity text not null,
+  entity_id text not null,
+  before jsonb,
+  after jsonb,
+  at timestamptz not null default now(),
+  source text -- browser tab id that caused the write (for the "Live" pulse in other tabs)
+);
+
+create table documents (
+  id text primary key,
+  title text not null,
+  kind text not null check (kind in ('policy', 'learning', 'joining_doc')),
+  department text,
+  owner text not null,
+  body text not null
+);
+
+create table app_clock (
+  id int primary key default 1 check (id = 1),
+  today date not null,
+  updated_at timestamptz not null default now()
+);
+
+-- Append-only audit log: block UPDATE/DELETE even for the service role.
+create or replace function events_append_only() returns trigger language plpgsql as $$
+begin
+  raise exception 'events is append-only';
+end $$;
+create trigger events_no_update before update or delete on events for each row execute function events_append_only();
+
+-- ---------------------------------------------------------------- Row Level Security
+-- RLS on everywhere. anon may only read (needed for Realtime + browser reads of this fictional demo data).
+-- No INSERT/UPDATE/DELETE policies exist for anon, so those are denied. The secret key bypasses RLS (server only).
+do $$
+declare t text;
+begin
+  foreach t in array array['employees', 'journey_templates', 'template_activities', 'tasks', 'feedback', 'nudges',
+                           'agent_messages', 'events', 'documents', 'app_clock'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('create policy %I on %I for select to anon, authenticated using (true)', t || '_read', t);
+    -- Defense in depth: also remove the table-level write grants Supabase gives anon by default.
+    execute format('revoke insert, update, delete, truncate on %I from anon, authenticated', t);
+  end loop;
+end $$;
+
+-- ---------------------------------------------------------------- Realtime
+do $$
+declare t text;
+begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    create publication supabase_realtime;
+  end if;
+  foreach t in array array['tasks', 'feedback', 'nudges', 'events', 'agent_messages', 'app_clock'] loop
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = t) then
+      execute format('alter publication supabase_realtime add table %I', t);
+    end if;
+  end loop;
+end $$;

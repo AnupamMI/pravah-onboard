@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import { buildSeed, DEMO_TODAY, EXPECTED_PROGRESS } from "@/data/seed";
+import { BASE_ACTIVITIES } from "@/data/plan";
+import { addDays, diffDays, journeyDay } from "./dates";
+import { matchTemplate } from "./journey";
+import { expectedProgress, isOverdue, outcomeProgress, overdueTasks, phaseProgress, progress, thisWeek } from "./rules";
+import type { Task } from "./types";
+
+const seed = buildSeed();
+const tasksOf = (id: string) => seed.tasks.filter((t) => t.employee_id === id);
+const task = (over: Partial<Task>): Task => ({
+  id: "t", employee_id: "e", activity_id: null, title: "T", phase: "onboarding", owner_role: "joiner", owner_id: "e",
+  mandatory: false, tags: [], start_date: "2026-01-01", due_date: "2026-01-05", status: "not_started",
+  completed_at: null, updated_by: null, origin: "template", ...over,
+});
+
+describe("seed matches the brief", () => {
+  it("has exactly 22 activities in the base plan", () => {
+    expect(BASE_ACTIVITIES).toHaveLength(22);
+    expect(seed.activities.filter((a) => a.template_id === "tpl_default")).toHaveLength(22);
+  });
+
+  it.each(Object.entries(EXPECTED_PROGRESS))("computed progress for %s is %i%% at the demo date", (id, pct) => {
+    expect(progress(tasksOf(id))).toBe(pct);
+  });
+
+  it("gives every joiner the template of their department", () => {
+    const tplOf = (id: string) => seed.activities.find((a) => a.id === tasksOf(id)[0].activity_id)!.template_id;
+    expect(tplOf("emp_aarav")).toBe("tpl_tech");
+    expect(tplOf("emp_rohan")).toBe("tpl_hr");
+    expect(tplOf("emp_kabir")).toBe("tpl_cs");
+  });
+
+  it("has Sneha's POSH training and business orientation overdue", () => {
+    const overdue = overdueTasks(tasksOf("emp_sneha"), DEMO_TODAY).map((t) => t.id);
+    expect(overdue).toContain("emp_sneha__posh_pii");
+    expect(overdue).toContain("emp_sneha__business_orientation");
+  });
+
+  it("has nothing overdue for Aarav, Rohan and Kabir", () => {
+    for (const id of ["emp_aarav", "emp_rohan", "emp_kabir"]) expect(overdueTasks(tasksOf(id), DEMO_TODAY)).toEqual([]);
+  });
+
+  it("has no manager note for Aarav", () => {
+    expect(seed.feedback.some((f) => f.employee_id === "emp_aarav" && f.kind === "manager_note")).toBe(false);
+  });
+});
+
+describe("progress", () => {
+  it("is 0 for no tasks", () => expect(progress([])).toBe(0));
+  it("counts in-progress as half", () => {
+    expect(progress([task({ status: "completed" }), task({ status: "in_progress" }), task({}), task({})])).toBe(38);
+  });
+  it("rises when a task is completed", () => {
+    const list = tasksOf("emp_sneha");
+    const before = progress(list);
+    const after = progress(list.map((t) => (t.id === "emp_sneha__posh_pii" ? { ...t, status: "completed" as const } : t)));
+    expect(after).toBeGreaterThan(before);
+  });
+  it("splits by phase", () => {
+    const p = phaseProgress(tasksOf("emp_rohan"));
+    expect(p.pre.pct).toBe(100);
+    expect(p.post.total).toBe(5);
+  });
+  it("feeds four outcome rings", () => {
+    const rings = outcomeProgress(tasksOf("emp_aarav"));
+    expect(rings.map((r) => r.tag)).toEqual(["business", "people", "role", "impact"]);
+    rings.forEach((r) => expect(r.pct).toBeGreaterThanOrEqual(0));
+  });
+  it("expected progress counts tasks due by today", () => {
+    expect(expectedProgress([task({ due_date: "2026-01-01" }), task({ due_date: "2026-02-01" })], "2026-01-10")).toBe(50);
+  });
+});
+
+describe("overdue", () => {
+  it("is overdue only when open and past due", () => {
+    expect(isOverdue(task({ due_date: "2026-01-05" }), "2026-01-06")).toBe(true);
+    expect(isOverdue(task({ due_date: "2026-01-05" }), "2026-01-05")).toBe(false);
+    expect(isOverdue(task({ due_date: "2026-01-05", status: "completed" }), "2026-01-09")).toBe(false);
+  });
+  it("this week includes overdue and upcoming tasks only", () => {
+    const list = [task({ id: "a", due_date: "2026-01-01" }), task({ id: "b", start_date: "2026-01-12", due_date: "2026-01-13" }), task({ id: "c", start_date: "2026-03-01", due_date: "2026-03-02" })];
+    expect(thisWeek(list, "2026-01-10").map((t) => t.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("dates", () => {
+  it("adds and diffs days across month ends", () => {
+    expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
+    expect(diffDays("2026-12-30", "2027-01-02")).toBe(3);
+  });
+  it("Day 0 is the joining date", () => expect(journeyDay("2026-12-01", "2026-12-01")).toBe(0));
+});
+
+describe("template matching", () => {
+  const templates = seed.templates;
+  it("matches by department, case-insensitively", () => {
+    expect(matchTemplate({ department: "technology", designation: "X" }, templates).id).toBe("tpl_tech");
+  });
+  it("falls back to the default plan", () => {
+    expect(matchTemplate({ department: "Finance", designation: "Analyst" }, templates).id).toBe("tpl_default");
+  });
+  it("prefers department + designation over department", () => {
+    const withDesig = [...templates, { id: "tpl_pm", name: "PM", match_rules: { department: "Technology", designation: "Product Manager" }, is_default: false }];
+    expect(matchTemplate({ department: "Technology", designation: "Product Manager" }, withDesig).id).toBe("tpl_pm");
+    expect(matchTemplate({ department: "Technology", designation: "Software Engineer" }, withDesig).id).toBe("tpl_tech");
+  });
+});
