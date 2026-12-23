@@ -1,5 +1,6 @@
 // Every write goes through here: permission check → write → append an `events` row.
 import "server-only";
+import { DEMO_TODAY } from "@/data/constants";
 import { canAddFeedback, canUpdateTask } from "@/lib/permissions";
 import { SURVEY_ACTIVITY, surveyOpen } from "@/lib/rules";
 import type { Employee, Feedback, FeedbackKind, Task, TaskStatus } from "@/lib/types";
@@ -104,7 +105,9 @@ export async function setClock(input: { actorId: string; today: string; source?:
   const { byId } = await load(store);
   const actor = byId.get(input.actorId);
   if (!actor) throw new ActionError("Unknown person", 404);
-  if (actor.role !== "hr") throw new ActionError("Only HR can move the simulated date", 403);
+  // Moving the date is an HR demo control. Resetting back to the canonical demo date is allowed for everyone
+  // (it only undoes a move), so the "Simulated date · Reset" chip works on every dashboard. Both are logged.
+  if (actor.role !== "hr" && input.today !== DEMO_TODAY) throw new ActionError("Only HR can move the simulated date", 403);
   const before = await getToday(store);
   if (before === input.today) return { today: before };
   await store.update("app_clock", 1, { today: input.today, updated_at: new Date().toISOString() });

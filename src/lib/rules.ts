@@ -72,6 +72,15 @@ export function thisWeek(tasks: Task[], today: string): Task[] {
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
 }
 
+/** "Due this week": open tasks that are NOT overdue yet and fall due within the next 7 days (today included). */
+export function dueSoon(tasks: Task[], today: string, days = 7): Task[] {
+  return tasks.filter((t) => {
+    if (t.status === "completed" || isOverdue(t, today)) return false;
+    const dueIn = diffDays(today, t.due_date);
+    return dueIn >= 0 && dueIn <= days;
+  });
+}
+
 export const SURVEY_ACTIVITY = { day30_survey: "survey30", day90_survey: "survey90" } as const;
 
 /** A survey form is open once its task's window has started (Day 31 / Day 91) and it isn't submitted yet. */

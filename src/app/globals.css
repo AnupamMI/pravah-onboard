@@ -235,3 +235,17 @@ h3 {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Live-update toasts: slide in, hold, fade out over 3 s (JS removes them at 3 s). */
+@keyframes toast-life {
+  0% { opacity: 0; transform: translateY(8px); }
+  8% { opacity: 1; transform: none; }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.toast {
+  animation: toast-life 3s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none !important; }
+}

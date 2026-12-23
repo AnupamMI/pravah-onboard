@@ -25,7 +25,7 @@ export const EXPLAIN = {
   health: {
     title: "Health score",
     what: "An early-warning indicator (0–100), not a performance judgement.",
-    how: `Starts at 100. Points come off for: being behind schedule, overdue mandatory/compliance tasks (more the later they are), other overdue tasks, a low survey rating, a missing manager note after Day ${HEALTH.MANAGER_FEEDBACK_DUE_DAY}, and a milestone in the next ${HEALTH.MILESTONE_LOOKAHEAD_DAYS} days that hasn't started. ${HEALTH.ON_TRACK_MIN}+ = On track, ${HEALTH.WATCH_MIN}–${HEALTH.ON_TRACK_MIN - 1} = Watch, below ${HEALTH.WATCH_MIN} = Needs support.`,
+    how: `Starts at 100. Points come off for: being behind schedule, overdue mandatory/compliance tasks (more the later they are), other overdue tasks, a low survey rating, a missing manager note after Day ${HEALTH.MANAGER_FEEDBACK_DUE_DAY}, and a milestone in the next ${HEALTH.MILESTONE_LOOKAHEAD_DAYS} days that hasn't started. Scores never go below ${HEALTH.FLOOR}; if the floor applies, “Why?” shows it as its own line. ${HEALTH.ON_TRACK_MIN}+ = On track, ${HEALTH.WATCH_MIN}–${HEALTH.ON_TRACK_MIN - 1} = Watch, below ${HEALTH.WATCH_MIN} = Needs support.`,
     todo: "Open “Why?” to see each signal and its points, then fix the biggest one first.",
   },
   overdue: {
@@ -39,6 +39,12 @@ export const EXPLAIN = {
     what: "How many tasks were overdue on each of the last 14 days.",
     how: "For each day: tasks due before that day and not completed by then.",
     todo: "A rising line means work is piling up faster than it's cleared.",
+  },
+  due_this_week: {
+    title: "Due this week",
+    what: "Open tasks that fall due in the next 7 days and are not late yet.",
+    how: "Status ≠ completed, due date between today and today + 7. Late tasks are counted under Overdue instead, so no task is counted twice.",
+    todo: "Start with the earliest due date; open “This week” for details.",
   },
   outcomes: {
     title: "By Day 90 outcomes",

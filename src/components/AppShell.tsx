@@ -1,5 +1,7 @@
 "use client";
-import { CalendarDays, Radio } from "lucide-react";
+import { CalendarDays, Radio, RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { DEMO_TODAY } from "@/data/constants";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useData } from "@/lib/client/data";
@@ -24,10 +26,11 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 border-b-2 border-edge bg-surface">
-        <div className={`mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-4 sm:px-6 ${embed ? "py-2" : "py-3"}`}>
-          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+        <div className={`mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 ${embed ? "px-3 py-2" : "px-4 py-3 sm:px-6"}`}>
+          {/* In /demo panes the logo and theme toggle live in the demo header (panes follow its theme). */}
+          <Link href="/" className={`items-center gap-2 font-semibold tracking-tight ${embed ? "hidden" : "flex"}`}>
             <span className="grid h-8 w-8 place-items-center rounded-[8px] border-2 border-edge bg-accent font-display text-base font-bold text-accent-fg" style={{ boxShadow: "2px 2px 0 var(--shadow-ink)" }}>P</span>
-            <span className={`font-display text-lg font-bold ${embed ? "hidden sm:inline" : ""}`}>Pravah Onboard</span>
+            <span className="font-display text-lg font-bold">Pravah Onboard</span>
           </Link>
           {!embed && (
             <nav className="hidden items-center gap-1 md:flex">
@@ -43,16 +46,11 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
               ))}
             </nav>
           )}
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
             <LivePulse />
-            {snap && (
-              <span className="chip bg-raised normal-case tracking-normal" title="Simulated date — HR can move it with the time slider">
-                <CalendarDays className="h-3.5 w-3.5" aria-hidden /> <span className="num">{formatDate(snap.today)}</span>
-                <span className="sr-only">(simulated date)</span>
-              </span>
-            )}
+            {snap && <DateChip today={snap.today} me={me} />}
             {snap && me && <RoleSwitcher me={me} people={snap.employees} />}
-            <ThemeToggle />
+            {!embed && <ThemeToggle />}
           </div>
         </div>
       </header>
@@ -62,6 +60,7 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
         {!snap ? <p className="meta">Loading the latest onboarding data…</p> : children}
       </main>
       {snap && me && !embed && <AssistantButton me={me} />}
+      <Toasts />
 
       {!embed && (
         <footer className="border-t-2 border-edge bg-surface">
@@ -92,10 +91,10 @@ function RoleSwitcher({ me, people }: { me: Employee; people: Employee[] }) {
     ["HR", people.filter((p) => p.role === "hr")],
   ];
   return (
-    <label className="flex items-center gap-1.5">
+    <label className="flex min-w-0 items-center gap-1.5">
       <span className="sr-only">View as</span>
       <select
-        className="select max-w-[11rem]"
+        className={`select max-w-full min-w-0 ${embed ? "w-[8.5rem]" : "w-[10.5rem]"}`}
         value={me.id}
         onChange={(e) => {
           const next = people.find((p) => p.id === e.target.value);
@@ -116,22 +115,75 @@ function RoleSwitcher({ me, people }: { me: Employee; people: Employee[] }) {
   );
 }
 
-/** Lights up for a few seconds when data changed in another tab or by another person. */
+/** Fixed-width "Live" chip: it only pulses. Event text goes to the floating toasts, so the header never changes width. */
 function LivePulse() {
-  const { live, sync } = useData();
-  const active = !!live;
+  const { toasts, sync } = useData();
+  const active = toasts.length > 0;
   return (
-    <span
-      className={`chip max-w-[16rem] normal-case tracking-normal transition-colors ${active ? "bg-accent-soft" : "bg-raised"}`}
-      title={live ? live.text : sync === "realtime" ? "Connected to Supabase Realtime" : "Polling for changes"}
-      aria-live="polite"
-    >
+    <span className={`chip normal-case tracking-normal transition-colors ${active ? "bg-accent-soft" : "bg-raised"}`} title={sync === "realtime" ? "Connected to Supabase Realtime" : sync === "polling" ? "Polling for changes every 2 s" : "Connecting…"}>
       <span className="relative flex h-2 w-2">
         {active && <span className="live-ping absolute inline-flex h-full w-full rounded-full bg-accent" />}
         <span className={`relative inline-flex h-2 w-2 rounded-full ${active ? "bg-accent" : sync === "connecting" ? "bg-neutral" : "bg-ok"}`} />
       </span>
       <Radio className="hidden h-3 w-3 sm:block" aria-hidden />
-      <span className="truncate">{live ? live.text : "Live"}</span>
+      Live
+    </span>
+  );
+}
+
+/** Changes made by someone else: bottom-left, above the page, fade after 3 s, at most 2 stacked. */
+function Toasts() {
+  const { toasts } = useData();
+  return (
+    <div className="pointer-events-none fixed bottom-4 left-4 z-[45] flex w-[min(22rem,calc(100vw-6rem))] flex-col gap-2" role="status" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} className="toast flex items-start gap-2 rounded-[10px] border-2 border-edge bg-raised px-3 py-2 text-[13px] leading-[18px]" style={{ boxShadow: "3px 3px 0 var(--shadow-ink)" }}>
+          <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />
+          <span>
+            <b className="font-semibold">Live update · </b>
+            {t.text}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The date everyone sees. When the time slider has moved it, says so and offers a one-click reset. */
+function DateChip({ today, me }: { today: string; me: Employee | null }) {
+  const { post } = useData();
+  const [busy, setBusy] = useState(false);
+  const simulated = today !== DEMO_TODAY;
+  return (
+    <span className={`chip normal-case tracking-normal ${simulated ? "bg-warn-soft" : "bg-raised"}`} title={simulated ? `The time slider moved the date. The demo date is ${formatDate(DEMO_TODAY)}.` : "Demo date"}>
+      <CalendarDays className="h-3.5 w-3.5" aria-hidden />
+      <span className="num">{formatDate(today)}</span>
+      {simulated && (
+        <>
+          <span className="font-semibold">
+            · Simulated<span className="hidden sm:inline"> date</span>
+          </span>
+          {me && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await post("/api/clock", { actorId: me.id, today: "reset" });
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="-my-0.5 ml-0.5 inline-flex items-center gap-0.5 rounded-[6px] border-[1.5px] border-edge bg-raised px-1 py-0.5 font-semibold hover:bg-surface sm:px-1.5"
+              aria-label={`Reset to the demo date, ${formatDate(DEMO_TODAY)}`}
+            >
+              <RotateCcw className="h-3 w-3" aria-hidden />
+              <span className="hidden sm:inline">{busy ? "…" : "Reset"}</span>
+            </button>
+          )}
+        </>
+      )}
     </span>
   );
 }

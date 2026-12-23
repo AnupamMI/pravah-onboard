@@ -131,7 +131,7 @@ function BandSplit({ all }: { all: JoinerSummary[] }) {
           );
         })}
       </div>
-      <div className="mt-4 grid grid-cols-3 gap-3">
+      <div className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
         {BANDS.map((b) => (
           <div key={b}>
             <div className="num text-[32px] leading-none">{all.filter((j) => j.health.band === b).length}</div>

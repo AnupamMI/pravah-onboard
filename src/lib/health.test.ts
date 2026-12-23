@@ -20,8 +20,14 @@ describe("health score at the demo date", () => {
     for (const id of ["emp_aarav", "emp_priya", "emp_rohan", "emp_sneha", "emp_kabir"]) {
       const h = health(id);
       const sum = h.signals.reduce((s, x) => s + x.points, 0);
-      expect(Math.max(0, 100 + sum)).toBe(h.score);
+      expect(100 + sum).toBe(h.score);
     }
+  });
+
+  it("calibrates Sneha to about 30 at the demo date (needs support, not zero)", () => {
+    const h = health("emp_sneha");
+    expect(h.score).toBeGreaterThanOrEqual(25);
+    expect(h.score).toBeLessThanOrEqual(35);
   });
 
   it("names Sneha's POSH-type overdue compliance and her low survey", () => {
@@ -61,10 +67,35 @@ describe("health reacts to changes", () => {
     expect(health("emp_kabir", addDays(DEMO_TODAY, 30)).score).toBeLessThan(health("emp_kabir").score);
   });
 
-  it("caps penalties so the score stays within 0–100", () => {
+  it("caps penalties so the score stays within the floor and 100", () => {
     const h = health("emp_sneha", addDays(DEMO_TODAY, 200));
-    expect(h.score).toBeGreaterThanOrEqual(0);
+    expect(h.score).toBeGreaterThanOrEqual(HEALTH.FLOOR);
     expect(h.score).toBeLessThanOrEqual(100);
+  });
+
+  it("never drops any joiner below the floor at any time-slider date (Day −7 … 95)", () => {
+    for (const id of ["emp_aarav", "emp_priya", "emp_rohan", "emp_sneha", "emp_kabir"]) {
+      const join = joiner(id).joining_date!;
+      for (let d = -7; d <= 95; d++) {
+        const h = health(id, addDays(join, d));
+        expect(h.score).toBeGreaterThanOrEqual(HEALTH.FLOOR);
+        expect(100 + h.signals.reduce((s, x) => s + x.points, 0)).toBe(h.score);
+      }
+    }
+  });
+
+  it("shows the floor as its own Why line, so the breakdown still sums to 100 − score", () => {
+    const tasks: Task[] = tasksOf("emp_sneha").map((t) => ({ ...t, status: "not_started" as const, completed_at: null }));
+    const worst: Feedback = { id: "w", employee_id: "emp_sneha", author_id: "emp_sneha", kind: "day30_survey", rating: 1, text: "", created_at: "2099-01-01T00:00:00Z" };
+    const h = health("emp_sneha", addDays(DEMO_TODAY, 40), tasks, [worst]);
+    const floor = h.signals.find((s) => s.key === "floor");
+    expect(h.score).toBe(HEALTH.FLOOR);
+    expect(floor?.points).toBeGreaterThan(0);
+    expect(100 + h.signals.reduce((s, x) => s + x.points, 0)).toBe(HEALTH.FLOOR);
+  });
+
+  it("adds no floor line when the score is above it", () => {
+    expect(health("emp_sneha").signals.map((s) => s.key)).not.toContain("floor");
   });
 });
 

@@ -12,12 +12,15 @@ const REALTIME_TABLES = ["tasks", "feedback", "nudges", "events", "agent_message
 /** Identifies this browser tab, so it can tell its own writes from writes made elsewhere. */
 const TAB_ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : "tab";
 
-type Live = { at: number; text: string } | null;
+export type Toast = { id: number; text: string };
+const TOAST_MS = 3000;
+const TOAST_MAX = 2;
 
 interface DataCtx {
   snap: Snapshot | null;
   error: string | null;
-  live: Live;
+  /** Changes made elsewhere (other tab / person). Shown as floating toasts, never inside the header. */
+  toasts: Toast[];
   sync: "realtime" | "polling" | "connecting";
   refresh: () => Promise<void>;
   post: <T = unknown>(url: string, body: Record<string, unknown>) => Promise<T>;
@@ -28,11 +31,11 @@ const Ctx = createContext<DataCtx | null>(null);
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [live, setLive] = useState<Live>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
   const [realtime, setRealtime] = useState<"realtime" | "connecting">("connecting");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastEventId = useRef<string | null>(null);
-  const liveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastSeq = useRef(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -42,9 +45,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       // Polling mode: detect writes from other tabs by looking at the newest event.
       const newest = next.events[0];
       if (lastEventId.current && newest && newest.id !== lastEventId.current && newest.source !== TAB_ID) {
-        setLive({ at: Date.now(), text: describeEvent(newest, next) });
-        if (liveTimer.current) clearTimeout(liveTimer.current);
-        liveTimer.current = setTimeout(() => setLive(null), 4000);
+        const toast = { id: ++toastSeq.current, text: describeEvent(newest, next) };
+        setToasts((list) => [...list, toast].slice(-TOAST_MAX));
+        setTimeout(() => setToasts((list) => list.filter((t) => t.id !== toast.id)), TOAST_MS);
       }
       lastEventId.current = newest?.id ?? null;
       setSnap(next);
@@ -101,7 +104,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [scheduleRefresh],
   );
 
-  const value = useMemo(() => ({ snap, error, live, sync, refresh, post }), [snap, error, live, sync, refresh, post]);
+  const value = useMemo(() => ({ snap, error, toasts, sync, refresh, post }), [snap, error, toasts, sync, refresh, post]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

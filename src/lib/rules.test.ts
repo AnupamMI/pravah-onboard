@@ -3,7 +3,7 @@ import { buildSeed, DEMO_TODAY, EXPECTED_PROGRESS } from "@/data/seed";
 import { BASE_ACTIVITIES } from "@/data/plan";
 import { addDays, diffDays, journeyDay } from "./dates";
 import { matchTemplate } from "./journey";
-import { expectedProgress, isOverdue, outcomeProgress, overdueTasks, phaseProgress, progress, thisWeek } from "./rules";
+import { byUrgency, dueSoon, expectedProgress, isOverdue, outcomeProgress, overdueTasks, phaseProgress, progress, thisWeek } from "./rules";
 import type { Task } from "./types";
 
 const seed = buildSeed();
@@ -108,8 +108,7 @@ describe("template matching", () => {
 });
 
 describe("urgency", () => {
-  it("puts overdue mandatory first, then most late, then by due date, completed last", async () => {
-    const { byUrgency } = await import("./rules");
+  it("puts overdue mandatory first, then most late, then by due date, completed last", () => {
     const list = [
       task({ id: "done", status: "completed", due_date: "2026-01-01" }),
       task({ id: "future", due_date: "2026-02-01" }),
@@ -118,5 +117,28 @@ describe("urgency", () => {
       task({ id: "lateMandatory", due_date: "2026-01-09", mandatory: true }),
     ];
     expect([...list].sort(byUrgency("2026-01-10")).map((t) => t.id)).toEqual(["lateMandatory", "late9", "late2", "future", "done"]);
+  });
+});
+
+describe("due this week vs overdue", () => {
+  it("never counts a task in both", () => {
+    const seed = buildSeed();
+    for (const e of seed.employees.filter((x) => x.role === "joiner")) {
+      const tasks = seed.tasks.filter((t) => t.employee_id === e.id);
+      const soon = new Set(dueSoon(tasks, DEMO_TODAY).map((t) => t.id));
+      expect(overdueTasks(tasks, DEMO_TODAY).some((t) => soon.has(t.id))).toBe(false);
+    }
+  });
+
+  it("includes today and day +7, excludes day +8 and completed tasks", () => {
+    const base = buildSeed().tasks[0];
+    const mk = (id: string, due: string, status: "not_started" | "completed" = "not_started") => ({ ...base, id, due_date: due, start_date: "2026-12-01", status, completed_at: null });
+    const ids = dueSoon([mk("a", "2026-12-23"), mk("b", "2026-12-30"), mk("c", "2026-12-31"), mk("d", "2026-12-24", "completed"), mk("e", "2026-12-22")], "2026-12-23").map((t) => t.id);
+    expect(ids).toEqual(["a", "b"]);
+  });
+
+  it("Sneha's 'Due this week' differs from her overdue count at the demo date", () => {
+    const tasks = buildSeed().tasks.filter((t) => t.employee_id === "emp_sneha");
+    expect(dueSoon(tasks, DEMO_TODAY).length).not.toBe(overdueTasks(tasks, DEMO_TODAY).length);
   });
 });

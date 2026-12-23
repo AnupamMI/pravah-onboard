@@ -202,8 +202,8 @@ export function StatusControl({ task, onChange }: { task: Task; onChange: (s: Ta
   const [err, setErr] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-1">
-      <div className="inline-flex w-fit overflow-hidden rounded-[10px] border-2 border-edge" role="radiogroup" aria-label={`Status of ${task.title}`}>
-        {(["not_started", "in_progress", "completed"] as TaskStatus[]).map((s, i) => {
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={`Status of ${task.title}`}>
+        {(["not_started", "in_progress", "completed"] as TaskStatus[]).map((s) => {
           const active = task.status === s;
           return (
             <button
@@ -224,7 +224,7 @@ export function StatusControl({ task, onChange }: { task: Task; onChange: (s: Ta
                   setBusy(null);
                 }
               }}
-              className={`px-3 py-1.5 text-[13px] font-semibold transition-colors ${i > 0 ? "border-l-2 border-edge" : ""} ${active ? "bg-accent text-accent-fg" : "bg-raised text-fg hover:bg-surface-2"}`}
+              className={`rounded-[8px] border-2 border-edge px-2.5 py-1 text-[13px] font-semibold transition-colors ${active ? "bg-accent text-accent-fg" : "bg-raised text-fg hover:bg-surface-2"}`}
             >
               {busy === s ? "Saving…" : STATUS_LABEL[s]}
             </button>
@@ -252,7 +252,7 @@ export function BandChip({ band }: { band: Band }) {
 
 /** Signal breakdown as a mini bar list: each bar's length = points lost. */
 export function WhyList({ health }: { health: Health }) {
-  const max = Math.max(10, ...health.signals.map((s) => -s.points));
+  const max = Math.max(10, ...health.signals.map((s) => Math.abs(s.points)));
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -270,17 +270,17 @@ export function WhyList({ health }: { health: Health }) {
             <li key={s.key}>
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-semibold">{s.label}</span>
-                <span className="num text-bad">{s.points}</span>
+                <span className={`num ${s.points > 0 ? "text-ok" : "text-bad"}`}>{s.points > 0 ? `+${s.points}` : s.points}</span>
               </div>
               <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2">
-                <div className="h-full rounded-full bg-bad" style={{ width: `${(-s.points / max) * 100}%` }} />
+                <div className={`h-full rounded-full ${s.points > 0 ? "bg-ok" : "bg-bad"}`} style={{ width: `${(Math.abs(s.points) / max) * 100}%` }} />
               </div>
               <div className="meta mt-0.5">{s.detail}</div>
             </li>
           ))}
         </ul>
       )}
-      <p className="meta border-t border-line pt-2">100 − signals = score. {HEALTH_DISCLAIMER}</p>
+      <p className="meta border-t border-line pt-2">100 − signals{health.signals.some((x) => x.key === "floor") ? " + floor" : ""} = score. {HEALTH_DISCLAIMER}</p>
     </div>
   );
 }

@@ -8,22 +8,24 @@ export const HEALTH = {
   /** Behind schedule: points per percentage point below expected, after a grace margin. */
   BEHIND_GRACE_PCT: 5,
   BEHIND_POINTS_PER_PCT: 0.8,
-  BEHIND_MAX: 25,
+  BEHIND_MAX: 18,
   /** Each overdue mandatory / compliance task: base points + 1 point per 7 days late. */
-  MANDATORY_BASE: 4,
-  MANDATORY_DAYS_PER_POINT: 7,
-  MANDATORY_MAX: 40,
+  MANDATORY_BASE: 3,
+  MANDATORY_DAYS_PER_POINT: 10,
+  MANDATORY_MAX: 36,
   /** Each other overdue task. */
   OTHER_OVERDUE_POINTS: 3,
   OTHER_OVERDUE_MAX: 12,
   /** Latest survey rating → penalty. */
-  SURVEY_PENALTY: { 1: 20, 2: 15, 3: 5, 4: 0, 5: 0 } as Record<number, number>,
+  SURVEY_PENALTY: { 1: 15, 2: 12, 3: 5, 4: 0, 5: 0 } as Record<number, number>,
   /** Manager note expected by this journey day. */
   MANAGER_FEEDBACK_DUE_DAY: 21,
   MANAGER_FEEDBACK_MISSING: 10,
   /** Milestone due within this many days and not started. */
   MILESTONE_LOOKAHEAD_DAYS: 7,
   MILESTONE_UNPREPARED: 5,
+  /** No joiner is shown below this: past it, more points stop adding information and only alarm. */
+  FLOOR: 20,
   /** Bands. */
   ON_TRACK_MIN: 75,
   WATCH_MIN: 50,
@@ -36,7 +38,7 @@ export interface Signal {
   key: string;
   label: string;
   detail: string;
-  points: number; // negative = lowers the score
+  points: number; // negative = lowers the score; the floor line is the only positive one
 }
 
 export interface Health {
@@ -105,6 +107,11 @@ export function computeHealth(joiner: Employee, tasks: Task[], feedback: Feedbac
   }
 
   signals.sort((a, b) => a.points - b.points);
-  const score = Math.max(0, Math.min(100, 100 + signals.reduce((s, x) => s + x.points, 0)));
+  const raw = 100 + signals.reduce((s, x) => s + x.points, 0);
+  if (raw < HEALTH.FLOOR) {
+    // Shown as its own line so "Why?" still sums exactly to 100 − score.
+    signals.push({ key: "floor", label: "Score floor", detail: `Signals add up to ${100 - raw} points; scores never go below ${HEALTH.FLOOR}`, points: HEALTH.FLOOR - raw });
+  }
+  const score = Math.min(100, Math.max(HEALTH.FLOOR, raw));
   return { score, band: bandOf(score), signals };
 }

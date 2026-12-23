@@ -45,7 +45,7 @@ If the database password has special characters, percent-encode them in `DATABAS
 | Health 0–100 and its bands, every point itemised (`health.ts`) | HR summary prose |
 | Who needs attention, with 1–2 actions each (`attention.ts`) | |
 
-Health is an **early-warning indicator, not a performance judgement**. Every score has a "Why?" breakdown, and the signals always add up to 100 − score (tested).
+Health is an **early-warning indicator, not a performance judgement**. Every score has a "Why?" breakdown, and the signals always add up to 100 − score (tested). Scores have a floor of 20: past that point, more points only alarm without adding information. When the floor applies, "Why?" shows it as its own "+n" line, so the sum still holds. Tests check that no seeded joiner drops below the floor at any time-slider date from Day −7 to Day 95.
 
 ## Brief checklist
 
@@ -91,7 +91,7 @@ Status key: ✅ built · 🟡 partly built · ⏳ planned (the build step is nam
 | Brief item | Status | Where |
 |---|---|---|
 | Supabase as single source of truth, RLS, anon read-only | ✅ | `supabase/schema.sql` |
-| Realtime sync across dashboards (~1 s) and "Live" pulse | ✅ | `src/lib/client/data.tsx`; `/demo` shows Joiner, Manager and HR side by side |
+| Realtime sync across dashboards (~1 s) and "Live" pulse | ✅ | `src/lib/client/data.tsx`. A change from someone else shows as a toast in the bottom-left (fades after 3 s, at most 2 stacked), so the header never changes width. `/demo` shows Joiner, Manager and HR side by side; each pane can be expanded or collapsed. |
 | In-memory fallback with 2 s polling; footer shows the mode | ✅ | `src/lib/server/store.ts` |
 | Every write creates an `events` row; Activity panel | ✅ | `src/lib/server/actions.ts`, `shared.tsx › ActivityPanel` |
 | zod validation on API routes | ✅ | `src/app/api/*`, `src/lib/server/http.ts` |

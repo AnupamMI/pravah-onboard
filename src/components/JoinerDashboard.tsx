@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useData } from "@/lib/client/data";
 import { useIdentity } from "@/lib/client/identity";
 import { diffDays, formatDate } from "@/lib/dates";
-import { byUrgency, outcomeProgress, SURVEY_ACTIVITY, surveyOpen, thisWeek } from "@/lib/rules";
+import { byUrgency, dueSoon, outcomeProgress, SURVEY_ACTIVITY, surveyOpen, thisWeek } from "@/lib/rules";
 import type { DocumentRow, Employee, Snapshot } from "@/lib/types";
 import { joinerSummary, PHASE_LABEL, type JoinerSummary } from "@/lib/views";
 import { AppShell } from "./AppShell";
@@ -25,7 +25,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
   const s = joinerSummary(snap, me);
   const [docId, setDocId] = useState<string | null>(null);
   const week = thisWeek(s.tasks, snap.today).sort(byUrgency(snap.today));
-  const dueThisWeek = week.filter((t) => t.status !== "completed").length;
+  const dueThisWeek = dueSoon(s.tasks, snap.today).length;
 
   return (
     <div className="space-y-8">
@@ -38,7 +38,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
       <MetricStrip>
         <Metric label="Journey day" value={s.day < 0 ? -s.day : s.day} unit={s.day < 0 ? "days to go" : "of 90"} sub={s.day < 0 ? "until your first day" : `joined ${formatDate(me.joining_date!)}`} />
         <Metric label="Progress" value={s.progress} unit="%" sub={`expected by today: ${s.expected}%`} info="progress" />
-        <Metric label="Open this week" value={dueThisWeek} unit={dueThisWeek === 1 ? "task" : "tasks"} sub="due in 7 days or late" info="this_week" />
+        <Metric label="Due this week" value={dueThisWeek} unit={dueThisWeek === 1 ? "task" : "tasks"} sub="next 7 days, not yet late" info="due_this_week" />
         <Metric label="Overdue" value={s.overdue.length} unit={s.overdue.length === 1 ? "task" : "tasks"} sub={`${s.overdueMandatory.length} mandatory`} info="overdue" tone={s.overdue.length ? "bad" : undefined} />
       </MetricStrip>
 
@@ -55,7 +55,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         </Section>
       </div>
 
-      <Section title="Your 90-day journey" subtitle="Every activity from pre-joining to Day 90 — hover or tap a bar for details" icon={CalendarRange} info="journey">
+      <Section title="Your 90-day journey" subtitle="Every activity from pre-joining to Day 90, by phase — hover or tap for details" icon={CalendarRange} info="journey">
         <Gantt snap={snap} tasks={s.tasks} joining={me.joining_date!} />
       </Section>
 

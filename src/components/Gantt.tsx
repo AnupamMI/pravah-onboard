@@ -6,9 +6,9 @@ import { diffDays, formatDate } from "@/lib/dates";
 import { daysOverdue } from "@/lib/rules";
 import type { Phase, Snapshot, Task } from "@/lib/types";
 import { ownerName } from "@/lib/views";
-import { TaskTags } from "./TaskList";
+import { dueText, TaskTags } from "./TaskList";
 import { Tip, TipBody } from "./Tip";
-import { Chevron, Collapse, Legend, STATUS_COLOR, STATUS_LABEL, visualStatus } from "./ui";
+import { Chevron, Collapse, Legend, STATUS_COLOR, STATUS_LABEL, StatusChip, visualStatus } from "./ui";
 
 const MIN = -14;
 const MAX = 98; // 16 weeks: 2 before joining + 14 after
@@ -23,7 +23,61 @@ const pct = (day: number) => ((Math.min(MAX, Math.max(MIN, day)) - MIN) / SPAN) 
 const LABEL_W = "w-[36%] sm:w-60";
 const LABEL_LEFT = "left-[36%] sm:left-60";
 
+/** Below ~500px of its own width (container query, so it also works in narrow /demo panes) the bar chart
+ *  becomes a compact list grouped by phase: title · status chip · due. */
 export function Gantt({ snap, tasks, joining }: { snap: Snapshot; tasks: Task[]; joining: string }) {
+  return (
+    <div className="@container">
+      <div className="hidden @min-[500px]:block">
+        <GanttChart snap={snap} tasks={tasks} joining={joining} />
+      </div>
+      <div className="@min-[500px]:hidden">
+        <GanttList snap={snap} tasks={tasks} joining={joining} />
+      </div>
+    </div>
+  );
+}
+
+function GanttList({ snap, tasks, joining }: { snap: Snapshot; tasks: Task[]; joining: string }) {
+  const today = diffDays(joining, snap.today);
+  const current: Phase = today < 1 ? "pre" : today <= 30 ? "onboarding" : "post";
+  const [openLanes, setOpenLanes] = useState<Record<string, boolean>>({ [current]: true });
+  return (
+    <div>
+      {LANES.map((lane) => {
+        const list = tasks.filter((t) => t.phase === lane.phase).sort((a, b) => a.due_date.localeCompare(b.due_date));
+        const done = list.filter((t) => t.status === "completed").length;
+        const late = list.filter((t) => visualStatus(t, snap.today) === "overdue").length;
+        const open = !!openLanes[lane.phase];
+        return (
+          <div key={lane.phase} className="border-t-2 border-edge first:border-t-0">
+            <button type="button" aria-expanded={open} onClick={() => setOpenLanes((o) => ({ ...o, [lane.phase]: !o[lane.phase] }))} className="flex w-full items-center gap-2 py-3 text-left">
+              <Chevron open={open} />
+              <span className="min-w-0 flex-1 truncate font-display text-[15px] font-bold">{lane.label}</span>
+              {late > 0 && <span className="chip bg-bad-soft">{late} late</span>}
+              <span className="meta num shrink-0">{done}/{list.length}</span>
+            </button>
+            <Collapse open={open}>
+              <ul className="pb-3">
+                {list.map((t) => (
+                  <li key={t.id} className="flex items-center gap-2 border-t-[1.5px] border-line py-2 first:border-t-0">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">{t.title}</div>
+                      <div className="meta">{dueText(t, snap.today)}</div>
+                    </div>
+                    <StatusChip task={t} today={snap.today} />
+                  </li>
+                ))}
+              </ul>
+            </Collapse>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function GanttChart({ snap, tasks, joining }: { snap: Snapshot; tasks: Task[]; joining: string }) {
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const today = diffDays(joining, snap.today);
   const weeks = Array.from({ length: SPAN / 7 }, (_, i) => MIN / 7 + i); // -2 … 13

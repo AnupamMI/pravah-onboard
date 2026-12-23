@@ -102,4 +102,13 @@ describe("time slider", () => {
     expect(snap.today).toBe("2027-01-10");
     expect(snap.events[0]).toMatchObject({ action: "clock.moved", before: { today: "2026-12-23" }, after: { today: "2027-01-10" } });
   });
+
+  it("anyone can reset the clock back to the demo date (but not move it elsewhere), and it is logged", async () => {
+    await setClock({ actorId: "emp_meera", today: "2027-01-10" }, store);
+    await expect(setClock({ actorId: "emp_ananya", today: "2027-02-01" }, store)).rejects.toMatchObject({ status: 403 });
+    await setClock({ actorId: "emp_sneha", today: "2026-12-23" }, store);
+    const snap = await loadSnapshot(store);
+    expect(snap.today).toBe("2026-12-23");
+    expect(snap.events[0]).toMatchObject({ action: "clock.moved", actor: "emp_sneha", after: { today: "2026-12-23" } });
+  });
 });
