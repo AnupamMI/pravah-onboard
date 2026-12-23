@@ -3,6 +3,7 @@ import "server-only";
 import { DEMO_TODAY } from "@/data/constants";
 import { canAddFeedback, canUpdateTask } from "@/lib/permissions";
 import { SURVEY_ACTIVITY, surveyOpen } from "@/lib/rules";
+import { simStamp, tasksAsOf } from "@/lib/timeline";
 import type { Employee, Feedback, FeedbackKind, Task, TaskStatus } from "@/lib/types";
 import { getStore, type Store } from "./store";
 
@@ -12,29 +13,31 @@ export class ActionError extends Error {
   }
 }
 
-async function getToday(store: Store): Promise<string> {
+export async function getToday(store: Store): Promise<string> {
   const [clock] = await store.all<{ today: string }>("app_clock");
   return String(clock.today).slice(0, 10);
 }
 
+/** People and tasks as they were on the simulated date (see src/lib/timeline.ts). */
 async function load(store: Store) {
-  const [employees, tasks] = await Promise.all([store.all<Employee>("employees"), store.all<Task>("tasks")]);
+  const [employees, raw, today] = await Promise.all([store.all<Employee>("employees"), store.all<Task>("tasks"), getToday(store)]);
   const byId = new Map(employees.map((e) => [e.id, e]));
-  return { employees, tasks, byId };
+  return { employees, tasks: tasksAsOf(raw, today), byId, today };
 }
 
 export async function logEvent(
   store: Store,
-  e: { actor: string; action: string; entity: string; entity_id: string; before?: unknown; after?: unknown; source?: string | null },
+  e: { actor: string; action: string; entity: string; entity_id: string; before?: unknown; after?: unknown; source?: string | null; on_date?: string },
 ) {
-  await store.insert("events", [{ ...e, before: e.before ?? null, after: e.after ?? null, source: e.source ?? null }]);
+  const on_date = e.on_date ?? (await getToday(store));
+  await store.insert("events", [{ ...e, before: e.before ?? null, after: e.after ?? null, source: e.source ?? null, on_date }]);
 }
 
 export async function updateTaskStatus(
   input: { actorId: string; taskId: string; status: TaskStatus; source?: string },
   store: Store = getStore(),
 ) {
-  const { tasks, byId } = await load(store);
+  const { tasks, byId, today } = await load(store);
   const actor = byId.get(input.actorId);
   const task = tasks.find((t) => t.id === input.taskId);
   if (!actor) throw new ActionError("Unknown person", 404);
@@ -45,7 +48,7 @@ export async function updateTaskStatus(
 
   const patch = {
     status: input.status,
-    completed_at: input.status === "completed" ? new Date().toISOString() : null,
+    completed_at: input.status === "completed" ? simStamp(today) : null,
     updated_by: actor.id,
   };
   await store.update("tasks", task.id, patch);
@@ -65,7 +68,7 @@ export async function addFeedback(
   input: { actorId: string; employeeId: string; kind: FeedbackKind; rating: number | null; text: string; source?: string },
   store: Store = getStore(),
 ) {
-  const { tasks, byId } = await load(store);
+  const { tasks, byId, today } = await load(store);
   const actor = byId.get(input.actorId);
   const joiner = byId.get(input.employeeId);
   if (!actor || !joiner || joiner.role !== "joiner") throw new ActionError("Unknown person", 404);
@@ -73,7 +76,7 @@ export async function addFeedback(
 
   const isSurvey = input.kind === "day30_survey" || input.kind === "day90_survey";
   const own = tasks.filter((t) => t.employee_id === joiner.id);
-  if (isSurvey && !surveyOpen(input.kind as keyof typeof SURVEY_ACTIVITY, own, await getToday(store))) {
+  if (isSurvey && !surveyOpen(input.kind as keyof typeof SURVEY_ACTIVITY, own, today)) {
     throw new ActionError("This survey isn't open yet", 409);
   }
 
@@ -84,7 +87,7 @@ export async function addFeedback(
     kind: input.kind,
     rating: input.rating,
     text: input.text.trim(),
-    created_at: new Date().toISOString(),
+    created_at: simStamp(today), // simulated day, so moving the clock back hides it
   };
   await store.insert("feedback", [row as unknown as Record<string, unknown>]);
   await logEvent(store, { actor: actor.id, action: "feedback.added", entity: "feedback", entity_id: row.id, after: { kind: row.kind, rating: row.rating, employee_id: joiner.id }, source: input.source });
@@ -111,6 +114,6 @@ export async function setClock(input: { actorId: string; today: string; source?:
   const before = await getToday(store);
   if (before === input.today) return { today: before };
   await store.update("app_clock", 1, { today: input.today, updated_at: new Date().toISOString() });
-  await logEvent(store, { actor: actor.id, action: "clock.moved", entity: "app_clock", entity_id: "1", before: { today: before }, after: { today: input.today }, source: input.source });
+  await logEvent(store, { actor: actor.id, action: "clock.moved", entity: "app_clock", entity_id: "1", before: { today: before }, after: { today: input.today }, source: input.source, on_date: input.today });
   return { today: input.today };
 }

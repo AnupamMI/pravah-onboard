@@ -11,11 +11,13 @@ import { overdueTrend } from "@/lib/rules";
 import type { Employee, Phase, Snapshot } from "@/lib/types";
 import { joinersOf, type JoinerSummary } from "@/lib/views";
 import { AgentBoard, AgentChip, ApprovalQueue } from "./Agents";
+import { AddJoiner } from "./AddJoiner";
 import { AppShell } from "./AppShell";
 import { DeptStackedBars, HealthGauge, OverdueTrend, statusCounts } from "./charts";
 import { ActivityPanel, FeedbackList } from "./shared";
 import { GroupedPending } from "./TaskList";
 import { InfoButton, Tip, TipBody } from "./Tip";
+import { JourneyTemplates } from "./Templates";
 import { TimeSlider } from "./TimeSlider";
 import { Avatar, BAND_COLOR, BandChip, Empty, HealthBadge, Metric, MetricStrip, PageHeader, Section, WhyList } from "./ui";
 
@@ -103,6 +105,11 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
         >
           <Summary all={all} snap={snap} />
         </Section>
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
+        <AddJoiner snap={snap} me={me} />
+        <JourneyTemplates snap={snap} />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">

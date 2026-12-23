@@ -105,7 +105,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Section title="Pending & overdue" subtitle="Open work due this week or already late — top 3 per joiner" icon={ListChecks} info="pending" className="lg:col-span-2">
           <GroupedPending snap={snap} me={me} groups={mine.map((s) => ({ joiner: s.joiner, health: s.health, tasks: s.tasks.filter((t) => t.status !== "completed" && diffDays(snap.today, t.due_date) <= 7) }))} />
         </Section>
-        <Section title="Recent feedback" subtitle="Notes and surveys about your joiners" icon={MessageSquareText}>
+        <Section title="Recent feedback" subtitle="Notes and surveys about your joiners" icon={MessageSquareText} info="recent_feedback">
           <FeedbackList snap={snap} ids={ids} limit={2} />
         </Section>
       </div>

@@ -9,6 +9,8 @@ insert into employees (id, name, department, designation, manager_id, buddy_id, 
   ('emp_karan', 'Karan Desai', 'Technology', 'Senior Software Engineer', null, null, null, 'buddy', 'karan@acevector.example'),
   ('emp_isha', 'Isha Reddy', 'Technology', 'Senior Product Engineer', null, null, null, 'buddy', 'isha@acevector.example'),
   ('emp_pooja', 'Pooja Bansal', 'HR', 'Senior HR Associate', null, null, null, 'buddy', 'pooja@acevector.example'),
+  ('emp_kavya', 'Kavya Rao', 'Product', 'Head of Product', null, null, null, 'manager', 'kavya@acevector.example'),
+  ('emp_arjun', 'Arjun Menon', 'Product', 'Senior Product Manager', null, null, null, 'buddy', 'arjun@acevector.example'),
   ('emp_dev', 'Dev Khanna', 'Customer Success', 'Senior CS Associate', null, null, null, 'buddy', 'dev@acevector.example'),
   ('emp_aarav', 'Aarav Mehta', 'Technology', 'Software Engineer', null, null, '2026-11-25', 'joiner', 'aarav@acevector.example'),
   ('emp_priya', 'Priya Nair', 'Technology', 'Product Engineer', null, null, '2026-12-06', 'joiner', 'priya@acevector.example'),
@@ -19,6 +21,7 @@ insert into employees (id, name, department, designation, manager_id, buddy_id, 
 update employees set manager_id = 'emp_rahul', buddy_id = null where id = 'emp_karan';
 update employees set manager_id = 'emp_neha', buddy_id = null where id = 'emp_isha';
 update employees set manager_id = 'emp_ananya', buddy_id = null where id = 'emp_pooja';
+update employees set manager_id = 'emp_kavya', buddy_id = null where id = 'emp_arjun';
 update employees set manager_id = 'emp_vikram', buddy_id = null where id = 'emp_dev';
 update employees set manager_id = 'emp_rahul', buddy_id = 'emp_karan' where id = 'emp_aarav';
 update employees set manager_id = 'emp_neha', buddy_id = 'emp_isha' where id = 'emp_priya';
@@ -30,7 +33,8 @@ insert into journey_templates (id, name, match_rules, is_default) values
   ('tpl_default', 'AceVector 90-day plan', '{}'::jsonb, true),
   ('tpl_tech', 'Technology 90-day plan', '{"department":"Technology"}'::jsonb, false),
   ('tpl_hr', 'HR 90-day plan', '{"department":"HR"}'::jsonb, false),
-  ('tpl_cs', 'Customer Success 90-day plan', '{"department":"Customer Success"}'::jsonb, false);
+  ('tpl_cs', 'Customer Success 90-day plan', '{"department":"Customer Success"}'::jsonb, false),
+  ('tpl_product', 'Product 90-day plan', '{"any":[{"department":"Product"},{"designation_contains":"Product Manager"}]}'::jsonb, false);
 
 insert into template_activities (id, template_id, seq, phase, title, what_to_expect, owner_role, start_day, end_day, resources, mandatory, tags) values
   ('tpl_default__joining_docs', 'tpl_default', 1, 'pre', 'Joining Documentation', 'Upload your ID, address proof, education and previous-employment documents on HRMS.', 'joiner', -14, -7, '[]'::jsonb, true, array['compliance']::text[]),
@@ -126,7 +130,33 @@ insert into template_activities (id, template_id, seq, phase, title, what_to_exp
   ('tpl_cs__milestone90', 'tpl_cs', 21, 'post', '90-Day Milestone Check with People Partner', 'Review your 90 days with your People Partner: what worked, what''s next.', 'hr', 90, 90, '[]'::jsonb, true, array['milestone', 'impact']::text[]),
   ('tpl_cs__survey90', 'tpl_cs', 22, 'post', '90-Day Experience Survey', 'Tell us about your full onboarding experience.', 'joiner', 91, 95, '[]'::jsonb, false, array['survey']::text[]),
   ('tpl_cs__cs_product', 'tpl_cs', 23, 'onboarding', 'Product Training', 'Demo-level knowledge of the product you support.', 'joiner', 2, 8, '[{"title":"Customer Success learning path","doc_id":"doc_learn_cs"}]'::jsonb, false, array['role', 'business']::text[]),
-  ('tpl_cs__cs_accounts', 'tpl_cs', 24, 'post', 'Own Your First Customer Accounts', 'Take over a small book of accounts with your buddy as backup.', 'joiner', 35, 60, '[]'::jsonb, false, array['impact', 'role']::text[]);
+  ('tpl_cs__cs_accounts', 'tpl_cs', 24, 'post', 'Own Your First Customer Accounts', 'Take over a small book of accounts with your buddy as backup.', 'joiner', 35, 60, '[]'::jsonb, false, array['impact', 'role']::text[]),
+  ('tpl_product__joining_docs', 'tpl_product', 1, 'pre', 'Joining Documentation', 'Upload your ID, address proof, education and previous-employment documents on HRMS.', 'joiner', -14, -7, '[]'::jsonb, true, array['compliance']::text[]),
+  ('tpl_product__welcome_email', 'tpl_product', 2, 'pre', 'Welcome Email', 'HR sends your Day-1 plan: timing, venue, who to ask for, documents to bring.', 'hr', -7, -5, '[]'::jsonb, false, array['people']::text[]),
+  ('tpl_product__manager_brief', 'tpl_product', 3, 'pre', 'Manager Brief', 'Your manager prepares your first projects so Week 1 has real work in it.', 'manager', -10, -3, '[]'::jsonb, false, array['role']::text[]),
+  ('tpl_product__success_measures', 'tpl_product', 4, 'pre', 'Success Measures Defined', 'Your manager writes down what success looks like at Day 30, 60 and 90.', 'manager', -10, -3, '[]'::jsonb, false, array['role', 'impact']::text[]),
+  ('tpl_product__mgr_buddy_calls', 'tpl_product', 5, 'pre', 'Manager & Buddy Calls', 'A short call with your manager and your buddy before you join.', 'manager', -5, -2, '[]'::jsonb, false, array['people']::text[]),
+  ('tpl_product__readiness', 'tpl_product', 6, 'pre', 'Pre-Joining Readiness', 'Laptop, access, seat and joining kit are ready before you arrive.', 'it', -5, -1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, true, array['readiness']::text[]),
+  ('tpl_product__welcome_essentials', 'tpl_product', 7, 'onboarding', 'Welcome & Joining Essentials', 'Welcome session, ID card, payroll and benefits enrolment.', 'hr', 1, 1, '[]'::jsonb, false, array['people']::text[]),
+  ('tpl_product__business_orientation', 'tpl_product', 8, 'onboarding', 'Business Orientation', 'Company overview, policies and code of conduct.', 'hr', 1, 1, '[{"title":"Code of conduct","doc_id":"doc_conduct"},{"title":"Leave policy summary","doc_id":"doc_leave"}]'::jsonb, true, array['business', 'compliance']::text[]),
+  ('tpl_product__workspace_setup', 'tpl_product', 9, 'onboarding', 'Workspace & Systems Setup', 'Log in to email, Slack, HRMS and your team tools.', 'it', 1, 1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, false, array['role']::text[]),
+  ('tpl_product__buddy_lunch', 'tpl_product', 10, 'onboarding', 'Meet Your Buddy & Team Lunch', 'Lunch with your team; your buddy walks you through how things really work.', 'buddy', 1, 1, '[]'::jsonb, false, array['people']::text[]),
+  ('tpl_product__support_directory', 'tpl_product', 11, 'onboarding', 'Employee Support Directory', 'Know who to ask for IT, payroll, facilities and HR.', 'joiner', 1, 1, '[{"title":"Employee support directory","doc_id":"doc_support"}]'::jsonb, false, array['people']::text[]),
+  ('tpl_product__posh_pii', 'tpl_product', 12, 'onboarding', 'POSH & PII Training', 'Mandatory e-learning on prevention of sexual harassment and handling personal data. ~90 minutes.', 'joiner', 1, 7, '[{"title":"POSH overview","doc_id":"doc_posh"},{"title":"PII & data handling","doc_id":"doc_pii"}]'::jsonb, true, array['compliance', 'posh', 'pii']::text[]),
+  ('tpl_product__job_training', 'tpl_product', 13, 'onboarding', 'Product Tools Training: analytics, Jira & design reviews', 'Get access to the analytics stack, learn the Jira workflow and sit in on a design review.', 'joiner', 2, 5, '[{"title":"Product learning path","doc_id":"doc_learn_product"}]'::jsonb, false, array['role']::text[]),
+  ('tpl_product__kra', 'tpl_product', 14, 'onboarding', 'Performance & Success Alignment (KRA)', 'Agree your KRAs and goals for the first 90 days with your manager.', 'manager', 13, 16, '[]'::jsonb, true, array['role', 'impact']::text[]),
+  ('tpl_product__role_shadowing', 'tpl_product', 15, 'onboarding', 'Role Shadowing & Guided Practice', 'Shadow a teammate, then do the work with them watching.', 'buddy', 17, 28, '[]'::jsonb, false, array['role']::text[]),
+  ('tpl_product__functional_overview', 'tpl_product', 16, 'onboarding', 'Functional Business Overview', 'How each function works and how yours connects to them.', 'manager', 15, 28, '[]'::jsonb, false, array['business']::text[]),
+  ('tpl_product__cohort_ceo', 'tpl_product', 17, 'onboarding', 'Week-4 Cohort: CEO & Unscripted', 'Meet the CEO and your joining cohort. Ask anything.', 'hr', 22, 28, '[]'::jsonb, false, array['business', 'people']::text[]),
+  ('tpl_product__go_live', 'tpl_product', 18, 'onboarding', 'Go-Live, Certification & Welcome Kit', 'You take full ownership of your first piece of work and get your welcome kit.', 'manager', 30, 30, '[]'::jsonb, true, array['milestone', 'impact']::text[]),
+  ('tpl_product__survey30', 'tpl_product', 19, 'post', '30-Day Experience Survey', 'Five minutes: how did your first month go?', 'joiner', 31, 35, '[]'::jsonb, false, array['survey']::text[]),
+  ('tpl_product__skip_level', 'tpl_product', 20, 'post', 'Skip-Level & Role Alignment Dialogues', 'Conversation with your manager''s manager about your role and growth.', 'manager', 45, 45, '[]'::jsonb, false, array['people', 'role']::text[]),
+  ('tpl_product__milestone90', 'tpl_product', 21, 'post', '90-Day Milestone Check with People Partner', 'Review your 90 days with your People Partner: what worked, what''s next.', 'hr', 90, 90, '[]'::jsonb, true, array['milestone', 'impact']::text[]),
+  ('tpl_product__survey90', 'tpl_product', 22, 'post', '90-Day Experience Survey', 'Tell us about your full onboarding experience.', 'joiner', 91, 95, '[]'::jsonb, false, array['survey']::text[]),
+  ('tpl_product__pm_roadmap', 'tpl_product', 23, 'onboarding', 'Roadmap & Metrics Walkthrough', 'Your manager walks you through the product roadmap, north-star metric and the dashboards behind it.', 'manager', 3, 6, '[{"title":"Product learning path","doc_id":"doc_learn_product"}]'::jsonb, false, array['business', 'impact']::text[]),
+  ('tpl_product__pm_discovery', 'tpl_product', 24, 'onboarding', 'Product Discovery Shadowing', 'Shadow your buddy through one discovery cycle: problem framing, opportunity sizing, solution review.', 'buddy', 5, 12, '[]'::jsonb, false, array['role']::text[]),
+  ('tpl_product__pm_interviews', 'tpl_product', 25, 'onboarding', 'Customer Interview Sit-in', 'Sit in on at least three customer interviews and write up the top insights.', 'joiner', 10, 20, '[]'::jsonb, false, array['role', 'business']::text[]),
+  ('tpl_product__pm_prd', 'tpl_product', 26, 'post', 'PRD Writing Practice', 'Write a PRD for a small feature, get it reviewed by your buddy and present it to the team.', 'joiner', 35, 50, '[{"title":"Product learning path","doc_id":"doc_learn_product"}]'::jsonb, false, array['impact', 'role']::text[]);
 
 insert into tasks (id, employee_id, activity_id, title, phase, owner_role, owner_id, mandatory, tags, start_date, due_date, status, completed_at, updated_by, origin) values
   ('emp_aarav__joining_docs', 'emp_aarav', 'tpl_tech__joining_docs', 'Joining Documentation', 'pre', 'joiner', 'emp_aarav', true, array['compliance']::text[], '2026-11-11', '2026-11-18', 'completed', '2026-11-18T12:00:00.000Z', 'emp_aarav', 'template'),
@@ -327,7 +357,14 @@ insert into documents (id, title, kind, department, owner, body) values
 2. **Week 2:** CRM hygiene and the escalation matrix (P1 within 2 hours).
 3. **Week 3–4:** sit in on renewals and QBR calls with your buddy.
 4. **Day 35–60:** own your first small book of accounts.
-5. **By Day 90:** run a QBR on your own.');
+5. **By Day 90:** run a QBR on your own.'),
+  ('doc_learn_product', 'Product learning path', 'learning', 'Product', 'Kavya Rao (Head of Product)', '# Product learning path
+
+1. **Week 1:** roadmap & metrics walkthrough with your manager; analytics and Jira access.
+2. **Week 1–2:** shadow one discovery cycle with your buddy (problem framing → solution review).
+3. **Week 2–3:** sit in on at least three customer interviews; share the top insights.
+4. **Day 35–50:** write and present a PRD for a small feature.
+5. **By Day 90:** own one roadmap item end-to-end.');
 
 insert into app_clock (id, today) values (1, '2026-12-23');
 

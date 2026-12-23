@@ -13,7 +13,8 @@ create table employees (
   buddy_id text references employees(id),
   joining_date date,
   role text not null check (role in ('joiner', 'manager', 'buddy', 'hr')),
-  email text not null
+  email text not null,
+  demo_added boolean not null default false -- added through the HR form; removable
 );
 
 create table journey_templates (
@@ -54,7 +55,9 @@ create table tasks (
   completed_at timestamptz,
   updated_by text,
   origin text not null default 'template' check (origin in ('template', 'agent_plan_change')),
-  adapted_note text                 -- why the Journey agent changed this task (shown as a tooltip)
+  adapted_note text,                -- why the Journey agent changed this task (shown as a tooltip)
+  adapted_on date,                  -- simulated date of the plan change (time travel)
+  adapted_prev jsonb                -- {start_date, due_date} before a reschedule
 );
 create index tasks_employee_idx on tasks(employee_id);
 
@@ -88,6 +91,7 @@ create table nudges (
   decided_at timestamptz,
   decided_on date,                  -- simulated date of the decision (re-proposal cool-down)
   dismiss_reason text,
+  created_on date,                  -- simulated date the proposal was made (time travel)
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -112,7 +116,8 @@ create table events (
   before jsonb,
   after jsonb,
   at timestamptz not null default now(),
-  source text -- browser tab id that caused the write (for the "Live" pulse in other tabs)
+  source text, -- browser tab id that caused the write (for the "Live" pulse in other tabs)
+  on_date date -- simulated date (time travel hides later events)
 );
 
 create table documents (

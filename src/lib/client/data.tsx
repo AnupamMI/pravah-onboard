@@ -143,6 +143,10 @@ export function describeEvent(e: AppEvent, snap: Snapshot): string {
       return `${who} approved a plan change${whom ? ` for ${whom}` : ""}`;
     case "nudge.dismissed":
       return `${who} dismissed an agent proposal`;
+    case "joiner.added":
+      return `${who} added ${String(after.name)} (${String(after.template)}, ${String(after.tasks)} tasks)`;
+    case "joiner.removed":
+      return `${who} removed demo joiner ${String(after.name)}`;
     case "nudge.edited":
       return `${who} edited an agent draft`;
     default:

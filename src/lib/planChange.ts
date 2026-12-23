@@ -6,7 +6,7 @@ export interface PlanApplication {
   updates: { id: string; patch: Partial<Task>; before: Partial<Task> }[];
 }
 
-export function applyPlanChanges(changes: PlanChange[], tasks: Task[], actorId: string, agentLabel = "Journey agent"): PlanApplication {
+export function applyPlanChanges(changes: PlanChange[], tasks: Task[], actorId: string, today: string, agentLabel = "Journey agent"): PlanApplication {
   const out: PlanApplication = { inserts: [], updates: [] };
   for (const c of changes) {
     if (c.op === "add") {
@@ -20,6 +20,8 @@ export function applyPlanChanges(changes: PlanChange[], tasks: Task[], actorId: 
         updated_by: actorId,
         origin: "agent_plan_change",
         adapted_note: `Added by the ${agentLabel}: ${c.why}`,
+        adapted_on: today,
+        adapted_prev: null,
       });
     } else {
       const t = tasks.find((x) => x.id === c.task_id);
@@ -27,7 +29,15 @@ export function applyPlanChanges(changes: PlanChange[], tasks: Task[], actorId: 
       out.updates.push({
         id: t.id,
         before: { start_date: t.start_date, due_date: t.due_date, origin: t.origin },
-        patch: { start_date: c.to.start_date, due_date: c.to.due_date, origin: "agent_plan_change", adapted_note: `Moved by the ${agentLabel} (was due ${c.from.due_date}): ${c.why}`, updated_by: actorId },
+        patch: {
+          start_date: c.to.start_date,
+          due_date: c.to.due_date,
+          origin: "agent_plan_change",
+          adapted_note: `Moved by the ${agentLabel} (was due ${c.from.due_date}): ${c.why}`,
+          adapted_on: today,
+          adapted_prev: { start_date: t.start_date, due_date: t.due_date },
+          updated_by: actorId,
+        },
       });
     }
   }

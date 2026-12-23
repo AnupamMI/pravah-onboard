@@ -46,7 +46,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Section title="This week" subtitle="What to do next — the most urgent first" icon={ClipboardList} info="this_week" className="lg:col-span-2">
           <TaskList tasks={week} snap={snap} me={me} onOpenDoc={setDocId} limit={3} emptyTitle="Nothing due this week" emptyText="No tasks start or fall due in the next 7 days, and nothing is late." />
         </Section>
-        <Section title="Your people" subtitle="Who to ask, and for what" icon={Users}>
+        <Section title="Your people" subtitle="Who to ask, and for what" icon={Users} info="people">
           <div className="divide-y-[1.5px] divide-line">
             <PersonRow person={s.manager} role="Manager · goals & feedback" />
             <PersonRow person={s.buddy} role="Buddy · how things really work" />

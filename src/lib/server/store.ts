@@ -3,6 +3,7 @@
 //   • an in-memory store seeded from src/data/seed.ts otherwise (browsers then poll every 2 s).
 // Server-only: the secret key never leaves this module.
 import "server-only";
+import { asOf } from "@/lib/timeline";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildSeed } from "@/data/seed";
 import type { Snapshot } from "@/lib/types";
@@ -18,6 +19,8 @@ export interface Store {
   all<T>(table: Table): Promise<T[]>;
   insert(table: Table, rows: Row[]): Promise<void>;
   update(table: Table, id: string | number, patch: Row): Promise<void>;
+  /** Delete one row by id. Deleting an employee also deletes their tasks, feedback and proposals (FK cascade). */
+  remove(table: Table, id: string): Promise<void>;
 }
 
 // ------------------------------------------------------------------ Supabase
@@ -43,6 +46,11 @@ function supabaseStore(client: SupabaseClient): Store {
     async update(table, id, patch) {
       const { error } = await client.from(table).update(patch).eq("id", id);
       check(error, `update ${table}`);
+    },
+    async remove(table, id) {
+      if (table === "events") throw new Error("events is append-only");
+      const { error } = await client.from(table).delete().eq("id", id);
+      check(error, `delete ${table}`);
     },
   };
 }
@@ -95,6 +103,14 @@ export function memoryStore(mem: Mem): Store {
       if (!row) throw new Error(`update ${table}: ${id} not found`);
       Object.assign(row, structuredClone(patch));
     },
+    async remove(table, id) {
+      if (table === "events") throw new Error("events is append-only");
+      mem[table] = mem[table].filter((r) => r.id !== id);
+      if (table === "employees") {
+        // Same as the Postgres ON DELETE CASCADE rules.
+        for (const t of ["tasks", "feedback", "nudges"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
+      }
+    },
   };
 }
 
@@ -126,7 +142,8 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     store.all<Snapshot["documents"][number]>("documents"),
     store.all<{ today: string }>("app_clock"),
   ]);
-  return {
+  // Time travel: hide everything stamped after the simulated date (src/lib/timeline.ts).
+  return asOf({
     today: String(clock[0]?.today ?? "").slice(0, 10),
     mode: store.mode,
     employees,
@@ -138,5 +155,5 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     events,
     agent_messages,
     documents,
-  };
+  });
 }

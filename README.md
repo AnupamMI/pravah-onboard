@@ -1,80 +1,94 @@
 # Pravah Onboard
 
-AI-native 90-day onboarding for AceVector: three connected dashboards (New Joiner, Hiring Manager, HR) on one live Supabase database.
+AI-native 90-day onboarding for AceVector: three connected dashboards (New Joiner, Hiring Manager, HR) on one live Supabase database, plus an agent team that spots trouble early and proposes what to do.
 **Rules decide the numbers, agents propose, people approve.** All people and data are fictional.
 
-> Work in progress: steps 1–5 of 7 are done (schema and seed, three live dashboards, health score with "Why?", overdue rules, HR matrix, time slider, the role-aware assistant with grounded document search, and the onboarding agent team with its board and approval queue).
-> The full README (architecture diagram, agent team, live-change playbook, walkthrough) comes in step 7.
+- **Live demo:** `/demo` shows Joiner, Manager and HR side by side (Vercel URL: _add after deploy_)
+- **Walkthrough script:** [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md)
+- **Live change playbook:** [below](#live-change-playbook)
 
-## Run it
+## Problem and users
 
-```bash
-npm install
-cp .env.example .env.local   # fill in keys; leave Supabase empty to use the in-memory store
-npm run db:reset             # applies supabase/schema.sql + supabase/seed.sql to DATABASE_URL
-npm run dev                  # http://localhost:3000 · three-pane live sync demo at /demo
-npm test
+New joiners get lost in week one ("nobody told me when POSH was"), managers forget the four things only they can do (KRAs, buddy coordination, role shadowing, feedback), and HR usually finds out at Day 90. The plan lives in a spreadsheet nobody opens.
+
+| User | Needs | Gets |
+|---|---|---|
+| **New joiner** | What do I do this week, who do I ask, am I on track? | Personal 90-day journey, this week's tasks, progress and outcomes, surveys, documents, an assistant that answers from policy documents |
+| **Hiring manager** | Who needs me, what do I owe them? | Joiner cards with health and "Why?", my responsibilities, pending/overdue work, feedback, approval queue |
+| **HR / People Partner** | Where are the bottlenecks, who is at risk, what should we do? | Org overview, employee × phase matrix, risks, department trends, Insight agent summary, agent board, approvals, new joiners, templates |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser["Browser (3 dashboards + /demo)"]
+    UI[React client components] -->|POST /api/*| API
+    UI -->|anon SELECT + Realtime| RT[(Supabase Realtime)]
+  end
+  subgraph Server["Next.js 16 route handlers (server only)"]
+    API[zod-validated routes] --> ACT[actions · approvals · joiners]
+    API --> AG[Coordinator + agents]
+    API --> AS[Assistant loop + tools]
+    ACT & AG & AS --> RULES[Rules: progress · health · overdue · agentRules · timeline]
+    AG & AS -->|drafts, summaries, answers only| LLM[LLM provider wrapper<br/>groq · gemini · none]
+    ACT & AG -->|secret key| DB
+  end
+  DB[(Postgres<br/>RLS: anon read-only)] --> RT
+  RT -->|change → refetch /api/state| UI
 ```
 
-If `DATABASE_URL` is empty, paste `supabase/schema.sql`, then `supabase/seed.sql`, into the Supabase SQL Editor.
-If the database password has special characters, percent-encode them in `DATABASE_URL`.
+- **One source of truth:** Postgres on Supabase. The browser can only `SELECT` (RLS); every write goes through a server route that checks permissions, writes with the secret key and appends an `events` row.
+- **Snapshot pattern:** the client fetches `/api/state` (one consistent snapshot, already filtered to the simulated date) and refetches about 120 ms after any Realtime change. Without Supabase env vars an in-memory store is used and browsers poll every 2 s.
+- **Rules in `src/lib/`, pure and unit-tested:** the UI, the agents and the assistant all call the same functions.
 
-| Script | What it does |
+## Data model
+
+| Table | What it holds |
 |---|---|
-| `npm run db:seed:gen` | Regenerates `supabase/seed.sql` from `src/data/seed.ts` (the single source for the seed) |
-| `npm run db:reset` | Regenerates the seed, then drops, recreates and seeds every table |
-| `npm run db:migrate` | Applies `supabase/migrations/*.sql` (idempotent `alter … if not exists`) to an existing database without touching data |
-| `npm run check:realtime` | Subscribes with the publishable key, writes through the API, and reports Realtime latency and whether anon writes are blocked |
-| `npm run db:inspect` | Shows Realtime publication membership, anon grants and RLS policies |
-| `npm test`, `npm run lint`, `npm run typecheck` | Quality gates |
+| `employees` | People: role joiner / manager / buddy / hr, department, manager, buddy, joining date, `demo_added` |
+| `journey_templates` | Templates with `match_rules` (department, designation, designation contains, `any` of several) |
+| `template_activities` | Activities per template: phase, owner role, start/end day offset, mandatory, tags, resources |
+| `tasks` | A joiner's dated, owned copy of each activity: status, `completed_at`, `origin` (template / agent_plan_change), `adapted_note`, `adapted_on`, `adapted_prev` |
+| `feedback` | Manager notes, buddy notes, Day-30 / Day-90 surveys |
+| `nudges` | Agent proposals: kind (reminder / escalation / plan_change), signals, draft, proposed changes, status (proposed → sent / approved / dismissed), who decided |
+| `agent_messages` | What agents said to each other, per run (the agent board) |
+| `events` | Append-only log of every write |
+| `documents` | Policies, joining docs, learning paths (assistant search) |
+| `app_clock` | The simulated "today" |
 
-## Design system
+## Rules vs LLM
 
-"Soft neo-brutalism": warm off-white surfaces, ink borders with hard offset shadows, one teal accent, and muted status colours used only for status. Light is the default; dark mode keeps the same structure.
-
-- Tokens and component classes (`.card`, `.btn`, `.btn-primary`, `.chip`, `.input`, `.expand`, `.tip-content`, `.pop-content`) live in `src/app/globals.css`. Fonts are Space Grotesk, Inter and JetBrains Mono, loaded with `next/font` in `src/app/layout.tsx`.
-- Tooltips and popovers are Radix components in a portal at z-index 50 (`src/components/Tip.tsx`). They are keyboard-reachable, and a tap opens them on touch screens. Recharts tooltips use `wrapperStyle.zIndex = 50` plus `allowEscapeViewBox`.
-- Each "ⓘ" button explains what a figure means, how it is calculated and what to do about it. The text lives in `src/lib/explain.ts` and quotes the same constants the rules use, so the explanation cannot drift from the maths.
-- Every dashboard opens with a metric strip, followed by sections in priority order. Long lists collapse to the top 3 with a "Show all (n)" button.
-
-## Rules vs AI (so far)
-
-| Decided by rules (`src/lib/`) | Explained or drafted by the LLM (step 4+) |
+| Decided by rules (`src/lib/`) | Explained or drafted by the LLM |
 |---|---|
 | Progress = (completed + ½ · in-progress) / tasks (`rules.ts`) | Assistant answers, using role-scoped tools |
 | Overdue = open and past its due date (`rules.ts`) | Nudge wording (one batched call per agent run) |
-| Health 0–100 and its bands, every point itemised (`health.ts`) | HR summary prose (Insight agent) |
+| Health 0–100 and its bands, every point itemised (`health.ts`) | HR summary and interventions (Insight agent) |
 | Who gets nudged, when to escalate, when to change a plan (`agentRules.ts`) | |
 | Feedback themes and evidence quotes (`agents/insight.ts`) | |
-| Who needs attention, with 1–2 actions each (`attention.ts`) | |
 | Which documents answer a question: BM25 + a grounding check (`docs/search.ts`) | Wording of the answer, citing the titles it used |
-| What a role may see: tool permissions (`assistant/tools.ts`) | Which allowed tool to call for a question |
+| What a role may see and do (`permissions.ts`, `assistant/tools.ts`) | Which allowed tool to call for a question |
 
-## Assistant ("Ask Pravah")
+**Guardrails**
+- The LLM never decides a number. It only explains, summarises, answers and drafts.
+- Every score shows its signals ("Why?"), and the signals add up to 100 − score (tested).
+- Agents only propose. Messages, escalations and plan changes need a human approval click. Sending is labelled **SIMULATED**.
+- Document, survey and feedback text is fenced as data, never instructions.
+- The assistant answers policy questions only from documents, or says "I don't know — ask {owner}".
+- No key, `LLM_PROVIDER=none`, a timeout or a 429 → the deterministic fallback with an "AI offline" or "Template draft" label. Every feature still works.
+- Secrets: only in `.env.local` (git-ignored) and Vercel env vars; `SUPABASE_SERVICE_ROLE_KEY` is imported only by `server-only` modules.
 
-- **Tools** (`src/lib/assistant/tools.ts`) are typed with zod and scoped by role:
-  - joiner: `get_my_tasks`, `get_my_journey`, `get_overdue(mine)`, `search_docs`
-  - manager: their own joiners only, plus `get_team_status` and `get_health`
-  - HR: everything, including `get_bottlenecks` and organisation-wide overdue work
+Health is an **early-warning indicator, not a performance judgement**. Every score has a "Why?" breakdown, and the signals always add up to 100 − score (tested). Scores have a floor of 20: past that point, more points only alarm without adding information. When the floor applies, "Why?" shows it as its own "+n" line, so the sum still holds. Tests check that no seeded joiner drops below the floor at any time-slider date from Day −7 to Day 95.
 
-  `runTool` checks the role on every call. The model is only offered its role's tools, and even if it asks for another, the server refuses (tested). Tools return numbers from the rules; the model only words the answer.
-- **Grounded answers** (`src/lib/docs/search.ts`): BM25 over one-line passages, and every passage keeps its document title and owner. A question counts as answerable only if:
-  1. each topic word appears somewhere in the documents, and
-  2. one passage covers at least 75% of the question.
+## Live sync and time travel
 
-  Otherwise the reply is exactly "I don't know — ask {owner}". The server enforces this even if the model writes its own answer, and cites only the documents the answer names.
-- **Guardrails** (`src/lib/assistant/run.ts`):
-  - An answer that didn't check any data is replaced by the rules-based answer.
-  - At most 4 tool rounds.
-  - The assistant is read-only: it never sends messages, approves anything or changes plans.
-- **Provider** (`src/lib/server/llm.ts`):
-  - `LLM_PROVIDER=groq|gemini|anthropic|none`, with a 15 s timeout and one retry (it waits for a short `retry-after` on rate limits).
-  - The model comes from `LLM_MODEL`; if it's unset, Groq defaults to `openai/gpt-oss-120b`. Groq has retired `llama-3.3-70b-versatile`, which the brief names.
-  - The `anthropic` adapter isn't wired yet; choosing it reports "AI offline".
-- **AI offline**: no key, `none`, a timeout or any error gives the same answer from the rules (`src/lib/assistant/offline.ts`), with an "AI offline" badge and the reason on hover. The three required questions are tested on this path:
-  - joiner: "What should I complete this week?"
-  - manager: "Who needs attention?"
-  - HR: "Where are the onboarding bottlenecks?"
+- **Live sync:** a change made in one pane shows in the others within about a second. Changes made by someone else appear as a toast in the bottom-left (at most 2, gone after 3 s).
+- **Time slider** (HR): moves the simulated date for everyone, and the agents run 1.5 s after it stops.
+- **Time-travel consistency** (`src/lib/timeline.ts`): every write is stamped with the simulated date. When the date moves back, everything stamped later is treated as not having happened yet:
+  - feedback and surveys, task completions
+  - plan changes: added tasks disappear and moved tasks return to their old dates
+  - agent proposals and runs, and activity events
+
+  Sneha's Day-30 survey doesn't exist at Day 8, so no plan change can be based on it (tested).
 
 ## Agent team
 
@@ -136,23 +150,132 @@ Tone follows the recipient: friendly for the joiner, direct for a manager or bud
   - Dismiss takes an optional reason.
 - The header shows a badge with the number of proposals waiting.
 
-Health is an **early-warning indicator, not a performance judgement**. Every score has a "Why?" breakdown, and the signals always add up to 100 − score (tested). Scores have a floor of 20: past that point, more points only alarm without adding information. When the floor applies, "Why?" shows it as its own "+n" line, so the sum still holds. Tests check that no seeded joiner drops below the floor at any time-slider date from Day −7 to Day 95.
+## Assistant ("Ask Pravah")
+
+- **Tools** (`src/lib/assistant/tools.ts`) are typed with zod and scoped by role:
+  - joiner: `get_my_tasks`, `get_my_journey`, `get_overdue(mine)`, `search_docs`
+  - manager: their own joiners only, plus `get_team_status` and `get_health`
+  - HR: everything, including `get_bottlenecks` and organisation-wide overdue work
+
+  `runTool` checks the role on every call. The model is only offered its role's tools, and even if it asks for another, the server refuses (tested). Tools return numbers from the rules; the model only words the answer.
+- **Grounded answers** (`src/lib/docs/search.ts`): BM25 over one-line passages, and every passage keeps its document title and owner. A question counts as answerable only if:
+  1. each topic word appears somewhere in the documents, and
+  2. one passage covers at least 75% of the question.
+
+  Otherwise the reply is exactly "I don't know — ask {owner}". The server enforces this even if the model writes its own answer, and cites only the documents the answer names.
+- **Guardrails** (`src/lib/assistant/run.ts`):
+  - An answer that didn't check any data is replaced by the rules-based answer.
+  - At most 4 tool rounds.
+  - The assistant is read-only: it never sends messages, approves anything or changes plans.
+- **Provider** (`src/lib/server/llm.ts`):
+  - `LLM_PROVIDER=groq|gemini|anthropic|none`, with a 15 s timeout and one retry (it waits for a short `retry-after` on rate limits).
+  - The model comes from `LLM_MODEL`; if it's unset, Groq defaults to `openai/gpt-oss-120b`. Groq has retired `llama-3.3-70b-versatile`, which the brief names.
+  - The `anthropic` adapter isn't wired yet; choosing it reports "AI offline".
+- **AI offline**: no key, `none`, a timeout or any error gives the same answer from the rules (`src/lib/assistant/offline.ts`), with an "AI offline" badge and the reason on hover. The three required questions are tested on this path:
+  - joiner: "What should I complete this week?"
+  - manager: "Who needs attention?"
+  - HR: "Where are the onboarding bottlenecks?"
+
+## Design system
+
+"Soft neo-brutalism": warm off-white surfaces, ink borders with hard offset shadows, one teal accent, and muted status colours used only for status. Light is the default; dark mode keeps the same structure.
+
+- Tokens and component classes (`.card`, `.btn`, `.btn-primary`, `.chip`, `.input`, `.expand`, `.tip-content`, `.pop-content`) live in `src/app/globals.css`. Fonts are Space Grotesk, Inter and JetBrains Mono, loaded with `next/font` in `src/app/layout.tsx`.
+- Tooltips and popovers are Radix components in a portal at z-index 50 (`src/components/Tip.tsx`). They are keyboard-reachable, and a tap opens them on touch screens. Recharts tooltips use `wrapperStyle.zIndex = 50` plus `allowEscapeViewBox`.
+- Each "ⓘ" button explains what a figure means, how it is calculated and what to do about it. The text lives in `src/lib/explain.ts` and quotes the same constants the rules use, so the explanation cannot drift from the maths.
+- Every dashboard opens with a metric strip, followed by sections in priority order. Long lists collapse to the top 3 with a "Show all (n)" button.
+
+## Setup
+
+```bash
+npm install
+cp .env.example .env.local   # fill in keys; leave Supabase empty to use the in-memory store
+npm run db:reset             # applies supabase/schema.sql + supabase/seed.sql to DATABASE_URL (resets all data)
+npm run dev                  # http://localhost:3000 · three-pane live sync demo at /demo
+npm test
+```
+
+If `DATABASE_URL` is empty, paste `supabase/schema.sql`, then `supabase/seed.sql`, into the Supabase SQL Editor. Percent-encode special characters in the database password.
+
+| Script | What it does |
+|---|---|
+| `npm run db:seed:gen` | Regenerates `supabase/seed.sql` (and `migrations/004_product_journey.sql`) from `src/data/seed.ts` |
+| `npm run db:reset` | Regenerates the seed, then drops, recreates and seeds every table |
+| `npm run db:migrate` | Applies `supabase/migrations/*.sql` to an existing database without touching data |
+| `npm run check:realtime` | Measures Realtime latency and checks that anon writes are blocked |
+| `npm run db:inspect` | Shows Realtime publication membership, anon grants and RLS policies |
+| `npm test`, `npm run lint`, `npm run typecheck` | Quality gates |
+
+### Environment variables
+
+| Name | Where | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | browser + server | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server | Publishable key (read-only through RLS, Realtime) |
+| `SUPABASE_SERVICE_ROLE_KEY` | server only | Secret key for writes |
+| `LLM_PROVIDER` | server | `groq` · `gemini` · `anthropic` (not wired: reports AI offline) · `none` |
+| `GROQ_API_KEY` | server | When `LLM_PROVIDER=groq` |
+| `GEMINI_API_KEY` | server | When `LLM_PROVIDER=gemini` |
+| `LLM_MODEL` | server | Model name; default `openai/gpt-oss-120b` on Groq |
+| `DATABASE_URL` | local scripts only | Postgres connection for `db:reset` / `db:migrate`; not needed on Vercel |
+
+### Deploy (Vercel)
+
+Import the GitHub repo in Vercel (framework: Next.js, default build command) and add the env vars above, except `DATABASE_URL`. The app reads no local files at runtime. Agent routes use `maxDuration = 60` and `after()` for follow-up runs. Use Supabase in production: the in-memory fallback isn't shared between serverless instances.
+
+## Live change playbook
+
+Each change below was checked against the current code; the named tests cover it.
+
+### a) Flag a missed POSH training
+- **Where the rules live:**
+  - `src/lib/health.ts › HEALTH` — mandatory-overdue penalty `MANDATORY_BASE`, `MANDATORY_DAYS_PER_POINT`, `MANDATORY_MAX`
+  - `src/lib/agentRules.ts › AGENT_RULES` — `ESCALATION_DAYS` = 3, `ADAPT_MANDATORY_DAYS` = 7
+- **How it shows up:** POSH & PII Training is `mandatory` with tags `compliance`, `posh`, due Day 7.
+  1. Once overdue, it costs health points, shown as its own "Why?" line.
+  2. The Nudge agent proposes a friendly reminder to the joiner.
+  3. After more than 3 days it proposes an **escalation to HR** (never sent automatically).
+  4. After more than 7 days the Journey agent proposes a plan change: buddy check-in, and Functional Business Overview moved to after POSH.
+- **To show it:** HR › Time slider › follow Sneha › Day 31 → agent board → queue.
+- **To make POSH stricter:** lower `ESCALATION_DAYS`, or add `posh` to a rule in `nudgeCandidates`. Tests: `src/lib/agents/agents.test.ts`, `src/lib/health.test.ts`.
+
+### b) Respond to negative Day-30 feedback
+1. HR › Time slider › follow **Aarav** › Day 31: his survey window opens.
+2. Switch the Joiner pane to Aarav › Feedback & surveys › Day-30 survey, rate 2 and add a comment.
+3. Submitting the survey starts a small agent run for Aarav: the Risk agent reports him, and the Journey agent proposes a buddy check-in with Karan.
+4. Manager pane (Rahul) › Approval queue › **Approve plan change**. The task appears in Aarav's journey with "Adapted by Journey agent".
+- **The threshold:** `AGENT_RULES.ADAPT_SURVEY_MAX` (2). Test: `timeline.test.ts › playbook (b)`.
+
+### c) Adapt the journey for a Product employee
+1. HR › **Add new joiner**: department `Product` (or any designation containing "Product Manager"), manager Kavya Rao, buddy Arjun Menon, joining date today + 3.
+2. The Journey agent picks **Product 90-day plan** and creates 26 tasks, including Roadmap & Metrics Walkthrough (manager), Product Discovery Shadowing (buddy), Customer Interview Sit-in and PRD Writing Practice.
+3. The pre-joining check proposes reminders to IT, Kavya and Meera.
+4. HR › Journey templates › Product shows the rows.
+- **Add or edit an activity:** edit `VARIANTS › tpl_product › extra` in `src/data/plan.ts` (key, phase, title, owner_role, start_day, end_day, tags), then `npm run db:seed:gen` and either `npm run db:migrate` (adds missing rows) or `npm run db:reset`. Or edit the `template_activities` row in Supabase directly; new joiners get it immediately.
+- **Change matching:** edit the template's `match_rules`.
+- Tests: `src/lib/server/joiners.test.ts`. "Remove demo joiner" cleans up.
+
+### d) Change an escalation threshold or add a nudge rule
+- **One place:** `src/lib/agentRules.ts`.
+  - Thresholds are in `AGENT_RULES`: `ESCALATION_DAYS`, `MILESTONE_DAYS`, `PREJOIN_DAYS`, `ADAPT_SURVEY_MAX`, `ADAPT_MANDATORY_DAYS`, `REPROPOSE_COOLDOWN_DAYS`, `MAX_MESSAGES`. The ⓘ texts quote them, so the UI explanation updates too.
+  - **New rule:** add a block to `nudgeCandidates()` that pushes a `Candidate` (reason = unique key, recipient, signals, template text). Idempotency, the approval flow, LLM wording and the board line come for free.
+- **Tests to update:** `src/lib/agents/agents.test.ts` (e.g. the escalation test uses `ESCALATION_DAYS`), and add one test for the new rule.
 
 ## Brief checklist
 
-Status key: ✅ built · 🟡 partly built · ⏳ planned (the build step is named).
+Status key: ✅ built · 🟡 partly built.
 
 ### A. New Joiner dashboard (`/joiner`, `src/components/JoinerDashboard.tsx`)
 | Brief item | Status | Where |
 |---|---|---|
-| Personalised journey timeline, pre-joining → Day 90 | ✅ | "Your 90-day journey": phase Gantt with 3 lanes, week axis, today marker and hover cards (`Gantt.tsx`) |
+| Personalised journey timeline, pre-joining → Day 90 | ✅ | "Your 90-day journey": phase Gantt with 3 lanes, week axis, today marker and hover cards (`Gantt.tsx`); plan changes show "Adapted by Journey agent" |
 | This week's tasks with Not started / In progress / Completed | ✅ | "This week": compact rows, tap to expand, joiners update their own tasks (`TaskList.tsx`) |
 | Progress + "By Day 90" outcomes | ✅ | "Progress" donut (`charts.tsx`) and "By Day 90": 4 outcome bars from tagged activities (`rules.ts › outcomeProgress`) |
 | Documents, policies, learning | ✅ | "Documents & learning": grouped, searchable, shows which activity links each doc |
 | Manager and buddy | ✅ | "Your people" |
 | Day-30 / Day-90 surveys | ✅ | "Feedback & surveys": cards that are locked, open or done; opens on Day 31 / 91 (`rules.ts › surveyOpen`) |
 | Feedback received | ✅ | "Feedback & surveys" › Feedback you received |
-| Assistant | 🟡 | Floating button and drawer with 3 suggested questions (`Assistant.tsx`). Answers arrive in ⏳ step 4 |
+| Assistant | ✅ | "Ask Pravah": role-aware, tool-calling, grounded answers with sources (`Assistant.tsx`) |
 
 ### B. Hiring Manager dashboard (`/manager`, `src/components/ManagerDashboard.tsx`)
 | Brief item | Status | Where |
@@ -162,8 +285,8 @@ Status key: ✅ built · 🟡 partly built · ⏳ planned (the build step is nam
 | My responsibilities (KRA, buddy coordination, role shadowing, feedback) | ✅ | "My responsibilities": one card per joiner, 4 rows, one-click update |
 | Update task status | ✅ | Expanded task row › status control; server checks permissions (`permissions.ts`) |
 | Add feedback | ✅ | "Add feedback" on each joiner card and in the responsibilities card; shows live on the joiner and HR views |
-| Who needs attention and why | ✅ rules · ⏳ LLM wording (step 4) | "Who needs attention" (`attention.ts`) |
-| Approval queue for nudges and plan changes | ⏳ step 5 | — |
+| Who needs attention and why | ✅ | "Who needs attention" (rules, `attention.ts`); the assistant answers "Who needs attention?" in words |
+| Approval queue for nudges and plan changes | ✅ | "Approval queue" + "Agent board", scoped to their own joiners (`Agents.tsx`); header badge with the count |
 
 ### C. HR dashboard (`/hr`, `src/components/HrDashboard.tsx`)
 | Brief item | Status | Where |
@@ -171,12 +294,13 @@ Status key: ✅ built · 🟡 partly built · ⏳ planned (the build step is nam
 | Organisation overview | ✅ | "Organisation overview": stats, health bands, overdue trend |
 | Phase-wise completion (employee × Pre / Onboarding / Post) | ✅ | "Phase-wise completion" heat-map with hover details |
 | Pending & overdue | ✅ | "Pending & overdue" |
-| Feedback & survey insights | ✅ raw · ⏳ themes from the Insight agent (step 5) | "Feedback & survey insights" |
+| Feedback & survey insights | ✅ | "Feedback & survey insights" + themes with evidence quotes from the Insight agent |
 | Risks & onboarding health | ✅ | "Risks & onboarding health": ranked list, gauge and "Why?" (`health.ts`) |
 | Department trends | ✅ | "Department trends": stacked bars |
-| AI summary & recommended interventions | 🟡 | Rules-based draft now, clearly labelled; Insight agent and LLM summary in ⏳ step 5 |
-| Approval queue + agent board | ⏳ step 5 | — |
-| Add new joiner | ⏳ step 6 | — |
+| AI summary & recommended interventions | ✅ | Labelled "Insight agent" when the LLM wrote it, "Rules-based draft" otherwise |
+| Approval queue + agent board | ✅ | Everything, for every joiner |
+| Add new joiner | ✅ | "Add new joiner" (`AddJoiner.tsx`, `POST /api/joiners`): template picked, tasks generated, agents run; "Remove demo joiner" |
+| Journey templates (templates are data) | ✅ | "Journey templates", read-only (`Templates.tsx`) |
 
 ### Shared / platform
 | Brief item | Status | Where |
@@ -187,6 +311,7 @@ Status key: ✅ built · 🟡 partly built · ⏳ planned (the build step is nam
 | Every write creates an `events` row; Activity panel | ✅ | `src/lib/server/actions.ts`, `shared.tsx › ActivityPanel` |
 | zod validation on API routes | ✅ | `src/app/api/*`, `src/lib/server/http.ts` |
 | Light/dark theme, works at 390 px | ✅ | `ThemeToggle.tsx`, `globals.css` |
+| Time-travel consistency | ✅ | `src/lib/timeline.ts`: moving the date back hides later feedback, completions, plan changes, proposals, runs and events |
 
 ### AI features
 | Brief item | Status | Where |
@@ -203,19 +328,33 @@ Status key: ✅ built · 🟡 partly built · ⏳ planned (the build step is nam
 |---|---|---|
 | Time slider, Day −7 … Day 95 | ✅ | HR › "Time slider" (`TimeSlider.tsx`, `POST /api/clock`); the agents run 1.5 s after it stops |
 | Dynamic personalised onboarding (adaptive journey) | ✅ | Journey agent proposes a buddy check-in and moves Functional Business Overview after POSH when the Day-30 survey ≤ 2 or a mandatory item is > 7 days late; approval updates the plan live in every pane |
-| Pre-joining readiness check | ✅ (rule + tests; demo with the add-joiner form in step 6) | `agentRules.ts › prejoinCandidates` |
+| Pre-joining readiness check | ✅ | `agentRules.ts › prejoinCandidates`; demo: add a joiner 3 days ahead → reminders to IT, manager and HR |
+| Product journey template | ✅ | `src/data/plan.ts › tpl_product` (department Product or designation contains "Product Manager") |
 | Agent team + agent board | ✅ | See "Agent team" above |
 
 ### Deliverables
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 113 | `src/**/*.test.ts` |
-| Vercel deploy | ⏳ step 7 | — |
-| README: architecture, playbook, walkthrough | ⏳ step 7 | This file |
+| Tests (40+) | ✅ 126 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners) |
+| Vercel deploy | 🟡 | Build verified with env vars only; deploy steps above |
+| README: architecture, playbook, walkthrough | ✅ | This file, [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) |
 
-## Built vs simulated (so far)
+## What I'd do with 2 more days
 
-- **Built:** Postgres schema with RLS (anon can only read), Realtime sync, computed progress, health and overdue, permission-checked writes, an append-only event log, and a time slider stored in `app_clock`
-- **Simulated:** identity. The role switcher is a demo with no login. Server routes still enforce what the chosen person may do.
-- **Simulated:** sending. Approved reminders and escalations are marked "Sent (SIMULATED)" and logged; no email, Slack or call goes out.
+1. **Real login** (Supabase Auth with magic links) and RLS policies per role, so the server checks become database checks too.
+2. **Real delivery** of approved nudges (Slack webhook / email) behind a feature flag, with delivery receipts in `events`.
+3. **Template editor** in HR (add, reorder, edit activities) with versioning, so a running joiner's plan isn't changed by a template edit.
+4. **Evaluation set** for the LLM parts: 30 recorded assistant questions and draft batches, checked in CI for grounding and tone.
+5. **Calendar integration** for milestones and buddy check-ins, and a weekly digest for managers.
+6. **History table for task changes** so time travel can also undo in-progress status changes (today only completions and plan changes are dated).
+
+## Built vs simulated
+
+| Area | Built (real) | Simulated |
+|---|---|---|
+| Data | Postgres with RLS, Realtime, append-only events, server-only writes | All people and data are fictional |
+| Identity | Server-side permission checks on every write and every assistant tool | No login: the role switcher picks who you are |
+| Time | Simulated "today" in `app_clock`, time-travel-consistent views | The date itself (time slider) |
+| Agents | Rules, proposals, idempotency, guards, approvals, plan changes applied to tasks | Sending: approved reminders and escalations are "Sent (SIMULATED)" and logged; no email, Slack or call goes out |
+| AI | LLM wording, tool-calling assistant, grounded document answers, deterministic fallback | — |

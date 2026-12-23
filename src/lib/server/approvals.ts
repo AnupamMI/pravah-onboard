@@ -4,6 +4,7 @@
 import "server-only";
 import { canDecideNudge } from "@/lib/permissions";
 import { applyPlanChanges } from "@/lib/planChange";
+import { tasksAsOf } from "@/lib/timeline";
 import type { Employee, Nudge, Task } from "@/lib/types";
 import { ActionError, logEvent } from "./actions";
 import { getStore, type Store } from "./store";
@@ -13,12 +14,14 @@ async function context(store: Store, actorId: string, nudgeId: string) {
   const actor = employees.find((e) => e.id === actorId);
   const nudge = nudges.find((n) => n.id === nudgeId);
   if (!actor) throw new ActionError("Unknown person", 404);
-  if (!nudge) throw new ActionError("Proposal not found", 404);
+  const today = String(clock.today).slice(0, 10);
+  // Time travel: a proposal made (or decided) after the simulated date hasn't happened yet.
+  if (!nudge || (nudge.created_on && nudge.created_on > today) || (nudge.decided_on && nudge.decided_on > today)) throw new ActionError("Proposal not found", 404);
   const joiner = employees.find((e) => e.id === nudge.employee_id);
   if (!joiner) throw new ActionError("Unknown joiner", 404);
   if (!canDecideNudge(actor, joiner)) throw new ActionError(`${actor.name} can't decide proposals for ${joiner.name}`, 403);
   if (nudge.status !== "proposed") throw new ActionError(`This proposal was already ${nudge.status === "sent" ? "sent" : nudge.status}`, 409);
-  return { actor, nudge, joiner, today: String(clock.today).slice(0, 10) };
+  return { actor, nudge, joiner, today };
 }
 
 export async function approveNudge(input: { actorId: string; nudgeId: string; text?: string; source?: string }, store: Store = getStore()) {
@@ -28,8 +31,8 @@ export async function approveNudge(input: { actorId: string; nudgeId: string; te
   let applied: { added: string[]; moved: string[] } | null = null;
 
   if (nudge.kind === "plan_change") {
-    const tasks = (await store.all<Task>("tasks")).filter((t) => t.employee_id === joiner.id);
-    const plan = applyPlanChanges(nudge.proposed_changes ?? [], tasks, actor.id);
+    const tasks = tasksAsOf(await store.all<Task>("tasks"), today).filter((t) => t.employee_id === joiner.id);
+    const plan = applyPlanChanges(nudge.proposed_changes ?? [], tasks, actor.id, today);
     if (plan.inserts.length) await store.insert("tasks", plan.inserts as unknown as Record<string, unknown>[]);
     for (const u of plan.updates) await store.update("tasks", u.id, u.patch as Record<string, unknown>);
     applied = { added: plan.inserts.map((t) => t.id), moved: plan.updates.map((u) => u.id) };

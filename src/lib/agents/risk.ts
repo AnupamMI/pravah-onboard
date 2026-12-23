@@ -16,14 +16,17 @@ export function computeBands(snap: Snapshot, joiners: Employee[]): Record<string
 export function riskLines(joiners: Employee[], now: Record<string, BandInfo>, before: Record<string, BandInfo> | null): Line[] {
   const first = (j: Employee) => j.name.split(" ")[0];
   if (before) {
+    const fresh: Line[] = joiners
+      .filter((j) => !before[j.id])
+      .map((j) => ({ from: "risk", to: "coordinator", text: `${first(j)} is new: ${BAND_LABEL[now[j.id].band]} (health ${now[j.id].score}/100).`, joiner_ids: [j.id] }));
     const moved = joiners.filter((j) => before[j.id] && before[j.id].band !== now[j.id].band);
-    if (!moved.length) return [{ from: "risk", to: "coordinator", text: `No band changes since the last run (${joiners.length} joiner${joiners.length > 1 ? "s" : ""} checked).` }];
-    return moved.map((j) => ({
+    if (!moved.length && !fresh.length) return [{ from: "risk", to: "coordinator", text: `No band changes since the last run (${joiners.length} joiner${joiners.length > 1 ? "s" : ""} checked).` }];
+    return [...fresh, ...moved.map((j): Line => ({
       from: "risk",
       to: "coordinator",
       text: `${first(j)} moved from ${BAND_LABEL[before[j.id].band]} to ${BAND_LABEL[now[j.id].band]} (health ${now[j.id].score}/100).`,
       joiner_ids: [j.id],
-    }));
+    }))];
   }
   const notOk = joiners.filter((j) => now[j.id].band !== "on_track").sort((a, b) => now[a.id].score - now[b.id].score);
   if (!notOk.length) return [{ from: "risk", to: "coordinator", text: `All ${joiners.length} joiners are On track.` }];

@@ -28,7 +28,7 @@ export const AGENT_RULES = {
   MILESTONE_DAYS: 7,
   /** Pre-joining check runs this many days (or fewer) before Day 0. */
   PREJOIN_DAYS: 3,
-  PREJOIN_TASKS: ["readiness", "welcome_email", "manager_brief"],
+  PREJOIN_TASKS: ["readiness", "welcome_email", "manager_brief", "success_measures"],
   /** The buddy check-in added by the Journey agent is due this many days from today. */
   BUDDY_CHECKIN_DUE_DAYS: 3,
   /** After a proposal is sent or dismissed, the same one isn't proposed again for this many (simulated) days. */
@@ -60,6 +60,8 @@ export interface Candidate {
   tone: Tone;
   template: string;
   proposed_changes: PlanChange[] | null;
+  /** Optional custom agent-board line (default: the summary). */
+  boardLine?: string;
 }
 
 export const proposalKey = (c: { employee_id: string; task_id: string | null; reason: string }) => `${c.employee_id}|${c.task_id ?? ""}|${c.reason}`;
@@ -109,7 +111,11 @@ export function nudgeCandidates(snap: Snapshot, joiner: Employee): Candidate[] {
   const manager = snap.employees.find((e) => e.id === joiner.manager_id);
 
   // 1. Overdue tasks → one reminder per recipient, listing their overdue items (most late first).
-  const overdue = tasks.filter((t) => isOverdue(t, today)).sort((a, b) => daysOverdue(b, today) - daysOverdue(a, today));
+  // In the pre-joining window the readiness check owns those tasks — don't nudge them twice.
+  const prejoinActive = prejoinCandidates(snap, joiner).length > 0;
+  const overdue = tasks
+    .filter((t) => isOverdue(t, today) && !(prejoinActive && (AGENT_RULES.PREJOIN_TASKS as readonly string[]).includes(taskKey(t))))
+    .sort((a, b) => daysOverdue(b, today) - daysOverdue(a, today));
   const byRecipient = new Map<string, { to: Recipient; tasks: Task[] }>();
   for (const t of overdue) {
     const to = recipientOf(snap, t, joiner);
@@ -215,6 +221,17 @@ export function nudgeCandidates(snap: Snapshot, joiner: Employee): Candidate[] {
   return out;
 }
 
+/** Plain words for what isn't ready yet. */
+function prejoinWhat(tasks: Task[]): string {
+  const keys = tasks.map(taskKey);
+  const parts: string[] = [];
+  if (keys.includes("readiness")) parts.push("laptop & access not ready");
+  if (keys.includes("welcome_email")) parts.push("welcome email not sent");
+  const rest = tasks.filter((t) => !["readiness", "welcome_email"].includes(taskKey(t))).map((t) => t.title.replace(/ Defined$/, ""));
+  if (rest.length) parts.push(`${listOf(rest)} not done`);
+  return listOf(parts);
+}
+
 /** 3 days (or fewer) before Day 0: readiness, welcome email and manager brief must be done. */
 export function prejoinCandidates(snap: Snapshot, joiner: Employee): Candidate[] {
   if (!joiner.joining_date) return [];
@@ -227,7 +244,9 @@ export function prejoinCandidates(snap: Snapshot, joiner: Employee): Candidate[]
     const k = to.id ?? to.role;
     groups.set(k, { to, tasks: [...(groups.get(k)?.tasks ?? []), t] });
   }
-  return [...groups].map(([k, { to, tasks }]) => {
+  // IT first (no laptop on Day 1 is the worst miss), then the manager, then HR.
+  const ORDER: Record<string, number> = { it: 0, manager: 1, buddy: 2, hr: 3, joiner: 4 };
+  return [...groups].sort((a, b) => ORDER[a[1].to.role] - ORDER[b[1].to.role]).map(([k, { to, tasks }]) => {
     const tone = toneFor(to.role);
     const items = tasks.map((t) => `“${t.title}”`);
     return {
@@ -240,6 +259,7 @@ export function prejoinCandidates(snap: Snapshot, joiner: Employee): Candidate[]
       recipient_id: to.id,
       recipient_name: to.name,
       summary: `${joiner.name} joins in ${until} day${until > 1 ? "s" : ""} and ${listOf(tasks.map((t) => t.title))} ${tasks.length > 1 ? "aren't" : "isn't"} done — pre-joining reminder to ${to.name}`,
+      boardLine: `${until} day${until > 1 ? "s" : ""} before Day 1 for ${first(joiner.name)}: ${prejoinWhat(tasks)} — drafting reminder to ${to.role === "it" ? "IT" : first(to.name)}`,
       signals: [{ label: "Days until Day 1", value: until, unit: "days" }, ...tasks.map((t) => ({ label: t.title, value: Math.max(0, diffDays(snap.today, t.due_date)), unit: "days left" }))],
       trigger: "Pre-joining readiness check",
       facts: [`${joiner.name} joins on ${formatDate(joiner.joining_date!)} (in ${until} days)`, ...tasks.map((t) => `Not done: ${t.title}, due ${formatDate(t.due_date)}`)],

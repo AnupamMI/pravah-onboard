@@ -1,11 +1,19 @@
 // Journey generation: pick a template for a joiner and turn its activities into dated, owned tasks.
 // Pure functions — used by the seed, the Journey agent and the "Add new joiner" form.
 import { addDays } from "./dates";
-import type { Employee, JourneyTemplate, OwnerRole, Task, TemplateActivity } from "./types";
+import type { Employee, JourneyTemplate, MatchRule, MatchRules, OwnerRole, Task, TemplateActivity } from "./types";
 
 const norm = (s: string | undefined) => (s ?? "").trim().toLowerCase();
 
-/** Most specific match wins: department + designation > department > default. */
+/** Score of one rule: −1 = no match; otherwise designation counts more than department. */
+function ruleScore(r: MatchRule, e: Pick<Employee, "department" | "designation">): number {
+  if (r.department && norm(r.department) !== norm(e.department)) return -1;
+  if (r.designation && norm(r.designation) !== norm(e.designation)) return -1;
+  if (r.designation_contains && !norm(e.designation).includes(norm(r.designation_contains))) return -1;
+  return (r.department ? 1 : 0) + (r.designation || r.designation_contains ? 2 : 0);
+}
+
+/** Template choice for a joiner: most specific match wins (designation > department > default). */
 export function matchTemplate(
   employee: Pick<Employee, "department" | "designation">,
   templates: JourneyTemplate[],
@@ -13,10 +21,9 @@ export function matchTemplate(
   let best: JourneyTemplate | undefined;
   let bestScore = -1;
   for (const t of templates) {
-    const r = t.match_rules ?? {};
-    if (r.department && norm(r.department) !== norm(employee.department)) continue;
-    if (r.designation && norm(r.designation) !== norm(employee.designation)) continue;
-    const score = (r.department ? 1 : 0) + (r.designation ? 2 : 0);
+    const { any, ...own } = t.match_rules ?? {};
+    const score = any?.length ? Math.max(...any.map((r) => ruleScore(r, employee))) : ruleScore(own, employee);
+    if (score < 0) continue;
     if (score > bestScore || (score === bestScore && t.is_default)) {
       best = t;
       bestScore = score;
@@ -25,6 +32,23 @@ export function matchTemplate(
   const fallback = templates.find((t) => t.is_default);
   if (!best && !fallback) throw new Error("No journey template matches and no default template exists");
   return best ?? fallback!;
+}
+
+/** Human-readable match rule, for the templates view. */
+export function describeMatch(rules: MatchRules): string {
+  const one = (r: MatchRule) =>
+    [r.department && `department = ${r.department}`, r.designation && `designation = ${r.designation}`, r.designation_contains && `designation contains “${r.designation_contains}”`].filter(Boolean).join(" and ");
+  if (rules.any?.length) return rules.any.map(one).join(" or ");
+  return one(rules) || "everyone else (default)";
+}
+
+/**
+ * A joiner added late (e.g. 3 days before Day 1) can't do pre-joining work in the past: tasks already past due
+ * are squeezed into the days that are left (start today, due the day before joining at the latest).
+ */
+export function fitToToday(tasks: Task[], today: string, joining: string): Task[] {
+  const lastPre = addDays(joining, -1) < today ? today : addDays(joining, -1);
+  return tasks.map((t) => (t.due_date >= today ? t : { ...t, start_date: today, due_date: t.phase === "pre" ? lastPre : today }));
 }
 
 /** Who owns a task for this joiner. IT has no employee record: it is a queue (owner_id = null). */

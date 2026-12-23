@@ -84,7 +84,7 @@ export function planRun(snap: Snapshot, input: PlanInput = {}): RunPlan {
     }
     if (escalation) parts.push(`escalation to ${escalation.recipient_name.split(" ")[0]} (${escalation.signals.length} compliance item${escalation.signals.length > 1 ? "s" : ""} > ${AGENT_RULES.ESCALATION_DAYS} days)`);
     if (parts.length) nudge.push({ from: "nudge", to: "coordinator", text: `${worst ? `${worst.label} for ${first(j)} is ${daysLate(worst.value)}` : first(j)} — ${parts.join("; ")}.`, joiner_ids: [j.id] });
-    for (const o of others) nudge.push({ from: "nudge", to: "coordinator", text: `${o.summary}.`, joiner_ids: [j.id] });
+    for (const o of others) nudge.push({ from: "nudge", to: "coordinator", text: `${o.boardLine ?? o.summary}.`, joiner_ids: [j.id] });
   }
   const unchanged = planned.filter((p) => p.state === "unchanged");
   const suppressed = planned.filter((p) => p.state === "suppressed");

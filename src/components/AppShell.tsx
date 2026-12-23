@@ -59,9 +59,9 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-8 pb-28 sm:px-6">
         {error && <div className="card mb-6 bg-bad-soft font-medium" role="alert">Couldn&apos;t load data: {error}</div>}
-        {!snap ? <p className="meta">Loading the latest onboarding data…</p> : children}
+        {!snap ? <LoadingSkeleton /> : children}
       </main>
-      {snap && me && !embed && <AssistantButton me={me} />}
+      {snap && me && <AssistantButton me={me} />}
       <Toasts />
 
       {!embed && (
@@ -187,5 +187,28 @@ function DateChip({ today, me }: { today: string; me: Employee | null }) {
         </>
       )}
     </span>
+  );
+}
+
+/** Placeholder shapes while the first snapshot loads (no layout jump when data arrives). */
+function LoadingSkeleton() {
+  const block = "skeleton rounded-[14px] border-2 border-line";
+  return (
+    <div className="space-y-8" aria-busy="true" aria-label="Loading the latest onboarding data">
+      <div className="space-y-2">
+        <div className="skeleton h-3 w-40 rounded" />
+        <div className="skeleton h-8 w-72 max-w-full rounded" />
+      </div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className={`${block} h-28`} />
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className={`${block} h-72 lg:col-span-2`} />
+        <div className={`${block} h-72`} />
+      </div>
+      <span className="sr-only">Loading the latest onboarding data…</span>
+    </div>
   );
 }

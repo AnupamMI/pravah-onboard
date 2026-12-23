@@ -3,8 +3,15 @@
 import { History } from "lucide-react";
 import { useState } from "react";
 import { describeEvent, useData } from "@/lib/client/data";
+import { diffDays } from "@/lib/dates";
 import type { DocumentRow, Employee, FeedbackKind, Snapshot } from "@/lib/types";
 import { Empty, Modal, Section, ShowAll, Tag } from "./ui";
+
+/** Feedback is stamped with the simulated day: say how long ago that was in simulated time. */
+export function simAgo(iso: string, today: string): string {
+  const d = diffDays(iso.slice(0, 10), today);
+  return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
+}
 
 export function timeAgo(iso: string): string {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -24,7 +31,7 @@ export function ActivityPanel({ snap, joinerIds, limit = 3 }: { snap: Snapshot; 
   });
   const shown = events.slice(0, all ? 30 : limit);
   return (
-    <Section title="Activity" subtitle="Every change anyone makes, newest first — it's an append-only log" icon={History}>
+    <Section title="Activity" subtitle="Every change anyone makes, newest first — it's an append-only log" icon={History} info="activity">
       {shown.length === 0 ? (
         <Empty title="No activity yet">Changes to tasks, feedback and the clock will appear here.</Empty>
       ) : (
@@ -164,7 +171,7 @@ export function FeedbackList({ snap, ids, limit = 3, kinds }: { snap: Snapshot; 
                 <Tag tone={f.rating !== null && f.rating <= 2 ? "bad" : "default"}>{FEEDBACK_LABEL[f.kind]}</Tag>
                 {f.rating !== null && <span className="num text-[13px]">{f.rating}/5</span>}
                 <span className="meta">
-                  {about && about.id !== f.author_id ? `${about.name} · ` : ""}by {author?.name} · {timeAgo(f.created_at)}
+                  {about && about.id !== f.author_id ? `${about.name} · ` : ""}by {author?.name} · {simAgo(f.created_at, snap.today)}
                 </span>
               </div>
               {f.text && <p className="mt-1.5 text-fg-2">“{f.text}”</p>}

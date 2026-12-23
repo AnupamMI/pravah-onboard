@@ -19,13 +19,24 @@ export interface Employee {
   joining_date: string | null; // YYYY-MM-DD, joiners only
   role: Role;
   email: string; // fictional
+  /** Added through the HR "Add new joiner" form (can be removed again between rehearsals). */
+  demo_added?: boolean;
 }
+
+export interface MatchRule {
+  department?: string;
+  /** Exact designation (case-insensitive). */
+  designation?: string;
+  /** Designation contains this text (case-insensitive), e.g. "Product Manager". */
+  designation_contains?: string;
+}
+export type MatchRules = MatchRule & { any?: MatchRule[] };
 
 export interface JourneyTemplate {
   id: string;
   name: string;
-  /** e.g. { department: "Technology" } or { department: "HR", designation: "..." }; {} = default. */
-  match_rules: { department?: string; designation?: string };
+  /** e.g. { department: "Technology" }; { any: [...] } = matches if ANY alternative matches; {} = default. */
+  match_rules: MatchRules;
   is_default: boolean;
 }
 
@@ -69,6 +80,9 @@ export interface Task {
   origin: "template" | "agent_plan_change";
   /** Why the Journey agent added or moved this task (set when an approved plan change is applied). */
   adapted_note?: string | null;
+  /** Simulated date the plan change was applied, and the dates before it (time travel restores them). */
+  adapted_on?: string | null;
+  adapted_prev?: { start_date: string; due_date: string } | null;
 }
 
 export interface Feedback {
@@ -112,6 +126,8 @@ export interface Nudge {
   decided_at: string | null;
   decided_on: string | null;
   dismiss_reason: string | null;
+  /** Simulated date the proposal was made (time travel hides later ones). */
+  created_on?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -136,6 +152,8 @@ export interface AppEvent {
   at: string;
   /** Browser tab that caused the write, so other tabs can show a "Live" pulse. */
   source: string | null;
+  /** Simulated date of the event (time travel hides later ones). */
+  on_date?: string | null;
 }
 
 export interface DocumentRow {

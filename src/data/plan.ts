@@ -81,6 +81,19 @@ export const VARIANTS: Variant[] = [
       { key: "cs_accounts", phase: "post", title: "Own Your First Customer Accounts", what_to_expect: "Take over a small book of accounts with your buddy as backup.", owner_role: "joiner", start_day: 35, end_day: 60, tags: ["impact", "role"] },
     ],
   },
+  {
+    // Product: department "Product", or any designation containing "Product Manager".
+    template: { id: "tpl_product", name: "Product 90-day plan", match_rules: { any: [{ department: "Product" }, { designation_contains: "Product Manager" }] }, is_default: false },
+    overrides: {
+      job_training: { title: "Product Tools Training: analytics, Jira & design reviews", what_to_expect: "Get access to the analytics stack, learn the Jira workflow and sit in on a design review.", resources: [doc("Product learning path", "doc_learn_product")] },
+    },
+    extra: [
+      { key: "pm_roadmap", phase: "onboarding", title: "Roadmap & Metrics Walkthrough", what_to_expect: "Your manager walks you through the product roadmap, north-star metric and the dashboards behind it.", owner_role: "manager", start_day: 3, end_day: 6, tags: ["business", "impact"], resources: [doc("Product learning path", "doc_learn_product")] },
+      { key: "pm_discovery", phase: "onboarding", title: "Product Discovery Shadowing", what_to_expect: "Shadow your buddy through one discovery cycle: problem framing, opportunity sizing, solution review.", owner_role: "buddy", start_day: 5, end_day: 12, tags: ["role"] },
+      { key: "pm_interviews", phase: "onboarding", title: "Customer Interview Sit-in", what_to_expect: "Sit in on at least three customer interviews and write up the top insights.", owner_role: "joiner", start_day: 10, end_day: 20, tags: ["role", "business"] },
+      { key: "pm_prd", phase: "post", title: "PRD Writing Practice", what_to_expect: "Write a PRD for a small feature, get it reviewed by your buddy and present it to the team.", owner_role: "joiner", start_day: 35, end_day: 50, tags: ["impact", "role"], resources: [doc("Product learning path", "doc_learn_product")] },
+    ],
+  },
 ];
 
 export function buildTemplates(): { templates: JourneyTemplate[]; activities: TemplateActivity[] } {

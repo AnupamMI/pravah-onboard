@@ -122,6 +122,33 @@ export const EXPLAIN = {
     how: "Themes and evidence quotes are picked by rules from the real feedback. When the LLM is on, the Insight agent rewrites the summary and interventions from those themes (labelled “Insight agent”); otherwise the rules wording is shown (“Rules-based draft”).",
     todo: "Turn an intervention into action from the approval queue — nothing is sent automatically.",
   },
+  people: {
+    title: "Your people",
+    what: "The people you'll work with in your first 90 days and what to ask each of them.",
+    how: "From your record: your manager, your buddy and your HR partner. IT is a helpdesk queue.",
+  },
+  recent_feedback: {
+    title: "Recent feedback",
+    what: "The latest notes and surveys about your joiners.",
+    how: "Newest first. Survey ratings feed the health score; low ratings (≤ 2) also trigger the adaptive journey.",
+  },
+  activity: {
+    title: "Activity",
+    what: "Every write in the app: task updates, feedback, approvals, agent runs, date moves.",
+    how: "Each write appends a row to the events log (append-only). Moving the date back hides later events.",
+  },
+  add_joiner: {
+    title: "Add new joiner",
+    what: "Creates a joiner and their whole 90-day plan in one step.",
+    how: `The Journey agent picks the most specific template (designation > department > default) and creates every activity as a task with its owner (manager, buddy, HR, IT queue) and due date from the joining date. Pre-joining work already past due is fitted into the days left. Then the Coordinator runs for this joiner: ${AGENT_RULES.PREJOIN_DAYS} days or fewer before Day 1, open readiness tasks become reminders to IT, the manager and HR.`,
+    todo: "Add someone joining in 3 days, then watch the agent board and the approval queue. “Remove demo joiner” undoes it.",
+  },
+  templates: {
+    title: "Journey templates",
+    what: "The plans the Journey agent can pick from.",
+    how: "Each template is a row with match rules (department, designation or designation contains) plus activity rows with a phase, owner role and day offsets from the joining date.",
+    todo: "To change a journey, edit its activity rows — no code change needed.",
+  },
   agents: {
     title: "Agent board",
     what: "A live log of the onboarding agents: a Coordinator plus Journey, Nudge, Risk and Insight agents that talk only through these messages.",

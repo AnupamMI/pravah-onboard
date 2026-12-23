@@ -82,9 +82,10 @@ export function latestInsight(snap: Snapshot): InsightReport | null {
   return m ? (content(m).report ?? null) : null;
 }
 
-const KIND_ORDER = { escalation: 0, plan_change: 1, reminder: 2 } as const;
+/** Urgency bucket: escalations, then pre-joining (someone arrives in ≤ 3 days), plan changes, other reminders. */
+const bucket = (n: Nudge) => (n.kind === "escalation" ? 0 : n.reason.startsWith("prejoin:") ? 1 : n.kind === "plan_change" ? 2 : 3);
 
-/** Open proposals the viewer may decide: worst health first, then escalations, plan changes, reminders. */
+/** Open proposals the viewer may decide: by urgency bucket, then worst health first, then the biggest signal. */
 export function queueFor(snap: Snapshot, me: Employee): Nudge[] {
   const ids = scopeIds(snap, me);
   const health = new Map(
@@ -96,7 +97,7 @@ export function queueFor(snap: Snapshot, me: Employee): Nudge[] {
   const biggest = (n: Nudge) => Math.max(0, ...(n.signals?.items ?? []).map((s) => s.value));
   return snap.nudges
     .filter((n) => n.status === "proposed" && ids.has(n.employee_id))
-    .sort((a, b) => (health.get(a.employee_id) ?? 100) - (health.get(b.employee_id) ?? 100) || KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || biggest(b) - biggest(a));
+    .sort((a, b) => bucket(a) - bucket(b) || (health.get(a.employee_id) ?? 100) - (health.get(b.employee_id) ?? 100) || biggest(b) - biggest(a));
 }
 
 /** Proposals a person decided (not ones the Coordinator closed), newest first. */

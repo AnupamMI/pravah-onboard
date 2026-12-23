@@ -21,6 +21,8 @@ export interface RunOptions {
   joinerIds?: string[];
   /** Shown in the run header, e.g. "Day 31 for Sneha". */
   detail?: string;
+  /** Lines to post right after the run starts (e.g. the Journey agent's template choice for a new joiner). */
+  notes?: Line[];
   source?: string;
 }
 
@@ -56,6 +58,12 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
   const previousBands = (lastEnd?.content.bands as Record<string, BandInfo> | undefined) ?? null;
   const lastInsight = msgs.find((m) => (m.content as Content).type === "insight_report");
 
+  // Time travel: open proposals made after the (moved-back) simulated date haven't happened yet. Close them so
+  // they can't block a fresh proposal with the same key; they stay hidden while the clock is earlier.
+  const scopeIds = new Set(snap.employees.filter((e) => e.role === "joiner" && (!opts.joinerIds || opts.joinerIds.includes(e.id))).map((e) => e.id));
+  const future = (await store.all<Nudge>("nudges")).filter((n) => n.status === "proposed" && n.created_on && n.created_on > snap.today && scopeIds.has(n.employee_id));
+  await Promise.all(future.map((n) => store.update("nudges", n.id, { status: "dismissed", dismiss_reason: "Clock moved back before this proposal", decided_by: "agent:coordinator", decided_at: new Date().toISOString(), updated_at: new Date().toISOString() })));
+
   const plan = planRun(snap, { joinerIds: opts.joinerIds, previousBands });
   const scopeLabel = full ? `${plan.joiners.length} joiners` : plan.joiners.map((j) => j.name.split(" ")[0]).join(", ");
 
@@ -64,7 +72,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
   let written = 0;
   const say = async (from: string, to: string, content: Omit<Content, "seq">) => {
     written++;
-    await store.insert("agent_messages", [{ id: `am_${crypto.randomUUID().slice(0, 12)}`, run_id, from_agent: from, to_agent: to, content: { ...content, seq: seq++ }, created_at: new Date().toISOString() }]);
+    await store.insert("agent_messages", [{ id: `am_${crypto.randomUUID().slice(0, 12)}`, run_id, from_agent: from, to_agent: to, content: { ...content, seq: seq++, on: snap.today }, created_at: new Date().toISOString() }]);
   };
   const line = (l: Line, extra: Record<string, unknown> = {}) => say(l.from, l.to, { type: "line", text: l.text, joiner_ids: l.joiner_ids, audience: l.audience, ...extra });
 
@@ -78,7 +86,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
   });
 
   // Reserve one slot for the Insight line in full runs; the cap keeps start + lines + end ≤ MAX.
-  const body: Line[] = [{ from: "coordinator", to: "risk", text: "Recompute health with the rules and report band changes." }, ...plan.lines.risk];
+  const body: Line[] = [...(opts.notes ?? []), { from: "coordinator", to: "risk", text: "Recompute health with the rules and report band changes." }, ...plan.lines.risk];
   if (plan.lines.journey.length) body.push({ from: "coordinator", to: "journey", text: "Some joiners hit the adaptive-journey triggers — propose plan changes." }, ...plan.lines.journey);
   body.push({ from: "coordinator", to: "nudge", text: "Check overdue work, missing feedback, milestones and pre-joining readiness." }, ...plan.lines.nudge);
   const { kept, limited } = capLines(body, AGENT_RULES.MAX_MESSAGES, full ? 1 : 0);
@@ -94,7 +102,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
   await Promise.all(
     plan.planned.map(async (p) => {
       if (p.state === "new") {
-        const row = toRow(p, p.template, "template", run_id, now);
+        const row = toRow(p, p.template, "template", run_id, now, snap.today);
         try {
           await store.insert("nudges", [row]);
           ids.set(p.key, row.id as string);
@@ -195,6 +203,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     action: "agents.run",
     entity: "agent_run",
     entity_id: run_id,
+    on_date: snap.today,
     after: { trigger: opts.trigger, detail: opts.detail ?? null, duration_ms, created, updated, closed: plan.stale.length, messages: written, limited, llm: llmUsed, joiners: plan.joiners.length },
     source: opts.source,
   });
@@ -202,7 +211,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
   return { run_id, created, updated, closed: plan.stale.length, messages: written, limited, duration_ms, llm: llmUsed };
 }
 
-function toRow(p: Planned, draft: string, source: "llm" | "template", run_id: string, now: string): Record<string, unknown> {
+function toRow(p: Planned, draft: string, source: "llm" | "template", run_id: string, now: string, today: string): Record<string, unknown> {
   const row: Omit<Nudge, "id"> & { id: string } = {
     id: `ng_${crypto.randomUUID().slice(0, 12)}`,
     employee_id: p.employee_id,
@@ -223,6 +232,7 @@ function toRow(p: Planned, draft: string, source: "llm" | "template", run_id: st
     decided_at: null,
     decided_on: null,
     dismiss_reason: null,
+    created_on: today,
     created_at: now,
     updated_at: now,
   };

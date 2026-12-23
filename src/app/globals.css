@@ -288,3 +288,16 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   .line-in { animation: none !important; }
 }
+
+/* Loading skeleton: a soft pulse (static with reduced motion). */
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+.skeleton {
+  background: var(--muted);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none !important; }
+}
