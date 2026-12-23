@@ -53,7 +53,8 @@ create table tasks (
   status text not null default 'not_started' check (status in ('not_started', 'in_progress', 'completed')),
   completed_at timestamptz,
   updated_by text,
-  origin text not null default 'template' check (origin in ('template', 'agent_plan_change'))
+  origin text not null default 'template' check (origin in ('template', 'agent_plan_change')),
+  adapted_note text                 -- why the Journey agent changed this task (shown as a tooltip)
 );
 create index tasks_employee_idx on tasks(employee_id);
 
@@ -74,13 +75,21 @@ create table nudges (
   agent text not null,
   kind text not null check (kind in ('reminder', 'escalation', 'plan_change')),
   recipient_role text not null,
-  reason text not null,
+  recipient_id text,                -- null when the recipient is the IT helpdesk queue
+  reason text not null,             -- idempotency key part, e.g. 'overdue:emp_sneha' or 'compliance_escalation'
+  summary text not null default '', -- one plain-English line, shown on the card and the agent board
   draft_text text not null,
+  draft_source text not null default 'template' check (draft_source in ('template', 'llm', 'edited')),
   signals jsonb not null default '{}'::jsonb,
   proposed_changes jsonb,
   status text not null default 'proposed' check (status in ('proposed', 'approved', 'dismissed', 'sent')),
+  run_id text,                      -- the agent run that last created or refreshed it
   decided_by text,
-  created_at timestamptz not null default now()
+  decided_at timestamptz,
+  decided_on date,                  -- simulated date of the decision (re-proposal cool-down)
+  dismiss_reason text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 -- Idempotency: one open proposal per (employee, task, reason).
 create unique index nudges_open_unique on nudges(employee_id, coalesce(task_id, ''), reason) where status = 'proposed';

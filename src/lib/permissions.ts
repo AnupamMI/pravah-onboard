@@ -39,3 +39,13 @@ export function canAddFeedback(actor: Employee, joiner: Employee, kind: Feedback
       return actor.id === joiner.id;
   }
 }
+
+/** Agent proposals: managers decide those about their own joiners; HR decides all. Agents never decide. */
+export function canDecideNudge(actor: Employee, joiner: Employee): boolean {
+  return actor.role === "hr" || isManagerOf(actor, joiner);
+}
+
+/** Who may start an agent run (and over which joiners). */
+export function canRunAgents(actor: Employee): boolean {
+  return actor.role === "hr" || actor.role === "manager";
+}

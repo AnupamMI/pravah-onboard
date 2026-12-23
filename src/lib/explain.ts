@@ -1,5 +1,6 @@
 // Plain-English explainers behind every "ⓘ" button: what it means, how it's calculated, what to do.
 // Numbers quoted here come from the same constants the rules use, so the text can't drift.
+import { AGENT_RULES } from "./agentRules";
 import { HEALTH } from "./health";
 import { RULES } from "./rules";
 
@@ -113,12 +114,25 @@ export const EXPLAIN = {
     title: "Time slider",
     what: "A demo control that moves the simulated “today” for everyone.",
     how: "Due, overdue, health and survey windows recompute. Work already done stays done — only the calendar moves.",
-    todo: "Follow Sneha and jump to Day 8 vs Day 31 to see the early-warning signals appear.",
+    todo: "Follow Sneha and jump to Day 8 vs Day 31 to see the early-warning signals appear. Releasing the slider runs the agents 1.5 s later.",
   },
   ai_summary: {
     title: "Summary & interventions",
     what: "A short read-out of the org and the top three things HR could do.",
-    how: "Today it's assembled from the rules (labelled “rules-based draft”). The Insight agent and an LLM-written summary replace the wording later; the facts stay rule-based.",
+    how: "Themes and evidence quotes are picked by rules from the real feedback. When the LLM is on, the Insight agent rewrites the summary and interventions from those themes (labelled “Insight agent”); otherwise the rules wording is shown (“Rules-based draft”).",
+    todo: "Turn an intervention into action from the approval queue — nothing is sent automatically.",
+  },
+  agents: {
+    title: "Agent board",
+    what: "A live log of the onboarding agents: a Coordinator plus Journey, Nudge, Risk and Insight agents that talk only through these messages.",
+    how: `Runs on “Run agents now”, 1.5 s after the time slider stops, after a survey and after a plan change is approved. Rules pick the facts; the LLM only words drafts and summaries (one call per run). Max ${AGENT_RULES.MAX_MESSAGES} messages per run; every run is logged.`,
+    todo: "Agents only propose — check the approval queue next to it.",
+  },
+  approvals: {
+    title: "Approval queue",
+    what: "Everything the agents propose: reminders, escalations to HR and plan changes. Nothing happens until a person approves it.",
+    how: `One open proposal per joiner + task + reason; re-runs refresh it instead of duplicating. Escalation when a mandatory/compliance item is more than ${AGENT_RULES.ESCALATION_DAYS} days late. Plan change when the Day-30 survey is ≤ ${AGENT_RULES.ADAPT_SURVEY_MAX} or a mandatory item is more than ${AGENT_RULES.ADAPT_MANDATORY_DAYS} days late. Approve → “Sent (SIMULATED)” (no real email/Slack) or the plan change is applied.`,
+    todo: "Read the “Why?” bars, edit the wording if needed, then approve or dismiss.",
   },
   feedback_insights: {
     title: "Feedback & survey insights",

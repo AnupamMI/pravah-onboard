@@ -67,6 +67,8 @@ export interface Task {
   completed_at: string | null;
   updated_by: string | null;
   origin: "template" | "agent_plan_change";
+  /** Why the Journey agent added or moved this task (set when an approved plan change is applied). */
+  adapted_note?: string | null;
 }
 
 export interface Feedback {
@@ -79,6 +81,17 @@ export interface Feedback {
   created_at: string;
 }
 
+export interface NudgeSignal {
+  label: string;
+  /** Size of the signal: days late, points, count… */
+  value: number;
+  unit: string;
+}
+
+export type PlanChange =
+  | { op: "add"; task: Pick<Task, "id" | "title" | "phase" | "owner_role" | "owner_id" | "mandatory" | "tags" | "start_date" | "due_date">; why: string }
+  | { op: "reschedule"; task_id: string; title: string; from: { start_date: string; due_date: string }; to: { start_date: string; due_date: string }; why: string };
+
 export interface Nudge {
   id: string;
   employee_id: string;
@@ -86,13 +99,21 @@ export interface Nudge {
   agent: string;
   kind: NudgeKind;
   recipient_role: OwnerRole;
+  recipient_id: string | null;
   reason: string; // idempotency key part
+  summary: string;
   draft_text: string;
-  signals: Record<string, unknown>;
-  proposed_changes: unknown[] | null;
+  draft_source: "template" | "llm" | "edited";
+  signals: { items: NudgeSignal[]; trigger: string };
+  proposed_changes: PlanChange[] | null;
   status: NudgeStatus;
+  run_id: string | null;
   decided_by: string | null;
+  decided_at: string | null;
+  decided_on: string | null;
+  dismiss_reason: string | null;
   created_at: string;
+  updated_at: string;
 }
 
 export interface AgentMessage {

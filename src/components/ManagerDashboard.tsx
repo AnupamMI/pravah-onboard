@@ -9,6 +9,7 @@ import { HEALTH } from "@/lib/health";
 import { overdueTrend } from "@/lib/rules";
 import type { Employee, Snapshot, Task, TaskStatus } from "@/lib/types";
 import { joinersOf, type JoinerSummary } from "@/lib/views";
+import { AgentBoard, ApprovalQueue } from "./Agents";
 import { AppShell } from "./AppShell";
 import { OverdueTrend } from "./charts";
 import { ActivityPanel, FeedbackForm, FeedbackList } from "./shared";
@@ -40,6 +41,11 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Metric label="Overdue" value={overdue.length} unit={overdue.length === 1 ? "task" : "tasks"} sub={`${overdue.filter((t) => t.owner_id === me.id).length} owned by you`} info="overdue" tone={overdue.length ? "bad" : undefined} />
         <Metric label="Need attention" value={attention.length} unit={attention.length === 1 ? "person" : "people"} sub="based on health signals" info="health" />
       </MetricStrip>
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
+        <AgentBoard snap={snap} me={me} />
+        <ApprovalQueue snap={snap} me={me} />
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
         <Section title="Who needs attention" subtitle="Who needs your attention this week, why, and one or two things to do" icon={AlertTriangle} info="attention" className="lg:col-span-2">

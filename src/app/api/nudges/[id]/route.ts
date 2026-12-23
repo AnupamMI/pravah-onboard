@@ -1,0 +1,25 @@
+import { after } from "next/server";
+import { z } from "zod";
+import { runAgents } from "@/lib/server/agents";
+import { approveNudge, dismissNudge, editNudge } from "@/lib/server/approvals";
+import { handle, id, source } from "@/lib/server/http";
+
+export const maxDuration = 60;
+
+const Body = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("approve"), actorId: id, text: z.string().min(1).max(1500).optional(), source }),
+  z.object({ action: z.literal("edit"), actorId: id, text: z.string().min(1).max(1500), source }),
+  z.object({ action: z.literal("dismiss"), actorId: id, reason: z.string().max(300).optional(), source }),
+]);
+
+export async function POST(req: Request, ctx: RouteContext<"/api/nudges/[id]">) {
+  const { id: nudgeId } = await ctx.params;
+  return handle(req, Body, async (b) => {
+    if (b.action === "edit") return editNudge({ ...b, nudgeId });
+    if (b.action === "dismiss") return dismissNudge({ ...b, nudgeId });
+    const res = await approveNudge({ ...b, nudgeId });
+    // An applied plan change is a new state for that joiner: a small follow-up run for them only.
+    if (res.applied) after(() => runAgents({ trigger: "plan_change", actorId: b.actorId, joinerIds: [res.employee_id], detail: "after approval" }).catch((e) => console.error("agent run", e)));
+    return res;
+  });
+}

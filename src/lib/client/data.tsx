@@ -44,10 +44,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const next = (await res.json()) as Snapshot;
       // Polling mode: detect writes from other tabs by looking at the newest event.
       const newest = next.events[0];
-      if (lastEventId.current && newest && newest.id !== lastEventId.current && newest.source !== TAB_ID) {
-        const toast = { id: ++toastSeq.current, text: describeEvent(newest, next) };
-        setToasts((list) => [...list, toast].slice(-TOAST_MAX));
-        setTimeout(() => setToasts((list) => list.filter((t) => t.id !== toast.id)), TOAST_MS);
+      if (lastEventId.current && newest && newest.id !== lastEventId.current) {
+        // Everything new since the last refresh, from other tabs; people's decisions before agent runs.
+        const seen = next.events.findIndex((e) => e.id === lastEventId.current);
+        const fresh = next.events.slice(0, seen < 0 ? 1 : seen).filter((e) => e.source !== TAB_ID && (!e.action.startsWith("task.") || e.action === "task.status_changed"));
+        const picked = [...fresh.filter((e) => e.action !== "agents.run"), ...fresh.filter((e) => e.action === "agents.run")].slice(0, TOAST_MAX).reverse();
+        for (const ev of picked) {
+          const toast = { id: ++toastSeq.current, text: describeEvent(ev, next) };
+          setToasts((list) => [...list, toast].slice(-TOAST_MAX));
+          setTimeout(() => setToasts((list) => list.filter((t) => t.id !== toast.id)), TOAST_MS);
+        }
       }
       lastEventId.current = newest?.id ?? null;
       setSnap(next);
@@ -127,6 +133,18 @@ export function describeEvent(e: AppEvent, snap: Snapshot): string {
       return `${who} moved the simulated date to ${formatDate(String(after.today))}`;
     case "seed":
       return "Demo data loaded";
+    case "agents.run": {
+      const n = Number(after.created ?? 0);
+      return `Agents ran${n ? ` — ${n} new proposal${n === 1 ? "" : "s"} to review` : " — nothing new"}`;
+    }
+    case "nudge.sent_simulated":
+      return `${who} approved a message${whom ? ` about ${whom}` : ""} — Sent (SIMULATED)`;
+    case "nudge.plan_change_approved":
+      return `${who} approved a plan change${whom ? ` for ${whom}` : ""}`;
+    case "nudge.dismissed":
+      return `${who} dismissed an agent proposal`;
+    case "nudge.edited":
+      return `${who} edited an agent draft`;
     default:
       return `${who}: ${e.action.replace(/[._]/g, " ")}`;
   }

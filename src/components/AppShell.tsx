@@ -8,6 +8,7 @@ import { useData } from "@/lib/client/data";
 import { dashboardFor, useEmbed } from "@/lib/client/identity";
 import { formatDate } from "@/lib/dates";
 import type { Employee } from "@/lib/types";
+import { QueueBadge } from "./Agents";
 import { AssistantButton } from "./Assistant";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -48,6 +49,7 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
           )}
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
             <LivePulse />
+            {snap && me && <QueueBadge snap={snap} me={me} />}
             {snap && <DateChip today={snap.today} me={me} />}
             {snap && me && <RoleSwitcher me={me} people={snap.employees} />}
             {!embed && <ThemeToggle />}

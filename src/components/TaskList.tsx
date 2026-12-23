@@ -1,7 +1,7 @@
 "use client";
 // Compact, click-to-expand task rows and per-joiner grouped lists.
 // Collapsed: status chip · title · due/overdue · owner · chevron. Expanded: description, tags, resources, status control.
-import { BookOpen } from "lucide-react";
+import { BookOpen, Route } from "lucide-react";
 import { useState } from "react";
 import { useData } from "@/lib/client/data";
 import { diffDays, formatDate } from "@/lib/dates";
@@ -10,6 +10,7 @@ import { canUpdateTask } from "@/lib/permissions";
 import { byUrgency, daysOverdue, isOverdue } from "@/lib/rules";
 import type { Employee, Snapshot, Task } from "@/lib/types";
 import { ownerName } from "@/lib/views";
+import { Tip, TipBody } from "./Tip";
 import { Avatar, Chevron, Collapse, Empty, HealthBadge, ShowAll, StatusChip, StatusControl, Tag } from "./ui";
 
 export function dueText(t: Task, today: string): string {
@@ -25,8 +26,20 @@ export function TaskTags({ task }: { task: Task }) {
       {task.mandatory && <Tag tone="bad">Mandatory</Tag>}
       {task.tags.includes("compliance") && <Tag tone="warn">Compliance</Tag>}
       {task.tags.includes("milestone") && <Tag tone="accent">Milestone</Tag>}
-      {task.origin === "agent_plan_change" && <Tag tone="accent">Plan change</Tag>}
+      {task.origin === "agent_plan_change" && <AdaptedTag task={task} />}
     </>
+  );
+}
+
+/** "Adapted by Journey agent" — the tooltip says why (written when a person approved the plan change). */
+export function AdaptedTag({ task, compact = false }: { task: Task; compact?: boolean }) {
+  return (
+    <Tip content={<TipBody title="Adapted by the Journey agent" lines={[task.adapted_note ?? "Changed by an approved plan change.", "A person approved this change — agents never change plans on their own."]} />}>
+      <span tabIndex={0} className="chip cursor-help" style={{ background: "var(--agent-journey-soft)" }}>
+        <Route className="h-3 w-3" style={{ color: "var(--agent-journey)" }} strokeWidth={2.5} aria-hidden />
+        {compact ? "Adapted" : "Adapted by Journey agent"}
+      </span>
+    </Tip>
   );
 }
 
@@ -46,6 +59,12 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { tas
         <span className="min-w-0 flex-1 truncate">
           {showJoiner && <span className="text-fg-2">{joiner.name.split(" ")[0]} · </span>}
           <span className="font-medium">{task.title}</span>
+          {task.origin === "agent_plan_change" && (
+            <span className="chip ml-2 align-[1px]" style={{ background: "var(--agent-journey-soft)" }}>
+              <Route className="h-3 w-3" style={{ color: "var(--agent-journey)" }} strokeWidth={2.5} aria-hidden />
+              Adapted
+            </span>
+          )}
         </span>
         <span className={`hidden shrink-0 text-[13px] sm:inline ${late ? "font-semibold text-bad" : "text-fg-2"}`}>{dueText(task, snap.today)}</span>
         <span className="hidden w-28 shrink-0 truncate text-right text-[13px] text-fg-2 md:inline">{owner}</span>

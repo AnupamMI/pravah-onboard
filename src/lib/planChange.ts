@@ -1,0 +1,35 @@
+// Applying an APPROVED plan change to a joiner's tasks. Pure: returns the new rows and the patches.
+import type { PlanChange, Task } from "./types";
+
+export interface PlanApplication {
+  inserts: Task[];
+  updates: { id: string; patch: Partial<Task>; before: Partial<Task> }[];
+}
+
+export function applyPlanChanges(changes: PlanChange[], tasks: Task[], actorId: string, agentLabel = "Journey agent"): PlanApplication {
+  const out: PlanApplication = { inserts: [], updates: [] };
+  for (const c of changes) {
+    if (c.op === "add") {
+      if (tasks.some((t) => t.id === c.task.id)) continue; // already applied
+      out.inserts.push({
+        ...c.task,
+        employee_id: c.task.id.split("__")[0],
+        activity_id: null,
+        status: "not_started",
+        completed_at: null,
+        updated_by: actorId,
+        origin: "agent_plan_change",
+        adapted_note: `Added by the ${agentLabel}: ${c.why}`,
+      });
+    } else {
+      const t = tasks.find((x) => x.id === c.task_id);
+      if (!t || t.status === "completed") continue;
+      out.updates.push({
+        id: t.id,
+        before: { start_date: t.start_date, due_date: t.due_date, origin: t.origin },
+        patch: { start_date: c.to.start_date, due_date: c.to.due_date, origin: "agent_plan_change", adapted_note: `Moved by the ${agentLabel} (was due ${c.from.due_date}): ${c.why}`, updated_by: actorId },
+      });
+    }
+  }
+  return out;
+}

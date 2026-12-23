@@ -1,12 +1,13 @@
 "use client";
 // Phase Gantt (like AceVector's plan PDF): three lanes, one bar per activity on a week axis,
 // colour = status, a teal today marker, and a portalled tooltip per bar. Fits its container — no horizontal scroll.
+import { Route } from "lucide-react";
 import { useState } from "react";
 import { diffDays, formatDate } from "@/lib/dates";
 import { daysOverdue } from "@/lib/rules";
 import type { Phase, Snapshot, Task } from "@/lib/types";
 import { ownerName } from "@/lib/views";
-import { dueText, TaskTags } from "./TaskList";
+import { AdaptedTag, dueText, TaskTags } from "./TaskList";
 import { Tip, TipBody } from "./Tip";
 import { Chevron, Collapse, Legend, STATUS_COLOR, STATUS_LABEL, StatusChip, visualStatus } from "./ui";
 
@@ -63,7 +64,10 @@ function GanttList({ snap, tasks, joining }: { snap: Snapshot; tasks: Task[]; jo
                   <li key={t.id} className="flex items-center gap-2 border-t-[1.5px] border-line py-2 first:border-t-0">
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-medium">{t.title}</div>
-                      <div className="meta">{dueText(t, snap.today)}</div>
+                      <div className="meta flex flex-wrap items-center gap-2">
+                        {dueText(t, snap.today)}
+                        {t.origin === "agent_plan_change" && <AdaptedTag task={t} compact />}
+                      </div>
                     </div>
                     <StatusChip task={t} today={snap.today} />
                   </li>
@@ -147,8 +151,9 @@ function GanttRow({ t, snap, joining }: { t: Task; snap: Snapshot; joining: stri
   const width = Math.max(pct(end + 1) - left, 1);
   return (
     <li className="flex h-8 items-center">
-      <div className={`${LABEL_W} shrink-0 truncate pr-3 text-[13px] text-fg-2`} title={t.title}>
-        {t.title}
+      <div className={`${LABEL_W} flex shrink-0 items-center gap-1 pr-3 text-[13px] text-fg-2`} title={t.title}>
+        {t.origin === "agent_plan_change" && <Route className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--agent-journey)" }} strokeWidth={2.5} aria-label="Adapted by the Journey agent" />}
+        <span className="truncate">{t.title}</span>
       </div>
       <div className="relative h-full flex-1">
         <Tip
@@ -158,10 +163,10 @@ function GanttRow({ t, snap, joining }: { t: Task; snap: Snapshot; joining: stri
               lines={[
                 `${v === "overdue" ? `Overdue by ${daysOverdue(t, snap.today)} days` : STATUS_LABEL[v]} · due ${formatDate(t.due_date)} (Day ${end})`,
                 `Owner: ${ownerName(snap, t)}`,
-                activity?.what_to_expect,
+                t.origin === "agent_plan_change" ? (t.adapted_note ?? "Adapted by the Journey agent") : activity?.what_to_expect,
               ]}
             >
-              {(t.mandatory || t.tags.includes("compliance")) && (
+              {(t.mandatory || t.tags.includes("compliance") || t.origin === "agent_plan_change") && (
                 <div className="flex flex-wrap gap-1 pt-1 [&_.chip]:border-tip-fg/60 [&_.chip]:bg-transparent [&_.chip]:text-tip-fg">
                   <TaskTags task={t} />
                 </div>

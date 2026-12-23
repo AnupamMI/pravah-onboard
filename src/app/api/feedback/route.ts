@@ -1,6 +1,10 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { addFeedback } from "@/lib/server/actions";
+import { runAgents } from "@/lib/server/agents";
 import { handle, id, source } from "@/lib/server/http";
+
+export const maxDuration = 60;
 
 const Body = z
   .object({
@@ -15,5 +19,10 @@ const Body = z
   .refine((b) => !b.kind.endsWith("_survey") || b.rating !== null, { message: "Surveys need a rating" });
 
 export async function POST(req: Request) {
-  return handle(req, Body, (b) => addFeedback(b));
+  return handle(req, Body, async (b) => {
+    const res = await addFeedback(b);
+    // A submitted survey can trigger the adaptive journey: a small run for that joiner only.
+    if (b.kind.endsWith("_survey")) after(() => runAgents({ trigger: "survey", actorId: b.actorId, joinerIds: [b.employeeId], detail: b.kind === "day30_survey" ? "Day-30 survey" : "Day-90 survey" }).catch((e) => console.error("agent run", e)));
+    return res;
+  });
 }

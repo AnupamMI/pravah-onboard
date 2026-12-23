@@ -2,12 +2,14 @@
 // HR / demo control: move the simulated date. Anchored to one joiner's journey day (Day −7 … Day 95).
 // Moving the date never undoes work — it only changes what is due, overdue and open.
 import { RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DEMO_TODAY } from "@/data/constants";
 import { useData } from "@/lib/client/data";
 import { addDays, diffDays, formatDate } from "@/lib/dates";
 import type { Employee, Snapshot } from "@/lib/types";
 
+/** The Coordinator runs this long after the slider stops moving. */
+export const AGENT_DEBOUNCE_MS = 1500;
 const MIN_DAY = -7;
 const MAX_DAY = 95;
 
@@ -20,6 +22,25 @@ export function TimeSlider({ snap, me }: { snap: Snapshot; me: Employee }) {
   const [draft, setDraft] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [agents, setAgents] = useState<"idle" | "waiting" | "running">("idle");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+
+  // Every date change re-arms one timer; when the slider has been still for 1.5 s the agents run once.
+  const scheduleRun = (label: string) => {
+    if (timer.current) clearTimeout(timer.current);
+    setAgents("waiting");
+    timer.current = setTimeout(async () => {
+      setAgents("running");
+      try {
+        await post("/api/agents/run", { actorId: me.id, trigger: "time_slider", detail: label });
+      } catch {
+        /* the board shows the last good run; the slider keeps working */
+      } finally {
+        setAgents("idle");
+      }
+    }, AGENT_DEBOUNCE_MS);
+  };
   if (!anchor) return null;
   const day = draft ?? serverDay;
   const date = addDays(anchor.joining_date!, day);
@@ -29,6 +50,7 @@ export function TimeSlider({ snap, me }: { snap: Snapshot; me: Employee }) {
     setErr(null);
     try {
       await post("/api/clock", { actorId: me.id, today });
+      scheduleRun(today === "reset" ? `reset to ${formatDate(DEMO_TODAY)}` : `Day ${diffDays(anchor.joining_date!, today)} for ${anchor.name.split(" ")[0]}`);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -48,7 +70,7 @@ export function TimeSlider({ snap, me }: { snap: Snapshot; me: Employee }) {
         </select>
         <span className="ml-auto text-right">
           <span className="num text-2xl">Day {day}</span>
-          <span className="meta block">{busy ? "applying…" : formatDate(date)}</span>
+          <span className="meta block">{busy ? "applying…" : agents === "waiting" ? "agents run in 1.5 s…" : agents === "running" ? "agents running…" : formatDate(date)}</span>
         </span>
       </div>
       <input

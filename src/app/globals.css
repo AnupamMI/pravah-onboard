@@ -62,6 +62,17 @@
   --neutral-soft: #e8e3d8;
   --tip-bg: #1c1b19;
   --tip-fg: #f3efe6;
+  /* Agent tags: one hue per agent, soft tint + strong mark. */
+  --agent-coordinator: #5b574f;
+  --agent-coordinator-soft: #e8e3d8;
+  --agent-journey: #6b4fa3;
+  --agent-journey-soft: #e6dff3;
+  --agent-nudge: #a86a12;
+  --agent-nudge-soft: #f5e6c8;
+  --agent-risk: #a3443b;
+  --agent-risk-soft: #f2dcd8;
+  --agent-insight: #2b6a9a;
+  --agent-insight-soft: #dbe8f3;
 }
 
 [data-theme="dark"] {
@@ -91,6 +102,16 @@
   --neutral-soft: #2c2a25;
   --tip-bg: #f3efe6;
   --tip-fg: #1c1b19;
+  --agent-coordinator: #c2bcb0;
+  --agent-coordinator-soft: #2c2a25;
+  --agent-journey: #b9a3e6;
+  --agent-journey-soft: #2b2340;
+  --agent-nudge: #d9a24a;
+  --agent-nudge-soft: #3a2f1a;
+  --agent-risk: #d27a70;
+  --agent-risk-soft: #3b211e;
+  --agent-insight: #8cbce3;
+  --agent-insight-soft: #1b2d3d;
 }
 
 html {
@@ -248,4 +269,22 @@ h3 {
 }
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none !important; }
+}
+
+/* Agent board: new lines slide in (instant with reduced motion). */
+@keyframes line-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+.line-in {
+  animation: line-in 260ms ease-out both;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .line-in { animation: none !important; }
 }

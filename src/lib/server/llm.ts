@@ -2,17 +2,14 @@
 // Both wired providers speak OpenAI-style chat completions with function calling.
 // Timeout + one retry. Errors never include the key. No key / "none" / failure → callers fall back ("AI offline").
 import "server-only";
-import type { ChatMessage, ChatResult, LlmProvider, ToolDef } from "@/lib/assistant/llm-types";
+import type { ChatMessage, ChatOptions, ChatResult, LlmProvider, ToolDef } from "@/lib/assistant/llm-types";
 
-// Models in order of preference. The brief names llama-3.3-70b-versatile; Groq has since retired it, so on
-// "model_not_found" we move to the next one and remember it for the life of the server. LLM_MODEL overrides all.
+// The model comes from LLM_MODEL. Unset → the provider default below. (Groq retired llama-3.3-70b-versatile,
+// which the brief names; openai/gpt-oss-120b is the current default with tool calling.)
 const CONFIG = {
-  groq: { url: "https://api.groq.com/openai/v1/chat/completions", keyEnv: "GROQ_API_KEY", models: ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"] },
-  gemini: { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", keyEnv: "GEMINI_API_KEY", models: ["gemini-2.5-flash"] },
+  groq: { url: "https://api.groq.com/openai/v1/chat/completions", keyEnv: "GROQ_API_KEY", model: "openai/gpt-oss-120b" },
+  gemini: { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", keyEnv: "GEMINI_API_KEY", model: "gemini-2.5-flash" },
 } as const;
-
-/** Index of the first model that hasn't reported model_not_found, per provider (module scope = per server). */
-const resolved: Record<string, number> = {};
 
 export const LLM_TIMEOUT_MS = 15_000;
 /** Longest rate-limit pause worth waiting for before falling back to the rules-based answer. */
@@ -30,24 +27,21 @@ export function getLlm(): LlmProvider {
   const cfg = CONFIG[name as keyof typeof CONFIG];
   const key = process.env[cfg.keyEnv];
   if (!key) return offline(name, `${cfg.keyEnv} is not set`);
-  const candidates: string[] = process.env.LLM_MODEL?.trim() ? [process.env.LLM_MODEL.trim()] : [...cfg.models];
-  const current = () => candidates[Math.min(resolved[name] ?? 0, candidates.length - 1)];
+  const model = process.env.LLM_MODEL?.trim() || cfg.model;
+  // Reasoning models spend output tokens on thinking; for JSON batch jobs keep that short so the reply isn't cut off.
+  // (JSON is requested in the prompt and validated with zod — strict JSON mode rejects whole batches on one slip.)
+  const reasoning = name === "groq" && /gpt-oss|qwen3/.test(model);
 
-  async function once(messages: ChatMessage[], tools: ToolDef[]): Promise<ChatResult> {
-    const model = current();
+  async function once(messages: ChatMessage[], tools: ToolDef[], opts: ChatOptions = {}): Promise<ChatResult> {
     const res = await fetch(cfg.url, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model, messages, tools: tools.length ? tools : undefined, tool_choice: tools.length ? "auto" : undefined, temperature: 0.1, max_tokens: 700 }),
-      signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+      body: JSON.stringify({ model, messages, tools: tools.length ? tools : undefined, tool_choice: tools.length ? "auto" : undefined, temperature: 0.1, max_tokens: opts.maxTokens ?? 700, ...(reasoning && opts.json ? { reasoning_effort: "low" } : {}) }),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? LLM_TIMEOUT_MS),
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       const code = /"code"\s*:\s*"([^"]+)"/.exec(body)?.[1];
-      if (code === "model_not_found" && (resolved[name] ?? 0) < candidates.length - 1) {
-        resolved[name] = (resolved[name] ?? 0) + 1;
-        return once(messages, tools); // try the next model in the list
-      }
       const retryAfter = Number(res.headers.get("retry-after"));
       throw Object.assign(new Error(`${name} returned ${res.status}${code ? ` (${code})` : ""}`), { status: res.status, retryAfter: Number.isFinite(retryAfter) ? retryAfter : undefined });
     }
@@ -59,13 +53,11 @@ export function getLlm(): LlmProvider {
 
   return {
     name,
-    get model() {
-      return current();
-    },
+    model,
     available: true,
-    async chat(messages, tools) {
+    async chat(messages, tools, opts) {
       try {
-        return await once(messages, tools);
+        return await once(messages, tools, opts);
       } catch (e) {
         // One retry for timeouts, rate limits, server errors and malformed tool calls; others fail fast.
         const { status, retryAfter } = e as { status?: number; retryAfter?: number };
@@ -75,7 +67,7 @@ export function getLlm(): LlmProvider {
           if (retryAfter === undefined || retryAfter > RETRY_AFTER_MAX_S) throw e;
           await new Promise((r) => setTimeout(r, Math.max(250, retryAfter * 1000)));
         }
-        return once(messages, tools);
+        return once(messages, tools, opts);
       }
     },
   };

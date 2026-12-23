@@ -20,11 +20,19 @@ export interface ChatResult {
   tool_calls: ToolCallMsg[];
 }
 
+export interface ChatOptions {
+  maxTokens?: number;
+  /** Ask for a JSON object reply (the caller still validates it). */
+  json?: boolean;
+  /** Longer budget for batch calls (agent drafts). */
+  timeoutMs?: number;
+}
+
 export interface LlmProvider {
   name: string;
   model: string | null;
   available: boolean;
   /** Why it isn't available (shown next to the "AI offline" badge). Never contains secrets. */
   reason?: string;
-  chat(messages: ChatMessage[], tools: ToolDef[]): Promise<ChatResult>;
+  chat(messages: ChatMessage[], tools: ToolDef[], opts?: ChatOptions): Promise<ChatResult>;
 }
