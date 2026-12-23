@@ -1,0 +1,127 @@
+"use client";
+// One shared snapshot for every dashboard, kept fresh by Supabase Realtime (or 2 s polling in memory mode).
+// Flow: a write in any tab → server route updates Postgres → Realtime pushes the row change to every
+// subscribed browser → each refetches /api/state → all three dashboards re-render within ~1 s.
+import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { AppEvent, Snapshot } from "@/lib/types";
+
+const REALTIME_TABLES = ["tasks", "feedback", "nudges", "events", "agent_messages", "app_clock"] as const;
+
+/** Identifies this browser tab, so it can tell its own writes from writes made elsewhere. */
+const TAB_ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : "tab";
+
+type Live = { at: number; text: string } | null;
+
+interface DataCtx {
+  snap: Snapshot | null;
+  error: string | null;
+  live: Live;
+  sync: "realtime" | "polling" | "connecting";
+  refresh: () => Promise<void>;
+  post: <T = unknown>(url: string, body: Record<string, unknown>) => Promise<T>;
+}
+
+const Ctx = createContext<DataCtx | null>(null);
+
+export function DataProvider({ children }: { children: React.ReactNode }) {
+  const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [live, setLive] = useState<Live>(null);
+  const [realtime, setRealtime] = useState<"realtime" | "connecting">("connecting");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastEventId = useRef<string | null>(null);
+  const liveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch("/api/state", { cache: "no-store" });
+      if (!res.ok) throw new Error((await res.json()).error ?? res.statusText);
+      const next = (await res.json()) as Snapshot;
+      // Polling mode: detect writes from other tabs by looking at the newest event.
+      const newest = next.events[0];
+      if (lastEventId.current && newest && newest.id !== lastEventId.current && newest.source !== TAB_ID) {
+        setLive({ at: Date.now(), text: describeEvent(newest, next) });
+        if (liveTimer.current) clearTimeout(liveTimer.current);
+        liveTimer.current = setTimeout(() => setLive(null), 4000);
+      }
+      lastEventId.current = newest?.id ?? null;
+      setSnap(next);
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, []);
+
+  const scheduleRefresh = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(refresh, 120);
+  }, [refresh]);
+
+  useEffect(() => {
+    const id = setTimeout(refresh, 0);
+    return () => clearTimeout(id);
+  }, [refresh]);
+
+  const mode = snap?.mode;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const polling = !!mode && (mode !== "supabase" || !url || !key);
+  const sync: DataCtx["sync"] = polling ? "polling" : realtime;
+
+  useEffect(() => {
+    if (!mode) return;
+    if (polling || !url || !key) {
+      const id = setInterval(refresh, 2000);
+      return () => clearInterval(id);
+    }
+    const client = createClient(url, key, { auth: { persistSession: false } });
+    let channel: RealtimeChannel = client.channel("pravah-onboard");
+    for (const table of REALTIME_TABLES) {
+      channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, () => scheduleRefresh());
+    }
+    channel.subscribe((status) => {
+      setRealtime(status === "SUBSCRIBED" ? "realtime" : "connecting");
+      if (status === "SUBSCRIBED") scheduleRefresh();
+    });
+    return () => {
+      client.removeChannel(channel);
+    };
+  }, [mode, polling, url, key, refresh, scheduleRefresh]);
+
+  const post = useCallback(
+    async <T,>(url: string, body: Record<string, unknown>): Promise<T> => {
+      const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, source: TAB_ID }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error ?? (json.issues ? json.issues.join("; ") : res.statusText));
+      scheduleRefresh(); // don't wait for the Realtime echo to show our own change
+      return json.result as T;
+    },
+    [scheduleRefresh],
+  );
+
+  const value = useMemo(() => ({ snap, error, live, sync, refresh, post }), [snap, error, live, sync, refresh, post]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useData(): DataCtx {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error("useData outside DataProvider");
+  return ctx;
+}
+
+export function describeEvent(e: AppEvent, snap: Snapshot): string {
+  const who = snap.employees.find((p) => p.id === e.actor)?.name ?? e.actor;
+  const after = (e.after ?? {}) as Record<string, unknown>;
+  const whom = snap.employees.find((p) => p.id === after.employee_id)?.name;
+  switch (e.action) {
+    case "task.status_changed":
+      return `${who} marked “${after.title}”${whom && whom !== who ? ` for ${whom}` : ""} ${String(after.status).replace("_", " ")}`;
+    case "feedback.added":
+      return `${who} added ${String(after.kind).replace("_", " ")}${whom && whom !== who ? ` for ${whom}` : ""}`;
+    case "seed":
+      return "Demo data loaded";
+    default:
+      return `${who}: ${e.action.replace(/[._]/g, " ")}`;
+  }
+}

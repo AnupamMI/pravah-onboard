@@ -1,0 +1,28 @@
+"use client";
+// Demo identity: who you are comes from ?as=<employee id>. There is no login — the role switcher is honest
+// about that in the header. Server routes still check permissions for the chosen person.
+import { useSearchParams } from "next/navigation";
+import type { Employee, Role, Snapshot } from "@/lib/types";
+
+export const DEFAULT_AS: Record<"joiner" | "manager" | "hr", string> = {
+  joiner: "emp_sneha",
+  manager: "emp_ananya",
+  hr: "emp_meera",
+};
+
+export function useIdentity(snap: Snapshot | null, page: "joiner" | "manager" | "hr"): Employee | null {
+  const params = useSearchParams();
+  const wanted = params.get("as") ?? DEFAULT_AS[page];
+  const allowed: Role[] = page === "hr" ? ["hr"] : page === "manager" ? ["manager"] : ["joiner"];
+  const found = snap?.employees.find((e) => e.id === wanted && allowed.includes(e.role));
+  return found ?? snap?.employees.find((e) => e.id === DEFAULT_AS[page]) ?? null;
+}
+
+export function dashboardFor(e: Employee): string {
+  const page = e.role === "hr" ? "hr" : e.role === "manager" ? "manager" : "joiner";
+  return `/${page}?as=${e.id}`;
+}
+
+export function useEmbed(): boolean {
+  return useSearchParams().get("embed") === "1";
+}

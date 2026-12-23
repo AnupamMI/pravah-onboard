@@ -1,0 +1,41 @@
+// Who may do what. Pure and unit-tested; every server route calls these before writing.
+// Note: identity comes from the demo role switcher (no real login) — see README "Built vs Simulated".
+import type { Employee, FeedbackKind, Task } from "./types";
+
+export function isManagerOf(actor: Employee, joiner: Employee): boolean {
+  return actor.role === "manager" && joiner.manager_id === actor.id;
+}
+
+export function isBuddyOf(actor: Employee, joiner: Employee): boolean {
+  return joiner.buddy_id === actor.id;
+}
+
+/** Joiners whose data this person may see. */
+export function visibleJoiners(actor: Employee, employees: Employee[]): Employee[] {
+  const joiners = employees.filter((e) => e.role === "joiner");
+  if (actor.role === "hr") return joiners;
+  if (actor.role === "manager") return joiners.filter((j) => j.manager_id === actor.id);
+  if (actor.role === "buddy") return joiners.filter((j) => j.buddy_id === actor.id);
+  return joiners.filter((j) => j.id === actor.id);
+}
+
+export function canUpdateTask(actor: Employee, task: Task, joiner: Employee): boolean {
+  if (task.employee_id !== joiner.id) return false;
+  if (actor.role === "hr") return true;
+  if (isManagerOf(actor, joiner)) return true; // a manager can update any task of their joiner
+  if (isBuddyOf(actor, joiner)) return task.owner_id === actor.id;
+  if (actor.id === joiner.id) return task.owner_role === "joiner"; // joiners update their own tasks only
+  return false;
+}
+
+export function canAddFeedback(actor: Employee, joiner: Employee, kind: FeedbackKind): boolean {
+  switch (kind) {
+    case "manager_note":
+      return isManagerOf(actor, joiner) || actor.role === "hr";
+    case "buddy_note":
+      return isBuddyOf(actor, joiner);
+    case "day30_survey":
+    case "day90_survey":
+      return actor.id === joiner.id;
+  }
+}
