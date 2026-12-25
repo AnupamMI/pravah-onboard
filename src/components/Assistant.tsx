@@ -130,7 +130,7 @@ function Drawer({ me, open, onClose }: { me: Employee; open: boolean; onClose: (
           <div className="min-w-0 flex-1">
             <div className="font-display text-lg font-bold">Ask Pravah</div>
             <div className="meta truncate">
-              As {me.name} · {roleLabel} · sees only what your role may see
+              {anon ? "Anonymous · your name isn't attached to questions" : `As ${me.name} · ${roleLabel} · sees only what your role may see`}
             </div>
           </div>
           {status && (
