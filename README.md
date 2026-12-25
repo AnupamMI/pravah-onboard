@@ -21,20 +21,33 @@ New joiners get lost in week one ("nobody told me when POSH was"), managers forg
 
 ```mermaid
 flowchart LR
-  subgraph Browser["Browser (3 dashboards + /demo)"]
-    UI[React client components] -->|POST /api/*| API
-    UI -->|anon SELECT + Realtime| RT[(Supabase Realtime)]
+  subgraph BROWSER["Browser: 3 dashboards and /demo"]
+    UI["React client components"]
   end
-  subgraph Server["Next.js 16 route handlers (server only)"]
-    API[zod-validated routes] --> ACT[actions · approvals · joiners]
-    API --> AG[Coordinator + agents]
-    API --> AS[Assistant loop + tools]
-    ACT & AG & AS --> RULES[Rules: progress · health · overdue · agentRules · timeline]
-    AG & AS -->|drafts, summaries, answers only| LLM[LLM provider wrapper<br/>groq · gemini · none]
-    ACT & AG -->|secret key| DB
+  subgraph SERVER["Next.js route handlers, server only"]
+    API["zod-validated API routes"]
+    ACT["Actions, approvals, joiners"]
+    AG["Coordinator and agents"]
+    AS["Assistant loop and tools"]
+    RULES["Rules: progress, health, overdue, agentRules, timeline"]
+    LLM["LLM provider wrapper: groq, gemini, none"]
   end
-  DB[(Postgres<br/>RLS: anon read-only)] --> RT
-  RT -->|change → refetch /api/state| UI
+  DB[("Postgres on Supabase, RLS: anon read-only")]
+  RT[("Supabase Realtime")]
+  UI -->|"POST /api/..."| API
+  API --> ACT
+  API --> AG
+  API --> AS
+  ACT --> RULES
+  AG --> RULES
+  AS --> RULES
+  AG -->|"drafts and summaries only"| LLM
+  AS -->|"answers only"| LLM
+  ACT -->|"writes with secret key"| DB
+  AG -->|"proposals"| DB
+  DB --> RT
+  RT -->|"change, then refetch /api/state"| UI
+  UI -.->|"anon SELECT"| DB
 ```
 
 - **One source of truth:** Postgres on Supabase. The browser can only `SELECT` (RLS); every write goes through a server route that checks permissions, writes with the secret key and appends an `events` row.
@@ -119,17 +132,30 @@ A Coordinator plus four agents. Each is a small TypeScript module with its own r
 
 ```mermaid
 flowchart LR
-  T["Triggers<br/>Run agents now · time slider (1.5 s debounce)<br/>survey submitted · plan change approved"] --> C[Coordinator]
-  C -->|recompute health| R[Risk agent]
-  C -->|adaptive journey?| J[Journey agent]
-  C -->|late work, owners, tone| N[Nudge agent]
-  C -->|themes + evidence| I[Insight agent]
-  R & J & N & I -->|agent_messages| C
-  C -->|proposed| Q[(nudges<br/>approval queue)]
-  Q -->|Approve / Edit / Dismiss<br/>manager or HR| H{Person}
-  H -->|reminder / escalation| S["Sent (SIMULATED)"]
-  H -->|plan change| P[tasks updated<br/>origin = agent_plan_change]
-  P -->|small run for that joiner| C
+  T["Triggers: Run agents now, time slider (1.5 s debounce), survey submitted, new joiner added, plan change approved"]
+  C["Coordinator"]
+  R["Risk agent"]
+  J["Journey agent"]
+  N["Nudge agent"]
+  I["Insight agent"]
+  Q[("nudges table: approval queue")]
+  H{"Person: manager or HR"}
+  S["Sent (SIMULATED)"]
+  P["Tasks updated, origin agent_plan_change"]
+  T --> C
+  C -->|"recompute health"| R
+  C -->|"adaptive journey check"| J
+  C -->|"late work, owners, tone"| N
+  C -->|"themes and evidence"| I
+  R -->|"agent_messages"| C
+  J -->|"agent_messages"| C
+  N -->|"agent_messages"| C
+  I -->|"agent_messages"| C
+  C -->|"proposed"| Q
+  Q -->|"approve, edit or dismiss"| H
+  H -->|"reminder or escalation"| S
+  H -->|"plan change"| P
+  P -->|"small run for that joiner"| C
 ```
 
 | Agent | Reads | Proposes / reports |
