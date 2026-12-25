@@ -17,3 +17,6 @@ next-env.d.ts
 .DS_Store
 *.log
 .vercel
+
+# Local-only notes (never committed)
+private/

@@ -4,7 +4,6 @@ AI-native 90-day onboarding for AceVector: three connected dashboards (New Joine
 **Rules decide the numbers, agents propose, people approve.** All people and data are fictional.
 
 - **Live demo:** `/demo` shows Joiner, Manager and HR side by side (Vercel URL: _add after deploy_)
-- **Walkthrough script:** [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md)
 - **Live change playbook:** [below](#live-change-playbook)
 
 ## Problem and users
@@ -391,7 +390,6 @@ Status key: ✅ built · 🟡 partly built.
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
 | Tests (40+) | ✅ 158 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them) |
 | Vercel deploy | 🟡 | Build verified with env vars only; deploy steps above |
-| README: architecture, playbook, walkthrough | ✅ | This file, [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) |
 
 ## What I'd do with 2 more days
 
