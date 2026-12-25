@@ -13,7 +13,8 @@
     "db:reset": "tsx scripts/gen-seed.ts && tsx scripts/db-reset.ts",
     "check:realtime": "tsx scripts/check-realtime.ts",
     "db:inspect": "tsx scripts/db-inspect.ts",
-    "db:migrate": "tsx scripts/db-migrate.ts"
+    "db:migrate": "tsx scripts/db-migrate.ts",
+    "check:progress": "tsx --conditions=react-server scripts/check-progress.ts"
   },
   "dependencies": {
     "@radix-ui/react-popover": "^1.4.1",

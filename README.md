@@ -225,6 +225,7 @@ If `DATABASE_URL` is empty, paste `supabase/schema.sql`, then `supabase/seed.sql
 | `npm run db:seed:gen` | Regenerates `supabase/seed.sql` (and `migrations/004_product_journey.sql`) from `src/data/seed.ts` |
 | `npm run db:reset` | Regenerates the seed, then drops, recreates and seeds every table |
 | `npm run db:migrate` | Applies `supabase/migrations/*.sql` to an existing database without touching data |
+| `npm run check:progress` | Prints each joiner's progress, health and band from the live database, computed exactly like the dashboards, and fails if progress differs from the brief (75 / 45 / 90 / 35 / 60) |
 | `npm run check:realtime` | Measures Realtime latency and checks that anon writes are blocked |
 | `npm run db:inspect` | Shows Realtime publication membership, anon grants and RLS policies |
 | `npm test`, `npm run lint`, `npm run typecheck` | Quality gates |
@@ -361,7 +362,7 @@ Status key: ✅ built · 🟡 partly built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 147 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification) |
+| Tests (40+) | ✅ 155 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them) |
 | Vercel deploy | 🟡 | Build verified with env vars only; deploy steps above |
 | README: architecture, playbook, walkthrough | ✅ | This file, [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) |
 
