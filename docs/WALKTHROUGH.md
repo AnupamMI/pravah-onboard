@@ -4,7 +4,7 @@ Order follows the brief's "Final walkthrough". Each step: **what to click** → 
 
 ## Before you start (2 minutes, off camera)
 
-1. `npm run db:reset` (or, on Vercel, run it locally against the same Supabase project). The clock goes back to 23 Dec = **Sneha's Day 31**, and the queue is empty. Then `npm run check:progress`: it must print 75 / 45 / 90 / 35 / 60 with ✓. (Rehearsal clicks persist — e.g. "Reopen" on a responsibility row changes a joiner's progress until the next reset.)
+1. `npm run db:reset` (or, on Vercel, run it locally against the same Supabase project). The clock goes back to 23 Dec = **Sneha's Day 31**, and the queue is empty. Then `npm run quiz:warm` (only needed once — the cache survives resets; it should say 10/10 cached) and `npm run check:progress`: it must print 75 / 45 / 90 / 35 / 60 with ✓. (Rehearsal clicks persist — e.g. "Reopen" on a responsibility row changes a joiner's progress until the next reset.)
 2. Open `/demo` in light mode at 1920 px. The pair selector says **Sneha ↔ Ananya**: Joiner = Sneha, Manager = Ananya, HR = Meera.
 3. Open a second browser window on `/hr?as=emp_meera` if you want to show sync across browsers.
 4. If you rehearsed "Add new joiner", press **Remove demo joiner** (HR) first.

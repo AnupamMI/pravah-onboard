@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { QUESTION_BANK } from "@/data/questionBank";
 import { buildSeed, DEMO_TODAY, EXPECTED_PROGRESS } from "@/data/seed";
@@ -8,7 +9,7 @@ import { computeHealth, evidencedProgress } from "@/lib/health";
 import { groundedIn, validateGenerated } from "@/lib/quiz";
 import { isOverdue, progress } from "@/lib/rules";
 import { updateTaskStatus } from "@/lib/server/actions";
-import { addReflection, openMaterial, startQuiz, submitQuiz } from "@/lib/server/quiz";
+import { addReflection, openMaterial, startQuiz, submitQuiz, warmQuizCache } from "@/lib/server/quiz";
 import { freshMemory, loadSnapshot, memoryStore, type Store } from "@/lib/server/store";
 import type { DocumentRow, QuizQuestion, Snapshot } from "@/lib/types";
 import { materialDocs, quizPassed, VERIFY } from "@/lib/verification";
@@ -291,5 +292,60 @@ describe("reflections feed the Insight agent", () => {
     const theme = extractThemes(snap, snap.employees.filter((e) => e.role === "joiner")).find((t) => t.id === "compliance_timing")!;
     expect(theme.evidence.some((e) => e.source === "Knowledge-check reflection")).toBe(true);
     await expect(addReflection({ actorId: "emp_aarav", attemptId: a.attemptId, text: "x" }, store)).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe("quiz:warm — cache AI questions for every quiz-type document", () => {
+  const bankReply = (id: string) => JSON.stringify({ questions: QUESTION_BANK[id].map((q) => ({ ...q, answer: 0 })) });
+  const docOf = (messages: { content: unknown }[]) => /<document id="([^"]+)"/.exec(String(messages[1].content))![1];
+
+  it("one document at a time, retrying with backoff on 429, then skipping what's cached", async () => {
+    const seen: string[] = [];
+    const waits: number[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let limited = 2; // the first two calls are rate-limited
+    const fake: LlmProvider = {
+      name: "fake",
+      model: "fake-1",
+      available: true,
+      chat: async (messages) => {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await Promise.resolve();
+        inFlight--;
+        if (limited-- > 0) throw Object.assign(new Error("fake returned 429 (rate_limit_exceeded)"), { status: 429 });
+        const id = docOf(messages);
+        seen.push(id);
+        return { content: bankReply(id), tool_calls: [] };
+      },
+    };
+    const results = await warmQuizCache(store, fake, { baseDelayMs: 1000, sleep: async (ms) => void waits.push(ms) });
+    const quizDocs = ["doc_conduct", "doc_labour", "doc_learn_cs", "doc_learn_hr", "doc_learn_product", "doc_learn_tech", "doc_leave", "doc_pii", "doc_posh", "doc_support"];
+    expect(results.map((r) => r.doc_id)).toEqual(quizDocs);
+    expect(results.every((r) => r.status === "generated")).toBe(true);
+    expect(results[0].tries).toBe(3);
+    expect(waits).toEqual([1000, 2000]); // exponential backoff
+    expect(maxInFlight).toBe(1); // never two documents at once
+    expect((mem.quiz_cache as { id: string }[]).map((c) => c.id).sort()).toEqual(quizDocs.map((d) => `${d}@v1`));
+
+    const again = await warmQuizCache(store, fake, { sleep: async () => undefined });
+    expect(again.every((r) => r.status === "cached")).toBe(true);
+    expect(seen).toHaveLength(quizDocs.length); // no new LLM calls
+  });
+
+  it("gives up after the last try and reports the bank fallback; a bad request isn't retried", async () => {
+    const always429: LlmProvider = { name: "fake", model: "x", available: true, chat: async () => Promise.reject(Object.assign(new Error("429"), { status: 429 })) };
+    const r = await warmQuizCache(store, always429, { maxTries: 3, sleep: async () => undefined });
+    expect(r.every((x) => x.status === "failed" && x.tries === 3)).toBe(true);
+    const bad: LlmProvider = { name: "fake", model: "x", available: true, chat: async () => Promise.reject(Object.assign(new Error("401"), { status: 401 })) };
+    expect((await warmQuizCache(store, bad, { sleep: async () => undefined })).every((x) => x.tries === 1)).toBe(true);
+  });
+
+  it("db:reset keeps quiz_cache: schema.sql doesn't drop it and only creates it if missing", () => {
+    const schema = readFileSync("supabase/schema.sql", "utf8");
+    const drop = /drop table if exists([^;]+);/.exec(schema)![1];
+    expect(drop).not.toMatch(/quiz_cache/);
+    expect(schema).toMatch(/create table if not exists quiz_cache/);
   });
 });

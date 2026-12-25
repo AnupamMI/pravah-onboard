@@ -1,7 +1,7 @@
--- Pravah Onboard schema. Safe to re-run: drops and recreates every demo table.
+-- Pravah Onboard schema. Safe to re-run: drops and recreates every demo table, except quiz_cache (below).
 -- Writes happen only in server routes with the secret key; the browser (anon / publishable key) can only SELECT.
 
-drop table if exists quiz_attempts, quiz_cache, agent_messages, events, nudges, feedback, tasks, template_activities,
+drop table if exists quiz_attempts, agent_messages, events, nudges, feedback, tasks, template_activities,
   journey_templates, documents, employees, app_clock cascade;
 
 create table employees (
@@ -161,8 +161,10 @@ create table quiz_attempts (
 );
 create index quiz_attempts_task_idx on quiz_attempts(task_id);
 
--- LLM-written question pools, one row per document version.
-create table quiz_cache (
+-- LLM-written question pools, one row per document version. KEPT across db:reset (created only if missing): a
+-- pool belongs to a document version, so it stays valid, and re-generating hits LLM rate limits. `npm run quiz:warm`
+-- fills it. To force new questions, bump documents.version or delete the row.
+create table if not exists quiz_cache (
   id text primary key,              -- '<doc_id>@v<version>'
   doc_id text not null,
   version int not null,

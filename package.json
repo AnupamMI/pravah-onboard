@@ -14,7 +14,8 @@
     "check:realtime": "tsx scripts/check-realtime.ts",
     "db:inspect": "tsx scripts/db-inspect.ts",
     "db:migrate": "tsx scripts/db-migrate.ts",
-    "check:progress": "tsx --conditions=react-server scripts/check-progress.ts"
+    "check:progress": "tsx --conditions=react-server scripts/check-progress.ts",
+    "quiz:warm": "tsx --conditions=react-server scripts/quiz-warm.ts"
   },
   "dependencies": {
     "@radix-ui/react-popover": "^1.4.1",

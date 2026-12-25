@@ -105,7 +105,7 @@ A tick isn't proof. Each activity has an evidence rule (`template_activities.ver
 | `hr_verify` | Joining documents | Joiner marks it done → HR approves |
 | `none` | Everything else | The owner marks it done (self-reported) |
 
-- **Knowledge checks:** the LLM writes a pool of 8 questions per document version, from that document only. Each question cites a section and a quote; zod checks the shape, and the quote and section must appear word for word in the document, or the question is dropped. Fewer than 3 valid questions, no key, a timeout or a 429 → the pre-written bank. Retries are unlimited, and each attempt draws unseen questions first. The correct answers stay on the server (`quiz_attempts` can't be read with the anon key); a failed attempt shows every answer with its explanation and source.
+- **Knowledge checks:** the LLM writes a pool of 8 questions per document version, from that document only. Each question cites a section and a quote; zod checks the shape, and the quote and section must appear word for word in the document, or the question is dropped. Fewer than 3 valid questions, no key, a timeout or a 429 → the pre-written bank. Run `npm run quiz:warm` once so every document already has AI questions cached (it survives `db:reset`). Retries are unlimited, and each attempt draws unseen questions first. The correct answers stay on the server (`quiz_attempts` can't be read with the anon key); a failed attempt shows every answer with its explanation and source.
 - **Trust signals:** completed tasks show **Verified** (quiz, counterpart, HR, survey, or seed) or **Self-reported**. In the health score, a mandatory item completed without its evidence (for example, a manager ticking POSH) counts half. A pass in under 30 s is a **flag** for managers and HR in "Why?" and in HR › "Evidence & knowledge checks": it never costs points and never blocks.
 - **Activity:** every attempt is an event ("Sneha Iyer passed the POSH & PII knowledge check (4/5) — Verified"), and so are opened material, confirmation requests, confirmations and send-backs.
 - **Reflection:** after a check, the joiner can add one optional line. The Insight agent reads it as evidence for themes; it's never part of pass/fail.
@@ -223,8 +223,9 @@ If `DATABASE_URL` is empty, paste `supabase/schema.sql`, then `supabase/seed.sql
 | Script | What it does |
 |---|---|
 | `npm run db:seed:gen` | Regenerates `supabase/seed.sql` (and `migrations/004_product_journey.sql`) from `src/data/seed.ts` |
-| `npm run db:reset` | Regenerates the seed, then drops, recreates and seeds every table |
+| `npm run db:reset` | Regenerates the seed, then drops, recreates and seeds every table except `quiz_cache` (cached questions belong to a document version and stay valid) |
 | `npm run db:migrate` | Applies `supabase/migrations/*.sql` to an existing database without touching data |
+| `npm run quiz:warm` | Generates and caches AI knowledge-check questions for every quiz-type document, one at a time with retry + backoff on 429s; prints which documents have AI questions cached. `db:reset` keeps this cache |
 | `npm run check:progress` | Prints each joiner's progress, health and band from the live database, computed exactly like the dashboards, and fails if progress differs from the brief (75 / 45 / 90 / 35 / 60) |
 | `npm run check:realtime` | Measures Realtime latency and checks that anon writes are blocked |
 | `npm run db:inspect` | Shows Realtime publication membership, anon grants and RLS policies |
@@ -362,7 +363,7 @@ Status key: ✅ built · 🟡 partly built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 155 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them) |
+| Tests (40+) | ✅ 158 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them) |
 | Vercel deploy | 🟡 | Build verified with env vars only; deploy steps above |
 | README: architecture, playbook, walkthrough | ✅ | This file, [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) |
 

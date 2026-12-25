@@ -90,6 +90,72 @@ async function llmPool(doc: DocumentRow, llm: LlmProvider, store: Store): Promis
   }
 }
 
+export interface WarmResult {
+  doc_id: string;
+  title: string;
+  status: "cached" | "generated" | "failed";
+  questions: number;
+  tries: number;
+  error?: string;
+}
+
+/**
+ * Generate and cache the LLM question pool for every approved document a knowledge-check activity links, ONE AT A
+ * TIME (free-tier rate limits), retrying with exponential backoff on 429s, timeouts and replies that don't validate.
+ * Already-cached versions are skipped. `npm run quiz:warm`.
+ */
+export async function warmQuizCache(
+  store: Store = getStore(),
+  llm: LlmProvider = getLlm(),
+  opts: { maxTries?: number; baseDelayMs?: number; sleep?: (ms: number) => Promise<void>; log?: (line: string) => void } = {},
+): Promise<WarmResult[]> {
+  const { maxTries = 5, baseDelayMs = 5000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => undefined } = opts;
+  const [activities, documents, cache] = await Promise.all([
+    store.all<TemplateActivity>("template_activities"),
+    store.all<DocumentRow>("documents"),
+    store.all<{ id: string; questions: QuizQuestion[] }>("quiz_cache"),
+  ]);
+  const approved = new Set(documents.filter((d) => d.approved !== false).map((d) => d.id));
+  const ids = [...new Set(activities.filter((a) => isQuiz(a.verify ?? "none")).flatMap((a) => materialDocs({ activity_id: a.id }, activities, approved)))].sort();
+  const out: WarmResult[] = [];
+  for (const id of ids) {
+    const doc = documents.find((d) => d.id === id)!;
+    const key = `${doc.id}@v${doc.version ?? 1}`;
+    const existing = cache.find((c) => c.id === key);
+    if (existing && existing.questions.length >= VERIFY.MIN_QUESTIONS) {
+      out.push({ doc_id: id, title: doc.title, status: "cached", questions: existing.questions.length, tries: 0 });
+      log(`${doc.title}: already cached (${existing.questions.length} questions)`);
+      continue;
+    }
+    let result: WarmResult = { doc_id: id, title: doc.title, status: "failed", questions: 0, tries: 0, error: llm.available ? undefined : llm.reason ?? "AI offline" };
+    for (let attempt = 1; llm.available && attempt <= maxTries; attempt++) {
+      result.tries = attempt;
+      try {
+        const qs = await generateQuestions(doc, llm);
+        if (qs.length < VERIFY.MIN_QUESTIONS) throw new Error(`only ${qs.length} questions passed validation`);
+        const row = { id: key, doc_id: doc.id, version: doc.version ?? 1, questions: qs, model: llm.model };
+        if (existing) await store.update("quiz_cache", key, row);
+        else await store.insert("quiz_cache", [row]);
+        result = { doc_id: id, title: doc.title, status: "generated", questions: qs.length, tries: attempt };
+        log(`${doc.title}: generated ${qs.length} questions (try ${attempt})`);
+        break;
+      } catch (e) {
+        const { status, retryAfter } = e as { status?: number; retryAfter?: number };
+        result.error = (e as Error).message;
+        if (status && status < 500 && status !== 429) break; // not worth retrying (bad key, bad request)
+        if (attempt < maxTries) {
+          const wait = Math.max(retryAfter ? retryAfter * 1000 : 0, baseDelayMs * 2 ** (attempt - 1));
+          log(`${doc.title}: ${result.error} — retrying in ${Math.round(wait / 1000)} s`);
+          await sleep(wait);
+        }
+      }
+    }
+    if (result.status === "failed") log(`${doc.title}: no AI questions (${result.error}) — the pre-written bank will be used`);
+    out.push(result);
+  }
+  return out;
+}
+
 /** Start a knowledge check: unlocked once all linked material is opened. Fresh questions on every attempt. */
 export async function startQuiz(input: { actorId: string; taskId: string }, store: Store = getStore(), llm: LlmProvider = getLlm()) {
   const { byId, tasks, activities, documents, approvedIds, today } = await context(store);
