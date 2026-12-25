@@ -76,7 +76,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
-        <Section title="This week" subtitle="What to do next — the most urgent first" icon={ClipboardList} info="this_week" className="lg:col-span-2" count={week.length}>
+        <Section title="This week" subtitle="What to do next — the most urgent first" icon={ClipboardList} info="this_week" className="lg:col-span-2">
           <TaskList tasks={week} snap={snap} me={me} onOpenDoc={openDoc} limit={3} emptyTitle="Nothing due this week" emptyText="No tasks start or fall due in the next 7 days, and nothing is late." />
         </Section>
         <Section title="Your people" subtitle="Who to ask, and for what" icon={Users} info="people">

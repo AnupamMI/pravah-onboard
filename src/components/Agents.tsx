@@ -249,7 +249,6 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
       info="approvals"
       className={`@container ${className}`}
       id="approvals"
-      count={queue.length}
       action={<span className={`chip ${queue.length ? "bg-warn-soft" : "bg-neutral-soft"}`}>{queue.length} waiting</span>}
     >
       {queue.length === 0 ? (
