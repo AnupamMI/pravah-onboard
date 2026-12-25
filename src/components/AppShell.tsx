@@ -12,6 +12,7 @@ import { QueueBadge } from "./Agents";
 import { AssistantButton } from "./Assistant";
 import { ThemeToggle } from "./ThemeToggle";
 import { GuidedTour, restartTour, SectionNav } from "./PageNav";
+import { RevealOnScroll } from "./Reveal";
 import { QuizHost } from "./Verification";
 
 const NAV = [
@@ -80,6 +81,7 @@ export function AppShell({ me, children, plain = false }: { me: Employee | null;
         ) : (
           <div className="xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6">
             <SectionNav version={pageKey} />
+            <RevealOnScroll selector="main [data-section]" version={pageKey} />
             <div className="min-w-0">{children}</div>
           </div>
         )}

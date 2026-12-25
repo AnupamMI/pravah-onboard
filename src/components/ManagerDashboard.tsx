@@ -40,7 +40,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow={`Hiring manager · ${me.department}`} title={`${me.name.split(" ")[0]}'s joiners`} subtitle="Who needs you this week, what you owe them, and what's late." />
+      <PageHeader eyebrow={`Hiring manager · ${me.department}`} title={`${me.name.split(" ")[0]}'s joiners`} highlight="joiners" subtitle="Who needs you this week, what you owe them, and what's late." />
       <SinceLastVisit snap={snap} me={me} joinerIds={ids} />
       <ReviewsDue snap={snap} viewer={me} joiners={mine.map((s) => s.joiner)} />
 

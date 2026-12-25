@@ -87,7 +87,7 @@ export function AgentBoard({ snap, me, className = "" }: { snap: Snapshot; me: E
       subtitle={me.role === "hr" ? "What the agent team did in the latest run — live" : "What the agents found about your joiners — live"}
       icon={Bot}
       info="agents"
-      className={`@container scroll-mt-24 ${className}`}
+      className={`@container ${className}`}
       id="agents"
       action={
         <button type="button" className="btn-primary btn-sm" onClick={() => start("manual")} disabled={busy || run?.running}>
@@ -247,8 +247,9 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
       subtitle={me.role === "hr" ? "Agent proposals for every joiner — nothing happens until you decide" : "Agent proposals for your joiners — nothing happens until you decide"}
       icon={Inbox}
       info="approvals"
-      className={`@container scroll-mt-24 ${className}`}
+      className={`@container ${className}`}
       id="approvals"
+      count={queue.length}
       action={<span className={`chip ${queue.length ? "bg-warn-soft" : "bg-neutral-soft"}`}>{queue.length} waiting</span>}
     >
       {queue.length === 0 ? (

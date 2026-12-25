@@ -76,6 +76,7 @@ export function Section({
   children,
   className = "",
   id,
+  count,
 }: {
   title: string;
   subtitle: string;
@@ -85,16 +86,18 @@ export function Section({
   children: React.ReactNode;
   className?: string;
   id?: string;
+  /** Optional count shown next to this section in the "On this page" menu. */
+  count?: number;
 }) {
   return (
-    <section className={`card scroll-mt-[calc(var(--header-h,64px)+72px)] xl:scroll-mt-[calc(var(--header-h,64px)+24px)] ${className}`} id={id ?? slug(title)} aria-label={title} data-section>
+    <section className={`card ${className}`} id={id ?? slug(title)} aria-label={title} data-section data-count={count && count > 0 ? count : undefined}>
       <header className="mb-5 flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border-2 border-edge bg-accent-soft text-accent-text" aria-hidden>
           <Icon className="h-5 w-5" strokeWidth={2.2} />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1">
-            <h2 className="text-[22px] leading-[28px] font-bold sm:text-[26px] sm:leading-[32px]">{title}</h2>
+            <h2 tabIndex={-1} className="text-[22px] leading-[28px] font-bold outline-none sm:text-[26px] sm:leading-[32px] focus-visible:outline-2 focus-visible:outline-accent">{title}</h2>
             {info && <InfoButton k={info} />}
           </div>
           <p className="meta mt-0.5">{subtitle}</p>
@@ -106,12 +109,16 @@ export function Section({
   );
 }
 
-export function PageHeader({ eyebrow, title, subtitle }: { eyebrow: string; title: string; subtitle: string }) {
+/** Page title: display face, 40px on dashboards. `highlight` puts the highlighter block behind one key phrase in the title. */
+export function PageHeader({ eyebrow, title, subtitle, highlight }: { eyebrow: string; title: string; subtitle: string; highlight?: string }) {
+  const i = highlight ? title.indexOf(highlight) : -1;
   return (
     <header>
       <p className="label">{eyebrow}</p>
-      <h1 className="mt-1 text-[34px] leading-[40px] font-bold sm:text-[42px] sm:leading-[48px]">{title}</h1>
-      <p className="meta mt-2 text-[16px] leading-[24px]">{subtitle}</p>
+      <h1 className="mt-1 text-[32px] leading-[38px] sm:text-[40px] sm:leading-[46px]">
+        {i < 0 ? title : (<>{title.slice(0, i)}<span className="hl">{highlight}</span>{title.slice(i + highlight!.length)}</>)}
+      </h1>
+      <p className="meta mt-2 text-[16px] leading-[1.55]">{subtitle}</p>
     </header>
   );
 }

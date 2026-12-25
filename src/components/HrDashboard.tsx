@@ -52,7 +52,7 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="HR · People Partner" title="Onboarding overview" subtitle={`${me.name} · all departments · ${all.length} joiners in their first 90 days`} />
+      <PageHeader eyebrow="HR · People Partner" title="Onboarding overview" highlight="overview" subtitle={`${me.name} · all departments · ${all.length} joiners in their first 90 days`} />
       <SinceLastVisit snap={snap} me={me} joinerIds={all.map((j) => j.joiner.id)} />
       <ReviewsDue snap={snap} viewer={me} joiners={all.map((j) => j.joiner)} />
 
@@ -172,7 +172,7 @@ function BandSplit({ all }: { all: JoinerSummary[] }) {
       <div className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
         {BANDS.map((b) => (
           <div key={b}>
-            <div className="num text-[32px] leading-none">{all.filter((j) => j.health.band === b).length}</div>
+            <div className="num text-[40px] leading-none">{all.filter((j) => j.health.band === b).length}</div>
             <div className="mt-1.5">
               <BandChip band={b} />
             </div>

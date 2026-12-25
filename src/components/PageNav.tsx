@@ -3,7 +3,8 @@
 // guided tour per role on the first visit, and a "Since your last visit" line. Visit state lives in localStorage
 // (wrapped in try/catch — private mode or blocked storage just means no memory, never an error).
 import { Compass, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { pickActive, readingLine, scrollProgress, shortLabel } from "@/lib/scrollspy";
 import { describeEvent } from "@/lib/client/data";
 import type { Employee, Role, Snapshot } from "@/lib/types";
 
@@ -17,72 +18,285 @@ function store(key: string, value?: string): string | null {
 }
 
 // ------------------------------------------------------------------ section menu
-type Item = { id: string; title: string };
+type Item = { id: string; title: string; label: string; count: number | null };
 
-/** Reads the page's section cards (each has an id + aria-label) and highlights the one in view. */
+const USER_SCROLL = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const headerH = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 64;
+
+/**
+ * "On this page": reads the page's section cards (id + aria-label + optional data-count).
+ * Desktop (≥1280px): sticky left rail with a sliding pill and a reading-progress line.
+ * Below 1280px: a sticky, horizontally scrolling chip row (hides on scroll down on phones).
+ * Scroll-spy: the section in the reading zone near the top (`pickActive`), recomputed on IntersectionObserver
+ * changes and scroll. Click → smooth scroll (scroll-margin-top clears the header), focus moves to the
+ * section heading, the hash is pushed without a jump, back / forward scroll to the section.
+ */
 export function SectionNav({ version }: { version: string }) {
   const [items, setItems] = useState<Item[]>([]);
   const [active, setActive] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [hidden, setHidden] = useState(false);
+  const lock = useRef<string | null>(null);
+  const railRef = useRef<HTMLUListElement>(null);
+  const rowRef = useRef<HTMLUListElement>(null);
+  const chipNavRef = useRef<HTMLElement>(null);
+  const [railPill, setRailPill] = useState<{ y: number; h: number } | null>(null);
+  const [rowPill, setRowPill] = useState<{ x: number; w: number; y: number; h: number } | null>(null);
+  const [fade, setFade] = useState("");
+  const rowTouch = useRef(0); // last time the person touched the chip row (don't auto-scroll it under their finger)
+  const press = useRef<{ x: number; y: number } | null>(null);
 
+  // Collect sections (again when the page or its sections change).
   useEffect(() => {
-    let io: IntersectionObserver | null = null;
+    let sig = "";
     const collect = () => {
       const els = [...document.querySelectorAll<HTMLElement>("main [data-section]")];
-      setItems(els.map((e) => ({ id: e.id, title: e.getAttribute("aria-label") ?? e.id })));
-      io?.disconnect();
-      io = new IntersectionObserver(
-        (entries) => {
-          const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-          if (top) setActive((top.target as HTMLElement).id);
-        },
-        { rootMargin: "-20% 0px -65% 0px" },
-      );
-      els.forEach((e) => io!.observe(e));
+      const next = els.map((e) => {
+        const title = e.getAttribute("aria-label") ?? e.id;
+        const c = e.getAttribute("data-count");
+        return { id: e.id, title, label: shortLabel(title), count: c ? Number(c) : null };
+      });
+      const n = JSON.stringify(next);
+      if (n !== sig) {
+        sig = n;
+        setItems(next);
+      }
     };
     const t = setTimeout(collect, 0);
+    let deb: ReturnType<typeof setTimeout> | undefined;
+    const main = document.querySelector("main");
+    const mo = new MutationObserver(() => {
+      clearTimeout(deb);
+      deb = setTimeout(collect, 250);
+    });
+    if (main) mo.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-count"] });
     return () => {
       clearTimeout(t);
-      io?.disconnect();
+      clearTimeout(deb);
+      mo.disconnect();
     };
   }, [version]);
 
-  if (items.length < 4) return null;
-  const go = (id: string) => (e: React.MouseEvent) => {
-    e.preventDefault();
+  // Scroll-spy + progress + hide-on-scroll-down (phones only).
+  useEffect(() => {
+    if (!items.length) return;
+    let frame = 0;
+    let lastY = window.scrollY;
+    const phone = window.matchMedia("(max-width: 767px)");
+    const compute = () => {
+      frame = 0;
+      const vh = window.innerHeight;
+      const y = window.scrollY;
+      const sh = document.documentElement.scrollHeight;
+      setProgress(scrollProgress(y, sh, vh));
+      const chipH = chipNavRef.current && chipNavRef.current.offsetParent ? chipNavRef.current.offsetHeight : 0;
+      const line = readingLine(headerH() + chipH, vh);
+      const rects = items.map((i) => {
+        const r = document.getElementById(i.id)?.getBoundingClientRect();
+        return { id: i.id, top: r?.top ?? Infinity, bottom: r?.bottom ?? Infinity };
+      });
+      const id = pickActive(rects, line, y < 8, y + vh >= sh - 4);
+      if (!lock.current && id) setActive(id);
+      if (phone.matches && !lock.current) {
+        if (y > lastY + 6 && y > 160) setHidden(true);
+        else if (y < lastY - 6) setHidden(false);
+      } else if (!phone.matches) setHidden(false);
+      lastY = y;
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(compute);
+    };
+    const io = new IntersectionObserver(schedule, { rootMargin: `-${Math.round(headerH())}px 0px 0px 0px`, threshold: [0, 0.1, 0.25, 0.5, 0.75, 1] });
+    items.forEach((i) => {
+      const el = document.getElementById(i.id);
+      if (el) io.observe(el);
+    });
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    schedule();
+    return () => {
+      io.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [items]);
+
+  // Chip row height → --secnav-h (scroll-margin-top for anchors below 1280px).
+  useEffect(() => {
+    const el = chipNavRef.current;
+    if (!el) return;
+    const set = () => document.documentElement.style.setProperty("--secnav-h", `${el.offsetParent ? el.offsetHeight : 0}px`);
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    window.addEventListener("resize", set);
+    set();
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", set);
+    };
+  }, [items.length]);
+
+  // Sliding indicators follow the active item; the active chip scrolls to the centre of the row.
+  useLayoutEffect(() => {
+    const place = () => {
+      // Measure the <li> (positioned, so its offsets are relative to the list).
+      const a = railRef.current?.querySelector<HTMLElement>(`[data-id="${active}"]`)?.parentElement;
+      setRailPill(a ? { y: a.offsetTop, h: a.offsetHeight } : null);
+      const row = rowRef.current;
+      const c = row?.querySelector<HTMLElement>(`[data-id="${active}"]`)?.parentElement;
+      setRowPill(c ? { x: c.offsetLeft, w: c.offsetWidth, y: c.offsetTop, h: c.offsetHeight } : null);
+      if (row && c && Date.now() - rowTouch.current > 900) {
+        row.scrollTo({ left: c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2, behavior: reduceMotion() ? "auto" : "smooth" });
+      }
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [active, items]);
+
+  // Edge fades on the chip row, only where there are more chips to scroll to.
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const upd = () => {
+      const l = row.scrollLeft > 4;
+      const r = row.scrollLeft + row.clientWidth < row.scrollWidth - 4;
+      setFade(l && r ? "both" : l ? "left" : r ? "right" : "");
+    };
+    upd();
+    row.addEventListener("scroll", upd, { passive: true });
+    window.addEventListener("resize", upd);
+    return () => {
+      row.removeEventListener("scroll", upd);
+      window.removeEventListener("resize", upd);
+    };
+  }, [items]);
+
+  const goTo = useCallback((id: string, push: boolean, instant = false) => {
     const el = document.getElementById(id);
     if (!el) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    lock.current = id;
     setActive(id);
-    history.replaceState(null, "", `#${id}`);
+    setHidden(false);
+    el.querySelector<HTMLElement>("h2, h3")?.focus({ preventScroll: true });
+    el.scrollIntoView({ behavior: instant || reduceMotion() ? "auto" : "smooth", block: "start" });
+    if (push && location.hash !== `#${id}`) history.pushState(null, "", `#${id}`);
+    // The chosen item stays active (also near the bottom of the page, where the reading line can't reach it)
+    // until the person scrolls themselves — wheel, touch, keys or the scrollbar.
+    const release = () => {
+      lock.current = null;
+      for (const ev of USER_SCROLL) window.removeEventListener(ev, release, true);
+    };
+    setTimeout(() => {
+      if (lock.current === id) for (const ev of USER_SCROLL) window.addEventListener(ev, release, { capture: true, once: true });
+    }, 0);
+  }, []);
+
+  // Back / forward and an initial #hash.
+  useEffect(() => {
+    if (!items.length) return;
+    const fromHash = (instant: boolean) => {
+      const id = decodeURIComponent(location.hash.slice(1));
+      if (id && items.some((i) => i.id === id)) goTo(id, false, instant);
+    };
+    const onPop = () => fromHash(false);
+    window.addEventListener("popstate", onPop);
+    fromHash(true);
+    return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items.length, goTo]);
+
+  if (items.length < 4) return null;
+
+  const click = (id: string) => (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // new tab etc.
+    e.preventDefault();
+    goTo(id, true);
   };
+  const onDown = (e: React.PointerEvent<HTMLAnchorElement>) => {
+    press.current = { x: e.clientX, y: e.clientY };
+    e.currentTarget.dataset.pressed = "true";
+  };
+  const onUp = (e: React.PointerEvent<HTMLAnchorElement>) => {
+    delete e.currentTarget.dataset.pressed;
+  };
+  const chipClick = (id: string) => (e: React.MouseEvent) => {
+    const p = press.current;
+    press.current = null;
+    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) {
+      e.preventDefault(); // it was a swipe, not a tap
+      return;
+    }
+    click(id)(e);
+  };
+  const pillMove = "transition-[transform,height,width] duration-200 ease-out motion-reduce:transition-none";
+
   return (
     <>
       {/* Desktop: left rail */}
-      <nav aria-label="Sections on this page" className="sticky top-[calc(var(--header-h,64px)+24px)] hidden max-h-[calc(100vh-var(--header-h,64px)-48px)] self-start overflow-y-auto pr-1 xl:block">
-        <div className="label mb-2 px-2">On this page</div>
-        <ul className="space-y-0.5">
+      <nav aria-label="On this page" className="sticky top-[calc(var(--header-h,64px)+24px)] hidden max-h-[calc(100vh-var(--header-h,64px)-48px)] self-start overflow-y-auto overscroll-contain pr-1 pb-2 xl:block">
+        <div className="label mb-2 pl-5">On this page</div>
+        <div className="flex">
+          <div className="relative mr-2 w-[3px] shrink-0 overflow-hidden rounded-full bg-line" aria-hidden title={`${Math.round(progress * 100)}% through the page`}>
+            <div className="absolute inset-0 origin-top bg-accent transition-transform duration-150 ease-out motion-reduce:transition-none" style={{ transform: `scaleY(${progress})` }} />
+          </div>
+          <ul ref={railRef} className="relative min-w-0 flex-1 space-y-0.5">
+            {railPill && (
+              <li aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 rounded-[8px] border-2 border-edge bg-accent-soft ${pillMove}`} style={{ transform: `translateY(${railPill.y}px)`, height: railPill.h, boxShadow: "2px 2px 0 var(--shadow-ink)" }} />
+            )}
+            {items.map((i) => (
+              <li key={i.id} className="relative">
+                <a
+                  href={`#${i.id}`}
+                  data-id={i.id}
+                  onClick={click(i.id)}
+                  aria-current={active === i.id ? "location" : undefined}
+                  title={i.label !== i.title ? i.title : undefined}
+                  className={`flex min-h-9 items-center gap-2 rounded-[8px] border-2 px-2 py-1.5 text-[14px] leading-5 font-semibold transition-colors ${active === i.id ? "border-transparent text-fg" : "border-transparent text-fg-2 hover:border-line hover:bg-raised hover:text-fg"}`}
+                >
+                  <span className="min-w-0 flex-1 truncate">{i.label}</span>
+                  {i.count != null && <span title={`${i.count} open`} className="num shrink-0 rounded-[6px] border-[1.5px] border-edge bg-raised px-1.5 text-[12px] leading-[18px] text-fg">{i.count}</span>}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </nav>
+      {/* Below 1280px: sticky chip row under the header */}
+      <nav
+        ref={chipNavRef}
+        aria-label="On this page"
+        data-hidden={hidden || undefined}
+        className="secnav-chips sticky top-[var(--header-h,64px)] z-20 -mx-4 mb-6 border-b-[1.5px] border-line bg-bg sm:-mx-6 xl:hidden"
+      >
+        <ul
+          ref={rowRef}
+          data-fade={fade || undefined}
+          onPointerDown={() => (rowTouch.current = Date.now())}
+          onScroll={() => press.current && (rowTouch.current = Date.now())}
+          className="chip-row relative flex gap-2 overflow-x-auto px-4 py-1.5 sm:px-6"
+        >
+          {rowPill && (
+            <li aria-hidden className={`pointer-events-none absolute top-0 left-0 rounded-full border-2 border-edge bg-accent-soft ${pillMove}`} style={{ transform: `translate(${rowPill.x}px, ${rowPill.y}px)`, width: rowPill.w, height: rowPill.h }} />
+          )}
           {items.map((i) => (
-            <li key={i.id}>
+            <li key={i.id} className="relative shrink-0 snap-center">
               <a
                 href={`#${i.id}`}
-                onClick={go(i.id)}
+                data-id={i.id}
+                onClick={chipClick(i.id)}
+                onPointerDown={onDown}
+                onPointerUp={onUp}
+                onPointerCancel={onUp}
+                onPointerLeave={onUp}
                 aria-current={active === i.id ? "location" : undefined}
-                className={`block rounded-[8px] border-2 px-2 py-1.5 text-[14px] leading-5 font-semibold transition-colors ${active === i.id ? "border-edge bg-accent-soft text-fg" : "border-transparent text-fg-2 hover:text-fg"}`}
+                title={i.label !== i.title ? i.title : undefined}
+                className={`secnav-chip flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] px-3.5 text-[14px] font-semibold ${active === i.id ? "border-transparent text-fg" : "border-edge text-fg-2"}`}
               >
-                {i.title}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      {/* Mobile / tablet: chips under the header */}
-      <nav aria-label="Sections on this page" className="sticky top-[var(--header-h,64px)] z-20 -mx-4 mb-6 border-b-[1.5px] border-line bg-bg/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 xl:hidden">
-        <ul className="flex gap-1.5 overflow-x-auto pb-0.5">
-          {items.map((i) => (
-            <li key={i.id} className="shrink-0">
-              <a href={`#${i.id}`} onClick={go(i.id)} aria-current={active === i.id ? "location" : undefined} className={`chip min-h-9 px-3 normal-case tracking-normal ${active === i.id ? "bg-accent text-accent-fg" : "bg-surface"}`}>
-                {i.title}
+                {i.label}
+                {i.count != null && <span className="num rounded-full border-[1.5px] border-edge bg-raised px-1.5 text-[12px] leading-[16px] text-fg">{i.count}</span>}
               </a>
             </li>
           ))}

@@ -16,7 +16,7 @@ export function BuddyView({ snap, me }: { snap: Snapshot; me: Employee }) {
   const owned = mine.flatMap((s) => s.tasks).filter((t) => t.owner_id === me.id && t.status !== "completed").sort(byUrgency(snap.today));
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow={`Buddy · ${me.department}`} title={`${me.name.split(" ")[0]}'s buddies`} subtitle={`You're the buddy for ${mine.map((m) => m.joiner.name.split(" ")[0]).join(" and ") || "nobody yet"}. Confirm what happened; keep your own items moving.`} />
+      <PageHeader eyebrow={`Buddy · ${me.department}`} title={`${me.name.split(" ")[0]}'s buddies`} highlight="buddies" subtitle={`You're the buddy for ${mine.map((m) => m.joiner.name.split(" ")[0]).join(" and ") || "nobody yet"}. Confirm what happened; keep your own items moving.`} />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
         <VerifyQueue snap={snap} me={me} />
         <Section title="Your items" subtitle="Activities you own for your joiners, most urgent first" icon={ListChecks} info="pending">

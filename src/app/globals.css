@@ -6,6 +6,7 @@
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-grotesk), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-hero: var(--font-bricolage), var(--font-grotesk), ui-sans-serif, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, "SF Mono", Menlo, monospace;
 
   --color-bg: var(--bg);
@@ -46,11 +47,13 @@
   --shadow-ink: #1c1b19; /* hard offset shadows */
   --ink: #1c1b19;
   --fg: #1c1b19;
-  --fg-2: #5b574f;
-  --fg-3: #6e695f;
+  --fg-2: #46423b; /* 8.7:1 on the cream background */
+  --fg-3: #524e46; /* 7.2:1 */
   --accent: #1f5f5b;
   --accent-fg: #fbf8f2;
-  --accent-text: #1f5f5b;
+  --accent-text: #1a524e;
+  --hl: #bfe0d8; /* highlighter block behind key words */
+  --connector: #1c1b19; /* agent diagram lines */
   --accent-soft: #dceae6;
   --ok: #3e7b57;
   --ok-soft: #ddebdf;
@@ -89,11 +92,13 @@
   --ink: #f3efe6;
   --fg: #f3efe6;
   --fg-2: #c2bcb0;
-  --fg-3: #a19b8f;
+  --fg-3: #b3ada1;
   --accent: #286f6a;
   --accent-fg: #f3efe6;
   --accent-text: #7cc4bc;
   --accent-soft: #1d3633;
+  --hl: #285a54;
+  --connector: #8f897d;
   --ok: #6fae88;
   --ok-soft: #1f3127;
   --warn: #d9a24a;
@@ -126,13 +131,72 @@ html {
 body {
   background: var(--bg);
   font-size: 16px;
-  line-height: 24px;
+  line-height: 1.55;
 }
 h1,
 h2,
 h3 {
   font-family: var(--font-display);
   letter-spacing: -0.01em;
+}
+/* Page titles: display face, tight tracking. */
+h1,
+.title-hero {
+  font-family: var(--font-hero);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+/* Highlighter: a flat teal block behind one or two key words (no gradient), wraps cleanly across lines. */
+.hl {
+  background-color: var(--hl);
+  padding: 0 0.12em;
+  margin: 0 -0.04em;
+  border-radius: 4px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* Section anchors land below the sticky header (and the chip row below 1280px). */
+[data-section] {
+  scroll-margin-top: calc(var(--header-h, 64px) + var(--secnav-h, 0px) + 16px);
+}
+@media (min-width: 1280px) {
+  [data-section] {
+    scroll-margin-top: calc(var(--header-h, 64px) + 24px);
+  }
+}
+
+/* Interactive cards: lift 2px on hover, press on click (same feel as the buttons). */
+.card-link {
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+}
+.card-link:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--shadow-ink);
+}
+.card-link:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--shadow-ink);
+}
+
+/* Reveal once on first scroll (only for content that starts below the fold; JS adds data-reveal). */
+[data-reveal="wait"] {
+  opacity: 0;
+  transform: translateY(14px);
+}
+[data-reveal="in"] {
+  opacity: 1;
+  transform: none;
+  transition: opacity 420ms ease-out, transform 420ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal="wait"] {
+    opacity: 1;
+    transform: none;
+  }
+  .card-link:hover,
+  .card-link:active {
+    transform: none;
+  }
 }
 ::selection {
   background: var(--accent-soft);
@@ -364,5 +428,56 @@ h3 {
   }
   @page {
     margin: 12mm;
+  }
+}
+
+/* "On this page" chip row (below 1280px): momentum scrolling, snap, no scrollbar, edge fades where more chips are. */
+.chip-row {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+}
+.chip-row::-webkit-scrollbar {
+  display: none;
+}
+.chip-row[data-fade="right"] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+.chip-row[data-fade="left"] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+}
+.chip-row[data-fade="both"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+.secnav-chip {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 80ms ease-out, color 120ms;
+}
+.secnav-chip[data-pressed] {
+  transform: translate(1px, 1px) scale(0.97);
+}
+.secnav-chips {
+  transition: transform 200ms ease-out;
+}
+@media (max-width: 767px) {
+  .secnav-chips[data-hidden] {
+    transform: translateY(calc(-100% - 2px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .secnav-chip[data-pressed] {
+    transform: none;
+  }
+}
+@media print {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }
