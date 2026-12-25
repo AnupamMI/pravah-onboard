@@ -58,7 +58,7 @@ export default function Home() {
             <span className="grid h-10 w-10 place-items-center rounded-[10px] border-2 border-edge bg-accent-soft text-accent-text" aria-hidden>
               <v.icon className="h-5 w-5" strokeWidth={2.2} />
             </span>
-            <h2 className="mt-4 text-lg leading-6 font-semibold">{v.title}</h2>
+            <h2 className="mt-4 text-[19px] leading-[26px] font-semibold">{v.title}</h2>
             <p className="meta mt-1 flex-1">{v.body}</p>
             <span className="mt-4 inline-flex items-center gap-1 font-semibold text-accent-text">
               Open <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />

@@ -121,8 +121,8 @@ html {
 }
 body {
   background: var(--bg);
-  font-size: 15px;
-  line-height: 22px;
+  font-size: 16px;
+  line-height: 24px;
 }
 h1,
 h2,
@@ -149,30 +149,35 @@ h3 {
     @apply rounded-[10px] border-[1.5px] border-line bg-raised;
   }
   .label {
-    @apply text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-3;
+    @apply text-[12px] font-semibold uppercase tracking-[0.06em] text-fg-3;
   }
   .meta {
-    @apply text-[13px] leading-[18px] text-fg-2;
+    @apply text-[14px] leading-[20px] text-fg-2;
   }
   .num {
     @apply font-mono font-semibold tabular-nums;
   }
-  /* Buttons: 2px border, hard 3px shadow, lift on hover, press on active. */
+  /* Buttons: 2px border, hard offset shadow, lift on hover, press on active. At least 40px tall (touch targets).
+     Primary = solid teal, bold, deeper shadow; secondary = surface, lighter shadow — the difference reads at a glance. */
   .btn,
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-[10px] border-2 border-edge px-3.5 py-1.5 text-sm font-semibold transition-[transform,box-shadow] duration-100 ease-out disabled:cursor-not-allowed disabled:opacity-50;
-    box-shadow: 3px 3px 0 var(--shadow-ink);
+    @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[10px] border-2 border-edge px-4 py-2 text-[15px] leading-5 font-semibold transition-[transform,box-shadow] duration-100 ease-out disabled:cursor-not-allowed disabled:opacity-50;
+    box-shadow: 2px 2px 0 var(--shadow-ink);
   }
   .btn {
     @apply bg-surface text-fg;
   }
   .btn-primary {
-    @apply bg-accent text-accent-fg;
+    @apply bg-accent font-bold text-accent-fg;
+    box-shadow: 4px 4px 0 var(--shadow-ink);
   }
-  .btn:hover:not(:disabled),
+  .btn:hover:not(:disabled) {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 var(--shadow-ink);
+  }
   .btn-primary:hover:not(:disabled) {
     transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0 var(--shadow-ink);
+    box-shadow: 5px 5px 0 var(--shadow-ink);
   }
   .btn:active:not(:disabled),
   .btn-primary:active:not(:disabled) {
@@ -180,18 +185,17 @@ h3 {
     box-shadow: 0 0 0 var(--shadow-ink);
   }
   .btn-sm {
-    @apply px-2.5 py-1 text-xs;
-    box-shadow: 2px 2px 0 var(--shadow-ink);
+    @apply px-3 py-1.5 text-[14px];
   }
   /* Chips: 1.5px border, flat tint, uppercase 11px. Text stays ink for contrast. */
   .chip {
-    @apply inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-[1.5px] border-edge px-2 py-px text-[11px] font-semibold uppercase leading-[18px] tracking-[0.06em] text-fg;
+    @apply inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-[1.5px] border-edge px-2 py-px text-[12px] font-semibold uppercase leading-[20px] tracking-[0.05em] text-fg;
   }
   .input {
-    @apply w-full rounded-[10px] border-2 border-edge bg-raised px-3 py-2 text-[15px] text-fg placeholder:text-fg-3;
+    @apply min-h-10 w-full rounded-[10px] border-2 border-edge bg-raised px-3 py-2 text-[16px] text-fg placeholder:text-fg-3;
   }
   .select {
-    @apply rounded-[10px] border-2 border-edge bg-raised px-2 py-1.5 text-sm font-medium text-fg;
+    @apply min-h-10 rounded-[10px] border-2 border-edge bg-raised px-2 py-1.5 text-[15px] font-medium text-fg;
   }
 }
 
@@ -217,7 +221,7 @@ h3 {
   background: var(--tip-bg);
   color: var(--tip-fg);
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 18px;
   box-shadow: 3px 3px 0 var(--shadow-ink);
   animation: tip-in 120ms ease-out;
@@ -300,4 +304,26 @@ h3 {
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none !important; }
+}
+
+/* A task that just became Verified: a short pop + ring on its chip (none with reduced motion). */
+@keyframes verified-pop {
+  0% { transform: scale(0.85); box-shadow: 0 0 0 0 var(--ok); }
+  45% { transform: scale(1.12); box-shadow: 0 0 0 6px color-mix(in srgb, var(--ok) 25%, transparent); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+}
+.verified-pop {
+  animation: verified-pop 700ms ease-out 1;
+}
+
+/* Guided tour: the highlighted section. */
+.tour-target {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 14px;
+  transition: outline-color 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .verified-pop { animation: none !important; }
+  .tour-target { transition: none; }
 }

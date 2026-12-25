@@ -36,7 +36,7 @@ export function JourneyTemplates({ snap }: { snap: Snapshot }) {
               </button>
               <Collapse open={isOpen}>
                 <div className="overflow-x-auto px-3 pb-3">
-                  <table className="w-full min-w-[520px] text-left text-[13px]">
+                  <table className="w-full min-w-[520px] text-left text-[14px]">
                     <thead>
                       <tr className="label">
                         <th className="py-1.5 pr-3 font-semibold">Activity</th>

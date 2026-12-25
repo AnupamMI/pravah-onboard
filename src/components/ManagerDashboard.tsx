@@ -12,7 +12,8 @@ import { joinersOf, type JoinerSummary } from "@/lib/views";
 import { AgentBoard, ApprovalQueue } from "./Agents";
 import { AppShell } from "./AppShell";
 import { BuddyView } from "./BuddyView";
-import { VerifyQueue } from "./Verification";
+import { SinceLastVisit } from "./PageNav";
+import { OneOnOnePrompts, VerifyQueue } from "./Verification";
 import { OverdueTrend } from "./charts";
 import { ActivityPanel, FeedbackForm, FeedbackList } from "./shared";
 import { dueText, GroupedPending } from "./TaskList";
@@ -36,6 +37,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
   return (
     <div className="space-y-8">
       <PageHeader eyebrow={`Hiring manager · ${me.department}`} title={`${me.name.split(" ")[0]}'s joiners`} subtitle="Who needs you this week, what you owe them, and what's late." />
+      <SinceLastVisit snap={snap} me={me} joinerIds={ids} />
 
       <MetricStrip>
         <Metric label="Joiners" value={mine.length} unit={mine.length === 1 ? "person" : "people"} sub="onboarding with you" />
@@ -59,7 +61,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
                 <li key={a.joiner.id} className="panel p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <Avatar person={a.joiner} size={32} />
-                    <span className="text-lg font-semibold">{a.joiner.name}</span>
+                    <span className="text-[19px] leading-[26px] font-semibold">{a.joiner.name}</span>
                     <span className="ml-auto">
                       <HealthBadge health={a.health} name={a.joiner.name} />
                     </span>
@@ -134,7 +136,7 @@ function JoinerCard({ s, today, onFeedback }: { s: JoinerSummary; today: string;
       <div className="flex items-center gap-3">
         <Avatar person={s.joiner} size={44} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-lg leading-6 font-semibold">{s.joiner.name}</div>
+          <div className="truncate text-[19px] leading-[26px] font-semibold">{s.joiner.name}</div>
           <div className="meta truncate">Day {s.day} · {s.joiner.designation}</div>
         </div>
       </div>
@@ -195,7 +197,7 @@ function Responsibilities({ s, snap, me, onFeedback }: { s: JoinerSummary; snap:
     <div className="panel border-2 border-edge p-4">
       <div className="mb-2 flex items-center gap-2">
         <Avatar person={s.joiner} size={28} />
-        <span className="text-lg leading-6 font-semibold">{s.joiner.name}</span>
+        <span className="text-[19px] leading-[26px] font-semibold">{s.joiner.name}</span>
         <span className="ml-auto">
           <InfoButton k="responsibilities" />
         </span>
@@ -212,7 +214,7 @@ function Responsibilities({ s, snap, me, onFeedback }: { s: JoinerSummary; snap:
                 <StatusChip task={task} today={snap.today} />
                 <button
                   type="button"
-                  className="btn btn-sm w-[5.5rem]"
+                  className="btn btn-sm w-[6.75rem] whitespace-nowrap"
                   disabled={busy === task.id}
                   onClick={async () => {
                     setBusy(task.id);
@@ -235,11 +237,12 @@ function Responsibilities({ s, snap, me, onFeedback }: { s: JoinerSummary; snap:
             <div className={`meta ${feedbackLate ? "font-semibold text-bad" : ""}`}>{note ? `Last note ${formatDate(note.created_at.slice(0, 10))}` : `Due ${feedbackDue} (Day ${HEALTH.MANAGER_FEEDBACK_DUE_DAY})`}</div>
           </div>
           <span className={`chip ${note ? "bg-ok-soft" : feedbackLate ? "bg-bad-soft" : "bg-neutral-soft"}`}>{note ? "Given" : feedbackLate ? "Late" : "Not yet"}</span>
-          <button type="button" className="btn btn-sm w-[5.5rem]" onClick={onFeedback}>
+          <button type="button" className="btn btn-sm w-[6.75rem] whitespace-nowrap" onClick={onFeedback}>
             Add
           </button>
         </li>
       </ul>
+      <OneOnOnePrompts me={me} joiner={s.joiner} tasks={s.tasks} />
     </div>
   );
 }

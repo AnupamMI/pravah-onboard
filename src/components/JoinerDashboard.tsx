@@ -5,12 +5,15 @@ import { useData } from "@/lib/client/data";
 import { useIdentity } from "@/lib/client/identity";
 import { diffDays, formatDate } from "@/lib/dates";
 import { byUrgency, dueSoon, outcomeProgress, SURVEY_ACTIVITY, surveyOpen, thisWeek } from "@/lib/rules";
-import type { DocumentRow, Employee, Snapshot } from "@/lib/types";
+import type { DocumentRow, Employee, Snapshot, Task } from "@/lib/types";
+import { isQuiz, materialDocs, minReadSeconds } from "@/lib/verification";
 import { joinerSummary, PHASE_LABEL, type JoinerSummary } from "@/lib/views";
 import { AppShell } from "./AppShell";
 import { StatusDonut } from "./charts";
 import { Gantt } from "./Gantt";
-import { ActivityPanel, DocViewer, FeedbackForm, FeedbackList } from "./shared";
+import { AnonCard } from "./AnonQuestions";
+import { SinceLastVisit } from "./PageNav";
+import { ActivityPanel, DocViewer, FeedbackForm, FeedbackList, type ReadStats } from "./shared";
 import { TaskList } from "./TaskList";
 import { InfoButton, Tip, TipBody } from "./Tip";
 import { Bar, Metric, MetricStrip, PageHeader, PersonRow, Section } from "./ui";
@@ -25,17 +28,18 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
   const s = joinerSummary(snap, me);
   const { post } = useData();
   const [docId, setDocId] = useState<string | null>(null);
-  const [openedAt, setOpenedAt] = useState(0);
-  // Opening a document is evidence: it moves a knowledge-check task to In progress and records reading time.
+  // Opening a document is evidence: it moves a knowledge-check task to In progress; closing it records the visible
+  // reading time and whether the end was reached (the reading gate in front of the knowledge check).
   const openDoc = (id: string) => {
     setDocId(id);
-    setOpenedAt(Date.now());
     post("/api/docs/open", { actorId: me.id, docId: id }).catch(() => undefined);
   };
-  const closeDoc = () => {
-    if (docId) post("/api/docs/open", { actorId: me.id, docId, seconds: Math.round((Date.now() - openedAt) / 1000) }).catch(() => undefined);
+  const closeDoc = (stats: ReadStats) => {
+    if (docId && (stats.seconds || stats.reachedEnd)) post("/api/docs/open", { actorId: me.id, docId, seconds: stats.seconds, reachedEnd: stats.reachedEnd }).catch(() => undefined);
     setDocId(null);
   };
+  const openDocRow = snap.documents.find((d) => d.id === docId) ?? null;
+  const reading = openDocRow ? readingFor(s.tasks, openDocRow, snap) : undefined;
   const week = thisWeek(s.tasks, snap.today).sort(byUrgency(snap.today));
   const dueThisWeek = dueSoon(s.tasks, snap.today).length;
 
@@ -46,6 +50,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         title={`Hi ${me.name.split(" ")[0]}`}
         subtitle={`${me.designation} · joined ${formatDate(me.joining_date!)} · ${s.phase === "done" ? "journey complete" : PHASE_LABEL[s.phase].toLowerCase()}`}
       />
+      <SinceLastVisit snap={snap} me={me} joinerIds={[me.id]} />
 
       <MetricStrip>
         <Metric label="Journey day" value={s.day < 0 ? -s.day : s.day} unit={s.day < 0 ? "days to go" : "of 90"} sub={s.day < 0 ? "until your first day" : `joined ${formatDate(me.joining_date!)}`} />
@@ -80,6 +85,8 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         </div>
       </Section>
 
+      <AnonCard snap={snap} me={me} />
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
         <Section title="Feedback & surveys" subtitle="Tell us how it's going; see what your manager and buddy said" icon={MessageSquareText} info="surveys">
           <Surveys snap={snap} s={s} />
@@ -94,9 +101,17 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
       </div>
 
       <ActivityPanel snap={snap} joinerIds={[me.id]} />
-      <DocViewer doc={snap.documents.find((d) => d.id === docId) ?? null} onClose={closeDoc} />
+      <DocViewer doc={openDocRow} onClose={closeDoc} reading={reading} />
     </div>
   );
+}
+
+/** Reading progress for a document an open knowledge check depends on (best of the tasks that link it). */
+function readingFor(tasks: Task[], doc: DocumentRow, snap: Snapshot): { seconds: number; need: number; end: boolean } | undefined {
+  const linked = tasks.filter((t) => isQuiz(t.verify) && t.status !== "completed" && materialDocs(t, snap.activities).includes(doc.id));
+  if (!linked.length) return undefined;
+  const p = linked.map((t) => t.read_progress?.[doc.id] ?? { s: 0, end: false });
+  return { seconds: Math.max(...p.map((x) => x.s)), need: minReadSeconds(doc), end: p.some((x) => x.end) };
 }
 
 function Outcomes({ s }: { s: JoinerSummary }) {

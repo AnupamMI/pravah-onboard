@@ -96,6 +96,13 @@ export interface Task {
   opened_docs: string[];
   opened_at: string | null;
   time_spent_s: number;
+  /** Reading gate, per linked document: seconds spent reading and whether the joiner scrolled to the end. */
+  read_progress?: Record<string, { s: number; end: boolean }> | null;
+  /** After a knowledge check is passed: 3 questions the manager can ask in the next 1:1, and who ticked "Discussed". */
+  talk_prompts?: string[] | null;
+  talk_source?: "llm" | "template" | null;
+  discussed_by?: string | null;
+  discussed_at?: string | null;
 }
 
 export interface Feedback {
@@ -205,6 +212,17 @@ export interface QuizAttemptSummary {
   reflection: string | null;
   on_date: string;
   submitted_at: string | null;
+  /** Integrity signals — recorded, never used to block or to score. */
+  signals?: IntegritySignals | null;
+}
+
+export interface IntegritySignals {
+  /** Times the page was hidden (tab or window switch) while answering. */
+  tab_switches: number;
+  /** Paste attempts in the reflection box. */
+  pastes: number;
+  /** Submitted after the time limit (auto-submit normally prevents this). */
+  over_time?: boolean;
 }
 
 /** Everything the dashboards need, in one payload. Small enough for a demo org. */
@@ -221,4 +239,8 @@ export interface Snapshot {
   agent_messages: AgentMessage[];
   documents: DocumentRow[];
   quiz_attempts: QuizAttemptSummary[];
+  /** Anonymous questions HR answered publicly (never unanswered, AI-answered or hidden ones). */
+  faq: FaqItem[];
 }
+
+import type { FaqItem } from "./anon";

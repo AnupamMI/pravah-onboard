@@ -23,7 +23,7 @@ const run = () => runAgents({ trigger: "time_slider", actorId: "emp_meera" }, st
 const sneha = (snap: Awaited<ReturnType<typeof loadSnapshot>>) => snap.employees.find((e) => e.id === "emp_sneha")!;
 /** Sneha completes POSH the only way she can: open both documents, pass the knowledge check. */
 async function snehaPassesPosh() {
-  for (const docId of ["doc_posh", "doc_pii"]) await openMaterial({ actorId: "emp_sneha", docId }, store);
+  for (const docId of ["doc_posh", "doc_pii"]) await openMaterial({ actorId: "emp_sneha", docId, seconds: 300, reachedEnd: true }, store);
   const q = await startQuiz({ actorId: "emp_sneha", taskId: "emp_sneha__posh_pii" }, store, OFFLINE);
   const row = (mem.quiz_attempts as unknown as { id: string; questions: { answer: number }[] }[]).find((a) => a.id === q.attemptId)!;
   return submitQuiz({ actorId: "emp_sneha", attemptId: q.attemptId, answers: row.questions.map((x) => x.answer), acknowledged: true }, store);

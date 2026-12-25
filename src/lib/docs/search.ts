@@ -88,6 +88,8 @@ export interface SearchResult {
   askOwner: string;
   /** Topic words that appear in no document at all. */
   missing: string[];
+  /** Title of the document with the best-scoring passage (even when not grounded), or null if nothing matched. */
+  closestTitle: string | null;
 }
 
 export function searchDocs(docs: DocumentRow[], query: string, fallbackOwner = "your People Partner"): SearchResult {
@@ -135,6 +137,7 @@ export function searchDocs(docs: DocumentRow[], query: string, fallbackOwner = "
     grounded,
     askOwner: closest?.owner ?? fallbackOwner,
     missing,
+    closestTitle: closest?.title ?? null,
   };
 }
 

@@ -4,8 +4,10 @@ import "server-only";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { bankFor, generateQuestions, grade, pickQuestions, publicQuestions, rng } from "@/lib/quiz";
 import { simStamp } from "@/lib/timeline";
-import type { DocumentRow, QuizQuestion, TemplateActivity } from "@/lib/types";
-import { checkName, isQuiz, materialDocs, materialOpened, passMarkPct, questionCount, quizPassed, VERIFY } from "@/lib/verification";
+import { isManagerOf } from "@/lib/permissions";
+import { llmPrompts, talkCacheKey, templatePrompts } from "@/lib/talk";
+import type { DocumentRow, IntegritySignals, QuizQuestion, Task, TemplateActivity } from "@/lib/types";
+import { checkName, gateHint, isQuiz, materialDocs, passMarkPct, questionCount, quizPassed, readingGate, VERIFY } from "@/lib/verification";
 import { ActionError, load, logEvent } from "./actions";
 import { getLlm } from "./llm";
 import { getStore, type Store } from "./store";
@@ -27,6 +29,7 @@ interface AttemptRow {
   started_at: string;
   submitted_at: string | null;
   on_date: string;
+  signals: IntegritySignals | null;
 }
 
 async function context(store: Store) {
@@ -39,7 +42,7 @@ async function context(store: Store) {
  * The joiner opened a document (or closed it after `seconds`). Every open task of theirs that links it records the
  * open and the reading time; a knowledge-check task moves from Not started to In progress on its own.
  */
-export async function openMaterial(input: { actorId: string; docId: string; seconds?: number; source?: string }, store: Store = getStore()) {
+export async function openMaterial(input: { actorId: string; docId: string; seconds?: number; reachedEnd?: boolean; source?: string }, store: Store = getStore()) {
   const { byId, tasks, activities, documents, today } = await context(store);
   const actor = byId.get(input.actorId);
   if (!actor) throw new ActionError("Unknown person", 404);
@@ -52,11 +55,14 @@ export async function openMaterial(input: { actorId: string; docId: string; seco
   for (const t of linked) {
     const first = !(t.opened_docs ?? []).includes(doc.id);
     const startNow = first && isQuiz(t.verify) && t.status === "not_started";
-    if (!first && !seconds) continue;
+    const prev = t.read_progress?.[doc.id] ?? { s: 0, end: false };
+    const reachedEnd = !!input.reachedEnd && !prev.end;
+    if (!first && !seconds && !reachedEnd) continue;
     await store.update("tasks", t.id, {
       opened_docs: first ? [...(t.opened_docs ?? []), doc.id] : t.opened_docs ?? [],
       opened_at: t.opened_at ?? simStamp(today),
       time_spent_s: (t.time_spent_s ?? 0) + seconds,
+      read_progress: { ...(t.read_progress ?? {}), [doc.id]: { s: prev.s + seconds, end: prev.end || !!input.reachedEnd } },
       ...(startNow ? { status: "in_progress", updated_by: actor.id } : {}),
     });
     if (first) {
@@ -167,19 +173,21 @@ export async function startQuiz(input: { actorId: string; taskId: string }, stor
   if (task.status === "completed") throw new ActionError("Already completed", 409);
   const docIds = materialDocs(task, activities, approvedIds);
   if (!docIds.length) throw new ActionError("No approved document is linked to this activity", 409);
-  if (!materialOpened(task, docIds)) {
-    const missing = docIds.filter((d) => !(task.opened_docs ?? []).includes(d)).map((d) => documents.find((x) => x.id === d)?.title ?? d);
-    throw new ActionError(`Open the material first: ${missing.join(", ")}`, 409);
+  const docs = docIds.map((id) => documents.find((d) => d.id === id)!);
+  const gate = readingGate(task, docs);
+  if (!gate.ready) {
+    throw new ActionError(`Finish reading first — ${gate.docs.filter((d) => !d.done).map((d) => `${d.title}: ${gateHint(d)}`).join("; ")}`, 409);
   }
 
-  const docs = docIds.map((id) => documents.find((d) => d.id === id)!);
   const pools = await Promise.all(docs.map((d) => llmPool(d, llm, store)));
   const fromLlm = pools.every((p) => p !== null);
   const pool = fromLlm ? pools.flat() as QuizQuestion[] : bankFor(docIds);
 
   const previous = (await store.all<AttemptRow>("quiz_attempts")).filter((a) => a.task_id === task.id);
   const seen = new Set(previous.flatMap((a) => a.questions.map((q) => q.id)));
-  const questions = pickQuestions(pool, questionCount(task.verify), seen, rng(Date.now() ^ previous.length));
+  const r = rng(Date.now() ^ previous.length);
+  // Questions come in random order from the pool; options are shuffled too (the answer index follows its option).
+  const questions = pickQuestions(pool, questionCount(task.verify), seen, r).map((q) => shuffleOptions(q, r));
   if (questions.length < VERIFY.MIN_QUESTIONS) throw new ActionError("Not enough questions for this document yet — ask HR", 409);
 
   const row: AttemptRow = {
@@ -199,6 +207,7 @@ export async function startQuiz(input: { actorId: string; taskId: string }, stor
     started_at: new Date().toISOString(),
     submitted_at: null,
     on_date: today,
+    signals: null,
   };
   await store.insert("quiz_attempts", [row as unknown as Record<string, unknown>]);
   return {
@@ -209,11 +218,24 @@ export async function startQuiz(input: { actorId: string; taskId: string }, stor
     needsAck: task.verify === "quiz_ack",
     source: row.source,
     attemptNo: previous.filter((a) => a.submitted_at).length + 1,
+    timeLimitS: VERIFY.QUIZ_TIME_S,
   };
 }
 
+function shuffleOptions(q: QuizQuestion, r: () => number): QuizQuestion {
+  const order = q.options.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return { ...q, options: order.map((i) => q.options[i]), answer: order.indexOf(q.answer) };
+}
+
 /** Grade an attempt (rules). A pass completes the task as Verified; a fail shows every explanation. */
-export async function submitQuiz(input: { actorId: string; attemptId: string; answers: (number | null)[]; acknowledged?: boolean; source?: string }, store: Store = getStore()) {
+export async function submitQuiz(
+  input: { actorId: string; attemptId: string; answers: (number | null)[]; acknowledged?: boolean; tabSwitches?: number; source?: string },
+  store: Store = getStore(),
+) {
   const { byId, tasks, documents, today } = await context(store);
   const actor = byId.get(input.actorId);
   const attempt = (await store.all<AttemptRow>("quiz_attempts")).find((a) => a.id === input.attemptId);
@@ -222,17 +244,22 @@ export async function submitQuiz(input: { actorId: string; attemptId: string; an
   if (attempt.submitted_at) throw new ActionError("This attempt was already submitted — start a new one", 409);
   const task = tasks.find((t) => t.id === attempt.task_id);
   if (!task) throw new ActionError("Unknown task", 404);
-  if (input.answers.length !== attempt.total) throw new ActionError("Answer every question", 400);
+  // Unanswered questions (null) are allowed: the timer auto-submits what was answered, and they count as wrong.
+  if (input.answers.length !== attempt.total) throw new ActionError("One answer slot per question, please", 400);
 
   const { score, total, results } = grade(attempt.questions, input.answers, documents);
   const acknowledged = !!input.acknowledged;
   const passed = task.status !== "completed" && quizPassed(score, total, task.verify, acknowledged);
   const now = new Date();
   const duration_s = Math.max(0, Math.round((now.getTime() - new Date(attempt.started_at).getTime()) / 1000));
-  await store.update("quiz_attempts", attempt.id, { answers: input.answers, score, passed, acknowledged, duration_s, submitted_at: now.toISOString() });
+  // Integrity signals: recorded for managers / HR, never used to block or to score.
+  const signals: IntegritySignals = { tab_switches: Math.max(0, Math.min(99, Math.round(input.tabSwitches ?? 0))), pastes: 0, ...(duration_s > VERIFY.QUIZ_TIME_S + VERIFY.QUIZ_GRACE_S ? { over_time: true } : {}) };
+  await store.update("quiz_attempts", attempt.id, { answers: input.answers, score, passed, acknowledged, duration_s, submitted_at: now.toISOString(), signals });
   if (passed) {
     const stamp = simStamp(today, now);
-    await store.update("tasks", task.id, { status: "completed", completed_at: stamp, verified_by: "quiz", verified_at: stamp, updated_by: actor.id });
+    // Template 1:1 prompts right away; upgradeTalkPrompts may replace them with LLM ones after the response.
+    const docs = attempt.doc_ids.map((id) => documents.find((d) => d.id === id)).filter((d): d is DocumentRow => !!d);
+    await store.update("tasks", task.id, { status: "completed", completed_at: stamp, verified_by: "quiz", verified_at: stamp, updated_by: actor.id, talk_prompts: templatePrompts(docs), talk_source: "template", discussed_by: null, discussed_at: null });
   }
   await logEvent(store, {
     actor: actor.id,
@@ -240,7 +267,7 @@ export async function submitQuiz(input: { actorId: string; attemptId: string; an
     entity: "task",
     entity_id: task.id,
     before: { status: task.status },
-    after: { title: task.title, check: checkName(task.title), score, total, passed, acknowledged, duration_s, employee_id: actor.id, source: attempt.source, status: passed ? "completed" : task.status },
+    after: { title: task.title, check: checkName(task.title), score, total, passed, acknowledged, duration_s, employee_id: actor.id, source: attempt.source, status: passed ? "completed" : task.status, signals },
     source: input.source,
   });
   const scoreOk = quizPassed(score, total, task.verify, true);
@@ -253,17 +280,78 @@ export async function submitQuiz(input: { actorId: string; attemptId: string; an
     durationS: duration_s,
     fast: passed && duration_s < VERIFY.FAST_PASS_SECONDS,
     results,
+    taskId: task.id,
   };
 }
 
+/**
+ * After a pass: replace the template 1:1 prompts with LLM ones (cached per document version). Runs after the
+ * response (next/server `after`), so a slow or rate-limited LLM never delays the result screen.
+ */
+export async function upgradeTalkPrompts(taskId: string, store: Store = getStore(), llm: LlmProvider = getLlm()) {
+  const [tasks, activities, documents, cache] = await Promise.all([
+    store.all<Task>("tasks"),
+    store.all<TemplateActivity>("template_activities"),
+    store.all<DocumentRow>("documents"),
+    store.all<{ id: string; questions: unknown }>("quiz_cache"),
+  ]);
+  const task = tasks.find((t) => t.id === taskId);
+  if (!task || task.status !== "completed" || task.talk_source === "llm") return { upgraded: false };
+  const approved = new Set(documents.filter((d) => d.approved !== false).map((d) => d.id));
+  const docs = materialDocs(task, activities, approved).map((id) => documents.find((d) => d.id === id)!);
+  const per: string[][] = [];
+  for (const doc of docs) {
+    const hit = cache.find((c) => c.id === talkCacheKey(doc));
+    if (hit && Array.isArray(hit.questions)) {
+      per.push(hit.questions as string[]);
+      continue;
+    }
+    if (!llm.available) return { upgraded: false };
+    try {
+      const qs = await llmPrompts(doc, llm);
+      await store.insert("quiz_cache", [{ id: talkCacheKey(doc), doc_id: doc.id, version: doc.version ?? 1, questions: qs, model: llm.model }]).catch(() => undefined);
+      per.push(qs);
+    } catch {
+      return { upgraded: false }; // templates stay
+    }
+  }
+  const prompts: string[] = [];
+  for (let i = 0; prompts.length < 3 && i < 3; i++) for (const p of per) if (prompts.length < 3 && p[i]) prompts.push(p[i]);
+  if (prompts.length < 3) return { upgraded: false };
+  await store.update("tasks", task.id, { talk_prompts: prompts, talk_source: "llm" });
+  return { upgraded: true };
+}
+
+/** The manager ticks "Discussed" on the 1:1 prompts: an extra verification signal (never needed to complete). */
+export async function markDiscussed(input: { actorId: string; taskId: string; discussed: boolean; source?: string }, store: Store = getStore()) {
+  const { byId, tasks, today } = await context(store);
+  const actor = byId.get(input.actorId);
+  const task = tasks.find((t) => t.id === input.taskId);
+  if (!actor || !task) throw new ActionError("Unknown task", 404);
+  const joiner = byId.get(task.employee_id);
+  if (!joiner || !isManagerOf(actor, joiner)) throw new ActionError("Only the joiner's manager can tick this", 403);
+  if (!task.talk_prompts?.length) throw new ActionError("No 1:1 prompts for this task yet", 409);
+  await store.update("tasks", task.id, input.discussed ? { discussed_by: actor.id, discussed_at: simStamp(today) } : { discussed_by: null, discussed_at: null });
+  await logEvent(store, {
+    actor: actor.id,
+    action: input.discussed ? "task.discussed" : "task.discussed_undone",
+    entity: "task",
+    entity_id: task.id,
+    after: { title: task.title, employee_id: joiner.id },
+    source: input.source,
+  });
+  return { ok: true };
+}
+
 /** Optional one-line reflection after a check. Read by the Insight agent; never part of pass/fail. */
-export async function addReflection(input: { actorId: string; attemptId: string; text: string; source?: string }, store: Store = getStore()) {
+export async function addReflection(input: { actorId: string; attemptId: string; text: string; pastes?: number; source?: string }, store: Store = getStore()) {
   const attempt = (await store.all<AttemptRow>("quiz_attempts")).find((a) => a.id === input.attemptId);
   if (!attempt) throw new ActionError("Unknown attempt", 404);
   if (attempt.employee_id !== input.actorId) throw new ActionError("Not your attempt", 403);
   if (!attempt.submitted_at) throw new ActionError("Submit the check first", 409);
   const text = input.text.trim().slice(0, 200);
-  await store.update("quiz_attempts", attempt.id, { reflection: text || null });
+  const signals: IntegritySignals = { tab_switches: attempt.signals?.tab_switches ?? 0, ...attempt.signals, pastes: (attempt.signals?.pastes ?? 0) + Math.max(0, Math.min(99, Math.round(input.pastes ?? 0))) };
+  await store.update("quiz_attempts", attempt.id, { reflection: text || null, signals });
   await logEvent(store, { actor: input.actorId, action: "quiz.reflection_added", entity: "task", entity_id: attempt.task_id, after: { employee_id: input.actorId }, source: input.source });
   return { ok: true };
 }

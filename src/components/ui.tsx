@@ -47,7 +47,7 @@ export function StatusChip({ task, today }: { task: Task; today: string }) {
 
 export function Legend({ items }: { items: [string, string][] }) {
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-fg-2">
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-fg-2">
       {items.map(([label, color]) => (
         <span key={label} className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-[3px] border border-edge" style={{ background: color }} aria-hidden /> {label}
@@ -58,6 +58,14 @@ export function Legend({ items }: { items: [string, string][] }) {
 }
 
 // ------------------------------------------------------------------ layout
+/** "Risks & onboarding health" → "risks-and-onboarding-health": section ids for the section menu and the tour. */
+export const slug = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
 /** Section card: teal-tint icon tab + title (24/30) + one-line subtitle + optional ⓘ. */
 export function Section({
   title,
@@ -79,14 +87,14 @@ export function Section({
   id?: string;
 }) {
   return (
-    <section className={`card ${className}`} id={id} aria-label={title}>
+    <section className={`card scroll-mt-[calc(var(--header-h,64px)+72px)] xl:scroll-mt-[calc(var(--header-h,64px)+24px)] ${className}`} id={id ?? slug(title)} aria-label={title} data-section>
       <header className="mb-5 flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border-2 border-edge bg-accent-soft text-accent-text" aria-hidden>
           <Icon className="h-5 w-5" strokeWidth={2.2} />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1">
-            <h2 className="text-xl leading-[26px] font-bold sm:text-2xl sm:leading-[30px]">{title}</h2>
+            <h2 className="text-[22px] leading-[28px] font-bold sm:text-[26px] sm:leading-[32px]">{title}</h2>
             {info && <InfoButton k={info} />}
           </div>
           <p className="meta mt-0.5">{subtitle}</p>
@@ -102,8 +110,8 @@ export function PageHeader({ eyebrow, title, subtitle }: { eyebrow: string; titl
   return (
     <header>
       <p className="label">{eyebrow}</p>
-      <h1 className="mt-1 text-3xl leading-[38px] font-bold sm:text-[40px] sm:leading-[44px]">{title}</h1>
-      <p className="meta mt-2 text-[15px] leading-[22px]">{subtitle}</p>
+      <h1 className="mt-1 text-[34px] leading-[40px] font-bold sm:text-[42px] sm:leading-[48px]">{title}</h1>
+      <p className="meta mt-2 text-[16px] leading-[24px]">{subtitle}</p>
     </header>
   );
 }
@@ -226,14 +234,14 @@ export function StatusControl({ task, onChange, options = ["not_started", "in_pr
                   setBusy(null);
                 }
               }}
-              className={`rounded-[8px] border-2 border-edge px-2.5 py-1 text-[13px] font-semibold transition-colors ${active ? "bg-accent text-accent-fg" : "bg-raised text-fg hover:bg-surface-2"}`}
+              className={`min-h-10 rounded-[8px] border-2 border-edge px-3 py-1.5 text-[14px] font-semibold transition-colors ${active ? "bg-accent text-accent-fg" : "bg-raised text-fg hover:bg-surface-2"}`}
             >
               {busy === s ? "Saving…" : STATUS_LABEL[s]}
             </button>
           );
         })}
       </div>
-      {err && <span className="text-[13px] font-medium text-bad" role="alert">{err}</span>}
+      {err && <span className="text-[14px] font-medium text-bad" role="alert">{err}</span>}
     </div>
   );
 }
@@ -312,7 +320,7 @@ export function HealthBadge({ health, name }: { health: Health; name: string }) 
         label={`Why is ${name}'s health ${health.score}?`}
         align="end"
         trigger={
-          <button type="button" className="inline-flex items-center gap-0.5 rounded text-[13px] font-semibold text-accent-text underline-offset-2 hover:underline">
+          <button type="button" className="inline-flex items-center gap-0.5 rounded text-[14px] font-semibold text-accent-text underline-offset-2 hover:underline">
             <HelpCircle className="h-3.5 w-3.5" aria-hidden /> Why?
           </button>
         }
@@ -334,8 +342,8 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
       <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-[14px] border-2 border-edge bg-raised p-6 sm:rounded-[14px]" style={{ boxShadow: "6px 6px 0 var(--shadow-ink)" }} onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-start justify-between gap-3">
-          <h3 className="text-lg leading-6 font-bold">{title}</h3>
-          <button type="button" className="btn btn-sm px-1.5" onClick={onClose} aria-label="Close">
+          <h3 className="text-[19px] leading-[26px] font-bold">{title}</h3>
+          <button type="button" className="btn btn-sm min-w-10 px-1.5" onClick={onClose} aria-label="Close">
             <X className="h-4 w-4" />
           </button>
         </div>

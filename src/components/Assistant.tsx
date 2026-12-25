@@ -2,11 +2,12 @@
 // "Ask Pravah": floating button + drawer. Questions go to /api/assistant, which resolves the person on the
 // server and only lets the model use that role's tools. Every answer shows what was checked, its sources,
 // and whether it came from the LLM or the rules-based fallback ("AI offline").
-import { BookOpen, Check, Loader2, Send, ShieldAlert, Sparkles, X } from "lucide-react";
+import { BookOpen, Check, EyeOff, Loader2, Send, ShieldAlert, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { AssistantReply } from "@/lib/assistant/offline";
 import { useData } from "@/lib/client/data";
 import type { Employee, Role } from "@/lib/types";
+import { AnonAskBox, FaqList } from "./AnonQuestions";
 import { DocViewer } from "./shared";
 import { Tip } from "./Tip";
 
@@ -58,16 +59,19 @@ function Drawer({ me, open, onClose }: { me: Employee; open: boolean; onClose: (
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [docId, setDocId] = useState<string | null>(null);
+  // Joiners get a second mode: "Ask HR anonymously" (no name attached; see AnonQuestions).
+  const [mode, setMode] = useState<"ask" | "anon">("ask");
+  const anon = mode === "anon" && me.role === "joiner";
   const inputRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    inputRef.current?.focus();
+    if (mode === "ask") inputRef.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && !docId && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose, docId]);
+  }, [open, onClose, docId, mode]);
 
   useEffect(() => {
     if (!open || status) return;
@@ -152,11 +156,29 @@ function Drawer({ me, open, onClose }: { me: Employee; open: boolean; onClose: (
               </button>
             </Tip>
           )}
-          <button type="button" onClick={onClose} className="btn btn-sm px-1.5" aria-label="Close assistant">
+          <button type="button" onClick={onClose} className="btn btn-sm min-w-10 px-1.5" aria-label="Close assistant">
             <X className="h-4 w-4" />
           </button>
         </div>
 
+        {me.role === "joiner" && (
+          <div className="flex gap-1.5 border-b-[1.5px] border-line px-5 py-2.5" role="tablist" aria-label="Assistant mode">
+            <button type="button" role="tab" aria-selected={!anon} className={`btn btn-sm flex-1 ${!anon ? "bg-accent text-accent-fg" : ""}`} onClick={() => setMode("ask")}>
+              <Sparkles className="h-4 w-4" aria-hidden /> Ask Pravah
+            </button>
+            <button type="button" role="tab" aria-selected={anon} className={`btn btn-sm flex-1 ${anon ? "bg-accent text-accent-fg" : ""}`} onClick={() => setMode("anon")}>
+              <EyeOff className="h-4 w-4" aria-hidden /> Ask HR anonymously
+            </button>
+          </div>
+        )}
+
+        {anon && snap ? (
+          <div className="flex-1 space-y-6 overflow-y-auto px-5 py-4">
+            <AnonAskBox me={me} snap={snap} autoFocus />
+            <FaqList snap={snap} />
+          </div>
+        ) : (
+        <>
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4" aria-live="polite">
           {msgs.length === 0 && (
             <div className="space-y-3 pt-2">
@@ -164,7 +186,7 @@ function Drawer({ me, open, onClose }: { me: Employee; open: boolean; onClose: (
               <div className="label pt-2">Try</div>
               <div className="flex flex-col items-start gap-2">
                 {SUGGESTED[me.role].map((q) => (
-                  <button key={q} type="button" onClick={() => ask(q)} className="btn btn-sm bg-accent-soft py-1.5 text-left text-[13px]">
+                  <button key={q} type="button" onClick={() => ask(q)} className="btn btn-sm bg-accent-soft py-1.5 text-left text-[14px]">
                     {q}
                   </button>
                 ))}
@@ -214,6 +236,8 @@ function Drawer({ me, open, onClose }: { me: Employee; open: boolean; onClose: (
             <Send className="h-4 w-4" />
           </button>
         </form>
+        </>
+        )}
       </div>
       {snap && <DocViewer doc={snap.documents.find((d) => d.id === docId) ?? null} onClose={() => setDocId(null)} />}
     </div>
@@ -259,7 +283,7 @@ function ChatText({ text }: { text: string }) {
       p.startsWith("**") ? <b key={i} className="font-semibold">{p.slice(2, -2)}</b> : /^[*_].+[*_]$/.test(p) ? <i key={i} className="text-fg-2">{p.slice(1, -1)}</i> : p,
     );
   return (
-    <div className="space-y-1 text-[15px] leading-[22px]">
+    <div className="space-y-1 text-[16px] leading-[24px]">
       {text.split("\n").map((raw, i) => {
         const l = raw.replace(/^#+\s*/, "").trimEnd();
         if (!l.trim()) return null;

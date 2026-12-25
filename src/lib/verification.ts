@@ -24,6 +24,16 @@ export const VERIFY = {
   FAST_PASS_SECONDS: 30,
   /** In the health score, a mandatory item completed without its evidence counts this much. */
   SELF_REPORTED_MANDATORY_WEIGHT: 0.5,
+  /** Reading gate: minimum reading time per linked document = words ÷ READ_WPM, clamped to [READ_MIN_S, READ_MAX_S]. */
+  READ_WPM: 200,
+  READ_MIN_S: 60,
+  READ_MAX_S: 300,
+  /** Sections a document is split into for "Read 2 of 3 sections". */
+  READ_SECTIONS: 3,
+  /** Time for the whole knowledge check; the browser auto-submits at 0 (answered questions count). */
+  QUIZ_TIME_S: 120,
+  /** A submission this long after the limit is recorded as an over-time signal (network slack before that). */
+  QUIZ_GRACE_S: 15,
 } as const;
 
 export const VERIFY_LABEL: Record<VerifyKind, string> = {
@@ -86,6 +96,12 @@ export function trustOf(task: Task): Trust | null {
 
 export function trustDetail(task: Task, people: Employee[], attempts: QuizAttemptSummary[] = []): string {
   if (task.status !== "completed") return "";
+  const base = trustBase(task, people, attempts);
+  const d = task.discussed_by ? people.find((x) => x.id === task.discussed_by) : null;
+  return d ? `${base} Also discussed in a 1:1 with ${d.name}.` : base;
+}
+
+function trustBase(task: Task, people: Employee[], attempts: QuizAttemptSummary[]): string {
   const by = task.verified_by;
   if (!by) return task.verify === "none" ? "Marked done by the owner — this activity has no evidence step." : "Marked done without its evidence step (counts half in the health score if mandatory).";
   if (by === "seed") return "Completed before this demo started (verified in the seed data).";
@@ -161,4 +177,60 @@ export function fastPasses(attempts: QuizAttemptSummary[], joinerId: string): Qu
 /** "POSH & PII Training" → "POSH & PII knowledge check". */
 export function checkName(title: string): string {
   return `${title.replace(/^Job-Specific /, "").replace(/ Training.*$| Practice$/i, "").replace(/:.*$/, "").trim()} knowledge check`;
+}
+
+// ------------------------------------------------------------------ reading gate
+export function wordCount(text: string): number {
+  return text.replace(/[#*|`>-]/g, " ").split(/\s+/).filter(Boolean).length;
+}
+
+/** Minimum reading time for one document: words at 200 wpm, at least 60 s, at most 5 min. */
+export function minReadSeconds(doc: { body: string }): number {
+  const s = Math.round((wordCount(doc.body) / VERIFY.READ_WPM) * 60);
+  return Math.min(VERIFY.READ_MAX_S, Math.max(VERIFY.READ_MIN_S, s));
+}
+
+export interface GateDoc {
+  id: string;
+  title: string;
+  seconds: number;
+  need: number;
+  end: boolean;
+  done: boolean;
+}
+
+/**
+ * The knowledge check unlocks only when, for EVERY linked document, the joiner scrolled to the end AND spent the
+ * minimum reading time on it. Reading is self-paced; nothing else is checked.
+ */
+export function readingGate(task: Pick<Task, "read_progress">, docs: { id: string; title: string; body: string }[]): { ready: boolean; docs: GateDoc[]; done: number } {
+  const rows = docs.map((d) => {
+    const p = task.read_progress?.[d.id] ?? { s: 0, end: false };
+    const need = minReadSeconds(d);
+    return { id: d.id, title: d.title, seconds: Math.round(p.s), need, end: !!p.end, done: !!p.end && p.s >= need };
+  });
+  const done = rows.filter((r) => r.done).length;
+  return { ready: rows.length > 0 && done === rows.length, docs: rows, done };
+}
+
+/** What's still missing for one document, in plain words. */
+export function gateHint(d: GateDoc): string {
+  if (d.done) return "read";
+  const parts = [];
+  if (!d.end) parts.push("scroll to the end");
+  if (d.seconds < d.need) parts.push(`${d.need - d.seconds} s more reading`);
+  return parts.join(" · ");
+}
+
+// ------------------------------------------------------------------ integrity signals
+/** Neutral wording for managers / HR. Signals are never used to block or to score. */
+export function integrityLines(a: Pick<QuizAttemptSummary, "duration_s" | "signals" | "passed">): string[] {
+  const out: string[] = [];
+  const s = a.signals;
+  const times = (n: number) => (n === 1 ? "once" : `${n} times`);
+  if (s?.tab_switches) out.push(`Left the tab ${times(s.tab_switches)}`);
+  if (s?.pastes) out.push(`Pasted into the reflection box ${times(s.pastes)}`);
+  if (a.duration_s !== null && a.duration_s !== undefined && a.duration_s < VERIFY.FAST_PASS_SECONDS) out.push(`Finished in ${a.duration_s} s`);
+  if (s?.over_time) out.push("Submitted after the time limit");
+  return out;
 }

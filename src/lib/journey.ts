@@ -98,5 +98,10 @@ export function generateTasks(
       opened_docs: [],
       opened_at: null,
       time_spent_s: 0,
+      read_progress: {},
+      talk_prompts: null,
+      talk_source: null,
+      discussed_by: null,
+      discussed_at: null,
     }));
 }

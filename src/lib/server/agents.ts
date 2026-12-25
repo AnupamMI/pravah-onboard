@@ -7,6 +7,7 @@ import { AGENT_RULES } from "@/lib/agentRules";
 import { capLines, planRun } from "@/lib/agents/coordinator";
 import { draftAll } from "@/lib/agents/drafts";
 import { feedbackFingerprint, insightItems, llmReport, rulesReport } from "@/lib/agents/insight";
+import { recurringQuestions, type AnonQuestion } from "@/lib/anon";
 import { TRIGGER_LABEL, type BandInfo, type InsightReport, type Line, type Planned, type Trigger } from "@/lib/agents/types";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import type { AgentMessage, Nudge } from "@/lib/types";
@@ -150,14 +151,16 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
   // ---- Insight agent (full runs only; at most one LLM call, none if feedback didn't change)
   let insight: RunSummary["llm"]["insight"] = "skipped";
   if (full) {
-    const fp = feedbackFingerprint(insightItems(snap));
+    const anon = (await store.all<AnonQuestion>("anon_questions")).filter((q) => q.created_at <= snap.today);
+    const recurring = recurringQuestions(anon, snap.documents);
+    const fp = `${feedbackFingerprint(insightItems(snap))}#q:${recurring.map((g) => `${g.count}${g.gap ? "g" : ""}`).join(",")}`;
     const prev = lastInsight?.content as { fingerprint?: string; report?: InsightReport } | undefined;
     let report: InsightReport;
     if (prev?.fingerprint === fp && prev.report) {
       report = prev.report;
       insight = "unchanged";
     } else {
-      const base = rulesReport(snap, plan.joiners);
+      const base = rulesReport(snap, plan.joiners, recurring);
       try {
         report = await llmReport(base, llm);
       } catch {
@@ -172,7 +175,9 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
         : top.length
           ? `${report.themes.length} theme${report.themes.length === 1 ? "" : "s"} from ${report.feedback_count} feedback items: ${top.map((t) => `“${t.title}” (${t.evidence[0].joiner.split(" ")[0]}, ${t.evidence[0].source}${t.evidence[0].rating ? ` ${t.evidence[0].rating}/5` : ""})`).join("; ")}.`
           : `No recurring problems in ${report.feedback_count} feedback items.`;
-    await say("insight", "coordinator", { type: "insight_report", text, audience: "hr", fingerprint: fp, report });
+    const q = report.questions ?? [];
+    const qText = q.length ? ` Recurring anonymous question: “${q[0].sample}” ×${q[0].count}${q[0].gap ? ` — possible document gap (${q[0].gap.doc ?? "no document covers it"})` : ""}.` : "";
+    await say("insight", "coordinator", { type: "insight_report", text: text + qText, audience: "hr", fingerprint: fp, report });
   }
 
   // ---- end of run

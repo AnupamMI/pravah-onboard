@@ -127,7 +127,7 @@ export function AddJoiner({ snap, me }: { snap: Snapshot; me: Employee }) {
           )}
         </div>
       </form>
-      {err && <p className="mt-3 text-[13px] font-semibold text-bad" role="alert">{err}</p>}
+      {err && <p className="mt-3 text-[14px] font-semibold text-bad" role="alert">{err}</p>}
       {done && <p className="mt-3 rounded-[10px] border-2 border-edge bg-ok-soft px-3 py-2 text-[14px]" role="status">{done}</p>}
 
       {demo.length > 0 && (

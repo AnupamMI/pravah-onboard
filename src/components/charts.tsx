@@ -155,7 +155,7 @@ export function OverdueTrend({ data, height = 72 }: { data: { date: string; over
     <div>
       <div className="flex items-baseline justify-between gap-2">
         <span className="meta">Overdue tasks, last {data.length} days</span>
-        <span className={`num text-[13px] ${last > first ? "text-bad" : last < first ? "text-ok" : "text-fg-2"}`}>
+        <span className={`num text-[14px] ${last > first ? "text-bad" : last < first ? "text-ok" : "text-fg-2"}`}>
           {last > first ? `▲ +${last - first} tasks` : last < first ? `▼ ${last - first} tasks` : "no change"}
         </span>
       </div>

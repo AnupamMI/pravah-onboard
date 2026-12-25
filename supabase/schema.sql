@@ -1,7 +1,7 @@
 -- Pravah Onboard schema. Safe to re-run: drops and recreates every demo table, except quiz_cache (below).
 -- Writes happen only in server routes with the secret key; the browser (anon / publishable key) can only SELECT.
 
-drop table if exists quiz_attempts, agent_messages, events, nudges, feedback, tasks, template_activities,
+drop table if exists anon_questions, quiz_attempts, agent_messages, events, nudges, feedback, tasks, template_activities,
   journey_templates, documents, employees, app_clock cascade;
 
 create table employees (
@@ -65,7 +65,12 @@ create table tasks (
   verified_at timestamptz,
   opened_docs text[] not null default '{}', -- linked documents the joiner has opened
   opened_at timestamptz,
-  time_spent_s int not null default 0
+  time_spent_s int not null default 0,
+  read_progress jsonb not null default '{}', -- reading gate: { doc_id: { s: seconds read, end: scrolled to the end } }
+  talk_prompts text[],              -- after a passed knowledge check: 3 questions for the manager's next 1:1
+  talk_source text check (talk_source in ('llm', 'template')),
+  discussed_by text references employees(id) on delete set null, -- the manager ticked "Discussed" (extra evidence)
+  discussed_at timestamptz
 );
 create index tasks_employee_idx on tasks(employee_id);
 
@@ -157,7 +162,8 @@ create table quiz_attempts (
   reflection text,                  -- optional one line, read by the Insight agent; never a pass/fail gate
   started_at timestamptz not null default now(),
   submitted_at timestamptz,
-  on_date date not null             -- simulated date (time travel)
+  on_date date not null,            -- simulated date (time travel)
+  signals jsonb                     -- integrity signals {tab_switches, pastes, over_time}: recorded, never a gate
 );
 create index quiz_attempts_task_idx on quiz_attempts(task_id);
 
@@ -171,6 +177,20 @@ create table if not exists quiz_cache (
   questions jsonb not null,
   model text,
   created_at timestamptz not null default now()
+);
+
+-- "Ask HR anything, anonymously". Deliberately NO user id, email, session, tab or IP column: there is nothing to
+-- link a question to a person. created_at is a simulated DAY (no time of day). department is null unless 3+
+-- joiners share it. Safety questions (harassment, abuse, self-harm…) are never stored. RLS: no anon access at all
+-- (unanswered questions stay on the server); answered ones reach browsers through /api/state as the public FAQ.
+create table anon_questions (
+  id text primary key default gen_random_uuid()::text,
+  question text not null check (char_length(question) between 1 and 500),
+  created_at date not null,
+  department text,
+  status text not null check (status in ('ai_answered', 'pending', 'answered', 'hidden')),
+  reply text,
+  replied_at date
 );
 
 create table app_clock (
@@ -190,6 +210,7 @@ create trigger events_no_update before update or delete on events for each row e
 -- RLS on everywhere. anon may only read (needed for Realtime + browser reads of this fictional demo data).
 -- No INSERT/UPDATE/DELETE policies exist for anon, so those are denied. The secret key bypasses RLS (server only).
 -- quiz_attempts and quiz_cache get RLS with NO policy at all: they hold correct answers, so anon can't even read them.
+-- anon_questions likewise: unanswered questions are for HR only.
 do $$
 declare t text;
 begin
@@ -200,7 +221,7 @@ begin
     -- Defense in depth: also remove the table-level write grants Supabase gives anon by default.
     execute format('revoke insert, update, delete, truncate on %I from anon, authenticated', t);
   end loop;
-  foreach t in array array['quiz_attempts', 'quiz_cache'] loop
+  foreach t in array array['quiz_attempts', 'quiz_cache', 'anon_questions'] loop
     execute format('alter table %I enable row level security', t);
     execute format('revoke all on %I from anon, authenticated', t);
   end loop;

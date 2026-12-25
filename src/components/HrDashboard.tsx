@@ -12,6 +12,8 @@ import type { Employee, Phase, Snapshot } from "@/lib/types";
 import { joinersOf, type JoinerSummary } from "@/lib/views";
 import { AgentBoard, AgentChip, ApprovalQueue } from "./Agents";
 import { EvidenceOverview, VerifyQueue } from "./Verification";
+import { HrAnonQuestions } from "./AnonQuestions";
+import { SinceLastVisit } from "./PageNav";
 import { AddJoiner } from "./AddJoiner";
 import { AppShell } from "./AppShell";
 import { DeptStackedBars, HealthGauge, OverdueTrend, statusCounts } from "./charts";
@@ -46,6 +48,7 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="HR · People Partner" title="Onboarding overview" subtitle={`${me.name} · all departments · ${all.length} joiners in their first 90 days`} />
+      <SinceLastVisit snap={snap} me={me} joinerIds={all.map((j) => j.joiner.id)} />
 
       <MetricStrip>
         <Metric label="Joiners" value={all.length} unit="people" sub={`across ${depts} departments`} />
@@ -109,6 +112,10 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
       </div>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
+        <HrAnonQuestions snap={snap} me={me} />
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:gap-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <VerifyQueue snap={snap} me={me} />
         <EvidenceOverview snap={snap} joiners={all.map((s) => s.joiner)} />
       </div>
@@ -218,7 +225,7 @@ function Heatmap({ all, today }: { all: JoinerSummary[]; today: string }) {
                   <button
                     type="button"
                     aria-label={`${j.joiner.name}, ${p.label}: ${ph.pct}%${late.length ? `, ${late.length} overdue` : ""}`}
-                    className={`num relative grid min-h-12 place-items-center rounded-[10px] border-2 text-[15px] ${late.length ? "border-bad" : "border-edge"}`}
+                    className={`num relative grid min-h-12 place-items-center rounded-[10px] border-2 text-[16px] ${late.length ? "border-bad" : "border-edge"}`}
                     style={{ background: cell(ph.pct), color: ph.pct >= 55 ? "var(--accent-fg)" : "var(--fg)", outline: late.length ? "2px solid var(--bad)" : undefined, outlineOffset: late.length ? "-5px" : undefined }}
                   >
                     {ph.pct}%
@@ -280,7 +287,7 @@ function Risks({ all }: { all: JoinerSummary[] }) {
         })}
       </ul>
       <div className="panel border-2 border-edge p-5">
-        <div className="mb-3 text-center text-lg font-semibold">{current.joiner.name}</div>
+        <div className="mb-3 text-center text-[19px] leading-[26px] font-semibold">{current.joiner.name}</div>
         <HealthGauge health={current.health} />
         <div className="mt-5 border-t-[1.5px] border-line pt-4">
           <WhyList health={current.health} />
@@ -375,7 +382,7 @@ function Summary({ all, snap }: { all: JoinerSummary[]; snap: Snapshot }) {
           <ol className="space-y-3">
             {report.interventions.map((x, i) => (
               <li key={x} className="flex gap-3">
-                <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-edge bg-accent-soft text-[13px]">{i + 1}</span>
+                <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-edge bg-accent-soft text-[14px]">{i + 1}</span>
                 <p className="min-w-0 pt-0.5">{x}</p>
               </li>
             ))}
@@ -391,7 +398,7 @@ function Summary({ all, snap }: { all: JoinerSummary[]; snap: Snapshot }) {
           <ol className="space-y-4">
             {attention.slice(0, 3).map((a, i) => (
               <li key={a.joiner.id} className="flex gap-3">
-                <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-edge bg-accent-soft text-[13px]">{i + 1}</span>
+                <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-edge bg-accent-soft text-[14px]">{i + 1}</span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <b className="font-semibold">{a.joiner.name}</b>

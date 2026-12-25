@@ -45,6 +45,14 @@ export interface InsightReport {
   interventions: string[];
   source: "llm" | "rules";
   feedback_count: number;
+  /** Recurring anonymous questions (grouped by TF-IDF similarity) and possible document gaps. */
+  questions?: RecurringQuestionLite[];
+}
+
+export interface RecurringQuestionLite {
+  sample: string;
+  count: number;
+  gap: { doc: string | null } | null;
 }
 
 export interface BandInfo {

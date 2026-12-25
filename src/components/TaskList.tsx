@@ -67,8 +67,8 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { tas
           )}
           {task.status === "completed" && <span className="ml-2 align-[1px]"><TrustChip task={task} snap={snap} /></span>}
         </span>
-        <span className={`hidden shrink-0 text-[13px] sm:inline ${late ? "font-semibold text-bad" : "text-fg-2"}`}>{dueText(task, snap.today)}</span>
-        <span className="hidden w-28 shrink-0 truncate text-right text-[13px] text-fg-2 md:inline">{owner}</span>
+        <span className={`hidden shrink-0 text-[14px] sm:inline ${late ? "font-semibold text-bad" : "text-fg-2"}`}>{dueText(task, snap.today)}</span>
+        <span className="hidden w-28 shrink-0 truncate text-right text-[14px] text-fg-2 md:inline">{owner}</span>
         <Chevron open={open} />
       </button>
       <Collapse open={open}>
@@ -86,7 +86,7 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { tas
             <div className="flex flex-wrap gap-3">
               {activity.resources.map((r) =>
                 r.doc_id && onOpenDoc ? (
-                  <button key={r.title} type="button" onClick={() => onOpenDoc(r.doc_id!)} className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent-text underline-offset-2 hover:underline">
+                  <button key={r.title} type="button" onClick={() => onOpenDoc(r.doc_id!)} className="inline-flex items-center gap-1 text-[14px] font-semibold text-accent-text underline-offset-2 hover:underline">
                     <BookOpen className="h-3.5 w-3.5" aria-hidden /> {r.title}
                   </button>
                 ) : (

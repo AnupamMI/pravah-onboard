@@ -1,6 +1,6 @@
 "use client";
 import { CalendarDays, Radio, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DEMO_TODAY } from "@/data/constants";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -11,6 +11,7 @@ import type { Employee } from "@/lib/types";
 import { QueueBadge } from "./Agents";
 import { AssistantButton } from "./Assistant";
 import { ThemeToggle } from "./ThemeToggle";
+import { GuidedTour, restartTour, SectionNav } from "./PageNav";
 import { QuizHost } from "./Verification";
 
 const NAV = [
@@ -24,10 +25,21 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
   const { snap, error, sync } = useData();
   const embed = useEmbed();
   const pathname = usePathname();
+  // Header height → --header-h, so the sticky section menu and anchor scrolling sit just below it.
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const set = () => document.documentElement.style.setProperty("--header-h", `${el.offsetHeight}px`);
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const pageKey = `${pathname}|${me?.id ?? ""}`;
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b-2 border-edge bg-surface">
+      <header ref={headerRef} className="sticky top-0 z-30 border-b-2 border-edge bg-surface">
         <div className={`mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 ${embed ? "px-3 py-2" : "px-4 py-3 sm:px-6"}`}>
           {/* In /demo panes the logo and theme toggle live in the demo header (panes follow its theme). */}
           <Link href="/" className={`items-center gap-2 font-semibold tracking-tight ${embed ? "hidden" : "flex"}`}>
@@ -58,10 +70,20 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-8 pb-28 sm:px-6">
+      <main className={`mx-auto w-full flex-1 px-4 pt-8 pb-28 sm:px-6 ${embed ? "max-w-7xl" : "max-w-7xl xl:max-w-[1480px]"}`}>
         {error && <div className="card mb-6 bg-bad-soft font-medium" role="alert">Couldn&apos;t load data: {error}</div>}
-        {!snap ? <LoadingSkeleton /> : children}
+        {!snap ? (
+          <LoadingSkeleton />
+        ) : embed ? (
+          children
+        ) : (
+          <div className="xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6">
+            <SectionNav version={pageKey} />
+            <div className="min-w-0">{children}</div>
+          </div>
+        )}
       </main>
+      {snap && me && !embed && <GuidedTour key={pageKey} role={me.role} version={pageKey} />}
       {snap && me && <AssistantButton me={me} />}
       {snap && <QuizHost snap={snap} />}
       <Toasts />
@@ -79,6 +101,11 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
               Sync: <b className="font-semibold text-fg">{sync === "realtime" ? "Realtime" : sync === "polling" ? "Polling every 2 s" : "connecting…"}</b>
             </span>
             <span>Identity switcher is a demo — no login. All people are fictional.</span>
+            {me && (
+              <button type="button" className="font-semibold text-accent-text underline-offset-2 hover:underline" onClick={restartTour}>
+                Take the tour
+              </button>
+            )}
           </div>
         </footer>
       )}
@@ -142,7 +169,7 @@ function Toasts() {
   return (
     <div className="pointer-events-none fixed bottom-4 left-4 z-[45] flex w-[min(22rem,calc(100vw-6rem))] flex-col gap-2" role="status" aria-live="polite">
       {toasts.map((t) => (
-        <div key={t.id} className="toast flex items-start gap-2 rounded-[10px] border-2 border-edge bg-raised px-3 py-2 text-[13px] leading-[18px]" style={{ boxShadow: "3px 3px 0 var(--shadow-ink)" }}>
+        <div key={t.id} className="toast flex items-start gap-2 rounded-[10px] border-2 border-edge bg-raised px-3 py-2 text-[14px] leading-[18px]" style={{ boxShadow: "3px 3px 0 var(--shadow-ink)" }}>
           <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />
           <span>
             <b className="font-semibold">Live update · </b>

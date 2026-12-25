@@ -9,7 +9,9 @@
 //   agent_messages.content.on                  runs made later are hidden from the board
 //   events.on_date                             activity made later is hidden
 //   quiz_attempts.on_date                      knowledge-check attempts made later are hidden
-//   tasks.verified_at / opened_at              evidence and opened material from later are cleared
+//   tasks.verified_at / opened_at              evidence, opened material and reading progress from later are cleared
+//   tasks.discussed_at                         a 1:1 "Discussed" tick from later is cleared
+//   anon_questions.replied_at                  an HR reply from later isn't in the public FAQ yet
 import type { AgentMessage, AppEvent, Feedback, Nudge, QuizAttemptSummary, Snapshot, Task } from "./types";
 
 const day = (iso: string | null | undefined) => (iso ? String(iso).slice(0, 10) : null);
@@ -32,8 +34,11 @@ export function taskAsOf(t: Task, today: string): Task | null {
   if (after(day(out.opened_at), today)) {
     // A knowledge-check task only moves to In progress by opening its material, so that goes back too.
     const quiz = out.verify === "quiz" || out.verify === "quiz_ack";
-    out = { ...out, opened_docs: [], opened_at: null, time_spent_s: 0, status: quiz && out.status === "in_progress" ? "not_started" : out.status };
+    out = { ...out, opened_docs: [], opened_at: null, time_spent_s: 0, read_progress: {}, status: quiz && out.status === "in_progress" ? "not_started" : out.status };
   }
+  if (after(day(out.discussed_at), today)) out = { ...out, discussed_by: null, discussed_at: null };
+  // 1:1 prompts appear when the check is passed, so they go with a completion that hasn't happened yet.
+  if (out.status !== "completed" && out.talk_prompts) out = { ...out, talk_prompts: null, talk_source: null, discussed_by: null, discussed_at: null };
   return out;
 }
 

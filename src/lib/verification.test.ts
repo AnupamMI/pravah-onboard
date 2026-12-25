@@ -26,8 +26,12 @@ type Row = { id: string; questions: QuizQuestion[] };
 const attemptRow = (id: string) => (mem.quiz_attempts as unknown as Row[]).find((a) => a.id === id)!;
 const task = async (id: string) => (await loadSnapshot(store)).tasks.find((t) => t.id === id)!;
 const POSH = "emp_sneha__posh_pii";
+/** Open both documents, read each to the end for the minimum reading time (the reading gate). */
 const openPosh = async () => {
-  for (const docId of ["doc_posh", "doc_pii"]) await openMaterial({ actorId: "emp_sneha", docId }, store);
+  for (const docId of ["doc_posh", "doc_pii"]) {
+    await openMaterial({ actorId: "emp_sneha", docId }, store);
+    await openMaterial({ actorId: "emp_sneha", docId, seconds: VERIFY.READ_MAX_S, reachedEnd: true }, store);
+  }
 };
 /** Answer `right` questions correctly and the rest wrongly. */
 const answers = (qs: QuizQuestion[], right: number) => qs.map((q, i) => (i < right ? q.answer : (q.answer + 1) % 4));
@@ -78,6 +82,8 @@ describe("knowledge checks can't be ticked off", () => {
 
     await openMaterial({ actorId: "emp_sneha", docId: "doc_pii", seconds: 95 }, store);
     expect((await task(POSH)).time_spent_s).toBe(95);
+    await openMaterial({ actorId: "emp_sneha", docId: "doc_posh", seconds: 60, reachedEnd: true }, store);
+    await openMaterial({ actorId: "emp_sneha", docId: "doc_pii", reachedEnd: true }, store);
     const q = await startQuiz({ actorId: "emp_sneha", taskId: POSH }, store, OFFLINE);
     expect(q.questions).toHaveLength(VERIFY.QUIZ_ACK_QUESTIONS);
     expect(JSON.stringify(q.questions)).not.toMatch(/"answer"|explanation/); // the browser never gets the answers

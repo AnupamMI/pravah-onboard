@@ -54,7 +54,7 @@ function GanttList({ snap, tasks, joining }: { snap: Snapshot; tasks: Task[]; jo
           <div key={lane.phase} className="border-t-2 border-edge first:border-t-0">
             <button type="button" aria-expanded={open} onClick={() => setOpenLanes((o) => ({ ...o, [lane.phase]: !o[lane.phase] }))} className="flex w-full items-center gap-2 py-3 text-left">
               <Chevron open={open} />
-              <span className="min-w-0 flex-1 truncate font-display text-[15px] font-bold">{lane.label}</span>
+              <span className="min-w-0 flex-1 truncate font-display text-[16px] font-bold">{lane.label}</span>
               {late > 0 && <span className="chip bg-bad-soft">{late} late</span>}
               <span className="meta num shrink-0">{done}/{list.length}</span>
             </button>
@@ -94,7 +94,7 @@ function GanttChart({ snap, tasks, joining }: { snap: Snapshot; tasks: Task[]; j
           <div className={`${LABEL_W} label shrink-0`}>Activity</div>
           <div className="relative h-5 flex-1">
             {weeks.map((w, i) => (
-              <span key={w} className={`num absolute -translate-x-1/2 text-[11px] text-fg-2 ${i % 4 === 2 ? "" : "hidden sm:inline"}`} style={{ left: `${pct(w * 7 + 3.5)}%` }}>
+              <span key={w} className={`num absolute -translate-x-1/2 text-[12px] text-fg-2 ${i % 4 === 2 ? "" : "hidden sm:inline"}`} style={{ left: `${pct(w * 7 + 3.5)}%` }}>
                 {w < 0 ? `${w}w` : `W${w + 1}`}
               </span>
             ))}
@@ -109,7 +109,7 @@ function GanttChart({ snap, tasks, joining }: { snap: Snapshot; tasks: Task[]; j
             <div key={lane.phase} className="border-t-2 border-edge">
               <button type="button" aria-expanded={open} onClick={() => setClosed((c) => ({ ...c, [lane.phase]: !c[lane.phase] }))} className="flex w-full items-center gap-2 py-2.5 text-left">
                 <Chevron open={open} />
-                <span className="font-display text-[15px] font-bold">{lane.label}</span>
+                <span className="font-display text-[16px] font-bold">{lane.label}</span>
                 <span className="meta num">{done}/{list.length} done</span>
               </button>
               <Collapse open={open}>
@@ -130,7 +130,7 @@ function GanttChart({ snap, tasks, joining }: { snap: Snapshot; tasks: Task[]; j
           ))}
           {today >= MIN && today <= MAX && (
             <span className="absolute top-6 bottom-0 w-[3px] -translate-x-1/2 bg-accent" style={{ left: `${pct(today + 0.5)}%` }}>
-              <span className="num absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border-2 border-edge bg-accent px-1.5 text-[11px] text-accent-fg">Day {today}</span>
+              <span className="num absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border-2 border-edge bg-accent px-1.5 text-[12px] text-accent-fg">Day {today}</span>
             </span>
           )}
         </div>
@@ -151,7 +151,7 @@ function GanttRow({ t, snap, joining }: { t: Task; snap: Snapshot; joining: stri
   const width = Math.max(pct(end + 1) - left, 1);
   return (
     <li className="flex h-8 items-center">
-      <div className={`${LABEL_W} flex shrink-0 items-center gap-1 pr-3 text-[13px] text-fg-2`} title={t.title}>
+      <div className={`${LABEL_W} flex shrink-0 items-center gap-1 pr-3 text-[14px] text-fg-2`} title={t.title}>
         {t.origin === "agent_plan_change" && <Route className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--agent-journey)" }} strokeWidth={2.5} aria-label="Adapted by the Journey agent" />}
         <span className="truncate">{t.title}</span>
       </div>

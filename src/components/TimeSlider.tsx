@@ -85,7 +85,7 @@ export function TimeSlider({ snap, me }: { snap: Snapshot; me: Employee }) {
         aria-label={`Simulated journey day for ${anchor.name}`}
         aria-valuetext={`Day ${day}, ${formatDate(date)}`}
       />
-      <div className="num flex justify-between text-[11px] text-fg-2">
+      <div className="num flex justify-between text-[12px] text-fg-2">
         <span>Day −7</span>
         <span>Day 30</span>
         <span>Day 60</span>

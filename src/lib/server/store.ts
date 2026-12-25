@@ -3,6 +3,7 @@
 //   • an in-memory store seeded from src/data/seed.ts otherwise (browsers then poll every 2 s).
 // Server-only: the secret key never leaves this module.
 import "server-only";
+import { publicFaq, type AnonQuestion } from "@/lib/anon";
 import { asOf } from "@/lib/timeline";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildSeed } from "@/data/seed";
@@ -10,7 +11,7 @@ import type { QuizAttemptSummary, Snapshot } from "@/lib/types";
 
 export type Table =
   | "employees" | "journey_templates" | "template_activities" | "tasks" | "feedback"
-  | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache";
+  | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "anon_questions";
 
 type Row = Record<string, unknown> & { id?: string | number };
 
@@ -73,6 +74,7 @@ export function freshMemory(): Mem {
     agent_messages: [],
     quiz_attempts: [],
     quiz_cache: [],
+    anon_questions: clone(s.anon_questions) as unknown as Row[],
     events: [{ id: "ev_seed", actor: "system", action: "seed", entity: "database", entity_id: "all", before: null, after: { tasks: s.tasks.length }, at: new Date().toISOString(), source: null }],
     app_clock: [{ id: 1, today: s.today }],
   };
@@ -132,7 +134,7 @@ export function getStore(): Store {
 }
 
 export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot> {
-  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts] = await Promise.all([
+  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions] = await Promise.all([
     store.all<Snapshot["employees"][number]>("employees"),
     store.all<Snapshot["templates"][number]>("journey_templates"),
     store.all<Snapshot["activities"][number]>("template_activities"),
@@ -144,10 +146,12 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     store.all<Snapshot["documents"][number]>("documents"),
     store.all<{ today: string }>("app_clock"),
     store.all<QuizAttemptSummary & { questions?: unknown; answers?: unknown }>("quiz_attempts"),
+    store.all<AnonQuestion>("anon_questions"),
   ]);
+  const today = String(clock[0]?.today ?? "").slice(0, 10);
   // Time travel: hide everything stamped after the simulated date (src/lib/timeline.ts).
   return asOf({
-    today: String(clock[0]?.today ?? "").slice(0, 10),
+    today,
     mode: store.mode,
     employees,
     templates,
@@ -161,7 +165,9 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     // Questions and correct answers never leave the server: the snapshot carries scores only.
     quiz_attempts: attempts
       .filter((a) => a.submitted_at)
-      .map(({ id, task_id, employee_id, score, total, passed, duration_s, source, reflection, on_date, submitted_at }) => ({ id, task_id, employee_id, score, total, passed, duration_s, source, reflection, on_date: String(on_date).slice(0, 10), submitted_at }))
+      .map(({ id, task_id, employee_id, score, total, passed, duration_s, source, reflection, on_date, submitted_at, signals }) => ({ id, task_id, employee_id, score, total, passed, duration_s, source, reflection, on_date: String(on_date).slice(0, 10), submitted_at, signals: signals ?? null }))
       .sort((a, b) => String(b.submitted_at ?? "").localeCompare(String(a.submitted_at ?? ""))),
+    // Anonymous questions: only HR's public answers reach the snapshot (everything else stays on the server).
+    faq: publicFaq(questions, today),
   });
 }

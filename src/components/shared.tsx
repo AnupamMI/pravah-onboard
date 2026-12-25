@@ -1,11 +1,12 @@
 "use client";
 // Pieces that appear on more than one dashboard: activity log, feedback form, task row, document viewer.
-import { History } from "lucide-react";
-import { useState } from "react";
+import { CheckCircle2, History } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { describeEvent, useData } from "@/lib/client/data";
 import { diffDays } from "@/lib/dates";
 import type { DocumentRow, Employee, FeedbackKind, Snapshot } from "@/lib/types";
-import { Empty, Modal, Section, ShowAll, Tag } from "./ui";
+import { VERIFY } from "@/lib/verification";
+import { Bar, Empty, Modal, Section, ShowAll, Tag } from "./ui";
 
 /** Feedback is stamped with the simulated day: say how long ago that was in simulated time. */
 export function simAgo(iso: string, today: string): string {
@@ -52,12 +53,84 @@ export function ActivityPanel({ snap, joinerIds, limit = 3 }: { snap: Snapshot; 
   );
 }
 
-export function DocViewer({ doc, onClose }: { doc: DocumentRow | null; onClose: () => void }) {
+export interface ReadStats {
+  /** Seconds the document was open and the page visible, this visit. */
+  seconds: number;
+  /** The reader scrolled to the end of the document this visit. */
+  reachedEnd: boolean;
+}
+
+/**
+ * Document reader. With `reading` (a knowledge check depends on this document) it shows "Read 2 of 3 sections" and
+ * the reading time against the minimum; it always reports this visit's visible seconds and whether the end was reached.
+ */
+export function DocViewer({ doc, onClose, reading }: { doc: DocumentRow | null; onClose: (stats: ReadStats) => void; reading?: { seconds: number; need: number; end: boolean } }) {
   if (!doc) return null;
+  return <Reader key={doc.id} doc={doc} onClose={onClose} reading={reading} />;
+}
+
+/** Splits markdown into N groups of whole blocks (a table stays in one piece), for section-by-section progress. */
+function sectionsOf(text: string, n: number): string[] {
+  const blocks: string[] = [];
+  for (const l of text.split("\n")) {
+    if (!l.trim() || l.startsWith("# ")) continue;
+    if (l.startsWith("|") && blocks.length && blocks[blocks.length - 1].startsWith("|")) blocks[blocks.length - 1] += `\n${l}`;
+    else blocks.push(l);
+  }
+  const k = Math.max(1, Math.min(n, blocks.length));
+  return Array.from({ length: k }, (_, i) => blocks.slice(Math.floor((i * blocks.length) / k), Math.floor(((i + 1) * blocks.length) / k)).join("\n"));
+}
+
+function Reader({ doc, onClose, reading }: { doc: DocumentRow; onClose: (stats: ReadStats) => void; reading?: { seconds: number; need: number; end: boolean } }) {
+  const sections = sectionsOf(doc.body, VERIFY.READ_SECTIONS);
+  const [seen, setSeen] = useState<Set<number>>(() => new Set());
+  const [secs, setSecs] = useState(0);
+  const refs = useRef<(HTMLDivElement | null)[]>([]);
+
+  // A section counts as read once its end has been on screen (works inside the modal's own scroll area).
+  useEffect(() => {
+    const io = new IntersectionObserver((entries) => {
+      const hit = entries.filter((e) => e.isIntersecting).map((e) => Number((e.target as HTMLElement).dataset.sec));
+      if (hit.length) setSeen((s) => new Set([...s, ...hit]));
+    });
+    refs.current.forEach((el) => el && io.observe(el));
+    return () => io.disconnect();
+  }, []);
+  // Reading time: only while the page is visible.
+  useEffect(() => {
+    const id = setInterval(() => document.visibilityState === "visible" && setSecs((x) => x + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const total = (reading?.seconds ?? 0) + secs;
+  const timeOk = !reading || total >= reading.need;
+  const endOk = (reading?.end ?? false) || seen.size === sections.length;
+  const mmss = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
   return (
-    <Modal title={doc.title} onClose={onClose}>
+    <Modal title={doc.title} onClose={() => onClose({ seconds: secs, reachedEnd: seen.size === sections.length })}>
       <div className="mb-3"><Tag tone="accent">{doc.kind.replace("_", " ")}{doc.department ? ` · ${doc.department}` : ""}</Tag></div>
-      <Markdown text={doc.body} />
+      {reading && (
+        <div className="sticky -top-6 z-10 -mx-6 mb-4 border-y-[1.5px] border-line bg-raised px-6 py-2.5" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[14px]">
+            <span className="font-semibold">
+              {endOk ? <CheckCircle2 className="mr-1 inline h-4 w-4 text-ok" aria-hidden /> : null}Read {Math.max(seen.size, reading.end ? sections.length : 0)} of {sections.length} sections
+            </span>
+            <span className={`num ${timeOk ? "text-ok" : "text-fg-2"}`}>
+              Reading time {mmss(Math.min(total, reading.need))} / {mmss(reading.need)}
+            </span>
+          </div>
+          <div className="mt-1.5">
+            <Bar pct={Math.round((Math.min(total, reading.need) / reading.need) * 100)} label="Reading time" height={6} />
+          </div>
+          <p className="meta mt-1">{endOk && timeOk ? "Done — the knowledge check is unlocked once every linked document is read." : "Take your time with the document — the check is short."}</p>
+        </div>
+      )}
+      {sections.map((sec, i) => (
+        <div key={i}>
+          <Markdown text={sec} />
+          <div ref={(el) => { refs.current[i] = el; }} data-sec={i} className="h-px" aria-hidden />
+        </div>
+      ))}
       <p className="meta mt-4">Questions: {doc.owner}</p>
     </Modal>
   );
@@ -77,7 +150,7 @@ export function Markdown({ text }: { text: string }) {
       i--;
       const cells = rows.filter((r) => !/^\|[-| ]+\|$/.test(r)).map((r) => r.split("|").slice(1, -1).map((c) => c.trim()));
       out.push(
-        <table key={i} className="my-2 w-full text-left text-[13px]">
+        <table key={i} className="my-2 w-full text-left text-[14px]">
           <tbody>
             {cells.map((r, ri) => (
               <tr key={ri} className="border-b border-line">
@@ -124,7 +197,7 @@ export function FeedbackForm({ me, joiner, kind, title, hint, onDone }: { me: Em
       }}
     >
       <div>
-        <div className="text-lg leading-6 font-semibold">{title}</div>
+        <div className="text-[19px] leading-[26px] font-semibold">{title}</div>
         {hint && <p className="meta mt-0.5">{hint}</p>}
       </div>
       <fieldset>
@@ -149,7 +222,7 @@ export function FeedbackForm({ me, joiner, kind, title, hint, onDone }: { me: Em
         <button className="btn-primary" disabled={busy || (isSurvey ? rating === null : rating === null && !text.trim())}>
           {busy ? "Saving…" : isSurvey ? "Submit survey" : "Add feedback"}
         </button>
-        {msg && <span role="status" className={`text-[13px] font-semibold ${msg.ok ? "text-ok" : "text-bad"}`}>{msg.text}</span>}
+        {msg && <span role="status" className={`text-[14px] font-semibold ${msg.ok ? "text-ok" : "text-bad"}`}>{msg.text}</span>}
       </div>
     </form>
   );
@@ -169,7 +242,7 @@ export function FeedbackList({ snap, ids, limit = 3, kinds }: { snap: Snapshot; 
             <li key={f.id} className="border-l-[3px] border-line pl-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Tag tone={f.rating !== null && f.rating <= 2 ? "bad" : "default"}>{FEEDBACK_LABEL[f.kind]}</Tag>
-                {f.rating !== null && <span className="num text-[13px]">{f.rating}/5</span>}
+                {f.rating !== null && <span className="num text-[14px]">{f.rating}/5</span>}
                 <span className="meta">
                   {about && about.id !== f.author_id ? `${about.name} · ` : ""}by {author?.name} · {simAgo(f.created_at, snap.today)}
                 </span>

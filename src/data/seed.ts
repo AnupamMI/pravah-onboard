@@ -3,6 +3,8 @@
 import { addDays } from "@/lib/dates";
 import { generateTasks, matchTemplate } from "@/lib/journey";
 import type { DocumentRow, Employee, Feedback, Task } from "@/lib/types";
+import type { AnonQuestion } from "@/lib/anon";
+import { templatePrompts } from "@/lib/talk";
 import { materialDocs } from "@/lib/verification";
 import { buildTemplates } from "./plan";
 
@@ -129,15 +131,48 @@ export function buildSeed() {
         const doneOn = t.due_date < DEMO_TODAY ? t.due_date : DEMO_TODAY;
         const stamp = `${doneOn}T12:00:00.000Z`;
         const docs = materialDocs(t, activities);
-        tasks.push({ ...t, status: "completed", completed_at: stamp, updated_by: t.owner_id ?? "it", verified_by: "seed", verified_at: stamp, opened_docs: docs, opened_at: docs.length ? `${t.start_date}T10:00:00.000Z` : null, time_spent_s: docs.length ? 900 : 0 });
+        const quiz = t.verify === "quiz" || t.verify === "quiz_ack";
+        // A knowledge check passed in the last two weeks leaves 1:1 prompts for the manager (template wording).
+        const recent = quiz && doneOn >= addDays(DEMO_TODAY, -TALK_RECENT_DAYS);
+        tasks.push({
+          ...t,
+          status: "completed",
+          completed_at: stamp,
+          updated_by: t.owner_id ?? "it",
+          verified_by: "seed",
+          verified_at: stamp,
+          opened_docs: docs,
+          opened_at: docs.length ? `${t.start_date}T10:00:00.000Z` : null,
+          time_spent_s: docs.length ? 900 : 0,
+          read_progress: Object.fromEntries(docs.map((d) => [d, { s: Math.round(900 / docs.length), end: true }])),
+          talk_prompts: recent ? templatePrompts(docs.map((d) => DOCUMENTS.find((x) => x.id === d)!).filter(Boolean)) : null,
+          talk_source: recent ? "template" : null,
+        });
       } else if (states.in_progress.includes(key)) {
         // In-progress knowledge-check tasks: the joiner has opened the material (that's what started them).
         const docs = t.verify === "quiz" || t.verify === "quiz_ack" ? materialDocs(t, activities) : [];
-        tasks.push({ ...t, status: "in_progress", updated_by: t.owner_id ?? "it", opened_docs: docs, opened_at: docs.length ? `${t.start_date}T10:00:00.000Z` : null, time_spent_s: docs.length ? 420 : 0 });
+        // They've opened the material and read part of it: the check unlocks once they finish reading.
+        tasks.push({ ...t, status: "in_progress", updated_by: t.owner_id ?? "it", opened_docs: docs, opened_at: docs.length ? `${t.start_date}T10:00:00.000Z` : null, time_spent_s: docs.length ? 40 : 0, read_progress: Object.fromEntries(docs.map((d) => [d, { s: Math.round(40 / docs.length), end: false }])) });
       } else {
         tasks.push(t);
       }
     }
   }
-  return { today: DEMO_TODAY, employees: EMPLOYEES, templates, activities, tasks, feedback: FEEDBACK, documents: DOCUMENTS };
+  return { today: DEMO_TODAY, employees: EMPLOYEES, templates, activities, tasks, feedback: FEEDBACK, documents: DOCUMENTS, anon_questions: ANON_QUESTIONS };
 }
+
+const TALK_RECENT_DAYS = 14;
+
+/**
+ * Anonymous questions (fictional). No asker is recorded — there's nothing to record. Departments are null because
+ * no department has 3+ joiners. Two are answered (the public FAQ), the "work from home" ones recur with no document
+ * covering them (a document gap), and one was answered by the AI from the documents.
+ */
+const ANON_QUESTIONS: AnonQuestion[] = [
+  { id: "anq_1", question: "Can I work from home on Fridays?", created_at: "2026-12-09", department: null, status: "answered", reply: "Remote days are agreed with your manager. In your first 30 days we suggest being in the office at least three days a week so you get to know people. A written hybrid-work policy is coming in January.", replied_at: "2026-12-11" },
+  { id: "anq_2", question: "When is the first salary credited if I join mid-month?", created_at: "2026-12-12", department: null, status: "answered", reply: "Salary is paid on the last working day of the month, pro-rated for the days you worked. If you join after the 20th, your first month is paid together with the next month's salary.", replied_at: "2026-12-14" },
+  { id: "anq_3", question: "When will I get my first payslip?", created_at: "2026-12-16", department: null, status: "ai_answered", reply: null, replied_at: null },
+  { id: "anq_4", question: "Is there a work from home policy for the first month?", created_at: "2026-12-18", department: null, status: "pending", reply: null, replied_at: null },
+  { id: "anq_5", question: "Can I work from home some days while I'm onboarding?", created_at: "2026-12-21", department: null, status: "pending", reply: null, replied_at: null },
+  { id: "anq_6", question: "How do I claim my home internet reimbursement?", created_at: "2026-12-22", department: null, status: "pending", reply: null, replied_at: null },
+];

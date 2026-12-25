@@ -1,6 +1,7 @@
 // Plain-English explainers behind every "ⓘ" button: what it means, how it's calculated, what to do.
 // Numbers quoted here come from the same constants the rules use, so the text can't drift.
 import { AGENT_RULES } from "./agentRules";
+import { ANON } from "./anon";
 import { HEALTH } from "./health";
 import { RULES } from "./rules";
 import { VERIFY } from "./verification";
@@ -172,6 +173,34 @@ export const EXPLAIN = {
     title: "Feedback & survey insights",
     what: "What joiners, managers and buddies are saying.",
     how: "Low ratings (≤ 2) are pulled to the top with the quote as evidence.",
+  },
+  anon_questions: {
+    title: "Ask HR anything, anonymously",
+    what: "A question box with no name attached. The documents answer first; anything they don't cover goes to HR, whose public reply joins the FAQ every joiner can browse.",
+    how: `Stored: the question, the day it was asked (no time), a status, HR's reply, and your department only if ${ANON.MIN_DEPT_GROUP}+ joiners share it. Never stored: your name, id, email, session, browser tab or IP — the browser doesn't even send who you are. Questions about harassment, abuse, threats or self-harm are not stored: you get the Internal Committee route and support contacts instead.`,
+    todo: "Nothing is published until HR replies; HR can also hide a question.",
+  },
+  recurring_questions: {
+    title: "Recurring questions",
+    what: "Anonymous questions that keep coming up, grouped by meaning.",
+    how: `Grouped by TF-IDF word similarity (≥ ${ANON.SIMILARITY}) — rules, no LLM. A group needs ${ANON.RECURRING_MIN}+ questions. “Possible document gap” means most of the group wasn't answered by the documents; the named document is the closest match. The Insight agent's summary includes the top groups.`,
+    todo: "Answer the top question once in the FAQ, and add it to the named document.",
+  },
+  reading_gate: {
+    title: "Reading before the check",
+    what: "The knowledge check unlocks once every linked document has been read.",
+    how: `Per document: scroll to the end, and spend at least its reading time — words at ${VERIFY.READ_WPM} words per minute, between ${VERIFY.READ_MIN_S} s and ${VERIFY.READ_MAX_S / 60} min. Reading time adds up across visits. The check itself: ${VERIFY.QUIZ_TIME_S / 60} minutes, questions and options shuffled, fresh questions on every try; at 0 it submits what you answered.`,
+    todo: "Take your time with the document — the check is short.",
+  },
+  integrity: {
+    title: "Integrity signals",
+    what: "Context for a knowledge-check result: leaving the tab, pasting into the reflection box, finishing in under 30 s.",
+    how: "Recorded, never used to block a pass or to change a score. People switch tabs for good reasons. A manager's 1:1 conversation is the real check — see “Ask in your next 1:1”. No webcam, screen recording or keystroke logging.",
+  },
+  one_on_one: {
+    title: "Ask in your next 1:1",
+    what: "Three short questions from the document, after your joiner passes a knowledge check.",
+    how: "Written by the LLM from the document (checked and cached per document version), or from templates when AI is offline. Ticking “Discussed” adds a signal to the task's evidence; it's never required.",
   },
 } satisfies Record<string, Explainer>;
 

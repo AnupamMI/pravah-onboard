@@ -60,14 +60,15 @@ flowchart LR
 | `employees` | People: role joiner / manager / buddy / hr, department, manager, buddy, joining date, `demo_added` |
 | `journey_templates` | Templates with `match_rules` (department, designation, designation contains, `any` of several) |
 | `template_activities` | Activities per template: phase, owner role, start/end day offset, mandatory, tags, resources, `verify` (none / quiz / quiz_ack / confirm / hr_verify) |
-| `tasks` | A joiner's dated, owned copy of each activity: status (not started / in progress / awaiting verification / completed), `completed_at`, `verify`, `verified_by`, `verified_at`, `opened_docs`, `opened_at`, `time_spent_s`, `origin` (template / agent_plan_change), `adapted_note`, `adapted_on`, `adapted_prev` |
+| `tasks` | A joiner's dated, owned copy of each activity: status (not started / in progress / awaiting verification / completed), `completed_at`, `verify`, `verified_by`, `verified_at`, `opened_docs`, `opened_at`, `time_spent_s`, `read_progress` (reading gate), `talk_prompts` / `talk_source` / `discussed_by` / `discussed_at` (1:1 prompts), `origin` (template / agent_plan_change), `adapted_note`, `adapted_on`, `adapted_prev` |
 | `feedback` | Manager notes, buddy notes, Day-30 / Day-90 surveys |
 | `nudges` | Agent proposals: kind (reminder / escalation / plan_change), signals, draft, proposed changes, status (proposed → sent / approved / dismissed), who decided |
 | `agent_messages` | What agents said to each other, per run (the agent board) |
 | `events` | Append-only log of every write |
 | `documents` | Policies, joining docs, learning paths (assistant search, knowledge checks): `version`, `approved` |
-| `quiz_attempts` | Knowledge-check attempts: questions with correct answers, answers, score, pass, duration, reflection. **No anon access** (RLS, no policy), so the browser never sees answers |
-| `quiz_cache` | LLM-written question pools, one row per document version |
+| `quiz_attempts` | Knowledge-check attempts: questions with correct answers, answers, score, pass, duration, reflection, integrity `signals`. **No anon access** (RLS, no policy), so the browser never sees answers |
+| `quiz_cache` | LLM-written question pools and 1:1 prompts, one row per document version (kept across `db:reset`) |
+| `anon_questions` | Anonymous questions: text, day asked, department (only if 3+ joiners share it), status, HR's public reply. **No user id, email, session, tab or IP column.** No anon access (RLS); answered ones reach browsers as the FAQ through `/api/state` |
 | `app_clock` | The simulated "today" |
 
 ## Rules vs LLM
@@ -105,6 +106,16 @@ Health is an **early-warning indicator, not a performance judgement**. Every sco
 
   Sneha's Day-30 survey doesn't exist at Day 8, so no plan change can be based on it (tested).
 
+## Ask HR anything, anonymously
+
+A joiner can ask HR a question with no name attached — from a card on their dashboard or the "Ask HR anonymously" tab in the Ask Pravah drawer. Rules in `src/lib/anon.ts`, server in `src/lib/server/anon.ts`.
+
+- **Nothing identifying is stored.** The browser sends only `{ question, department }` (a plain `fetch`, without the tab id other writes carry); the zod schema drops any other key. The row holds the text, the simulated **day** (no time of day), the department **only if 3+ joiners share it** (otherwise null), a status and HR's reply. Asking writes no event. (Hosting access logs are outside the app; a production version would strip IPs at the edge too.)
+- **Documents first.** Grounded search over approved documents; if they cover it, the answer comes at once with its sources (LLM-worded, or quoted with an "AI offline" badge). "Not what I needed" sends it to HR anyway. If they don't cover it: "Sent to HR anonymously".
+- **HR replies publicly.** HR › "Anonymous questions" lists what's waiting; a reply publishes the question and answer to "Answered questions", an FAQ every joiner can browse. Nothing is published without an HR reply, and HR can hide (and restore) a question.
+- **Recurring questions.** Similar questions are grouped by TF-IDF similarity (rules, no LLM): HR › "Recurring questions" shows the count and "possible document gap: {closest document}" when the documents mostly couldn't answer. The Insight agent's summary includes the top group.
+- **Safety.** A question mentioning harassment, POSH, abuse, threats or self-harm is **never stored, queued or shown in the FAQ**. The person sees a respectful message with the Internal Committee route (ic@acevector.example), Meera Joshi, the ethics line and emergency / Tele-MANAS support.
+
 ## Evidence-based completion
 
 A tick isn't proof. Each activity has an evidence rule (`template_activities.verify`, copied onto the task); `src/lib/verification.ts` decides what a status click actually does, and the server enforces it.
@@ -123,7 +134,11 @@ A tick isn't proof. Each activity has an evidence rule (`template_activities.ver
 - **Reflection:** after a check, the joiner can add one optional line. The Insight agent reads it as evidence for themes; it's never part of pass/fail.
 - **Who confirms where:** managers and HR have "Waiting for your confirmation". Buddies use the manager page in a slim buddy view (`/manager?as=emp_pooja`).
 - **Seed:** completions made before the demo date are "verified by seed", so the brief's progress table (75 / 45 / 90 / 35 / 60) is unchanged (tested).
-- **Change it:** pass marks, question counts, the fast-pass limit and the half weight are `VERIFY` in `src/lib/verification.ts`; an activity's rule is `verify` in `src/data/plan.ts` (or the `template_activities` row).
+- **Reading gate:** the check unlocks only when the joiner has scrolled to the end of every linked document **and** spent its minimum reading time there (words ÷ 200 wpm, at least 60 s, at most 5 min; adds up across visits). The reader shows "Read 2 of 3 sections" and the reading time; the task shows "Read 1 of 2 documents".
+- **Timer:** 2 minutes for the whole check, visible countdown; questions and their options are shuffled from the cached pool, with a fresh set on every retry. At 0:00 it submits what was answered (unanswered questions count as wrong).
+- **Integrity signals (recorded, never blocking):** leaving the tab (`visibilitychange`), pasting into the reflection box, finishing in under 30 s, submitting after the limit. Managers and HR see them as neutral lines ("Left the tab 2 times") on the attempt and in HR › "Evidence & knowledge checks". The joiner sees "Take your time with the document — the check is short."
+- **Ask in your next 1:1:** after a pass, three short conversation questions from the document appear in the manager's "My responsibilities" card (templates at once; the LLM rewords them after the response, validated and cached per document version). "Mark as discussed" adds a signal to the task's evidence ("Also discussed in a 1:1 with Vikram Singh").
+- **Change it:** pass marks, question counts, reading speed, the timer, the fast-pass limit and the half weight are `VERIFY` in `src/lib/verification.ts`; an activity's rule is `verify` in `src/data/plan.ts` (or the `template_activities` row).
 
 ## Agent team
 
@@ -362,6 +377,8 @@ Status key: ✅ built · 🟡 partly built.
 | Every write creates an `events` row; Activity panel | ✅ | `src/lib/server/actions.ts`, `shared.tsx › ActivityPanel` |
 | zod validation on API routes | ✅ | `src/app/api/*`, `src/lib/server/http.ts` |
 | Light/dark theme, works at 390 px | ✅ | `ThemeToggle.tsx`, `globals.css` |
+| Readable type scale and touch targets | ✅ | Body 16 px, meta 14 px, card titles 19 px, section titles 26 px, page title 42 px; buttons and status controls at least 40 px; clear primary vs secondary buttons |
+| Section menu, guided tour, "Since your last visit" | ✅ | `PageNav.tsx`: sticky section menu (left rail from 1280 px, chips below), a 4-step skippable tour per role on the first visit (remembered in `localStorage`, "Take the tour" in the footer), and a line listing changes since your last visit. Loading skeletons; a short animation when a task becomes Verified (none with reduced motion) |
 | Time-travel consistency | ✅ | `src/lib/timeline.ts`: moving the date back hides later feedback, completions, plan changes, proposals, runs and events |
 
 ### AI features
@@ -370,6 +387,8 @@ Status key: ✅ built · 🟡 partly built.
 | Health score 0–100 with "Why?" | ✅ | `src/lib/health.ts`, `HealthBadge` / `WhyList` in `ui.tsx` |
 | Role-aware assistant with tool calling | ✅ | "Ask Pravah" button on every dashboard (`Assistant.tsx`), `/api/assistant`, `src/lib/assistant/` (tools, loop, fallback) |
 | Grounded policy answers from `documents` | ✅ | `src/lib/docs/search.ts` (BM25 + grounding check); sources open the document |
+| Anonymous questions with document-first answers, public FAQ, recurring-question insight and safety routing | ✅ | "Ask HR anything, anonymously" (`AnonQuestions.tsx`, `src/lib/anon.ts`, `/api/questions/*`); see the section above |
+| Integrity-friendly knowledge checks: reading gate, 2-minute timer, shuffled questions, integrity signals, 1:1 prompts | ✅ | `src/lib/verification.ts` (`readingGate`, `integrityLines`), `src/lib/talk.ts`, `Verification.tsx`, `shared.tsx › DocViewer` |
 | AI-generated learning (knowledge checks) | ✅ | `src/lib/quiz.ts`: 4–5 multiple-choice questions written by the LLM only from the linked approved documents, validated with zod and a word-for-word quote check, cached per document version; pre-written bank as the fallback (`src/data/questionBank.ts`) |
 | HR insights (themes and evidence) | ✅ | Insight agent (`agents/insight.ts`) feeds HR › "AI summary & interventions": labelled "Insight agent" when the LLM ran, rules fallback otherwise |
 | Agentic onboarding | ✅ | Coordinator + Journey, Nudge, Risk, Insight (`src/lib/agents/`); agent board and approval queue on the HR and manager dashboards (`Agents.tsx`) |
@@ -388,7 +407,7 @@ Status key: ✅ built · 🟡 partly built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 158 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them) |
+| Tests (40+) | ✅ 174 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them, anonymity, safety routing, reading gate, timer, integrity signals, 1:1 prompts) |
 | Vercel deploy | 🟡 | Build verified with env vars only; deploy steps above |
 
 ## What I'd do with 2 more days
@@ -399,6 +418,19 @@ Status key: ✅ built · 🟡 partly built.
 4. **Evaluation set** for the LLM parts: 30 recorded assistant questions and draft batches, checked in CI for grounding and tone.
 5. **Calendar integration** for milestones and buddy check-ins, and a weekly digest for managers.
 6. **History table for task changes** so time travel can also undo in-progress status changes (today only completions and plan changes are dated).
+7. **Micro-checks:** one question at the end of each document section instead of one check at the end, so understanding is checked while reading.
+8. **Retention check:** two or three questions again around Day 30 and Day 60 for the mandatory policies, to see what stuck.
+9. **Teach-back:** the joiner explains a policy in two sentences in their own words; the LLM compares it with the document and the manager sees the gaps (never a score).
+
+### Why no webcam proctoring
+
+The knowledge checks deliberately don't use webcams, screen recording, keystroke logging or "lockdown" browsers:
+
+- **Privacy and the DPDP Act.** Video of someone's face and home is sensitive personal data. Collecting it needs a clear purpose, consent that's truly free (hard for a new employee) and strict retention — out of proportion for a 2-minute policy check.
+- **False positives.** Proctoring flags looking away, a noisy home, a slow connection, assistive technology or a different skin tone in poor light. Each false flag is a new joiner accused of cheating in their first month.
+- **Trust.** Onboarding is meant to build trust. Watching people take a quiz says the opposite, and the stakes here are low: the check is unlimited and the goal is understanding, not ranking.
+
+Instead: a reading gate, a short timer, fresh shuffled questions, **neutral** signals that never block, and the strongest check of all — a manager asking about it in the next 1:1.
 
 ## Built vs simulated
 
@@ -409,4 +441,4 @@ Status key: ✅ built · 🟡 partly built.
 | Time | Simulated "today" in `app_clock`, time-travel-consistent views | The date itself (time slider) |
 | Agents | Rules, proposals, idempotency, guards, approvals, plan changes applied to tasks | Sending: approved reminders and escalations are "Sent (SIMULATED)" and logged; no email, Slack or call goes out |
 | AI | LLM wording, tool-calling assistant, grounded document answers, grounded knowledge checks, deterministic fallback | — |
-| Learning | Opening documents, reading time, knowledge checks graded on the server, confirmations, HR approval | The e-learning content itself: the documents are short fictional summaries |
+| Learning | Opening documents, reading gate (scroll to the end + minimum time), timed knowledge checks graded on the server, integrity signals, 1:1 prompts, confirmations, HR approval | The e-learning content itself: the documents are short fictional summaries |

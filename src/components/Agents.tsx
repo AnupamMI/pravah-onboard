@@ -95,7 +95,7 @@ export function AgentBoard({ snap, me, className = "" }: { snap: Snapshot; me: E
         </button>
       }
     >
-      {err && <p className="mb-3 text-[13px] font-semibold text-bad" role="alert">{err}</p>}
+      {err && <p className="mb-3 text-[14px] font-semibold text-bad" role="alert">{err}</p>}
       {!run ? (
         <Empty title="No agent runs yet">Press “Run agents now”, or move the time slider — the Coordinator wakes the agents and their messages appear here.</Empty>
       ) : (
@@ -118,18 +118,18 @@ function RunHeader({ run, runs, now, onPick }: { run: RunView; runs: RunView[]; 
       <div className="grid grid-cols-2 gap-2 @min-[560px]:grid-cols-4">
         <div className={cell}>
           <div className="label">Run</div>
-          <div className="truncate font-mono text-[13px]" title={run.run_id}>{run.run_id.replace(/^run_/, "#")}</div>
+          <div className="truncate font-mono text-[14px]" title={run.run_id}>{run.run_id.replace(/^run_/, "#")}</div>
         </div>
         <div className={cell}>
           <div className="label">Trigger</div>
-          <div className="truncate text-[13px] font-semibold" title={run.detail ?? undefined}>
+          <div className="truncate text-[14px] font-semibold" title={run.detail ?? undefined}>
             {TRIGGER_LABEL[run.trigger]}
             {run.detail && <span className="font-normal text-fg-2"> · {run.detail}</span>}
           </div>
         </div>
         <div className={cell}>
           <div className="label">Duration</div>
-          <div className="num text-[13px] font-semibold">
+          <div className="num text-[14px] font-semibold">
             {run.running ? (
               <span className="inline-flex items-center gap-1.5">
                 <Loader2 className="spin h-3.5 w-3.5" aria-hidden /> running
@@ -141,13 +141,13 @@ function RunHeader({ run, runs, now, onPick }: { run: RunView; runs: RunView[]; 
         </div>
         <div className={cell}>
           <div className="label">Proposals</div>
-          <div className="num text-[13px] font-semibold">
+          <div className="num text-[14px] font-semibold">
             {run.proposals}
             <span className="font-normal text-fg-2"> {end ? `· ${end.created ?? 0} new` : ""}</span>
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-[13px] text-fg-2">
+      <div className="flex flex-wrap items-center gap-2 text-[14px] text-fg-2">
         <span>Started {ago(run.start.created_at, now)}</span>
         {llm && (
           <Tip content={<TipBody title="Who wrote what" lines={["Rules decided every fact, number and recipient.", llm.drafts === "llm" ? `The LLM worded ${end?.llm_drafts ?? ""} drafts in one call.` : llm.drafts === "template" ? "Drafts use templates (AI offline or the call failed)." : "No new drafts were needed.", llm.insight === "llm" ? "The Insight agent's summary was written by the LLM." : llm.insight === "unchanged" ? "Feedback unchanged — no Insight LLM call." : llm.insight === "rules" ? "Insight summary from rules." : null]} />}>
@@ -192,7 +192,7 @@ function BoardLines({ run, now }: { run: RunView; now: number }) {
           <li key={m.id} className={`flex flex-wrap gap-x-3 gap-y-1 border-t-[1.5px] border-line px-3 py-2.5 first:border-t-0 ${lead ? "bg-raised" : ""} ${fresh.includes(m.id) ? "line-in" : ""}`} style={fresh.includes(m.id) ? { animationDelay: `${Math.min(i, 6) * 30}ms` } : undefined}>
             <div className="flex w-[7.5rem] shrink-0 flex-col items-start gap-1 @max-[480px]:w-full @max-[480px]:flex-row @max-[480px]:items-center @max-[480px]:gap-2">
               <AgentChip agent={m.from_agent} short />
-              <span className="inline-flex items-center gap-1 text-[11px] text-fg-3">
+              <span className="inline-flex items-center gap-1 text-[12px] text-fg-3">
                 <ArrowRight className="h-3 w-3" aria-hidden />
                 <span className="sr-only">to</span>
                 {TO_LABEL[m.to_agent] ?? m.to_agent}
@@ -202,14 +202,14 @@ function BoardLines({ run, now }: { run: RunView; now: number }) {
               <span className="sr-only">{AGENT_META[isAgent(m.from_agent) ? m.from_agent : "coordinator"].label}: </span>
               {c.text}
             </p>
-            <time className="shrink-0 pt-0.5 text-[11px] whitespace-nowrap text-fg-3" dateTime={m.created_at}>
+            <time className="shrink-0 pt-0.5 text-[12px] whitespace-nowrap text-fg-3" dateTime={m.created_at}>
               {ago(m.created_at, now)}
             </time>
           </li>
         );
       })}
       {run.running && (
-        <li className="flex items-center gap-2 border-t-[1.5px] border-line px-3 py-2.5 text-[13px] text-fg-2">
+        <li className="flex items-center gap-2 border-t-[1.5px] border-line px-3 py-2.5 text-[14px] text-fg-2">
           <Loader2 className="spin h-3.5 w-3.5" aria-hidden /> Agents are working…
         </li>
       )}
@@ -295,7 +295,7 @@ export function StatusLabel({ n }: { n: Nudge }) {
 function DecidedRow({ n, snap, now }: { n: Nudge; snap: Snapshot; now: number }) {
   const who = snap.employees.find((e) => e.id === n.decided_by)?.name ?? n.decided_by;
   return (
-    <li className="flex flex-wrap items-center gap-2 text-[13px]">
+    <li className="flex flex-wrap items-center gap-2 text-[14px]">
       <StatusLabel n={n} />
       <span className="min-w-0 flex-1 truncate text-fg-2" title={n.summary}>{n.summary}</span>
       <span className="meta whitespace-nowrap">
@@ -314,7 +314,7 @@ function SignalBars({ items }: { items: NudgeSignal[] }) {
         const rating = s.unit === "/ 5";
         const pct = rating ? ((6 - s.value) / 5) * 100 : (s.value / max) * 100; // low rating = long (bad) bar
         return (
-          <li key={s.label} className="grid grid-cols-[minmax(0,1fr)_5rem_auto] items-center gap-2 text-[13px] @max-[420px]:grid-cols-[minmax(0,1fr)_auto]">
+          <li key={s.label} className="grid grid-cols-[minmax(0,1fr)_5rem_auto] items-center gap-2 text-[14px] @max-[420px]:grid-cols-[minmax(0,1fr)_auto]">
             <span className="truncate" title={s.label}>{s.label}</span>
             <span className="h-2 overflow-hidden rounded-full border-[1.5px] border-edge bg-surface-2 @max-[420px]:hidden" aria-hidden>
               <span className="block h-full" style={{ width: `${Math.max(6, Math.min(100, pct))}%`, background: s.unit.includes("late") || rating ? "var(--bad)" : "var(--warn)" }} />
@@ -334,7 +334,7 @@ function Changes({ changes, snap }: { changes: PlanChange[]; snap: Snapshot }) {
     <ul className="space-y-2">
       {changes.map((c) =>
         c.op === "add" ? (
-          <li key={c.task.id} className="rounded-[10px] border-[1.5px] border-line bg-raised px-3 py-2 text-[13px]">
+          <li key={c.task.id} className="rounded-[10px] border-[1.5px] border-line bg-raised px-3 py-2 text-[14px]">
             <span className="chip mr-1.5 bg-ok-soft">Add</span>
             <b className="font-semibold">{c.task.title}</b>
             <span className="text-fg-2">
@@ -343,7 +343,7 @@ function Changes({ changes, snap }: { changes: PlanChange[]; snap: Snapshot }) {
             </span>
           </li>
         ) : (
-          <li key={c.task_id} className="rounded-[10px] border-[1.5px] border-line bg-raised px-3 py-2 text-[13px]">
+          <li key={c.task_id} className="rounded-[10px] border-[1.5px] border-line bg-raised px-3 py-2 text-[14px]">
             <span className="chip mr-1.5 bg-warn-soft">Move</span>
             <b className="font-semibold">{c.title}</b>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-fg-2">
@@ -395,7 +395,7 @@ function ProposalCard({ n, snap, me, now }: { n: Nudge; snap: Snapshot; me: Empl
         <AgentChip agent={n.agent} />
         <span className={`chip ${kind.cls}`}>{kind.label}</span>
         {joiner && (
-          <span className="inline-flex min-w-0 items-center gap-1.5 text-[13px] font-semibold">
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
             <Avatar person={joiner} size={22} /> {joiner.name}
           </span>
         )}
@@ -440,7 +440,7 @@ function ProposalCard({ n, snap, me, now }: { n: Nudge; snap: Snapshot; me: Empl
         </label>
       )}
 
-      {err && <p className="mt-2 text-[13px] font-semibold text-bad" role="alert">{err}</p>}
+      {err && <p className="mt-2 text-[14px] font-semibold text-bad" role="alert">{err}</p>}
 
       <div className="mt-3 flex flex-wrap gap-2">
         {mode === "view" && (

@@ -163,6 +163,16 @@ export function describeEvent(e: AppEvent, snap: Snapshot): string {
       return `${who} confirmed “${after.title}”${whom && whom !== who ? ` for ${whom}` : ""} — Verified`;
     case "task.verification_rejected":
       return `${who} sent “${after.title}”${whom && whom !== who ? ` back to ${whom.split(" ")[0]}` : " back"} — not confirmed yet`;
+    case "task.discussed":
+      return `${who} discussed “${after.title}”${whom ? ` with ${whom.split(" ")[0]}` : ""} in a 1:1`;
+    case "task.discussed_undone":
+      return `${who} un-ticked a 1:1 discussion`;
+    case "anon.answered":
+      return `${who} answered an anonymous question — now in the FAQ`;
+    case "anon.hidden":
+      return `${who} hid an anonymous question`;
+    case "anon.restored":
+      return `${who} restored an anonymous question`;
     default:
       return `${who}: ${e.action.replace(/[._]/g, " ")}`;
   }
