@@ -148,7 +148,7 @@ New joiners are already anxious about measuring up; a leaderboard would turn onb
 
 ## Ask HR anything, anonymously
 
-A joiner can ask HR a question with no name attached — from a card on their dashboard or the "Ask HR anonymously" tab in the Ask Pravah drawer. Rules in `src/lib/anon.ts`, server in `src/lib/server/anon.ts`.
+A joiner can ask HR a question with no name attached — from a card on their dashboard or the "Ask anonymously" tab in the Ask Pravah drawer. Rules in `src/lib/anon.ts`, server in `src/lib/server/anon.ts`.
 
 - **Nothing identifying is stored.** The browser sends only `{ question, department }` (a plain `fetch`, without the tab id other writes carry); the zod schema drops any other key. The row holds the text, the simulated **day** (no time of day), the department **only if 3+ joiners share it** (otherwise null), a status and HR's reply. Asking writes no event. (Hosting access logs are outside the app; a production version would strip IPs at the edge too.)
 - **AI-first triage** (`src/lib/triage.ts`, `src/lib/server/anon.ts`). Every question goes through the same pipeline; rules run first and only what's left reaches the model:

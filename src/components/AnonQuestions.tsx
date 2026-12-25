@@ -113,9 +113,10 @@ export function AnonAskBox({ me, snap, autoFocus }: { me: Employee; snap: Snapsh
             {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />} Ask anonymously
           </button>
           <span className="meta">
-            {left} of {AI_LIMITS.ANON_PER_BROWSER} left today · the documents answer first
+            {left} of {AI_LIMITS.ANON_PER_BROWSER} left today
           </span>
         </div>
+        <p className="meta">The documents answer first. Anything they don&apos;t cover goes to HR, who reply here for everyone.</p>
       </form>
       {err && (
         <p className="text-[14px] font-medium text-bad" role="alert">

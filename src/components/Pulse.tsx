@@ -58,7 +58,7 @@ export function PulseCard({ snap, me }: { snap: Snapshot; me: Employee }) {
           <h2 id="pulse-title" className="text-[19px] leading-[26px] font-semibold">
             How was your week?
           </h2>
-          <p className="meta mt-0.5">One tap, once a week. Your manager and People Partner see it (it isn&apos;t anonymous — use “Ask HR anonymously” for that).</p>
+          <p className="meta mt-0.5">One tap, once a week. Your manager and People Partner see it (it isn&apos;t anonymous — use “Ask anonymously” for that).</p>
         </div>
       </div>
       <div className="mt-4 grid grid-cols-5 gap-2" role="radiogroup" aria-label="How was your week?">

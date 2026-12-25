@@ -59,7 +59,7 @@ function Drawer({ me, open, onClose }: { me: Employee; open: boolean; onClose: (
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [docId, setDocId] = useState<string | null>(null);
-  // Joiners get a second mode: "Ask HR anonymously" (no name attached; see AnonQuestions).
+  // Joiners get a second mode: "Ask anonymously" (no name attached; see AnonQuestions).
   const [mode, setMode] = useState<"ask" | "anon">("ask");
   const anon = mode === "anon" && me.role === "joiner";
   const inputRef = useRef<HTMLInputElement>(null);
@@ -167,7 +167,7 @@ function Drawer({ me, open, onClose }: { me: Employee; open: boolean; onClose: (
               <Sparkles className="h-4 w-4" aria-hidden /> Ask Pravah
             </button>
             <button type="button" role="tab" aria-selected={anon} className={`btn btn-sm flex-1 ${anon ? "bg-accent text-accent-fg" : ""}`} onClick={() => setMode("anon")}>
-              <EyeOff className="h-4 w-4" aria-hidden /> Ask HR anonymously
+              <EyeOff className="h-4 w-4" aria-hidden /> Ask anonymously
             </button>
           </div>
         )}
