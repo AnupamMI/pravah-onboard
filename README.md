@@ -1,9 +1,13 @@
 # Pravah Onboard
 
+**Live demo: https://pravah-onboard.vercel.app** (auto-deploys from `main`)
+
+**Try it in 2 minutes:** open [/demo](https://pravah-onboard.vercel.app/demo) → in Sneha's pane, complete "POSH & PII Training" (it's a knowledge-check task: read the two documents, pass the short check and acknowledge) → watch the Manager and HR panes update within a second; then open **Ask Pravah** (bottom right) and ask "What should I complete this week?".
+
 AI-native 90-day onboarding for AceVector: three connected dashboards (New Joiner, Hiring Manager, HR) on one live Supabase database, plus an agent team that spots trouble early and proposes what to do.
 **Rules decide the numbers, agents propose, people approve.** All people and data are fictional.
 
-- **Live demo:** `/demo` shows Joiner, Manager and HR side by side (Vercel URL: _add after deploy_)
+- **Live demo:** [/demo](https://pravah-onboard.vercel.app/demo) shows Joiner, Manager and HR side by side
 - **Live change playbook:** [below](#live-change-playbook)
 
 ## Problem and users
@@ -384,7 +388,7 @@ Each change below was checked against the current code; the named tests cover it
 
 ## Brief checklist
 
-Status key: ✅ built · 🟡 partly built.
+Status key: ✅ built.
 
 ### A. New Joiner dashboard (`/joiner`, `src/components/JoinerDashboard.tsx`)
 | Brief item | Status | Where |
@@ -482,7 +486,7 @@ Status key: ✅ built · 🟡 partly built.
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
 | Tests (40+) | ✅ 227 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them, anonymity, safety routing, reading gate, timer, integrity signals, 1:1 prompts; Round 2: review pack, pulse signal, `.ics`, most-missed, rate limits, every triage class, FAQ approval, caching, per-user limits, budget fallback, progress table unchanged; Round 3: expectation classification + gap proposal, belonging signal, Week-1 / Day-60 windows, content release by journey day, summary citation check, pod grouping, pod milestones only when all members finish, no individual ranking; scroll-spy at the top, middle and bottom of the page) |
-| Vercel deploy | 🟡 | Build verified with env vars only; deploy steps above |
+| Vercel deploy | ✅ | Live at https://pravah-onboard.vercel.app (auto-deploys from `main`) |
 
 ## What I'd do with 2 more days
 
