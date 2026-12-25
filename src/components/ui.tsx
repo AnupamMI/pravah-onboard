@@ -4,7 +4,7 @@ import { ChevronDown, HelpCircle, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ExplainKey } from "@/lib/explain";
-import { BAND_LABEL, type Band, type Health } from "@/lib/health";
+import { BAND_LABEL, HEALTH, type Band, type Health } from "@/lib/health";
 import { daysOverdue, isOverdue } from "@/lib/rules";
 import type { Employee, Task, TaskStatus } from "@/lib/types";
 import { InfoButton, Pop } from "./Tip";
@@ -278,37 +278,68 @@ export function BandChip({ band }: { band: Band }) {
   );
 }
 
-/** Signal breakdown as a mini bar list: each bar's length = points lost. */
-export function WhyList({ health }: { health: Health }) {
-  const max = Math.max(10, ...health.signals.map((s) => Math.abs(s.points)));
+/** The signals that lower the score, biggest first (the score floor is not a signal; see floorNote). */
+export function scoreSignals(health: Health) {
+  return health.signals.filter((s) => s.key !== "floor").sort((a, b) => a.points - b.points);
+}
+/** The main reason in one line, e.g. "Mandatory / compliance overdue — 6 tasks, worst: Business Orientation (30d late)". */
+export function mainReason(health: Health): string | null {
+  const top = scoreSignals(health)[0];
+  return top ? `${top.label} — ${top.detail}` : null;
+}
+/** Footnote when the floor applies: "Signals add up to 94; scores never go below 20, so the score shows 20." */
+export function floorNote(health: Health): string | null {
+  if (!health.signals.some((s) => s.key === "floor")) return null;
+  const lost = scoreSignals(health).reduce((t, s) => t - s.points, 0);
+  return `Signals add up to ${lost}; scores never go below ${HEALTH.FLOOR}, so the score shows ${health.score}.`;
+}
+
+/**
+ * Signal breakdown as a mini bar list: each bar's length = points lost.
+ * `limit` shows only the biggest signals (with `onSeeAll`, or an inline "Show all" toggle); `columns` = two columns from 1280px.
+ */
+export function WhyList({ health, limit, onSeeAll, columns = false, header = true, disclaimer = true }: { health: Health; limit?: number; onSeeAll?: () => void; columns?: boolean; header?: boolean; disclaimer?: boolean }) {
+  const all = scoreSignals(health);
+  const [expanded, setExpanded] = useState(false);
+  const shown = limit && !expanded ? all.slice(0, limit) : all;
+  const hiddenCount = all.length - shown.length;
+  const max = Math.max(10, ...all.map((s) => Math.abs(s.points)));
+  const floor = floorNote(health);
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-display text-base font-bold">
-          Health <span className="num">{health.score}</span>
-          <span className="text-fg-3">/100</span>
-        </span>
-        <BandChip band={health.band} />
-      </div>
-      {health.signals.length === 0 ? (
+      {header && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-display text-base font-bold">
+            Health <span className="num">{health.score}</span>
+            <span className="text-fg-3">/100</span>
+          </span>
+          <BandChip band={health.band} />
+        </div>
+      )}
+      {all.length === 0 ? (
         <p className="text-fg-2">No warning signals — every check passes.</p>
       ) : (
-        <ul className="space-y-2.5">
-          {health.signals.map((s) => (
-            <li key={s.key}>
+        <ul className={columns ? "grid grid-cols-1 gap-x-8 gap-y-3 xl:grid-cols-2" : "space-y-2.5"}>
+          {shown.map((s) => (
+            <li key={s.key} className="min-w-0">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-semibold">{s.label}</span>
-                <span className={`num ${s.points > 0 ? "text-ok" : "text-bad"}`}>{s.points > 0 ? `+${s.points}` : s.points}</span>
+                <span className="num text-bad">{s.points}</span>
               </div>
               <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2">
-                <div className={`h-full rounded-full ${s.points > 0 ? "bg-ok" : "bg-bad"}`} style={{ width: `${(Math.abs(s.points) / max) * 100}%` }} />
+                <div className="h-full rounded-full bg-bad" style={{ width: `${(Math.abs(s.points) / max) * 100}%` }} />
               </div>
               <div className="meta mt-0.5">{s.detail}</div>
             </li>
           ))}
         </ul>
       )}
-      {health.flags.length > 0 && (
+      {hiddenCount > 0 && (
+        <button type="button" className="btn btn-sm" onClick={() => (onSeeAll ? onSeeAll() : setExpanded(true))}>
+          See all signals ({all.length})
+        </button>
+      )}
+      {(!limit || expanded) && health.flags.length > 0 && (
         <ul className="space-y-1.5 border-t border-line pt-2">
           {health.flags.map((f) => (
             <li key={f.key} className="flex gap-2">
@@ -321,7 +352,10 @@ export function WhyList({ health }: { health: Health }) {
           ))}
         </ul>
       )}
-      <p className="meta border-t border-line pt-2">100 − signals{health.signals.some((x) => x.key === "floor") ? " + floor" : ""} = score. {HEALTH_DISCLAIMER}</p>
+      <p className="meta border-t border-line pt-2">
+        {floor ?? "100 − signals = score."}
+        {disclaimer && ` ${HEALTH_DISCLAIMER}`}
+      </p>
     </div>
   );
 }
@@ -343,7 +377,7 @@ export function HealthBadge({ health, name }: { health: Health; name: string }) 
           </button>
         }
       >
-        <WhyList health={health} />
+        <WhyList health={health} limit={3} />
       </Pop>
     </span>
   );
@@ -369,5 +403,69 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Remembered tab (localStorage, per key); falls back to the first tab. */
+export function useRememberedTab<T extends string>(key: string, ids: readonly T[]): [T, (t: T) => void] {
+  const [tab, setTab] = useState<T>(ids[0]);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(key) as T | null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration
+      if (saved && ids.includes(saved)) setTab(saved);
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const set = (t: T) => {
+    setTab(t);
+    try {
+      localStorage.setItem(key, t);
+    } catch {}
+  };
+  return [tab, set];
+}
+
+/**
+ * Tabs as a segmented control (WAI-ARIA tabs pattern): ←/→, Home/End move between tabs, Tab moves into the panel.
+ * Controlled, so other buttons (e.g. "See all signals") can switch the tab.
+ */
+export function SegmentedTabs<T extends string>({ id, label, tabs, value, onChange }: { id: string; label: string; tabs: { id: T; label: string; content: React.ReactNode }[]; value: T; onChange: (t: T) => void }) {
+  const i = Math.max(0, tabs.findIndex((t) => t.id === value));
+  const move = (e: React.KeyboardEvent) => {
+    const n = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
+    if (n === null) return;
+    e.preventDefault();
+    const t = tabs[(n + tabs.length) % tabs.length];
+    onChange(t.id);
+    document.getElementById(`${id}-tab-${t.id}`)?.focus();
+  };
+  return (
+    <div>
+      <div role="tablist" aria-label={label} className="flex rounded-[12px] border-2 border-edge bg-surface-2 p-1" onKeyDown={move}>
+        {tabs.map((t) => {
+          const on = t.id === tabs[i].id;
+          return (
+            <button
+              key={t.id}
+              id={`${id}-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              aria-controls={`${id}-panel`}
+              tabIndex={on ? 0 : -1}
+              onClick={() => onChange(t.id)}
+              className={`min-h-10 flex-1 rounded-[8px] border-2 px-2 text-[14px] font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-[15px] ${on ? "border-edge bg-raised text-fg" : "border-transparent text-fg-2 hover:text-fg"}`}
+              style={on ? { boxShadow: "2px 2px 0 var(--shadow-ink)" } : undefined}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+      <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tabs[i].id}`} tabIndex={0} className="mt-5 rounded-[8px]">
+        {tabs[i].content}
+      </div>
+    </div>
   );
 }

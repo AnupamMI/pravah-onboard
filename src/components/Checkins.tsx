@@ -1,7 +1,7 @@
 "use client";
 // Round 3 check-ins: pre-joining expectations, the four survey checkpoints (Week 1 · Day 30 · Day 60 · Day 90),
 // the expectation check managers and HR see, and the manager's success measures.
-import { CheckCircle2, ClipboardList, FileText, Lock, Scale, Sparkles, Target } from "lucide-react";
+import { CheckCircle2, ChevronRight, ClipboardList, FileText, Lock, Scale, Sparkles, Target } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useData } from "@/lib/client/data";
 import { CHECKPOINTS, checkpointState, checkpointSummaries, CHOICE_LABEL, DAY60_QUESTIONS, opensIn, WEEK1_QUESTIONS, type CheckpointState, type Choice } from "@/lib/checkins";
@@ -281,7 +281,8 @@ interface ExpectationResult {
 }
 
 /** Manager / HR: expectation vs reality for one joiner. Status by rules; summary by one cached LLM call (rules fallback). */
-export function ExpectationPanel({ snap, viewer, joiner }: { snap: Snapshot; viewer: Employee; joiner: Employee }) {
+/** `wide`: the differences as a full-width two-column table (HR detail tab); otherwise stacked cards (modals, narrow panels). */
+export function ExpectationPanel({ snap, viewer, joiner, wide = false }: { snap: Snapshot; viewer: Employee; joiner: Employee; wide?: boolean }) {
   const { post } = useData();
   const a = alignment(snap.feedback, joiner.id, (id) => snap.employees.find((e) => e.id === id)?.name ?? id);
   const fp = a ? JSON.stringify([a.status, a.expectations, a.measures, a.roleMatch]) : "";
@@ -316,7 +317,27 @@ export function ExpectationPanel({ snap, viewer, joiner }: { snap: Snapshot; vie
         <span className="meta">Compared: {a.basis === "day30" ? "Day-30 answers" : "pre-joining answers"} vs success measures by {a.measuresBy}</span>
       </div>
       {r ? r.summary && <p className="text-fg-2">{r.summary}</p> : <Skeleton rows={1} className="h-5" />}
-      {(r?.differences ?? a.differences).length > 0 && (
+      {(r?.differences ?? a.differences).length > 0 && wide && (
+        <div className="overflow-x-auto rounded-[10px] border-[1.5px] border-line">
+          <table className="w-full min-w-[520px] table-fixed text-left text-[15px] leading-[1.5]">
+            <thead className="bg-raised">
+              <tr>
+                <th scope="col" className="label w-1/2 px-4 py-2 font-semibold">{first(joiner.name)} expected</th>
+                <th scope="col" className="label w-1/2 border-l-[1.5px] border-line px-4 py-2 font-semibold">Success measures say</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y-[1.5px] divide-line border-t-[1.5px] border-line">
+              {(r?.differences ?? a.differences).map((d, i) => (
+                <tr key={i} className="align-top">
+                  <td className="px-4 py-2.5">{d.expected ? `“${d.expected}”` : <span className="meta">— not mentioned</span>}</td>
+                  <td className="border-l-[1.5px] border-line px-4 py-2.5">{d.measures ? `“${d.measures}”` : <span className="meta">— not mentioned</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {(r?.differences ?? a.differences).length > 0 && !wide && (
         <ul className="space-y-2">
           {(r?.differences ?? a.differences).map((d, i) => (
             <li key={i} className="grid grid-cols-1 gap-1 rounded-[10px] border-[1.5px] border-line p-2.5 text-[14px] leading-5 sm:grid-cols-2">
@@ -333,7 +354,16 @@ export function ExpectationPanel({ snap, viewer, joiner }: { snap: Snapshot; vie
         </ul>
       )}
       {a.expectations.unsure && <p className="meta">Most unsure about: “{a.expectations.unsure}”</p>}
-      {sm && <p className="meta">Success measures ({formatDate(sm.created_at.slice(0, 10))}): “{sm.text}”</p>}
+      {sm && (
+        <details className="group">
+          <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-[8px] text-[14px] font-semibold text-accent-text">
+            <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden /> Show full success measures
+          </summary>
+          <p className="meta mt-1">
+            Written by {a.measuresBy}, {formatDate(sm.created_at.slice(0, 10))}: “{sm.text}”
+          </p>
+        </details>
+      )}
     </div>
   );
 }

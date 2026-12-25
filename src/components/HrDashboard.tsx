@@ -16,7 +16,7 @@ import { AgentBoard, AgentChip, ApprovalQueue } from "./Agents";
 import { EvidenceOverview, VerifyQueue } from "./Verification";
 import { HrAnonQuestions } from "./AnonQuestions";
 import { AiUsageCard, ContentGaps } from "./HrInsights";
-import { PulseTrend } from "./Pulse";
+import { PulseDetail, PulseSpark } from "./Pulse";
 import { PrepareReviewButton, ReviewsDue } from "./ReviewPack";
 import { SinceLastVisit } from "./PageNav";
 import { AddJoiner } from "./AddJoiner";
@@ -27,7 +27,7 @@ import { GroupedPending } from "./TaskList";
 import { InfoButton, Tip, TipBody } from "./Tip";
 import { JourneyTemplates } from "./Templates";
 import { TimeSlider } from "./TimeSlider";
-import { Avatar, BAND_COLOR, BandChip, Empty, HealthBadge, Metric, MetricStrip, PageHeader, Section, WhyList } from "./ui";
+import { Avatar, BAND_COLOR, BandChip, Empty, HealthBadge, mainReason, Metric, MetricStrip, PageHeader, scoreSignals, Section, SegmentedTabs, useRememberedTab, WhyList } from "./ui";
 
 export function HrDashboard() {
   const { snap } = useData();
@@ -266,52 +266,86 @@ function Heatmap({ all, today }: { all: JoinerSummary[]; today: string }) {
   );
 }
 
+const RISK_TABS = ["why", "pulse", "expectations"] as const;
+type RiskTab = (typeof RISK_TABS)[number];
+
+/**
+ * Risks & onboarding health. Top row (equal height): people list with the main reason and a pulse sparkline,
+ * next to the selected person's summary (gauge + top 3 signals). Below, full width: tabs with every signal,
+ * the weekly pulse and the expectation check.
+ */
 function Risks({ all, snap, me }: { all: JoinerSummary[]; snap: Snapshot; me: Employee }) {
   const sorted = [...all].sort((a, b) => a.health.score - b.health.score);
   const [sel, setSel] = useState<string | null>(null);
+  const [tab, setTab] = useRememberedTab<RiskTab>("pravah.hr.riskTab", RISK_TABS);
   const current = sorted.find((s) => s.joiner.id === sel) ?? sorted[0];
   if (!current) return <Empty title="No joiners yet">Health appears here as soon as someone starts onboarding.</Empty>;
+  const first = current.joiner.name.split(" ")[0];
+  const seeAll = () => {
+    setTab("why");
+    const el = document.getElementById("risk-detail-tab-why");
+    el?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+    el?.focus({ preventScroll: true });
+  };
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_minmax(0,360px)] lg:gap-8">
-      <ul className="space-y-2">
-        {sorted.map((s) => {
-          const active = s.joiner.id === current.joiner.id;
-          return (
-            <li key={s.joiner.id}>
-              <button
-                type="button"
-                onClick={() => setSel(s.joiner.id)}
-                aria-pressed={active}
-                className={`flex w-full items-center gap-3 rounded-[10px] border-2 px-3 py-2.5 text-left transition-colors ${active ? "border-edge bg-raised" : "border-transparent hover:bg-raised"}`}
-              >
-                <span className="w-28 shrink-0 truncate font-semibold sm:w-40">{s.joiner.name}</span>
-                <span className="relative h-3 flex-1 overflow-hidden rounded-full border-[1.5px] border-edge bg-surface-2">
-                  <span className="absolute inset-y-0 left-0" style={{ width: `${s.health.score}%`, background: BAND_COLOR[s.health.band] }} />
-                </span>
-                <span className="num w-8 shrink-0 text-right">{s.health.score}</span>
-                <span className="hidden w-32 shrink-0 sm:block">
-                  <BandChip band={s.health.band} />
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="panel border-2 border-edge p-5">
-        <div className="mb-3 text-center text-[19px] leading-[26px] font-semibold">{current.joiner.name}</div>
-        <HealthGauge health={current.health} />
-        <div className="mt-5 border-t-[1.5px] border-line pt-4">
-          <WhyList health={current.health} />
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:gap-8">
+        <ul className="flex flex-col gap-2 lg:h-full" aria-label="Joiners by health, lowest first">
+          {sorted.map((s) => {
+            const active = s.joiner.id === current.joiner.id;
+            const reason = mainReason(s.health);
+            return (
+              <li key={s.joiner.id} className="lg:flex lg:flex-1">
+                <button
+                  type="button"
+                  onClick={() => setSel(s.joiner.id)}
+                  aria-pressed={active}
+                  className={`flex w-full flex-col justify-center rounded-[10px] border-2 px-3 py-2.5 text-left transition-colors ${active ? "border-edge bg-raised" : "border-transparent hover:bg-raised"}`}
+                  style={active ? { boxShadow: "2px 2px 0 var(--shadow-ink)" } : undefined}
+                >
+                  <span className="flex items-center gap-3">
+                    <span className="w-28 shrink-0 truncate font-semibold sm:w-40">{s.joiner.name}</span>
+                    <span className="relative h-3 flex-1 overflow-hidden rounded-full border-[1.5px] border-edge bg-surface-2">
+                      <span className="absolute inset-y-0 left-0" style={{ width: `${s.health.score}%`, background: BAND_COLOR[s.health.band] }} />
+                    </span>
+                    <span className="num w-8 shrink-0 text-right">{s.health.score}</span>
+                    <span className="hidden w-36 shrink-0 sm:block">
+                      <BandChip band={s.health.band} />
+                    </span>
+                  </span>
+                  <span className="mt-1 flex items-center gap-3">
+                    <span className="meta min-w-0 flex-1 truncate">{reason ?? "No warning signals"}</span>
+                    <PulseSpark snap={snap} joiner={s.joiner} />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="panel flex flex-col border-2 border-edge p-5">
+          <div className="mb-2 text-center text-[19px] leading-[26px] font-semibold">{current.joiner.name}</div>
+          <HealthGauge health={current.health} size={168} />
+          <div className="mt-4 border-t-[1.5px] border-line pt-4">
+            <WhyList health={current.health} limit={3} onSeeAll={seeAll} header={false} disclaimer={false} />
+          </div>
+          <div className="mt-auto pt-4 empty:hidden">
+            <PrepareReviewButton snap={snap} viewer={me} joiner={current.joiner} className="w-full" />
+          </div>
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t-[1.5px] border-line pt-4">
-          <span className="label">Weekly pulse</span>
-          <PulseTrend snap={snap} joiner={current.joiner} />
-        </div>
-        <div className="mt-4 border-t-[1.5px] border-line pt-4">
-          <div className="label mb-2">Expectation check</div>
-          <ExpectationPanel snap={snap} viewer={me} joiner={current.joiner} />
-        </div>
-        <PrepareReviewButton snap={snap} viewer={me} joiner={current.joiner} className="mt-4 w-full" />
+      </div>
+      <div className="border-t-[1.5px] border-line pt-5">
+        <SegmentedTabs
+          id="risk-detail"
+          label={`Details for ${current.joiner.name}`}
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { id: "why", label: `Why (${scoreSignals(current.health).length})`, content: <WhyList health={current.health} columns /> },
+            { id: "pulse", label: "Weekly pulse", content: <PulseDetail snap={snap} joiner={current.joiner} /> },
+            { id: "expectations", label: "Expectations", content: <ExpectationPanel snap={snap} viewer={me} joiner={current.joiner} wide /> },
+          ]}
+        />
+        <p className="sr-only" aria-live="polite">Showing details for {first}</p>
       </div>
     </div>
   );

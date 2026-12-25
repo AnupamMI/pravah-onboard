@@ -296,6 +296,8 @@ h1,
 }
 .pop-content {
   z-index: 50;
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
   width: min(340px, calc(100vw - 24px));
   border-radius: 14px;
   border: 2px solid var(--edge);

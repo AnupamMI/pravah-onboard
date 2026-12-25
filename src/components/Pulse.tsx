@@ -143,3 +143,51 @@ export function PulseTrend({ snap, joiner, compact = false }: { snap: Snapshot; 
     </Tip>
   );
 }
+
+/** Static mini sparkline (no tooltip) for list rows inside a button: last 6 weeks, low weeks in the warning colour. */
+export function PulseSpark({ snap, joiner }: { snap: Snapshot; joiner: Employee }) {
+  const trend = pulseTrend(snap.pulses, joiner.id, snap.today);
+  if (!trend.length) return <span className="meta text-[12px]">no pulse</span>;
+  return (
+    <span className="inline-flex h-4 items-end gap-[2px]" role="img" aria-label={`Weekly pulse ${trend.map((t) => t.score).join(", ")} out of 5`}>
+      {trend.map((t) => (
+        <span key={t.week} className="w-[5px] rounded-t-[1px]" style={{ height: `${(t.score / 5) * 100}%`, background: t.score <= PULSE.LOW_MAX ? "var(--warn)" : "var(--accent)" }} />
+      ))}
+    </span>
+  );
+}
+
+/** Full weekly-pulse view for a detail tab: the trend, then one row per week (score, someone to ask, blocker). */
+export function PulseDetail({ snap, joiner }: { snap: Snapshot; joiner: Employee }) {
+  const rows = pulsesOf(snap.pulses, joiner.id, snap.today).slice(-6).reverse();
+  if (!rows.length) return <p className="meta">{joiner.name.split(" ")[0]} hasn&apos;t answered a weekly pulse yet.</p>;
+  return (
+    <div className="space-y-4">
+      <PulseTrend snap={snap} joiner={joiner} />
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[480px] text-left text-[15px]">
+          <thead>
+            <tr className="label">
+              <th className="py-1.5 pr-4 font-semibold">Week of</th>
+              <th className="py-1.5 pr-4 font-semibold">How was the week</th>
+              <th className="py-1.5 pr-4 font-semibold">Someone to ask</th>
+              <th className="py-1.5 font-semibold">What blocked them</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y-[1.5px] divide-line border-t-[1.5px] border-line">
+            {rows.map((p) => (
+              <tr key={p.id}>
+                <td className="py-2 pr-4 whitespace-nowrap">{formatDate(p.week_start)}</td>
+                <td className="py-2 pr-4 whitespace-nowrap">
+                  <span aria-hidden>{faceOf(p.score).emoji}</span> <span className={`num ${p.score <= PULSE.LOW_MAX ? "text-bad" : ""}`}>{p.score}/5</span>
+                </td>
+                <td className="py-2 pr-4">{p.help == null ? <span className="meta">—</span> : p.help ? "Yes" : <b className="font-semibold">Not really</b>}</td>
+                <td className="py-2">{p.blocker ? `“${p.blocker}”` : <span className="meta">—</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

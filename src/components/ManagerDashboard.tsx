@@ -22,7 +22,7 @@ import { OverdueTrend } from "./charts";
 import { ActivityPanel, FeedbackForm, FeedbackList } from "./shared";
 import { dueText, GroupedPending } from "./TaskList";
 import { InfoButton, Tip, TipBody } from "./Tip";
-import { Avatar, Bar, Empty, HealthBadge, Metric, MetricStrip, Modal, PageHeader, Section, StatusChip, Tag } from "./ui";
+import { Avatar, Bar, Empty, HealthBadge, mainReason, Metric, MetricStrip, Modal, PageHeader, Section, StatusChip, Tag } from "./ui";
 
 export function ManagerDashboard() {
   const { snap } = useData();
@@ -94,7 +94,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         {mine.length === 0 ? (
           <Empty title="No joiners right now">When someone joins your team, their onboarding appears here automatically.</Empty>
         ) : (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className={`grid grid-cols-1 gap-6 md:grid-cols-2 ${mine.length >= 3 ? "xl:grid-cols-3" : ""}`}>
             {mine.map((s) => (
               <JoinerCard key={s.joiner.id} s={s} snap={snap} me={me} onFeedback={() => setFeedbackFor(s.joiner)} />
             ))}
@@ -156,9 +156,12 @@ function JoinerCard({ s, snap, me, onFeedback }: { s: JoinerSummary; snap: Snaps
           <div className="meta truncate">Day {s.day} · {s.joiner.designation}</div>
         </div>
       </div>
-      <div className="flex items-center justify-between">
-        <span className="label">Health</span>
-        <HealthBadge health={s.health} name={s.joiner.name} />
+      <div>
+        <div className="flex items-center justify-between">
+          <span className="label">Health</span>
+          <HealthBadge health={s.health} name={s.joiner.name} />
+        </div>
+        <p className="meta mt-1 line-clamp-2">{mainReason(s.health) ?? "No warning signals — every check passes."}</p>
       </div>
       <Tip content={<TipBody title={`Progress ${s.progress}%`} lines={[`Expected by today: ${s.expected}%`, `${s.tasks.filter((t) => t.status === "completed").length} of ${s.tasks.length} tasks done`, `${s.overdue.length} overdue (${s.overdueMandatory.length} mandatory)`]} />}>
         <button type="button" className="block w-full rounded-[8px] text-left">
