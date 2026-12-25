@@ -2,9 +2,11 @@
 import "server-only";
 import { DEMO_TODAY } from "@/data/constants";
 import { canAddFeedback, canUpdateTask } from "@/lib/permissions";
+import { checkinOpen, DAY60_QUESTIONS, WEEK1_QUESTIONS, type Choice } from "@/lib/checkins";
+import { EXPECT, EXPECTATION_QUESTIONS } from "@/lib/expectations";
 import { SURVEY_ACTIVITY, surveyOpen } from "@/lib/rules";
 import { simStamp, tasksAsOf } from "@/lib/timeline";
-import type { DocumentRow, Employee, Feedback, FeedbackKind, TemplateActivity, Task, TaskStatus } from "@/lib/types";
+import type { Answers, DocumentRow, Employee, Feedback, FeedbackKind, TemplateActivity, Task, TaskStatus } from "@/lib/types";
 import { materialDocs, resolveStatusChange, VerifyError } from "@/lib/verification";
 import { getStore, type Store } from "./store";
 
@@ -32,6 +34,11 @@ export async function logEvent(
 ) {
   const on_date = e.on_date ?? (await getToday(store));
   await store.insert("events", [{ ...e, before: e.before ?? null, after: e.after ?? null, source: e.source ?? null, on_date }]);
+  // A task changed: maybe a whole pod just finished a phase together (logged once, as its own event).
+  if (e.entity === "task") {
+    const { checkPodMilestones } = await import("./pods");
+    await checkPodMilestones(store, on_date);
+  }
 }
 
 export async function updateTaskStatus(
@@ -80,10 +87,11 @@ export async function updateTaskStatus(
 }
 
 export async function addFeedback(
-  input: { actorId: string; employeeId: string; kind: FeedbackKind; rating: number | null; text: string; source?: string },
+  input: { actorId: string; employeeId: string; kind: FeedbackKind; rating: number | null; text: string; answers?: Answers | null; source?: string },
   store: Store = getStore(),
 ) {
   const { tasks, byId, today } = await load(store);
+  const existing = await store.all<Feedback>("feedback");
   const actor = byId.get(input.actorId);
   const joiner = byId.get(input.employeeId);
   if (!actor || !joiner || joiner.role !== "joiner") throw new ActionError("Unknown person", 404);
@@ -94,14 +102,23 @@ export async function addFeedback(
   if (isSurvey && !surveyOpen(input.kind as keyof typeof SURVEY_ACTIVITY, own, today)) {
     throw new ActionError("This survey isn't open yet", 409);
   }
+  // Week-1 check-in, Day-60 survey and the pre-joining expectations: fixed journey-day windows, once each.
+  if (input.kind === "week1_checkin" || input.kind === "day60_survey" || input.kind === "expectations") {
+    const mine = existing.filter((f) => f.employee_id === joiner.id && String(f.created_at).slice(0, 10) <= today).map((f) => ({ ...f, created_at: String(f.created_at) }));
+    if (!checkinOpen(input.kind, joiner, mine, today)) throw new ActionError(mine.some((f) => f.kind === input.kind) ? "Already answered — thank you" : "This check-in isn't open right now", 409);
+  }
+  const answers = cleanAnswers(input.kind, input.answers ?? null);
+  // Day-60: one number for the HR summary — the average of its two ratings.
+  const rating = input.kind === "day60_survey" && answers ? Math.round(((answers.integration as number) + (answers.confidence as number)) / 2) : input.rating;
 
   const row: Feedback = {
     id: crypto.randomUUID(),
     employee_id: joiner.id,
     author_id: actor.id,
     kind: input.kind,
-    rating: input.rating,
+    rating,
     text: input.text.trim(),
+    answers,
     created_at: simStamp(today), // simulated day, so moving the clock back hides it
   };
   await store.insert("feedback", [row as unknown as Record<string, unknown>]);
@@ -131,4 +148,34 @@ export async function setClock(input: { actorId: string; today: string; source?:
   await store.update("app_clock", 1, { today: input.today, updated_at: new Date().toISOString() });
   await logEvent(store, { actor: actor.id, action: "clock.moved", entity: "app_clock", entity_id: "1", before: { today: before }, after: { today: input.today }, source: input.source, on_date: input.today });
   return { today: input.today };
+}
+
+/** Keep only the questions a kind asks, with the right type; text answers trimmed. Throws on a missing required answer. */
+export function cleanAnswers(kind: FeedbackKind, raw: Answers | null): Answers | null {
+  const str = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, EXPECT.ANSWER_MAX) : "");
+  const scale = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 5 ? v : null);
+  const need = (a: Answers, keys: string[], what: string) => {
+    if (keys.some((k) => a[k] === null || a[k] === "")) throw new ActionError(`Please answer: ${what}`, 400);
+    return a;
+  };
+  const exp = () => Object.fromEntries(EXPECTATION_QUESTIONS.map((q) => [q.key, str(raw?.[q.key])])) as Answers;
+  switch (kind) {
+    case "expectations":
+      return need(exp(), ["work", "success"], "what you expect to work on and what success looks like");
+    case "day30_survey": {
+      if (!raw) return null;
+      const a: Answers = { ...exp(), role_match: scale(raw.role_match) };
+      return a.work || a.role_match !== null ? a : null;
+    }
+    case "week1_checkin": {
+      const ok = (v: unknown): Choice | null => (v === "yes" || v === "partly" || v === "no" ? v : null);
+      return need(Object.fromEntries(WEEK1_QUESTIONS.map((q) => [q.key, ok(raw?.[q.key])])) as Answers, WEEK1_QUESTIONS.map((q) => q.key), "all three questions");
+    }
+    case "day60_survey": {
+      const a = Object.fromEntries(DAY60_QUESTIONS.map((q) => [q.key, q.type === "scale" ? scale(raw?.[q.key]) : str(raw?.[q.key])])) as Answers;
+      return need(a, ["integration", "confidence"], "both ratings");
+    }
+    default:
+      return null;
+  }
 }

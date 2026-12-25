@@ -7,7 +7,12 @@ export type Phase = "pre" | "onboarding" | "post";
 export type TaskStatus = "not_started" | "in_progress" | "awaiting_verification" | "completed";
 /** How a completion is evidenced (template_activities.verify, copied onto each task). See src/lib/verification.ts. */
 export type VerifyKind = "none" | "quiz" | "quiz_ack" | "confirm" | "hr_verify";
-export type FeedbackKind = "manager_note" | "buddy_note" | "day30_survey" | "day90_survey";
+export type FeedbackKind =
+  | "manager_note" | "buddy_note" | "day30_survey" | "day90_survey"
+  // Round 3: expectation check (joiner, pre-joining), the manager's success measures, Week-1 check-in, Day-60 survey.
+  | "expectations" | "success_measures" | "week1_checkin" | "day60_survey";
+/** Structured answers of a check-in or survey (question key → answer). Text answers are data, never instructions. */
+export type Answers = Record<string, string | number | null>;
 export type NudgeKind = "reminder" | "escalation" | "plan_change";
 export type NudgeStatus = "proposed" | "approved" | "dismissed" | "sent";
 
@@ -112,6 +117,8 @@ export interface Feedback {
   kind: FeedbackKind;
   rating: number | null;
   text: string;
+  /** Structured answers (expectations, Day-30 expectation questions, Week-1 and Day-60 check-ins). */
+  answers?: Answers | null;
   created_at: string;
 }
 
@@ -233,8 +240,19 @@ export interface Pulse {
   week_start: string;
   score: number; // 1 = very hard … 5 = great
   blocker: string | null;
+  /** "This week, did you have someone you could ask for help?" true = Yes, false = Not really, null = skipped. */
+  help?: boolean | null;
   /** Simulated day it was given (time travel hides later ones). */
   created_at: string;
+}
+
+/** Onboarding pod membership (id = employee id). Opted-out rows never leave the server. */
+export interface PodMember {
+  id: string;
+  employee_id: string;
+  pod_id: string;
+  opted_out?: boolean;
+  assigned_by?: string | null;
 }
 
 /** Everything the dashboards need, in one payload. Small enough for a demo org. */
@@ -254,6 +272,8 @@ export interface Snapshot {
   pulses: Pulse[];
   /** Anonymous questions HR answered publicly (never unanswered, AI-answered or hidden ones). */
   faq: FaqItem[];
+  /** Active pod memberships only (opt-outs are private and stay on the server). */
+  pods: PodMember[];
 }
 
 import type { FaqItem } from "./anon";

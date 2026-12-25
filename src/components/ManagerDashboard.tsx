@@ -1,4 +1,6 @@
 "use client";
+import { alignment } from "@/lib/expectations";
+import { AlignmentChip, ExpectationPanel, SuccessMeasuresForm } from "./Checkins";
 import { AlertTriangle, Flag, ListChecks, MessageSquarePlus, MessageSquareText, TrendingUp, UserCheck, Users } from "lucide-react";
 import { useState } from "react";
 import { whoNeedsAttention } from "@/lib/attention";
@@ -136,8 +138,17 @@ function JoinerCard({ s, snap, me, onFeedback }: { s: JoinerSummary; snap: Snaps
   const today = snap.today;
   const m = s.nextMilestone;
   const behind = s.progress < s.expected - 15;
+  const [expOpen, setExpOpen] = useState(false);
   return (
     <div className="panel flex flex-col gap-4 border-2 border-edge p-5">
+      {expOpen && (
+        <Modal title={`Expectations — ${s.joiner.name}`} onClose={() => setExpOpen(false)}>
+          <ExpectationPanel snap={snap} viewer={me} joiner={s.joiner} />
+          <div className="mt-6 border-t-[1.5px] border-line pt-5">
+            <SuccessMeasuresForm snap={snap} me={me} joiner={s.joiner} />
+          </div>
+        </Modal>
+      )}
       <div className="flex items-center gap-3">
         <Avatar person={s.joiner} size={44} />
         <div className="min-w-0 flex-1">
@@ -163,6 +174,15 @@ function JoinerCard({ s, snap, me, onFeedback }: { s: JoinerSummary; snap: Snaps
       <div className="flex items-center justify-between gap-2">
         <span className="label">Weekly pulse</span>
         <PulseTrend snap={snap} joiner={s.joiner} />
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="label">Expectations</span>
+        <span className="flex items-center gap-2">
+          <AlignmentChip a={alignment(snap.feedback, s.joiner.id)} />
+          <button type="button" className="btn btn-sm" onClick={() => setExpOpen(true)}>
+            View
+          </button>
+        </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {s.overdue.length > 0 ? <Tag tone="bad">{s.overdue.length} overdue</Tag> : <Tag tone="ok">Nothing overdue</Tag>}

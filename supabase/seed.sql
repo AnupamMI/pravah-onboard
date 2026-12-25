@@ -280,15 +280,31 @@ insert into tasks (id, employee_id, activity_id, title, phase, owner_role, owner
   ('emp_kabir__cs_product', 'emp_kabir', 'tpl_cs__cs_product', 'Product Training', 'onboarding', 'joiner', 'emp_kabir', false, array['role', 'business']::text[], '2026-12-13', '2026-12-19', 'completed', '2026-12-19T12:00:00.000Z', 'emp_kabir', 'template', 'quiz', 'seed', '2026-12-19T12:00:00.000Z', array['doc_learn_cs']::text[], '2026-12-13T10:00:00.000Z', 900, '{"doc_learn_cs":{"s":900,"end":true}}'::jsonb, array['What''s the one thing from the Customer Success learning path you''d explain to a new teammate?', 'Which step of the Customer Success learning path are you on, and what would help with the next one?', 'Is anything in the Customer Success learning path unclear, or different from what you''ve seen so far?']::text[], 'template', null, null),
   ('emp_kabir__cs_accounts', 'emp_kabir', 'tpl_cs__cs_accounts', 'Own Your First Customer Accounts', 'post', 'joiner', 'emp_kabir', false, array['impact', 'role']::text[], '2027-01-15', '2027-02-09', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null);
 
-insert into feedback (id, employee_id, author_id, kind, rating, text, created_at) values
-  ('fb_sneha_s30', 'emp_sneha', 'emp_sneha', 'day30_survey', 2, 'Felt lost in week 1, nobody told me when POSH was. My buddy lunch never happened and I still don''t know who to ask about payroll.', '2026-12-23T09:15:00.000Z'),
-  ('fb_sneha_mgr', 'emp_sneha', 'emp_ananya', 'manager_note', 3, 'Sneha is settling in. We haven''t had our KRA conversation yet — I was travelling in week 2.', '2026-12-12T10:00:00.000Z'),
-  ('fb_rohan_s30', 'emp_rohan', 'emp_rohan', 'day30_survey', 5, 'Clear plan from day one. Pooja was a great buddy and the CEO session was the highlight.', '2026-11-01T10:00:00.000Z'),
-  ('fb_rohan_mgr', 'emp_rohan', 'emp_ananya', 'manager_note', 5, 'Rohan closed two hires on his own this month. Ready for the 90-day review.', '2026-12-09T10:00:00.000Z'),
-  ('fb_aarav_buddy', 'emp_aarav', 'emp_karan', 'buddy_note', 4, 'Aarav''s first PRs are solid. Still shy in stand-ups.', '2026-12-09T10:00:00.000Z'),
-  ('fb_priya_buddy', 'emp_priya', 'emp_isha', 'buddy_note', 3, 'Priya is shadowing me on the checkout feature. She''s waiting on clearer goals from Neha.', '2026-12-21T10:00:00.000Z'),
-  ('fb_kabir_buddy', 'emp_kabir', 'emp_dev', 'buddy_note', 4, 'Kabir picked up the product quickly. Next: sit in on renewals calls.', '2026-12-20T10:00:00.000Z'),
-  ('fb_kabir_mgr', 'emp_kabir', 'emp_vikram', 'manager_note', 3, 'Good start. KRA draft in progress.', '2026-12-22T10:00:00.000Z');
+insert into feedback (id, employee_id, author_id, kind, rating, text, answers, created_at) values
+  ('fb_sneha_s30', 'emp_sneha', 'emp_sneha', 'day30_survey', 2, 'Felt lost in week 1, nobody told me when POSH was. My buddy lunch never happened and I still don''t know who to ask about payroll.', '{"work":"Mostly HRMS data clean-up and payroll inputs, not the onboarding work I expected.","success":"Running one onboarding programme by Day 90.","unsure":"What I''m actually measured on.","role_match":2}'::jsonb, '2026-12-23T09:15:00.000Z'),
+  ('fb_sneha_mgr', 'emp_sneha', 'emp_ananya', 'manager_note', 3, 'Sneha is settling in. We haven''t had our KRA conversation yet — I was travelling in week 2.', 'null'::jsonb, '2026-12-12T10:00:00.000Z'),
+  ('fb_rohan_s30', 'emp_rohan', 'emp_rohan', 'day30_survey', 5, 'Clear plan from day one. Pooja was a great buddy and the CEO session was the highlight.', '{"work":"Screening candidates and closing hires for tech roles; keeping the ATS pipeline clean.","success":"Closing 4 hires independently by Day 90.","unsure":"Offer negotiations for senior roles.","role_match":5}'::jsonb, '2026-11-01T10:00:00.000Z'),
+  ('fb_rohan_mgr', 'emp_rohan', 'emp_ananya', 'manager_note', 5, 'Rohan closed two hires on his own this month. Ready for the 90-day review.', 'null'::jsonb, '2026-12-09T10:00:00.000Z'),
+  ('fb_aarav_buddy', 'emp_aarav', 'emp_karan', 'buddy_note', 4, 'Aarav''s first PRs are solid. Still shy in stand-ups.', 'null'::jsonb, '2026-12-09T10:00:00.000Z'),
+  ('fb_priya_buddy', 'emp_priya', 'emp_isha', 'buddy_note', 3, 'Priya is shadowing me on the checkout feature. She''s waiting on clearer goals from Neha.', 'null'::jsonb, '2026-12-21T10:00:00.000Z'),
+  ('fb_kabir_buddy', 'emp_kabir', 'emp_dev', 'buddy_note', 4, 'Kabir picked up the product quickly. Next: sit in on renewals calls.', 'null'::jsonb, '2026-12-20T10:00:00.000Z'),
+  ('fb_kabir_mgr', 'emp_kabir', 'emp_vikram', 'manager_note', 3, 'Good start. KRA draft in progress.', 'null'::jsonb, '2026-12-22T10:00:00.000Z'),
+  ('fb_rohan_exp', 'emp_rohan', 'emp_rohan', 'expectations', null, '', '{"work":"Screening candidates and closing hires for tech roles, and keeping the ATS pipeline clean.","success":"Closing hires on my own by Day 90.","unsure":"How offers and negotiations work here."}'::jsonb, '2026-09-23T10:00:00.000Z'),
+  ('fb_aarav_exp', 'emp_aarav', 'emp_aarav', 'expectations', null, '', '{"work":"Building features in the payments service and getting code into production.","success":"Shipping my first features and doing code reviews for the team.","unsure":"How on-call works and when I''d join it."}'::jsonb, '2026-11-18T10:00:00.000Z'),
+  ('fb_priya_exp', 'emp_priya', 'emp_priya', 'expectations', null, '', '{"work":"Building new checkout features with the product team and learning the codebase.","success":"Shipping the checkout redesign customers notice, with good test coverage.","unsure":"What exactly I''m expected to own."}'::jsonb, '2026-11-29T10:00:00.000Z'),
+  ('fb_sneha_exp', 'emp_sneha', 'emp_sneha', 'expectations', null, '', '{"work":"Designing onboarding and engagement programmes for new joiners.","success":"New joiners say their first weeks felt welcoming.","unsure":"Who to ask about payroll and how my work will be measured."}'::jsonb, '2026-11-15T10:00:00.000Z'),
+  ('fb_kabir_exp', 'emp_kabir', 'emp_kabir', 'expectations', null, '', '{"work":"Handling customer onboarding calls and renewals for small accounts.","success":"Customers renew and say I was helpful.","unsure":"How escalations to the product team work."}'::jsonb, '2026-12-04T10:00:00.000Z'),
+  ('fb_rohan_sm', 'emp_rohan', 'emp_ananya', 'success_measures', null, 'Close 4 hires independently by Day 90. Keep the ATS pipeline up to date. Run candidate screening calls for tech roles.', 'null'::jsonb, '2026-09-21T10:00:00.000Z'),
+  ('fb_aarav_sm', 'emp_aarav', 'emp_rahul', 'success_measures', null, 'Ship 3 production features in the payments service. Review teammates'' pull requests every week. Join the on-call rotation by Day 60.', 'null'::jsonb, '2026-11-16T10:00:00.000Z'),
+  ('fb_priya_sm', 'emp_priya', 'emp_neha', 'success_measures', null, 'Deliver the checkout redesign by Day 60. Own checkout error monitoring and on-call support. Write unit tests for every change.', 'null'::jsonb, '2026-11-27T10:00:00.000Z'),
+  ('fb_sneha_sm', 'emp_sneha', 'emp_ananya', 'success_measures', null, 'Run payroll inputs and exit formalities accurately every month. Keep HRMS employee records error-free. Handle statutory filings (PF and ESI) on time.', 'null'::jsonb, '2026-11-13T10:00:00.000Z'),
+  ('fb_kabir_sm', 'emp_kabir', 'emp_vikram', 'success_measures', null, 'Own 15 small customer accounts by Day 60. Keep renewal risk notes current in the CRM. Run onboarding calls for new customers.', 'null'::jsonb, '2026-12-02T10:00:00.000Z'),
+  ('fb_aarav_w1', 'emp_aarav', 'emp_aarav', 'week1_checkin', null, 'Smooth first week — Karan walked me through the codebase.', '{"setup":"yes","who_to_ask":"yes","clarity":"yes"}'::jsonb, '2026-12-01T10:00:00.000Z'),
+  ('fb_priya_w1', 'emp_priya', 'emp_priya', 'week1_checkin', null, 'Waiting on clearer goals for the checkout work.', '{"setup":"yes","who_to_ask":"partly","clarity":"partly"}'::jsonb, '2026-12-12T10:00:00.000Z'),
+  ('fb_rohan_w1', 'emp_rohan', 'emp_rohan', 'week1_checkin', null, 'Clear plan from day one.', '{"setup":"yes","who_to_ask":"yes","clarity":"yes"}'::jsonb, '2026-10-06T10:00:00.000Z'),
+  ('fb_sneha_w1', 'emp_sneha', 'emp_sneha', 'week1_checkin', null, 'Laptop only came on Day 3 and I don''t know who to ask about payroll.', '{"setup":"no","who_to_ask":"no","clarity":"partly"}'::jsonb, '2026-11-28T10:00:00.000Z'),
+  ('fb_kabir_w1', 'emp_kabir', 'emp_kabir', 'week1_checkin', null, 'Good first week; my KRA draft is still in progress.', '{"setup":"yes","who_to_ask":"yes","clarity":"partly"}'::jsonb, '2026-12-17T10:00:00.000Z'),
+  ('fb_rohan_d60', 'emp_rohan', 'emp_rohan', 'day60_survey', 5, 'Nothing blocking — I''d like more practice screening for senior roles.', '{"integration":5,"confidence":4,"blockers":"Nothing blocking — I''d like more practice screening for senior roles."}'::jsonb, '2026-11-30T10:00:00.000Z');
 
 insert into documents (id, title, kind, department, owner, body, version, approved) values
   ('doc_leave', 'Leave policy summary', 'policy', null, 'Meera Joshi (People Partner)', '# Leave policy summary
@@ -382,24 +398,31 @@ insert into anon_questions (id, question, created_at, department, status, reply,
   ('anq_5', 'Can I work from home some days while I''m onboarding?', '2026-12-21', null, 'pending', null, null, 'needs_hr', 'depends on personal situation', 'rules', null, 'Thanks for asking. Yes, some remote days are fine — agree them with your manager, as it depends on your team and your onboarding plan. We suggest at least three office days a week in the first month.', 1, 'remote', '{}'::text[]),
   ('anq_6', 'How do I claim my home internet reimbursement?', '2026-12-22', null, 'pending', null, null, 'needs_hr', 'not covered by any document', 'rules', null, 'Thanks for asking — our documents don''t cover this yet. Here''s the answer: [add the monthly limit and how to claim]. We''ll add it to the FAQ so others can find it.', 1, 'pay', '{}'::text[]);
 
-insert into pulses (id, employee_id, week_start, score, blocker, created_at) values
-  ('pl_sneha_20261123', 'emp_sneha', '2026-11-23', 4, null, '2026-11-27'),
-  ('pl_sneha_20261130', 'emp_sneha', '2026-11-30', 3, 'Didn''t know when the POSH training was due.', '2026-12-04'),
-  ('pl_sneha_20261207', 'emp_sneha', '2026-12-07', 2, 'My buddy lunch still hasn''t happened and I don''t know who to ask about payroll.', '2026-12-11'),
-  ('pl_sneha_20261214', 'emp_sneha', '2026-12-14', 2, 'Waiting on my KRA conversation — not sure what I''m measured on.', '2026-12-18'),
-  ('pl_rohan_20261123', 'emp_rohan', '2026-11-23', 5, null, '2026-11-27'),
-  ('pl_rohan_20261130', 'emp_rohan', '2026-11-30', 5, null, '2026-12-04'),
-  ('pl_rohan_20261207', 'emp_rohan', '2026-12-07', 4, null, '2026-12-11'),
-  ('pl_rohan_20261214', 'emp_rohan', '2026-12-14', 5, null, '2026-12-18'),
-  ('pl_rohan_20261221', 'emp_rohan', '2026-12-21', 5, null, '2026-12-22'),
-  ('pl_aarav_20261130', 'emp_aarav', '2026-11-30', 4, null, '2026-12-04'),
-  ('pl_aarav_20261207', 'emp_aarav', '2026-12-07', 4, null, '2026-12-11'),
-  ('pl_aarav_20261214', 'emp_aarav', '2026-12-14', 5, null, '2026-12-18'),
-  ('pl_priya_20261207', 'emp_priya', '2026-12-07', 3, null, '2026-12-11'),
-  ('pl_priya_20261214', 'emp_priya', '2026-12-14', 4, 'Goals for the checkout feature are still unclear.', '2026-12-18'),
-  ('pl_priya_20261221', 'emp_priya', '2026-12-21', 3, 'Still waiting on clearer goals from my manager.', '2026-12-22'),
-  ('pl_kabir_20261214', 'emp_kabir', '2026-12-14', 4, null, '2026-12-18'),
-  ('pl_kabir_20261221', 'emp_kabir', '2026-12-21', 5, null, '2026-12-22');
+insert into pulses (id, employee_id, week_start, score, blocker, help, created_at) values
+  ('pl_sneha_20261123', 'emp_sneha', '2026-11-23', 4, null, true, '2026-11-27'),
+  ('pl_sneha_20261130', 'emp_sneha', '2026-11-30', 3, 'Didn''t know when the POSH training was due.', true, '2026-12-04'),
+  ('pl_sneha_20261207', 'emp_sneha', '2026-12-07', 2, 'My buddy lunch still hasn''t happened and I don''t know who to ask about payroll.', false, '2026-12-11'),
+  ('pl_sneha_20261214', 'emp_sneha', '2026-12-14', 2, 'Waiting on my KRA conversation — not sure what I''m measured on.', false, '2026-12-18'),
+  ('pl_rohan_20261123', 'emp_rohan', '2026-11-23', 5, null, true, '2026-11-27'),
+  ('pl_rohan_20261130', 'emp_rohan', '2026-11-30', 5, null, true, '2026-12-04'),
+  ('pl_rohan_20261207', 'emp_rohan', '2026-12-07', 4, null, true, '2026-12-11'),
+  ('pl_rohan_20261214', 'emp_rohan', '2026-12-14', 5, null, true, '2026-12-18'),
+  ('pl_rohan_20261221', 'emp_rohan', '2026-12-21', 5, null, true, '2026-12-22'),
+  ('pl_aarav_20261130', 'emp_aarav', '2026-11-30', 4, null, true, '2026-12-04'),
+  ('pl_aarav_20261207', 'emp_aarav', '2026-12-07', 4, null, true, '2026-12-11'),
+  ('pl_aarav_20261214', 'emp_aarav', '2026-12-14', 5, null, true, '2026-12-18'),
+  ('pl_priya_20261207', 'emp_priya', '2026-12-07', 3, null, true, '2026-12-11'),
+  ('pl_priya_20261214', 'emp_priya', '2026-12-14', 4, 'Goals for the checkout feature are still unclear.', true, '2026-12-18'),
+  ('pl_priya_20261221', 'emp_priya', '2026-12-21', 3, 'Still waiting on clearer goals from my manager.', true, '2026-12-22'),
+  ('pl_kabir_20261214', 'emp_kabir', '2026-12-14', 4, null, true, '2026-12-18'),
+  ('pl_kabir_20261221', 'emp_kabir', '2026-12-21', 5, null, true, '2026-12-22');
+
+insert into pod_members (id, employee_id, pod_id, opted_out, assigned_by) values
+  ('emp_rohan', 'emp_rohan', 'pod_20260930', false, 'seed'),
+  ('emp_sneha', 'emp_sneha', 'pod_20261122', false, 'seed'),
+  ('emp_aarav', 'emp_aarav', 'pod_20261122', false, 'seed'),
+  ('emp_priya', 'emp_priya', 'pod_20261206', false, 'seed'),
+  ('emp_kabir', 'emp_kabir', 'pod_20261206', false, 'seed');
 
 insert into quiz_attempts (id, task_id, employee_id, doc_ids, questions, answers, score, total, passed, acknowledged, source, duration_s, reflection, started_at, submitted_at, on_date, signals) values
   ('qa_seed_aarav_business_orientation_2', 'emp_aarav__business_orientation', 'emp_aarav', array['doc_conduct', 'doc_leave']::text[], '[{"id":"doc_conduct__b1","q":"Gifts above which value must be declared to HR?","options":["₹5,000","₹500","₹50,000","No gift ever needs declaring"],"answer":0,"explanation":"The Code of conduct says: “Gifts over ₹5,000 must be declared to HR”.","source":{"doc_id":"doc_conduct","section":"Act with integrity","quote":"gifts over ₹5,000 must be declared to HR"}},{"id":"doc_conduct__b2","q":"By when must you declare a conflict of interest?","options":["Within 30 days of joining, on HRMS","Within 7 days of joining","At your 90-day check","Only if someone asks"],"answer":0,"explanation":"The Code of conduct says: “On HRMS within 30 days of joining”.","source":{"doc_id":"doc_conduct","section":"Declare conflicts of interest","quote":"on HRMS within 30 days of joining"}},{"id":"doc_leave__b1","q":"How many days of earned leave do you get a year?","options":["18 days","12 days","24 days","10 days"],"answer":0,"explanation":"The Leave policy summary says: “18 days a year, accrued monthly”.","source":{"doc_id":"doc_leave","section":"Earned leave","quote":"18 days a year, accrued monthly"}},{"id":"doc_leave__b3","q":"How far ahead should you apply for planned leave?","options":["At least 3 working days, on HRMS","The same morning","At least a month","No need to apply"],"answer":0,"explanation":"The Leave policy summary says: “Apply on HRMS at least 3 working days ahead for planned leave”.","source":{"doc_id":"doc_leave","section":"How to apply","quote":"apply on HRMS at least 3 working days ahead for planned leave"}},{"id":"doc_leave__b2","q":"When do you need a medical certificate for sick leave?","options":["For more than 2 consecutive sick days","For any sick day","Only after 10 sick days","Never"],"answer":0,"explanation":"The Leave policy summary says: “A medical certificate is needed for more than 2 consecutive sick days”.","source":{"doc_id":"doc_leave","section":"Casual / sick leave","quote":"A medical certificate is needed for more than 2 consecutive sick days"}}]'::jsonb, '[0,0,0,1,0]'::jsonb, 4, 5, true, true, 'bank', 154, null, '2026-11-26T11:37:26.000Z', '2026-11-26T11:40:00.000Z', '2026-11-26', null),

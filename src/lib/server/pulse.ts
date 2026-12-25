@@ -5,7 +5,7 @@ import type { Employee, Pulse } from "@/lib/types";
 import { ActionError, logEvent } from "./actions";
 import { getStore, type Store } from "./store";
 
-export async function submitPulse(input: { actorId: string; score: number; blocker?: string | null; source?: string }, store: Store = getStore()) {
+export async function submitPulse(input: { actorId: string; score: number; blocker?: string | null; help?: boolean | null; source?: string }, store: Store = getStore()) {
   const [people, clock, pulses] = await Promise.all([store.all<Employee>("employees"), store.all<{ today: string }>("app_clock"), store.all<Pulse>("pulses")]);
   const me = people.find((e) => e.id === input.actorId);
   if (!me || me.role !== "joiner") throw new ActionError("Only joiners give the weekly pulse", 403);
@@ -15,8 +15,9 @@ export async function submitPulse(input: { actorId: string; score: number; block
   const week = weekStart(today);
   const blocker = input.blocker?.trim().slice(0, PULSE.BLOCKER_MAX) || null;
   const existing = pulses.find((p) => p.employee_id === me.id && String(p.week_start).slice(0, 10) === week);
-  const row: Pulse = { id: existing?.id ?? `pl_${me.id.slice(4)}_${week.replace(/-/g, "")}`, employee_id: me.id, week_start: week, score: input.score, blocker, created_at: today };
-  if (existing) await store.update("pulses", existing.id, { score: row.score, blocker: row.blocker, created_at: today });
+  const help = typeof input.help === "boolean" ? input.help : null;
+  const row: Pulse = { id: existing?.id ?? `pl_${me.id.slice(4)}_${week.replace(/-/g, "")}`, employee_id: me.id, week_start: week, score: input.score, blocker, help, created_at: today };
+  if (existing) await store.update("pulses", existing.id, { score: row.score, blocker: row.blocker, help, created_at: today });
   else await store.insert("pulses", [{ ...row }]);
   // The event carries the score only; the blocker text stays on the pulse (manager and HR see it there).
   await logEvent(store, { actor: me.id, action: "pulse.given", entity: "pulse", entity_id: row.id, after: { score: row.score, week, blocker: !!blocker }, source: input.source });

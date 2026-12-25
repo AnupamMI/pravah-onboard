@@ -1,7 +1,8 @@
 "use client";
 // Compact, click-to-expand task rows and per-joiner grouped lists.
 // Collapsed: status chip · title · due/overdue · owner · chevron. Expanded: description, tags, resources, status control.
-import { BookOpen, Route } from "lucide-react";
+import { podOf, podsOf } from "@/lib/pods";
+import { BookOpen, Route, Users } from "lucide-react";
 import { useState } from "react";
 import { diffDays, formatDate } from "@/lib/dates";
 import type { Health } from "@/lib/health";
@@ -74,6 +75,7 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { tas
       <Collapse open={open}>
         <div className="space-y-3 px-3 pt-1 pb-4">
           {activity?.what_to_expect && <p className="text-fg-2">{activity.what_to_expect}</p>}
+          {task.id.endsWith("__cohort_ceo") && <PodLine snap={snap} employeeId={task.employee_id} />}
           <div className="flex flex-wrap items-center gap-2">
             <TaskTags task={task} />
             <span className="meta">
@@ -148,5 +150,17 @@ export function GroupedPending({ snap, me, groups }: { snap: Snapshot; me: Emplo
         );
       })}
     </div>
+  );
+}
+
+/** Week-4 Cohort: the pod attends together. */
+function PodLine({ snap, employeeId }: { snap: Snapshot; employeeId: string }) {
+  const pod = podOf(podsOf(snap.pods ?? [], snap.employees), employeeId);
+  const others = pod?.members.filter((m) => m.id !== employeeId) ?? [];
+  if (!pod || !others.length) return null;
+  return (
+    <p className="meta flex items-center gap-1.5">
+      <Users className="h-4 w-4 text-accent-text" aria-hidden /> Attending together with {pod.name}: {others.map((m) => m.name).join(", ")}
+    </p>
   );
 }

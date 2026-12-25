@@ -2,7 +2,7 @@
 -- ai_usage (below: LLM output and real quota use survive a demo reset).
 -- Writes happen only in server routes with the secret key; the browser (anon / publishable key) can only SELECT.
 
-drop table if exists pulses, anon_questions, quiz_attempts, agent_messages, events, nudges, feedback, tasks, template_activities,
+drop table if exists pod_members, pulses, anon_questions, quiz_attempts, agent_messages, events, nudges, feedback, tasks, template_activities,
   journey_templates, documents, employees, app_clock cascade;
 
 create table employees (
@@ -79,9 +79,11 @@ create table feedback (
   id text primary key default gen_random_uuid()::text,
   employee_id text not null references employees(id) on delete cascade,
   author_id text not null references employees(id),
-  kind text not null check (kind in ('manager_note', 'buddy_note', 'day30_survey', 'day90_survey')),
+  kind text not null check (kind in ('manager_note', 'buddy_note', 'day30_survey', 'day90_survey',
+                                     'expectations', 'success_measures', 'week1_checkin', 'day60_survey')),
   rating int check (rating between 1 and 5),
   text text not null default '',
+  answers jsonb,                    -- structured check-in answers (expectations, Day-30, Week-1, Day-60)
   created_at timestamptz not null default now()
 );
 
@@ -223,8 +225,19 @@ create table pulses (
   week_start date not null,         -- Monday of the simulated week
   score int not null check (score between 1 and 5),
   blocker text check (char_length(blocker) <= 300),
+  help boolean,                     -- "did you have someone you could ask for help?" (null = skipped)
   created_at date not null,         -- simulated day (time travel)
   unique (employee_id, week_start)
+);
+
+-- Onboarding pods (id = employee id). Server only: opting out is private, so anon can't read this table at all;
+-- /api/state carries active memberships only.
+create table pod_members (
+  id text primary key references employees(id) on delete cascade,
+  employee_id text not null unique references employees(id) on delete cascade,
+  pod_id text not null,
+  opted_out boolean not null default false,
+  assigned_by text
 );
 
 -- AI usage and cache. KEPT across db:reset. ai_usage: one row per real UTC day and key (feature, or
@@ -274,7 +287,7 @@ create trigger events_no_update before update or delete on events for each row e
 -- RLS on everywhere. anon may only read (needed for Realtime + browser reads of this fictional demo data).
 -- No INSERT/UPDATE/DELETE policies exist for anon, so those are denied. The secret key bypasses RLS (server only).
 -- quiz_attempts and quiz_cache get RLS with NO policy at all: they hold correct answers, so anon can't even read them.
--- anon_questions likewise: unanswered questions are for HR only.
+-- anon_questions likewise: unanswered questions are for HR only. pod_members too: opt-outs are private.
 do $$
 declare t text;
 begin
@@ -285,7 +298,7 @@ begin
     -- Defense in depth: also remove the table-level write grants Supabase gives anon by default.
     execute format('revoke insert, update, delete, truncate on %I from anon, authenticated', t);
   end loop;
-  foreach t in array array['quiz_attempts', 'quiz_cache', 'anon_questions', 'ai_usage', 'ai_cache'] loop
+  foreach t in array array['quiz_attempts', 'quiz_cache', 'anon_questions', 'ai_usage', 'ai_cache', 'pod_members'] loop
     execute format('alter table %I enable row level security', t);
     execute format('revoke all on %I from anon, authenticated', t);
   end loop;

@@ -59,12 +59,15 @@ export async function addJoiner(input: NewJoiner, store: Store = getStore()) {
 
   await store.insert("employees", [joiner as unknown as Record<string, unknown>]);
   await store.insert("tasks", tasks as unknown as Record<string, unknown>[]);
+  // Onboarding pod: someone from the same joining week with room (preferring another department), else a new pod.
+  const { addToPod } = await import("./pods");
+  const podId = await addToPod(joiner, store);
   await logEvent(store, {
     actor: actor.id,
     action: "joiner.added",
     entity: "employee",
     entity_id: joiner.id,
-    after: { name: joiner.name, employee_id: joiner.id, department: joiner.department, template: template.name, tasks: tasks.length, joining_date: joiner.joining_date },
+    after: { name: joiner.name, employee_id: joiner.id, department: joiner.department, template: template.name, tasks: tasks.length, joining_date: joiner.joining_date, pod_id: podId },
     source: input.source,
   });
   return { joiner, template: { id: template.id, name: template.name }, tasks: tasks.length };

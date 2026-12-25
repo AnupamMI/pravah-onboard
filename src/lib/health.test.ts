@@ -24,10 +24,12 @@ describe("health score at the demo date", () => {
     }
   });
 
-  it("calibrates Sneha to about 30 at the demo date (needs support, not zero)", () => {
+  it("calibrates Sneha to needs-support at the demo date, never below the floor (not zero)", () => {
+    // Round 3 adds the expectation-gap signal (and, with pulses, belonging), so she now sits at the floor.
     const h = health("emp_sneha");
-    expect(h.score).toBeGreaterThanOrEqual(25);
+    expect(h.score).toBeGreaterThanOrEqual(HEALTH.FLOOR);
     expect(h.score).toBeLessThanOrEqual(35);
+    expect(h.band).toBe("needs_support");
   });
 
   it("names Sneha's POSH-type overdue compliance and her low survey", () => {

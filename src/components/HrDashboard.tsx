@@ -1,4 +1,6 @@
 "use client";
+import { CheckpointInsights, ExpectationPanel } from "./Checkins";
+import { HrPods } from "./Pods";
 import { AlertTriangle, BarChart3, Clock, Grid3x3, ListChecks, MessageSquareText, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { latestInsight } from "@/lib/agents/view";
@@ -130,6 +132,8 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <AddJoiner snap={snap} me={me} />
         <JourneyTemplates snap={snap} />
       </div>
+
+      <HrPods snap={snap} me={me} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
         <Section title="Time slider" subtitle="Demo control — move the date and watch every number recompute" icon={Clock} info="time_slider">
@@ -303,6 +307,10 @@ function Risks({ all, snap, me }: { all: JoinerSummary[]; snap: Snapshot; me: Em
           <span className="label">Weekly pulse</span>
           <PulseTrend snap={snap} joiner={current.joiner} />
         </div>
+        <div className="mt-4 border-t-[1.5px] border-line pt-4">
+          <div className="label mb-2">Expectation check</div>
+          <ExpectationPanel snap={snap} viewer={me} joiner={current.joiner} />
+        </div>
         <PrepareReviewButton snap={snap} viewer={me} joiner={current.joiner} className="mt-4 w-full" />
       </div>
     </div>
@@ -314,6 +322,7 @@ function SurveyInsights({ snap, all }: { snap: Snapshot; all: JoinerSummary[] })
   const low = snap.feedback.filter((f) => ids.includes(f.employee_id) && f.rating !== null && f.rating <= 2);
   return (
     <div className="space-y-5">
+      <CheckpointInsights snap={snap} joiners={all.map((j) => j.joiner)} />
       {low.length > 0 && (
         <div className="rounded-[10px] border-2 border-edge bg-bad-soft p-4">
           <div className="label">

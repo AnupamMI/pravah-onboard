@@ -15,6 +15,7 @@ export function Day1Readiness({ snap, me }: { snap: Snapshot; me: Employee }) {
   const [saved, setSaved] = useState(false);
   if (days === null || !me.joining_date) return null;
   const pre = s.tasks.filter((t) => t.phase === "pre").sort((a, b) => a.due_date.localeCompare(b.due_date));
+  const expDone = snap.feedback.some((f) => f.employee_id === me.id && f.kind === "expectations");
   const events = day1Events(me, s.tasks, snap.employees);
   const download = () => {
     // Built in the browser; nothing is sent anywhere.
@@ -111,6 +112,15 @@ export function Day1Readiness({ snap, me }: { snap: Snapshot; me: Employee }) {
                     </span>
                   </li>
                 ))}
+                <li className="flex items-start gap-2">
+                  {expDone ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" aria-label="Done" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-fg-2" aria-label="Not done yet" />}
+                  <span className="min-w-0">
+                    <a href="#expectations" className={expDone ? "text-fg-2 line-through" : "font-semibold text-accent-text underline-offset-2 hover:underline"}>
+                      Expectation check: 3 short questions
+                    </a>
+                    <span className="meta block">You · before Day 1 (not a plan task)</span>
+                  </span>
+                </li>
               </ul>
             ) : (
               <p className="meta">Nothing to do before Day 1 — see you soon.</p>

@@ -33,11 +33,15 @@ export function canUpdateTask(actor: Employee, task: Task, joiner: Employee): bo
 export function canAddFeedback(actor: Employee, joiner: Employee, kind: FeedbackKind): boolean {
   switch (kind) {
     case "manager_note":
+    case "success_measures":
       return isManagerOf(actor, joiner) || actor.role === "hr";
     case "buddy_note":
       return isBuddyOf(actor, joiner);
     case "day30_survey":
     case "day90_survey":
+    case "day60_survey":
+    case "week1_checkin":
+    case "expectations":
       return actor.id === joiner.id;
   }
 }

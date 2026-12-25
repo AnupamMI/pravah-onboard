@@ -13,7 +13,12 @@ export const PULSE = {
   /** Points: enough to bring the score into Watch, and at least this many. */
   MIN_POINTS: 8,
   BLOCKER_MAX: 300,
+  /** Belonging: "Not really" to "did you have someone you could ask for help?" this many weeks running → signal. */
+  NO_HELP_WEEKS: 2,
+  BELONGING_POINTS: 6,
 } as const;
+
+export const HELP_Q = "This week, did you have someone you could ask for help?";
 
 export const PULSE_FACES: { score: number; emoji: string; label: string }[] = [
   { score: 1, emoji: "😣", label: "Very hard" },
@@ -66,4 +71,13 @@ export function trendLabel(trend: { score: number }[]): "trending down" | "trend
   if (delta <= -2 || (delta < 0 && last.every((s, i) => i === 0 || s <= last[i - 1]))) return "trending down";
   if (delta >= 2) return "trending up";
   return "steady";
+}
+
+/** Belonging signal: the last NO_HELP_WEEKS answered pulses said "Not really" to the help question (latest recent). */
+export function noHelpStreak(pulses: Pulse[], employeeId: string, today: string): Pulse[] | null {
+  const answered = pulsesOf(pulses, employeeId, today).filter((p) => p.help === true || p.help === false);
+  const last = answered.slice(-PULSE.NO_HELP_WEEKS);
+  if (last.length < PULSE.NO_HELP_WEEKS || !last.every((p) => p.help === false)) return null;
+  if (diffDays(last[last.length - 1].week_start, today) > PULSE.RECENT_DAYS) return null;
+  return last;
 }

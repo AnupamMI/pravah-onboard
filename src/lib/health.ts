@@ -2,7 +2,8 @@
 // Pure rules, every point explained. The LLM may describe these signals but never changes the number.
 import { diffDays, journeyDay } from "./dates";
 import { daysOverdue, expectedProgress, overdueTasks, progress, RULES } from "./rules";
-import { lowPulseStreak, PULSE } from "./pulse";
+import { alignment, EXPECT } from "./expectations";
+import { lowPulseStreak, noHelpStreak, PULSE } from "./pulse";
 import type { Employee, Feedback, Pulse, QuizAttemptSummary, Task } from "./types";
 import { checkName, fastPasses, VERIFY } from "./verification";
 
@@ -128,7 +129,20 @@ export function computeHealth(joiner: Employee, tasks: Task[], feedback: Feedbac
     signals.push({ key: "milestone", label: "Milestone without prep", detail: `${milestone.title.split(",")[0]} in ${diffDays(today, milestone.due_date)}d, not started`, points: -HEALTH.MILESTONE_UNPREPARED });
   }
 
-  // 7. Weekly pulse low two weeks running → at most Watch (enough points to leave On track, at least PULSE.MIN_POINTS).
+  // 7. Expectation check: the rules say "gap" between what the joiner expects and the manager's success measures.
+  const align = alignment(feedback, joiner.id);
+  if (align?.status === "gap") {
+    const d = align.differences[0];
+    signals.push({ key: "expectations", label: "Role expectations gap", detail: `${align.why[align.why.length - 1]}${d?.measures ? ` — success measures: “${d.measures.slice(0, 60)}${d.measures.length > 60 ? "…" : ""}”` : ""}`, points: -EXPECT.GAP_POINTS });
+  }
+
+  // 8. Belonging: "Not really" to "did you have someone you could ask for help?" two weeks running.
+  const noHelp = noHelpStreak(pulses, joiner.id, today);
+  if (noHelp) {
+    signals.push({ key: "belonging", label: "No one to ask for help", detail: `“Not really” in the weekly pulse ${noHelp.length} weeks running`, points: -PULSE.BELONGING_POINTS });
+  }
+
+  // 9. Weekly pulse low two weeks running → at most Watch (enough points to leave On track, at least PULSE.MIN_POINTS).
   const low = lowPulseStreak(pulses, joiner.id, today);
   if (low) {
     const before = 100 + signals.reduce((s, x) => s + x.points, 0);

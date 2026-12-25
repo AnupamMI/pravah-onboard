@@ -6,6 +6,7 @@ import { describeEvent, useData } from "@/lib/client/data";
 import { diffDays } from "@/lib/dates";
 import type { DocumentRow, Employee, FeedbackKind, Snapshot } from "@/lib/types";
 import { VERIFY } from "@/lib/verification";
+import { forYouLine, rulesSummary, type DocSummary } from "@/lib/summary";
 import { Bar, Empty, Modal, Section, ShowAll, Tag } from "./ui";
 
 /** Feedback is stamped with the simulated day: say how long ago that was in simulated time. */
@@ -64,9 +65,59 @@ export interface ReadStats {
  * Document reader. With `reading` (a knowledge check depends on this document) it shows "Read 2 of 3 sections" and
  * the reading time against the minimum; it always reports this visit's visible seconds and whether the end was reached.
  */
-export function DocViewer({ doc, onClose, reading }: { doc: DocumentRow | null; onClose: (stats: ReadStats) => void; reading?: { seconds: number; need: number; end: boolean } }) {
+export function DocViewer({ doc, onClose, reading, department }: { doc: DocumentRow | null; onClose: (stats: ReadStats) => void; reading?: { seconds: number; need: number; end: boolean }; department?: string | null }) {
   if (!doc) return null;
-  return <Reader key={doc.id} doc={doc} onClose={onClose} reading={reading} />;
+  return <Reader key={doc.id} doc={doc} onClose={onClose} reading={reading} department={department} />;
+}
+
+/** The 2-minute summary above the full text: AI (key points quoted from the document) or the rules fallback. */
+function DocSummaryPanel({ doc, department, onReadFull }: { doc: DocumentRow; department?: string | null; onReadFull: () => void }) {
+  const [res, setRes] = useState<{ summary: DocSummary; cached: boolean; reason: string | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/docs/summary?id=${encodeURIComponent(doc.id)}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d) => live && setRes(d))
+      .catch(() => live && setRes({ summary: rulesSummary(doc), cached: false, reason: "Couldn't reach the server" }));
+    return () => {
+      live = false;
+    };
+  }, [doc]);
+  const s = res?.summary;
+  return (
+    <div className="mb-5 rounded-[12px] border-2 border-edge bg-accent-soft p-4" aria-label="2-minute summary">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold">2-minute summary</span>
+        {s && (s.source === "llm" ? <span className="chip">AI summary · from this document only</span> : <span className="chip bg-warn-soft">First paragraphs{res?.reason ? " · AI offline" : ""}</span>)}
+        {res?.cached && <span className="chip">cached</span>}
+      </div>
+      {!s ? (
+        <div className="mt-3 space-y-2">
+          <div className="h-4 w-11/12 animate-pulse rounded bg-surface-2" />
+          <div className="h-4 w-9/12 animate-pulse rounded bg-surface-2" />
+        </div>
+      ) : (
+        <>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5">
+            {s.points.map((p, i) => (
+              <li key={i}>
+                {p.text}
+                {s.source === "llm" && <span className="meta block">Source: “{p.quote}”</span>}
+              </li>
+            ))}
+          </ul>
+          {forYouLine(s, department) && (
+            <p className="mt-3">
+              <b className="font-semibold">What this means for you{department ? ` in ${department}` : ""}:</b> {forYouLine(s, department)}
+            </p>
+          )}
+        </>
+      )}
+      <button type="button" className="btn btn-sm mt-3" onClick={onReadFull}>
+        Read the full document ↓
+      </button>
+    </div>
+  );
 }
 
 /** Splits markdown into N groups of whole blocks (a table stays in one piece), for section-by-section progress. */
@@ -81,11 +132,21 @@ function sectionsOf(text: string, n: number): string[] {
   return Array.from({ length: k }, (_, i) => blocks.slice(Math.floor((i * blocks.length) / k), Math.floor(((i + 1) * blocks.length) / k)).join("\n"));
 }
 
-function Reader({ doc, onClose, reading }: { doc: DocumentRow; onClose: (stats: ReadStats) => void; reading?: { seconds: number; need: number; end: boolean } }) {
+function Reader({ doc, onClose, reading, department }: { doc: DocumentRow; onClose: (stats: ReadStats) => void; reading?: { seconds: number; need: number; end: boolean }; department?: string | null }) {
   const sections = sectionsOf(doc.body, VERIFY.READ_SECTIONS);
   const [seen, setSeen] = useState<Set<number>>(() => new Set());
   const [secs, setSecs] = useState(0);
   const refs = useRef<(HTMLDivElement | null)[]>([]);
+  const fullRef = useRef<HTMLDivElement | null>(null);
+  // The reading gate is about the full document: time counts once its first line has been on screen.
+  const [fullStarted, setFullStarted] = useState(false);
+  useEffect(() => {
+    const el = fullRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setFullStarted(true));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   // A section counts as read once its end has been on screen (works inside the modal's own scroll area).
   useEffect(() => {
@@ -98,9 +159,10 @@ function Reader({ doc, onClose, reading }: { doc: DocumentRow; onClose: (stats: 
   }, []);
   // Reading time: only while the page is visible.
   useEffect(() => {
+    if (!fullStarted) return;
     const id = setInterval(() => document.visibilityState === "visible" && setSecs((x) => x + 1), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [fullStarted]);
 
   const total = (reading?.seconds ?? 0) + secs;
   const timeOk = !reading || total >= reading.need;
@@ -125,6 +187,10 @@ function Reader({ doc, onClose, reading }: { doc: DocumentRow; onClose: (stats: 
           <p className="meta mt-1">{endOk && timeOk ? "Done — the knowledge check is unlocked once every linked document is read." : "Take your time with the document — the check is short."}</p>
         </div>
       )}
+      <DocSummaryPanel doc={doc} department={department} onReadFull={() => fullRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
+      <div ref={fullRef} className="label mb-2 scroll-mt-24" id={`full-${doc.id}`}>
+        Full document{reading ? " — the reading time counts here" : ""}
+      </div>
       {sections.map((sec, i) => (
         <div key={i}>
           <Markdown text={sec} />
@@ -230,7 +296,7 @@ export function FeedbackForm({ me, joiner, kind, title, hint, onDone }: { me: Em
 
 export function FeedbackList({ snap, ids, limit = 3, kinds }: { snap: Snapshot; ids: string[]; limit?: number; kinds?: FeedbackKind[] }) {
   const [all, setAll] = useState(false);
-  const list = snap.feedback.filter((f) => ids.includes(f.employee_id) && (!kinds || kinds.includes(f.kind)));
+  const list = snap.feedback.filter((f) => ids.includes(f.employee_id) && (kinds ?? FEEDBACK_LIST_KINDS).includes(f.kind) && (f.text.trim() || f.rating !== null));
   if (list.length === 0) return <Empty title="No feedback yet">Notes and survey answers will appear here as soon as they&apos;re written.</Empty>;
   return (
     <div>
@@ -257,4 +323,15 @@ export function FeedbackList({ snap, ids, limit = 3, kinds }: { snap: Snapshot; 
   );
 }
 
-export const FEEDBACK_LABEL: Record<FeedbackKind, string> = { manager_note: "Manager note", buddy_note: "Buddy note", day30_survey: "Day-30 survey", day90_survey: "Day-90 survey" };
+export const FEEDBACK_LABEL: Record<FeedbackKind, string> = {
+  manager_note: "Manager note",
+  buddy_note: "Buddy note",
+  day30_survey: "Day-30 survey",
+  day90_survey: "Day-90 survey",
+  week1_checkin: "Week-1 check-in",
+  day60_survey: "Day-60 survey",
+  expectations: "Expectations",
+  success_measures: "Success measures",
+};
+/** What feedback lists show by default: notes, surveys and check-ins (expectations and success measures have their own card). */
+export const FEEDBACK_LIST_KINDS: FeedbackKind[] = ["manager_note", "buddy_note", "week1_checkin", "day30_survey", "day60_survey", "day90_survey"];

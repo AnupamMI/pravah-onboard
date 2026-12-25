@@ -7,8 +7,23 @@ import type { Employee, Feedback, FeedbackKind, Snapshot } from "../types";
 import { recurringLine, type RecurringQuestion } from "../anon";
 import type { InsightReport, Theme } from "./types";
 
-type ItemKind = FeedbackKind | "reflection" | "pulse";
-const SOURCE: Record<ItemKind, string> = { day30_survey: "Day-30 survey", day90_survey: "Day-90 survey", manager_note: "Manager note", buddy_note: "Buddy note", reflection: "Knowledge-check reflection", pulse: "Weekly pulse" };
+type ItemKind = FeedbackKind | "reflection" | "pulse" | "belonging";
+const SOURCE: Record<ItemKind, string> = {
+  day30_survey: "Day-30 survey",
+  day90_survey: "Day-90 survey",
+  manager_note: "Manager note",
+  buddy_note: "Buddy note",
+  week1_checkin: "Week-1 check-in",
+  day60_survey: "Day-60 survey",
+  expectations: "Expectations",
+  success_measures: "Success measures",
+  reflection: "Knowledge-check reflection",
+  pulse: "Weekly pulse",
+  belonging: "Weekly pulse",
+};
+/** Feedback the Insight agent reads as experience data (expectations and success measures feed the expectation check instead). */
+const EXPERIENCE: FeedbackKind[] = ["manager_note", "buddy_note", "week1_checkin", "day30_survey", "day60_survey", "day90_survey"];
+export const NO_HELP_TEXT = "No one to ask for help this week";
 
 /**
  * What the Insight agent reads: feedback, surveys, the optional one-line reflections after knowledge checks, and the
@@ -17,7 +32,8 @@ const SOURCE: Record<ItemKind, string> = { day30_survey: "Day-30 survey", day90_
 type Item = { id: string; employee_id: string; kind: ItemKind; rating: number | null; text: string };
 export function insightItems(snap: Pick<Snapshot, "feedback" | "quiz_attempts"> & { pulses?: Snapshot["pulses"] }): Item[] {
   return [
-    ...snap.feedback,
+    ...snap.feedback.filter((f) => EXPERIENCE.includes(f.kind)),
+    ...(snap.pulses ?? []).filter((p) => p.help === false).map((p) => ({ id: `help_${p.id}`, employee_id: p.employee_id, kind: "belonging" as const, rating: p.score, text: NO_HELP_TEXT })),
     ...(snap.pulses ?? []).filter((p) => p.blocker?.trim()).map((p) => ({ id: `pulse_${p.id}`, employee_id: p.employee_id, kind: "pulse" as const, rating: p.score, text: p.blocker! })),
     ...(snap.quiz_attempts ?? []).filter((a) => a.reflection?.trim()).map((a) => ({ id: `refl_${a.id}`, employee_id: a.employee_id, kind: "reflection" as const, rating: null, text: a.reflection! })),
   ];
@@ -27,6 +43,7 @@ const CATALOGUE: { id: string; title: string; match: RegExp; negative: boolean; 
   { id: "compliance_timing", title: "Compliance deadlines weren't clear", match: /posh|pii|compliance|deadline|nobody told me when/i, negative: true, intervention: "Send every joiner a Day-1 checklist with the POSH & PII deadline (by Day 7), and track it on the dashboard." },
   { id: "buddy", title: "Buddy contact didn't happen", match: /buddy (lunch )?(never|didn't|did not)|never happened|no buddy/i, negative: true, intervention: "Check buddy capacity; make the Day-1 buddy lunch a tracked task with a reminder to the buddy." },
   { id: "who_to_ask", title: "Joiners don't know who to ask", match: /who to ask|don't know who|payroll|nobody told|lost/i, negative: true, intervention: "Share the Employee support directory on Day 1 and pin it in the team channel." },
+  { id: "belonging", title: "Joiners without someone to ask for help", match: /no one to ask for help/i, negative: true, intervention: "Check in with the buddy and the pod: make sure every joiner has a named person to ask this week." },
   { id: "goals", title: "Goals and KRAs are unclear", match: /kra|goal|expectation|clearer/i, negative: true, intervention: "Ask managers to agree KRAs by Day 16; HR checks completion weekly." },
   { id: "positive", title: "What's working", match: /good start|great|helpful|enjoy|smooth|settling in|welcom/i, negative: false, intervention: "Share what worked (early buddy contact, clear first project) with other managers." },
 ];
@@ -56,7 +73,7 @@ export function extractThemes(snap: Snapshot, joiners: Employee[]): Theme[] {
 
 export function rulesReport(snap: Snapshot, joiners: Employee[], recurring: RecurringQuestion[] = []): InsightReport {
   const ids = new Set(joiners.map((j) => j.id));
-  const feedback = snap.feedback.filter((f) => ids.has(f.employee_id));
+  const feedback = snap.feedback.filter((f) => ids.has(f.employee_id) && EXPERIENCE.includes(f.kind));
   const themes = extractThemes(snap, joiners);
   const problems = themes.filter((t) => t.id !== "positive");
   const low = feedback.filter((f) => f.rating !== null && f.rating <= 2);

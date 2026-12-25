@@ -1,5 +1,8 @@
 // Plain-English explainers behind every "ⓘ" button: what it means, how it's calculated, what to do.
 // Numbers quoted here come from the same constants the rules use, so the text can't drift.
+import { EXPECT } from "./expectations";
+import { PACED } from "./paced";
+import { POD } from "./pods";
 import { AGENT_RULES } from "./agentRules";
 import { ANON } from "./anon";
 import { HEALTH } from "./health";
@@ -71,9 +74,24 @@ export const EXPLAIN = {
     how: "Each bar spans the activity's window. Colour shows status; the teal line is today.",
   },
   surveys: {
-    title: "Experience surveys",
-    what: "Two short surveys: after Day 30 and after Day 90.",
-    how: "A survey opens on Day 31 / Day 91 and closes when you submit it. Your rating feeds the health score.",
+    title: "Check-ins & surveys",
+    what: "Four short checkpoints: a Week-1 check-in (Days 5–10), the Day-30 survey (with the expectation questions again), a Day-60 survey (Days 60–65) and the Day-90 survey.",
+    how: "Day-30 and Day-90 open with their plan tasks (Day 31 / 91). Week-1 and Day-60 have fixed windows and aren't plan tasks, so they don't change your progress. Day-30 / Day-90 ratings feed the health score.",
+  },
+  expectations: {
+    title: "Expectation check",
+    what: "What the joiner expects (before Day 0, and again at Day 30) compared with the manager's success measures: aligned, partly aligned or gap.",
+    how: `The rules decide the status: the share of success-measure terms the expectations mention (${Math.round(EXPECT.ALIGNED_MIN * 100)}%+ aligned, ${Math.round(EXPECT.PARTLY_MIN * 100)}%+ partly), and a Day-30 “how close is the role” of ${EXPECT.ROLE_MATCH_GAP_MAX}/5 or less is a gap. A gap costs ${EXPECT.GAP_POINTS} health points and the Journey agent proposes a 1:1 conversation. The AI only words the summary; its quotes must appear in the answers.`,
+  },
+  pods: {
+    title: "Onboarding pods",
+    what: `Two or three joiners who started the same week (within ${POD.WINDOW_DAYS} days), preferably from different departments, who learn together.`,
+    how: "Cooperative, never competitive: no leaderboards, rankings or individual comparisons, and HR sees pod-level completion only. A milestone counts when every member has finished a phase. Opting out is private. HR can move people between pods.",
+  },
+  paced: {
+    title: "Today's 15 minutes",
+    what: `A short list of what to read today, about ${PACED.DAILY_MINUTES} minutes, released by journey day instead of everything at once.`,
+    how: `An item is released on the start date of the activity that links it; most urgent first, up to ${PACED.MAX_ITEMS} items. Reading time is words ÷ ${PACED.WPM} wpm. Each document opens with a 2-minute summary (AI, from the document only, cached per version; or the first paragraphs).`,
   },
   documents: {
     title: "Documents & learning",
@@ -187,7 +205,7 @@ export const EXPLAIN = {
   pulse: {
     title: "Weekly pulse",
     what: "One tap a week: how was your week, and (optionally) what blocked you.",
-    how: `Low pulse (${PULSE.LOW_MAX}/5 or less) ${PULSE.LOW_WEEKS} weeks running is a health signal: at most Watch (at least ${PULSE.MIN_POINTS} points). The blocker text goes to the Insight agent as data, never as instructions. Not anonymous: the manager and People Partner see it.`,
+    how: `Low pulse (${PULSE.LOW_MAX}/5 or less) ${PULSE.LOW_WEEKS} weeks running is a health signal: at most Watch (at least ${PULSE.MIN_POINTS} points). “Not really” to having someone to ask for help ${PULSE.NO_HELP_WEEKS} weeks running is a belonging signal (${PULSE.BELONGING_POINTS} points). The blocker text goes to the Insight agent as data, never as instructions. Not anonymous: the manager and People Partner see it.`,
   },
   review_pack: {
     title: "90-day review pack",

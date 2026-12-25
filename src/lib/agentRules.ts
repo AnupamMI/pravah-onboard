@@ -9,10 +9,14 @@
 // | Milestone within 7 days, not prepared             | reminder                              | manager       |
 // | 3 days before Day 0, readiness tasks open         | reminder (pre-joining check)          | IT / HR / mgr |
 // | Day-30 survey ≤ 2, or mandatory overdue > 7 days  | plan change (adaptive journey)        | manager/HR    |
+// | Expectation check says "gap"                      | reminder: clarify in the next 1:1     | manager       |
+// | A pod finished Days 1–30 together                 | reminder: pod lunch reward            | HR            |
 //
 // Tone: friendly for the joiner, direct for manager/buddy, formal for HR/IT.
 import { addDays, diffDays, formatDate, journeyDay } from "./dates";
+import { alignment } from "./expectations";
 import { HEALTH } from "./health";
+import { loggedMilestones, podsOf, POD_PHASE_LABEL } from "./pods";
 import { daysOverdue, isOverdue } from "./rules";
 import type { Employee, NudgeKind, NudgeSignal, OwnerRole, PlanChange, Snapshot, Task } from "./types";
 import { currentPhase } from "./views";
@@ -370,4 +374,75 @@ export function planChangeCandidate(snap: Snapshot, joiner: Employee): Candidate
     )}.${fboChange ? " Please finish POSH & PII first." : ""} Nothing else changes.`,
     proposed_changes: changes,
   };
+}
+
+// ------------------------------------------------------------------ Expectation check (Journey agent)
+
+const clip = (s: string, n = 90) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+
+/** The rules say "gap": propose that the manager clarifies role expectations in the next 1:1 (quotes both sides). */
+export function expectationCandidate(snap: Snapshot, joiner: Employee): Candidate | null {
+  const a = alignment(snap.feedback, joiner.id, (id) => snap.employees.find((e) => e.id === id)?.name ?? id);
+  if (!a || a.status !== "gap") return null;
+  const mgr = snap.employees.find((e) => e.id === joiner.manager_id);
+  if (!mgr) return null;
+  const d = a.differences.find((x) => x.expected && x.measures) ?? a.differences[0];
+  const expected = clip(d?.expected || a.expectations.work);
+  const measures = clip(d?.measures || a.measures);
+  const name = first(joiner.name);
+  return {
+    agent: "journey",
+    kind: "reminder",
+    employee_id: joiner.id,
+    task_id: null,
+    reason: "expectations_gap",
+    recipient_role: "manager",
+    recipient_id: mgr.id,
+    recipient_name: mgr.name,
+    summary: `Clarify role expectations with ${name} in your next 1:1 — ${name} expected “${expected}”, success measures say “${measures}”`,
+    boardLine: `Expectation check for ${name}: gap between what ${name} expects and the success measures — proposing a 1:1 conversation with ${first(mgr.name)}`,
+    signals: [
+      { label: "Success-measure terms mentioned", value: Math.round(a.coverage * 100), unit: "%" },
+      ...(a.roleMatch !== null ? [{ label: "Role vs expectation (Day 30)", value: a.roleMatch, unit: "/5" }] : []),
+    ],
+    trigger: "Expectation check: gap",
+    facts: [`${name} expected: ${a.expectations.work}`, `${name} would call it success: ${a.expectations.success}`, `${name} is most unsure about: ${a.expectations.unsure}`, `Success measures (${a.measuresBy}): ${a.measures}`, ...a.why],
+    tone: "direct",
+    template: `${first(mgr.name)}, in your next 1:1 with ${name}, please clarify role expectations. ${name} expected “${expected}”; the success measures say “${measures}”.${a.expectations.unsure ? ` ${name} is most unsure about “${clip(a.expectations.unsure)}”.` : ""} Agree what the first 90 days are really about and update the success measures if needed.`,
+    proposed_changes: null,
+  };
+}
+
+// ------------------------------------------------------------------ Pods (Nudge agent)
+
+/** A pod (2+ members) finished Days 1–30 together → HR may reward it with a pod lunch (SIMULATED, approval needed). */
+export function podLunchCandidates(snap: Snapshot, joiners: Employee[]): Candidate[] {
+  const scope = new Set(joiners.map((j) => j.id));
+  const hr = hrPerson(snap);
+  return podsOf(snap.pods ?? [], snap.employees).flatMap((p): Candidate[] => {
+    if (p.members.length < 2 || !scope.has(p.members[0].id)) return [];
+    const hit = loggedMilestones(snap.events, p.id).find((m) => m.phase === "onboarding");
+    if (!hit) return [];
+    const names = listOf(p.members.map((m) => first(m.name)));
+    return [
+      {
+        agent: "nudge",
+        kind: "reminder",
+        employee_id: p.members[0].id,
+        task_id: null,
+        reason: `pod_lunch:${p.id}`,
+        recipient_role: "hr",
+        recipient_id: hr.id,
+        recipient_name: hr.name,
+        summary: `Pod lunch reward for ${p.name} — ${names} completed ${POD_PHASE_LABEL.onboarding} together`,
+        boardLine: `${p.name} (${names}) completed ${POD_PHASE_LABEL.onboarding} together — proposing a pod lunch to ${first(hr.name)}`,
+        signals: [{ label: "Pod members", value: p.members.length, unit: "people" }],
+        trigger: "Pod milestone",
+        facts: [`${p.name}: ${p.members.map((m) => `${m.name} (${m.department})`).join(", ")}`, `Completed ${POD_PHASE_LABEL.onboarding} together on ${formatDate(hit.on)}`],
+        tone: "formal",
+        template: `Dear ${hr.name}, ${p.name} — ${names} — completed ${POD_PHASE_LABEL.onboarding} together on ${formatDate(hit.on)}. Suggest booking a pod lunch this week to celebrate (booking is SIMULATED). It's a shared milestone: no individual comparison.`,
+        proposed_changes: null,
+      },
+    ];
+  });
 }

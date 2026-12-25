@@ -1,6 +1,7 @@
 // 90-day review pack: one page compiled from the data, for the People Partner and the manager. Pure.
 // Every number comes from the rules (progress, health, evidence); the AI summary (server) only words it, and
 // the rules version below is the fallback and the source of the facts the model may use.
+import { alignment, ALIGNMENT_LABEL, type AlignmentStatus } from "./expectations";
 import { addDays, diffDays, journeyDay } from "./dates";
 import { BAND_LABEL, computeHealth, selfReportedMandatory, type Band } from "./health";
 import { pulsesOf, pulseTrend, trendLabel } from "./pulse";
@@ -29,7 +30,8 @@ export function canSeeReview(viewer: Pick<Employee, "id" | "role">, joiner: Pick
 }
 
 const PHASE_LABEL: Record<Phase, string> = { pre: "Pre-joining", onboarding: "Onboarding (Day 1–30)", post: "Post-onboarding (Day 30–90)" };
-const KIND_LABEL: Record<FeedbackKind, string> = { manager_note: "Manager note", buddy_note: "Buddy note", day30_survey: "Day-30 survey", day90_survey: "Day-90 survey" };
+const KIND_LABEL: Record<FeedbackKind, string> = { manager_note: "Manager note", buddy_note: "Buddy note", day30_survey: "Day-30 survey", day90_survey: "Day-90 survey", week1_checkin: "Week-1 check-in", day60_survey: "Day-60 survey", expectations: "Expectations", success_measures: "Success measures" };
+const PACK_KINDS: FeedbackKind[] = ["manager_note", "buddy_note", "week1_checkin", "day30_survey", "day60_survey", "day90_survey"];
 
 export interface ReviewPack {
   today: string;
@@ -46,6 +48,8 @@ export interface ReviewPack {
   health: { score: number; band: Band; bandLabel: string; signals: { label: string; detail: string; points: number }[] };
   history: { date: string; day: number; score: number; band: Band }[];
   open: { title: string; due: string; overdueDays: number; mandatory: boolean; owner: string }[];
+  /** Expectation check (rules): status and the main difference, quoted. */
+  expectations: { status: AlignmentStatus; label: string; expected: string; measures: string } | null;
 }
 
 export function buildReviewPack(snap: Snapshot, joinerId: string): ReviewPack | null {
@@ -77,7 +81,7 @@ export function buildReviewPack(snap: Snapshot, joinerId: string): ReviewPack | 
     });
 
   const feedback = snap.feedback
-    .filter((f) => f.employee_id === j.id && f.text.trim())
+    .filter((f) => f.employee_id === j.id && PACK_KINDS.includes(f.kind) && f.text.trim())
     .map((f) => ({ kind: KIND_LABEL[f.kind], author: name(f.author_id) ?? "?", rating: f.rating, date: f.created_at.slice(0, 10), quote: f.text, survey: f.kind.endsWith("_survey") }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
@@ -122,6 +126,12 @@ export function buildReviewPack(snap: Snapshot, joinerId: string): ReviewPack | 
     },
     health: { score: health.score, band: health.band, bandLabel: BAND_LABEL[health.band], signals: health.signals.map(({ label, detail, points }) => ({ label, detail, points })) },
     history,
+    expectations: (() => {
+      const a = alignment(snap.feedback, j.id);
+      if (!a) return null;
+      const d = a.differences[0];
+      return { status: a.status, label: ALIGNMENT_LABEL[a.status], expected: d?.expected || a.expectations.work, measures: d?.measures || a.measures };
+    })(),
     open: tasks
       .filter((t) => t.status !== "completed")
       .sort((a, b) => a.due_date.localeCompare(b.due_date))
@@ -150,6 +160,7 @@ export function rulesReviewSummary(p: ReviewPack): ReviewSummary {
 
   const overdue = p.open.filter((o) => o.overdueDays > 0);
   if (overdue.length) watchOuts.push({ text: `${overdue.length} item${overdue.length > 1 ? "s" : ""} overdue`, evidence: overdue.slice(0, 3).map((o) => `${o.title} (${o.overdueDays}d late)`).join(", ") });
+  if (p.expectations && p.expectations.status !== "aligned") watchOuts.push({ text: `Expectation check: ${p.expectations.label.toLowerCase()}`, evidence: `Expected “${trim(p.expectations.expected)}”; success measures say “${trim(p.expectations.measures)}”` });
   if (p.evidence.selfReportedMandatory.length) watchOuts.push({ text: "Mandatory item marked done without its evidence", evidence: p.evidence.selfReportedMandatory.join(", ") });
   const retries = p.checks.filter((c) => c.attempts > 1);
   if (retries.length) watchOuts.push({ text: "Needed more than one try on a knowledge check", evidence: retries.map((c) => `${c.title}: ${c.attempts} attempts`).join(", ") });

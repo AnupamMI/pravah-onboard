@@ -61,7 +61,7 @@ flowchart LR
 | `journey_templates` | Templates with `match_rules` (department, designation, designation contains, `any` of several) |
 | `template_activities` | Activities per template: phase, owner role, start/end day offset, mandatory, tags, resources, `verify` (none / quiz / quiz_ack / confirm / hr_verify) |
 | `tasks` | A joiner's dated, owned copy of each activity: status (not started / in progress / awaiting verification / completed), `completed_at`, `verify`, `verified_by`, `verified_at`, `opened_docs`, `opened_at`, `time_spent_s`, `read_progress` (reading gate), `talk_prompts` / `talk_source` / `discussed_by` / `discussed_at` (1:1 prompts), `origin` (template / agent_plan_change), `adapted_note`, `adapted_on`, `adapted_prev` |
-| `feedback` | Manager notes, buddy notes, Day-30 / Day-90 surveys |
+| `feedback` | Manager notes, buddy notes, surveys and check-ins (Week 1, Day 30, Day 60, Day 90), the joiner's pre-joining `expectations` and the manager's `success_measures`. `answers` (jsonb) holds structured answers: the three expectation questions, Day-30 "how close is the role" (1–5), Week-1 Yes / Partly / Not yet, Day-60 ratings and blockers |
 | `nudges` | Agent proposals: kind (reminder / escalation / plan_change), signals, draft, proposed changes, status (proposed → sent / approved / dismissed), who decided |
 | `agent_messages` | What agents said to each other, per run (the agent board) |
 | `events` | Append-only log of every write |
@@ -69,7 +69,8 @@ flowchart LR
 | `quiz_attempts` | Knowledge-check attempts: questions with correct answers, answers, score, pass, duration, reflection, integrity `signals`. **No anon access** (RLS, no policy), so the browser never sees answers |
 | `quiz_cache` | LLM-written question pools and 1:1 prompts, one row per document version (kept across `db:reset`) |
 | `anon_questions` | Anonymous questions: text, day asked, department (only if 3+ joiners share it), status (pending / ai_answered / answered / hidden / held), HR's public reply, and the triage result: `triage`, `triage_reason`, `triage_source` (rules / ai), `answered_from`, `draft_reply`, `me_too`, `topic`, `board_queue` (plain-English lines for the next agent run). **No user id, email, session, tab or IP column.** No anon access (RLS); answered ones reach browsers as the FAQ through `/api/state` |
-| `pulses` | Weekly pulse: joiner, week (Monday), score 1–5, optional "What blocked you?" text. One per joiner per week |
+| `pulses` | Weekly pulse: joiner, week (Monday), score 1–5, optional "What blocked you?" text, `help` ("did you have someone you could ask for help?" Yes / Not really). One per joiner per week |
+| `pod_members` | Onboarding pods: joiner → pod, `opted_out`, who assigned it. **No anon access** (RLS, no policy): opting out is private, so `/api/state` carries active memberships only, without the flag |
 | `ai_usage` | Per real (UTC) day and feature: calls, cache hits, tokens in / out, fallbacks; also per-person assistant counters (`user:` keys, never shown). Kept across `db:reset`. Server only |
 | `ai_cache` | Cached LLM results (document answers 24 h, triage, review summaries, document fixes) keyed by a hash of the normalised input + role + document versions. Kept across `db:reset`. Server only |
 | `app_clock` | The simulated "today" |
@@ -105,19 +106,30 @@ Health is an **early-warning indicator, not a performance judgement**. Every sco
 - **Day-1 readiness** (`src/components/Readiness.tsx`, `src/lib/ics.ts`). Before Day 0 a joiner sees a countdown, what to bring, the (fictional) office address with a map link, who meets them at reception, the Day-1 schedule, manager and buddy cards and the pre-joining checklist. "Add to calendar" builds an `.ics` file in the browser (Day 1, buddy lunch, KRA conversation; CRLF, folded lines, UTC times).
 - **Content gaps** (`src/lib/docQuality.ts`). Most-missed knowledge-check questions per document with % missed and the source section ("Documents that may be unclear", at least 3 answers and 40% missed), a suggested fix (one small-model line, cached; rules fallback), next to recurring anonymous questions.
 
+## Round 3 features
+
+- **Expectation check** (`src/lib/expectations.ts`). Before Day 0 the joiner answers three questions (what they expect to work on, what success looks like, what they're most unsure about); the Day-30 survey asks them again plus "How close is the role to what you expected?" (1–5). **The rules decide the status** — the share of the manager's success-measure terms the expectations mention (40%+ aligned, 20%+ partly, else gap), and a Day-30 answer of 2/5 or less is always a gap. One small-model call (cached by the inputs) words the summary and picks the differences to quote; every quote is checked against the answers, or the rules version is shown. A gap is a health signal (−10) and the Journey agent proposes "Clarify role expectations with {name} in your next 1:1 — {name} expected “…”, success measures say “…”" to the manager (approval as usual). Seed: Rohan and Aarav aligned, Priya partly aligned, Sneha gap.
+- **Belonging + survey cadence** (`src/lib/checkins.ts`, `src/lib/pulse.ts`). The weekly pulse adds "This week, did you have someone you could ask for help?"; two "Not really" in a row is a belonging signal (−6) and an Insight theme. A Week-1 check-in (Days 5–10: setup ready, know who to ask, clarity on first tasks) and a Day-60 survey (Days 60–65: team integration, confidence in role, unresolved blockers) use the same open / locked / done cards as Day 30 / Day 90. They aren't plan tasks, so progress doesn't change. HR "Feedback & survey insights" shows all four checkpoints (responses, average, lowest answer quoted) and the expectation check per joiner.
+- **Paced content + 2-minute summaries** (`src/lib/paced.ts`, `src/lib/summary.ts`). "Today's 15 minutes" releases learning by journey day (the start date of the activity that links it), most urgent first, up to ~15 minutes; the full library stays open. Each document opens with a 2-minute summary — key points and "what this means for you in your role" — written by the LLM from the document only: every key point carries a quote that must appear word for word in the document, or it's dropped (too few left → the first paragraphs). Cached per document version and pre-generated by `npm run quiz:warm`. The reading gate still applies to the full text below it (its timer starts at the full document).
+- **Onboarding pods** (`src/lib/pods.ts`). Pods of 2–3 joiners grouped by joining week (within 6 days), preferring different departments; new joiners are placed automatically, HR can move people, and a joiner can opt out privately. "Your pod" shows names, roles, teams and contact details only. When every member finishes a phase, all members see "Your pod completed {phase} together" (logged once as a `pod.milestone` event); after Days 1–30 the Nudge agent proposes a pod lunch to HR (SIMULATED, approval needed). The Week-4 Cohort task shows the pod attending together. Seed: Sneha + Aarav, Priya + Kabir, Rohan on his own ("no other joiners started the same week").
+
+### Why pods are cooperative, not competitive
+
+New joiners are already anxious about measuring up; a leaderboard would turn onboarding into a race and punish the people who most need support (often for reasons outside their control — a late laptop, a travelling manager). So pods have **shared** milestones only: a phase counts when *everyone* in the pod has finished it, and the celebration goes to all of them. There are no leaderboards, rankings or individual comparisons anywhere (tested), HR sees pod-level completion only, pods are listed by joining date (never by completion), the app prescribes no social activities, and opting out is private.
+
 ## AI cost & limits
 
 | Control | How |
 |---|---|
 | Rules first | Spam, gibberish, too-short, vague and duplicate checks run before any LLM call; documents answer what they can. Only what's left reaches the model |
 | Answer cache | Normalised question + role + document versions → cached answer for 24 h (`ai_cache`). A hit makes no LLM call and shows a "cached" chip. Triage, review summaries and document fixes are cached too |
-| Model tiers | `LLM_MODEL_SMALL` (default `openai/gpt-oss-20b`) for triage and document fixes; `LLM_MODEL` (default `openai/gpt-oss-120b`) for answers, agents, knowledge checks and the review pack |
+| Model tiers | `LLM_MODEL_SMALL` (default `openai/gpt-oss-20b`) for triage, document fixes and the expectation check; `LLM_MODEL` (default `openai/gpt-oss-120b`) for answers, agents, knowledge checks and the review pack |
 | Per-user limits | Assistant 20 questions per person per day (server); anonymous 3 per browser per day (client) + 10 per hashed address (server, in memory). Friendly message, rules answers still work |
 | Batching | One call per agent run for all drafts; triage board lines are batched into agent runs |
 | Global budget | `AI_DAILY_CALL_LIMIT` (default 600) per real UTC day. When reached, every feature falls back to rules with an **"AI offline — daily limit"** badge |
-| Visibility | HR › "AI usage": calls today vs limit, cache hit rate, tokens in / out, fallbacks, and a per-feature table (assistant, anonymous answers, triage, agents, knowledge checks, review pack, document fixes) |
+| Visibility | HR › "AI usage": calls today vs limit, cache hit rate, tokens in / out, fallbacks, and a per-feature table (assistant, anonymous answers, triage, agents, knowledge checks, review pack, document fixes, 2-minute summaries, expectation check) |
 
-`npm run quiz:warm` is a setup script and isn't counted against the budget.
+`npm run quiz:warm` is a setup script (knowledge-check questions and 2-minute summaries) and isn't counted against the budget.
 
 ## Live sync and time travel
 
@@ -383,7 +395,12 @@ Status key: ✅ built · 🟡 partly built.
 | Feedback received | ✅ | "Feedback & surveys" › Feedback you received |
 | Assistant | ✅ | "Ask Pravah": role-aware, tool-calling, grounded answers with sources (`Assistant.tsx`) |
 | Evidence-based completion | ✅ | Knowledge checks, buddy / manager confirmation, HR approval; "Verified" / "Self-reported" on every completed task (`Verification.tsx`) |
-| Weekly pulse | ✅ | "How was your week?" card (`Pulse.tsx`, `POST /api/pulse`); feeds health as a signal |
+| Weekly pulse | ✅ | "How was your week?" card (`Pulse.tsx`, `POST /api/pulse`); feeds health as a signal; "did you have someone you could ask for help?" feeds the belonging signal |
+| Expectation check (pre-joining + Day 30) | ✅ | "Before you start: what do you expect?" card and pre-joining checklist row; the Day-30 survey asks again (`Checkins.tsx`) |
+| Week-1 check-in and Day-60 survey | ✅ | "Feedback & surveys": four checkpoint cards, open / locked / done (`checkins.ts`) |
+| Today's 15 minutes | ✅ | Learning released by journey day (`Paced.tsx`, `paced.ts`) |
+| 2-minute document summaries | ✅ | Top of every document, above the full text (`shared.tsx › DocViewer`, `GET /api/docs/summary`) |
+| Your pod | ✅ | Members, roles, teams, contacts; shared milestone celebration; private opt-out (`Pods.tsx`) |
 | Day-1 readiness (pre-joiners) | ✅ | "Your first day" before Day 0: countdown, address + map, who meets you, schedule, bring list, checklist, `.ics` download (`Readiness.tsx`, `ics.ts`) |
 
 ### B. Hiring Manager dashboard (`/manager`, `src/components/ManagerDashboard.tsx`)
@@ -398,6 +415,7 @@ Status key: ✅ built · 🟡 partly built.
 | Approval queue for nudges and plan changes | ✅ | "Approval queue" + "Agent board", scoped to their own joiners (`Agents.tsx`); header badge with the count |
 | 90-day review pack | ✅ | "90-day review coming up" callout and "Prepare 90-day review" on the joiner card → `/review/[id]` (`ReviewPack.tsx`) |
 | Pulse trend | ✅ | "Weekly pulse" row on each joiner card |
+| Expectation check + success measures | ✅ | "Expectations" row on each joiner card → status, quoted differences, AI or rules summary, and the success-measures form (`Checkins.tsx`, `POST /api/expectations`) |
 
 ### C. HR dashboard (`/hr`, `src/components/HrDashboard.tsx`)
 | Brief item | Status | Where |
@@ -405,7 +423,8 @@ Status key: ✅ built · 🟡 partly built.
 | Organisation overview | ✅ | "Organisation overview": stats, health bands, overdue trend |
 | Phase-wise completion (employee × Pre / Onboarding / Post) | ✅ | "Phase-wise completion" heat-map with hover details |
 | Pending & overdue | ✅ | "Pending & overdue" |
-| Feedback & survey insights | ✅ | "Feedback & survey insights" + themes with evidence quotes from the Insight agent |
+| Feedback & survey insights | ✅ | "Feedback & survey insights": all four checkpoints (Week 1, Day 30, Day 60, Day 90) and the expectation check per joiner, plus themes with evidence quotes from the Insight agent |
+| Onboarding pods | ✅ | "Onboarding pods": pod-level completion only, move between pods (`Pods.tsx`, `POST /api/pods`); pod lunch proposals in the approval queue |
 | Risks & onboarding health | ✅ | "Risks & onboarding health": ranked list, gauge and "Why?" (`health.ts`) |
 | Department trends | ✅ | "Department trends": stacked bars |
 | AI summary & recommended interventions | ✅ | Labelled "Insight agent" when the LLM wrote it, "Rules-based draft" otherwise |
@@ -459,7 +478,7 @@ Status key: ✅ built · 🟡 partly built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 201 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them, anonymity, safety routing, reading gate, timer, integrity signals, 1:1 prompts; Round 2: review pack, pulse signal, `.ics`, most-missed, rate limits, every triage class, FAQ approval, caching, per-user limits, budget fallback, progress table unchanged) |
+| Tests (40+) | ✅ 220 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them, anonymity, safety routing, reading gate, timer, integrity signals, 1:1 prompts; Round 2: review pack, pulse signal, `.ics`, most-missed, rate limits, every triage class, FAQ approval, caching, per-user limits, budget fallback, progress table unchanged; Round 3: expectation classification + gap proposal, belonging signal, Week-1 / Day-60 windows, content release by journey day, summary citation check, pod grouping, pod milestones only when all members finish, no individual ranking) |
 | Vercel deploy | 🟡 | Build verified with env vars only; deploy steps above |
 
 ## What I'd do with 2 more days
@@ -469,9 +488,10 @@ Status key: ✅ built · 🟡 partly built.
 3. **Anonymous token at the edge:** a daily-rotating salted token issued by middleware, replacing the in-memory throttle, so rate limits survive serverless restarts without ever seeing an address.
 4. **Evaluation set** for the LLM parts: recorded assistant questions, triage examples and review packs, checked in CI for grounding, routing accuracy and tone.
 5. **Template editor** in HR with versioning, so a running joiner's plan isn't changed by a template edit.
-6. **Calendar integration** (real invites instead of an `.ics` download) and a weekly manager digest with the pulse trend.
-7. **History table for task changes** so time travel can also undo in-progress status changes.
-8. **Micro-checks and retention checks:** one question per document section, and a few questions again around Day 30 and Day 60, feeding the content-gap card.
+6. **Weekly manager digest:** one email-style page each Monday per manager — each joiner's pulse trend, expectation check, what's late, and the 1:1 prompts — so nothing depends on opening the dashboard.
+7. **Calendar integration** (real invites instead of an `.ics` download).
+8. **History table for task changes** so time travel can also undo in-progress status changes.
+9. **Micro-checks and retention checks:** one question per document section, and a few questions again around Day 30 and Day 60, feeding the content-gap card.
 
 ### Why no webcam proctoring
 

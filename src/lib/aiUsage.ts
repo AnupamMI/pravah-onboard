@@ -1,5 +1,5 @@
 // AI usage controls — shared constants and the usage summary (pure). The server side is src/lib/server/ai.ts.
-export const AI_FEATURES = ["assistant", "anonymous", "triage", "agents", "quizzes", "review", "insights"] as const;
+export const AI_FEATURES = ["assistant", "anonymous", "triage", "agents", "quizzes", "review", "insights", "summaries", "expectations"] as const;
 export type AiFeature = (typeof AI_FEATURES)[number];
 
 export const AI_FEATURE_LABEL: Record<AiFeature, string> = {
@@ -10,6 +10,8 @@ export const AI_FEATURE_LABEL: Record<AiFeature, string> = {
   quizzes: "Knowledge checks & 1:1 prompts",
   review: "90-day review pack",
   insights: "Document fixes",
+  summaries: "2-minute summaries",
+  expectations: "Expectation check",
 };
 
 export const AI_LIMITS = {

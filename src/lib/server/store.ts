@@ -7,12 +7,12 @@ import { publicFaq, type AnonQuestion } from "@/lib/anon";
 import { asOf } from "@/lib/timeline";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildSeed } from "@/data/seed";
-import type { Pulse, QuizAttemptSummary, Snapshot } from "@/lib/types";
+import type { PodMember, Pulse, QuizAttemptSummary, Snapshot } from "@/lib/types";
 
 export type Table =
   | "employees" | "journey_templates" | "template_activities" | "tasks" | "feedback"
   | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "anon_questions"
-  | "pulses" | "ai_usage" | "ai_cache";
+  | "pulses" | "ai_usage" | "ai_cache" | "pod_members";
 
 type Row = Record<string, unknown> & { id?: string | number };
 
@@ -102,6 +102,7 @@ export function freshMemory(): Mem {
     agent_messages: [],
     quiz_attempts: clone(s.quiz_attempts) as unknown as Row[],
     pulses: clone(s.pulses) as unknown as Row[],
+    pod_members: clone(s.pod_members) as unknown as Row[],
     ai_usage: [],
     ai_cache: [],
     quiz_cache: [],
@@ -143,7 +144,7 @@ export function memoryStore(mem: Mem): Store {
       mem[table] = mem[table].filter((r) => r.id !== id);
       if (table === "employees") {
         // Same as the Postgres ON DELETE CASCADE rules.
-        for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
+        for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses", "pod_members"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
       }
     },
     async get<T>(table: Table, id: string) {
@@ -183,7 +184,7 @@ export function getStore(): Store {
 }
 
 export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot> {
-  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses] = await Promise.all([
+  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses, pods] = await Promise.all([
     store.all<Snapshot["employees"][number]>("employees"),
     store.all<Snapshot["templates"][number]>("journey_templates"),
     store.all<Snapshot["activities"][number]>("template_activities"),
@@ -197,6 +198,7 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     store.all<QuizAttemptSummary & { questions?: unknown; answers?: unknown }>("quiz_attempts"),
     store.all<AnonQuestion>("anon_questions"),
     store.all<Pulse>("pulses"),
+    store.all<PodMember>("pod_members"),
   ]);
   const today = String(clock[0]?.today ?? "").slice(0, 10);
   // Time travel: hide everything stamped after the simulated date (src/lib/timeline.ts).
@@ -220,5 +222,7 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     pulses: pulses.map((p) => ({ ...p, week_start: String(p.week_start).slice(0, 10), created_at: String(p.created_at).slice(0, 10) })),
     // Anonymous questions: only HR's public answers reach the snapshot (everything else stays on the server).
     faq: publicFaq(questions, today),
+    // Pods: active members only. Opting out is private, so opted-out rows (and the flag) never leave the server.
+    pods: pods.filter((m) => !m.opted_out).map(({ id, employee_id, pod_id }) => ({ id, employee_id, pod_id })),
   });
 }

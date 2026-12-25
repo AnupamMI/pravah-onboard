@@ -4,7 +4,7 @@ import { HeartHandshake } from "lucide-react";
 import { useState } from "react";
 import { useData } from "@/lib/client/data";
 import { formatDate } from "@/lib/dates";
-import { faceOf, lowPulseStreak, pulseDue, pulsesOf, pulseTrend, PULSE, PULSE_FACES, trendLabel } from "@/lib/pulse";
+import { faceOf, HELP_Q, lowPulseStreak, noHelpStreak, pulseDue, pulsesOf, pulseTrend, PULSE, PULSE_FACES, trendLabel } from "@/lib/pulse";
 import type { Employee, Snapshot } from "@/lib/types";
 import { Tip, TipBody } from "./Tip";
 
@@ -12,6 +12,7 @@ export function PulseCard({ snap, me }: { snap: Snapshot; me: Employee }) {
   const { post } = useData();
   const [score, setScore] = useState<number | null>(null);
   const [blocker, setBlocker] = useState("");
+  const [help, setHelp] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -33,7 +34,7 @@ export function PulseCard({ snap, me }: { snap: Snapshot; me: Employee }) {
     setBusy(true);
     setErr(null);
     try {
-      await post("/api/pulse", { actorId: me.id, score, blocker: blocker.trim() || null });
+      await post("/api/pulse", { actorId: me.id, score, blocker: blocker.trim() || null, help });
       setDone(true);
     } catch (e) {
       setErr((e as Error).message);
@@ -79,6 +80,16 @@ export function PulseCard({ snap, me }: { snap: Snapshot; me: Employee }) {
       </div>
       {score !== null && (
         <div className="mt-4 space-y-3">
+          <fieldset>
+            <legend className="label mb-1.5">{HELP_Q}</legend>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={HELP_Q}>
+              {([[true, "Yes"], [false, "Not really"]] as const).map(([v, l]) => (
+                <button key={l} type="button" role="radio" aria-checked={help === v} onClick={() => setHelp(help === v ? null : v)} className={`btn ${help === v ? "bg-accent-soft" : ""}`}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <label className="block">
             <span className="label">What blocked you? (optional)</span>
             <textarea className="input mt-1.5 min-h-20" maxLength={PULSE.BLOCKER_MAX} value={blocker} onChange={(e) => setBlocker(e.target.value)} placeholder="e.g. still waiting for VPN access" />
@@ -104,6 +115,7 @@ export function PulseTrend({ snap, joiner, compact = false }: { snap: Snapshot; 
   const trend = pulseTrend(snap.pulses, joiner.id, snap.today);
   const label = trendLabel(trend);
   const low = lowPulseStreak(snap.pulses, joiner.id, snap.today);
+  const noHelp = noHelpStreak(snap.pulses, joiner.id, snap.today);
   const blockers = pulsesOf(snap.pulses, joiner.id, snap.today).filter((p) => p.blocker).slice(-2);
   if (!trend.length) return <span className="meta">{compact ? "No pulse yet" : "No weekly pulse yet"}</span>;
   const h = compact ? 20 : 28;
@@ -112,7 +124,7 @@ export function PulseTrend({ snap, joiner, compact = false }: { snap: Snapshot; 
       content={
         <TipBody
           title={`${joiner.name.split(" ")[0]}'s weekly pulse${label ? ` — ${label}` : ""}`}
-          lines={[...trend.map((t) => `Week of ${formatDate(t.week)}: ${faceOf(t.score).emoji} ${t.score}/5`), low ? "Low two weeks running — a health signal" : null, ...blockers.map((b) => `Blocked: “${b.blocker}”`)]}
+          lines={[...trend.map((t) => `Week of ${formatDate(t.week)}: ${faceOf(t.score).emoji} ${t.score}/5`), low ? "Low two weeks running — a health signal" : null, noHelp ? "“Not really” to having someone to ask for help, two weeks running — a belonging signal" : null, ...blockers.map((b) => `Blocked: “${b.blocker}”`)]}
         />
       }
     >
@@ -125,6 +137,7 @@ export function PulseTrend({ snap, joiner, compact = false }: { snap: Snapshot; 
         <span className="text-[14px] leading-5">
           <span aria-hidden>{faceOf(trend[trend.length - 1].score).emoji}</span> <span className="font-semibold">{trend[trend.length - 1].score}/5</span>
           {!compact && label && <span className={`meta ml-1 ${label === "trending down" ? "font-semibold text-fg" : ""}`}>· {label}</span>}
+          {noHelp && <span className="meta ml-1 font-semibold text-fg">· no one to ask</span>}
         </span>
       </button>
     </Tip>

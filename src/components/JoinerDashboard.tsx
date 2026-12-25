@@ -1,10 +1,10 @@
 "use client";
-import { BookOpen, CalendarRange, CheckCircle2, ClipboardList, FileText, Lock, MessageSquareText, Search, Target, Users } from "lucide-react";
+import { BookOpen, CalendarRange, ClipboardList, FileText, MessageSquareText, Search, Target, Users } from "lucide-react";
 import { useState } from "react";
 import { useData } from "@/lib/client/data";
 import { useIdentity } from "@/lib/client/identity";
-import { diffDays, formatDate } from "@/lib/dates";
-import { byUrgency, dueSoon, outcomeProgress, SURVEY_ACTIVITY, surveyOpen, thisWeek } from "@/lib/rules";
+import { formatDate } from "@/lib/dates";
+import { byUrgency, dueSoon, outcomeProgress, thisWeek } from "@/lib/rules";
 import type { DocumentRow, Employee, Snapshot, Task } from "@/lib/types";
 import { isQuiz, materialDocs, minReadSeconds } from "@/lib/verification";
 import { joinerSummary, PHASE_LABEL, type JoinerSummary } from "@/lib/views";
@@ -15,7 +15,10 @@ import { AnonCard } from "./AnonQuestions";
 import { SinceLastVisit } from "./PageNav";
 import { PulseCard } from "./Pulse";
 import { Day1Readiness } from "./Readiness";
-import { ActivityPanel, DocViewer, FeedbackForm, FeedbackList, type ReadStats } from "./shared";
+import { CheckpointCards, ExpectationsCard, MyExpectations } from "./Checkins";
+import { TodaysLearning } from "./Paced";
+import { PodCard } from "./Pods";
+import { ActivityPanel, DocViewer, FeedbackList, type ReadStats } from "./shared";
 import { TaskList } from "./TaskList";
 import { InfoButton, Tip, TipBody } from "./Tip";
 import { Bar, Metric, MetricStrip, PageHeader, PersonRow, Section } from "./ui";
@@ -54,6 +57,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
       />
       <SinceLastVisit snap={snap} me={me} joinerIds={[me.id]} />
       {s.day <= 0 && <Day1Readiness snap={snap} me={me} />}
+      <ExpectationsCard snap={snap} me={me} />
       {s.day > 0 && <PulseCard snap={snap} me={me} />}
 
       <MetricStrip>
@@ -62,6 +66,13 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Metric label="Due this week" value={dueThisWeek} unit={dueThisWeek === 1 ? "task" : "tasks"} sub="next 7 days, not yet late" info="due_this_week" />
         <Metric label="Overdue" value={s.overdue.length} unit={s.overdue.length === 1 ? "task" : "tasks"} sub={`${s.overdueMandatory.length} mandatory`} info="overdue" tone={s.overdue.length ? "bad" : undefined} />
       </MetricStrip>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
+        <div className="lg:col-span-2">
+          <TodaysLearning snap={snap} me={me} onOpen={openDoc} />
+        </div>
+        <PodCard snap={snap} me={me} />
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
         <Section title="This week" subtitle="What to do next — the most urgent first" icon={ClipboardList} info="this_week" className="lg:col-span-2">
@@ -92,8 +103,11 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
       <AnonCard snap={snap} me={me} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
-        <Section title="Feedback & surveys" subtitle="Tell us how it's going; see what your manager and buddy said" icon={MessageSquareText} info="surveys">
-          <Surveys snap={snap} s={s} />
+        <Section title="Feedback & surveys" subtitle="Week 1, Day 30, Day 60 and Day 90 — tell us how it's going" icon={MessageSquareText} info="surveys">
+          <CheckpointCards snap={snap} me={me} />
+          <div className="mt-4">
+            <MyExpectations snap={snap} me={me} />
+          </div>
           <div className="mt-6">
             <div className="label mb-3">Feedback you received</div>
             <FeedbackList snap={snap} ids={[me.id]} kinds={["manager_note", "buddy_note"]} limit={2} />
@@ -105,7 +119,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
       </div>
 
       <ActivityPanel snap={snap} joinerIds={[me.id]} />
-      <DocViewer doc={openDocRow} onClose={closeDoc} reading={reading} />
+      <DocViewer doc={openDocRow} onClose={closeDoc} reading={reading} department={me.department} />
     </div>
   );
 }
@@ -143,46 +157,6 @@ function Outcomes({ s }: { s: JoinerSummary }) {
         );
       })}
     </ul>
-  );
-}
-
-function Surveys({ snap, s }: { snap: Snapshot; s: JoinerSummary }) {
-  const [openForm, setOpenForm] = useState<string | null>(null);
-  const cards = (["day30_survey", "day90_survey"] as const).map((kind) => {
-    const task = s.tasks.find((t) => t.id.endsWith(`__${SURVEY_ACTIVITY[kind]}`));
-    const answer = s.feedback.find((f) => f.kind === kind);
-    const open = surveyOpen(kind, s.tasks, snap.today);
-    const state = answer || task?.status === "completed" ? "done" : open ? "open" : "locked";
-    return { kind, task, answer, state, title: kind === "day30_survey" ? "30-Day Survey" : "90-Day Survey" };
-  });
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {cards.map((c) => (
-          <div key={c.kind} className={`panel p-4 ${c.state === "open" ? "border-2 border-edge bg-accent-soft" : ""}`}>
-            <div className="flex items-center gap-2 font-semibold">
-              {c.state === "done" ? <CheckCircle2 className="h-4 w-4 text-ok" aria-hidden /> : c.state === "locked" ? <Lock className="h-4 w-4 text-fg-2" aria-hidden /> : <FileText className="h-4 w-4 text-accent-text" aria-hidden />}
-              {c.title}
-            </div>
-            <p className="meta mt-1">
-              {c.state === "done" && (c.answer ? `Submitted — you rated it ${c.answer.rating}/5` : "Submitted")}
-              {c.state === "locked" && c.task && `Locked until ${formatDate(c.task.start_date)} (in ${diffDays(snap.today, c.task.start_date)} days)`}
-              {c.state === "open" && c.task && `Open now — please answer by ${formatDate(c.task.due_date)}`}
-            </p>
-            {c.state === "open" && openForm !== c.kind && (
-              <button type="button" className="btn-primary mt-3" onClick={() => setOpenForm(c.kind)}>
-                Take the survey
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-      {openForm && (
-        <div className="panel p-4">
-          <FeedbackForm me={s.joiner} joiner={s.joiner} kind={openForm as "day30_survey"} title="How is your onboarding going?" hint="Your answers go to your manager and People Partner." onDone={() => setOpenForm(null)} />
-        </div>
-      )}
-    </div>
   );
 }
 

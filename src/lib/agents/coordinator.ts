@@ -66,7 +66,7 @@ export function planRun(snap: Snapshot, input: PlanInput = {}): RunPlan {
 
   const journey: Line[] = planned
     .filter((p) => p.agent === "journey" && (p.state === "new" || p.state === "changed"))
-    .map((p) => ({ from: "journey", to: "coordinator", text: `${p.summary}.`, joiner_ids: [p.employee_id] }));
+    .map((p) => ({ from: "journey", to: "coordinator", text: `${p.reason === "expectations_gap" ? (p.boardLine ?? p.summary) : p.summary}.`, joiner_ids: [p.employee_id] }));
 
   const nudge: Line[] = [];
   for (const j of joiners) {
