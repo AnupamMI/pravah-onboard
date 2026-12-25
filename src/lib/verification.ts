@@ -26,7 +26,7 @@ export const VERIFY = {
   SELF_REPORTED_MANDATORY_WEIGHT: 0.5,
   /** Reading gate: minimum reading time per linked document = words ÷ READ_WPM, clamped to [READ_MIN_S, READ_MAX_S]. */
   READ_WPM: 200,
-  READ_MIN_S: 60,
+  READ_MIN_S: 20,
   READ_MAX_S: 300,
   /** Sections a document is split into for "Read 2 of 3 sections". */
   READ_SECTIONS: 3,
@@ -184,7 +184,7 @@ export function wordCount(text: string): number {
   return text.replace(/[#*|`>-]/g, " ").split(/\s+/).filter(Boolean).length;
 }
 
-/** Minimum reading time for one document: words at 200 wpm, at least 60 s, at most 5 min. */
+/** Minimum reading time for one document: words at 200 wpm, at least 20 s, at most 5 min. */
 export function minReadSeconds(doc: { body: string }): number {
   const s = Math.round((wordCount(doc.body) / VERIFY.READ_WPM) * 60);
   return Math.min(VERIFY.READ_MAX_S, Math.max(VERIFY.READ_MIN_S, s));

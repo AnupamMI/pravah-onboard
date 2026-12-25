@@ -11,6 +11,7 @@
 //   quiz_attempts.on_date                      knowledge-check attempts made later are hidden
 //   tasks.verified_at / opened_at              evidence, opened material and reading progress from later are cleared
 //   tasks.discussed_at                         a 1:1 "Discussed" tick from later is cleared
+//   pulses.created_at                          a weekly pulse given later is hidden
 //   anon_questions.replied_at                  an HR reply from later isn't in the public FAQ yet
 import type { AgentMessage, AppEvent, Feedback, Nudge, QuizAttemptSummary, Snapshot, Task } from "./types";
 
@@ -59,5 +60,6 @@ export function asOf(snap: Snapshot): Snapshot {
     agent_messages: messagesAsOf(snap.agent_messages, today),
     events: eventsAsOf(snap.events, today),
     quiz_attempts: attemptsAsOf(snap.quiz_attempts ?? [], today),
+    pulses: (snap.pulses ?? []).filter((p) => !after(day(p.created_at), today)),
   };
 }

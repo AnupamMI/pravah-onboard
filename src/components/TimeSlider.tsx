@@ -103,7 +103,7 @@ export function TimeSlider({ snap, me }: { snap: Snapshot; me: Employee }) {
           </button>
         ))}
         <button type="button" className="btn btn-sm ml-auto bg-accent-soft" onClick={() => commit("reset")} disabled={snap.today === DEMO_TODAY}>
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Reset to {formatDate(DEMO_TODAY)}
+          <RotateCcw className="h-4 w-4" aria-hidden /> Reset to {formatDate(DEMO_TODAY)}
         </button>
       </div>
       <p className="meta">

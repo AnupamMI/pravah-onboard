@@ -21,7 +21,8 @@ const NAV = [
   { href: "/demo", label: "Live demo" },
 ];
 
-export function AppShell({ me, children }: { me: Employee | null; children: React.ReactNode }) {
+/** plain: no section menu and no tour (single-purpose pages such as the 90-day review pack). */
+export function AppShell({ me, children, plain = false }: { me: Employee | null; children: React.ReactNode; plain?: boolean }) {
   const { snap, error, sync } = useData();
   const embed = useEmbed();
   const pathname = usePathname();
@@ -39,7 +40,7 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header ref={headerRef} className="sticky top-0 z-30 border-b-2 border-edge bg-surface">
+      <header ref={headerRef} className="no-print sticky top-0 z-30 border-b-2 border-edge bg-surface">
         <div className={`mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 ${embed ? "px-3 py-2" : "px-4 py-3 sm:px-6"}`}>
           {/* In /demo panes the logo and theme toggle live in the demo header (panes follow its theme). */}
           <Link href="/" className={`items-center gap-2 font-semibold tracking-tight ${embed ? "hidden" : "flex"}`}>
@@ -74,7 +75,7 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
         {error && <div className="card mb-6 bg-bad-soft font-medium" role="alert">Couldn&apos;t load data: {error}</div>}
         {!snap ? (
           <LoadingSkeleton />
-        ) : embed ? (
+        ) : embed || plain ? (
           children
         ) : (
           <div className="xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6">
@@ -83,13 +84,15 @@ export function AppShell({ me, children }: { me: Employee | null; children: Reac
           </div>
         )}
       </main>
-      {snap && me && !embed && <GuidedTour key={pageKey} role={me.role} version={pageKey} />}
-      {snap && me && <AssistantButton me={me} />}
-      {snap && <QuizHost snap={snap} />}
-      <Toasts />
+      <div className="no-print">
+        {snap && me && !embed && !plain && <GuidedTour key={pageKey} role={me.role} version={pageKey} />}
+        {snap && me && <AssistantButton me={me} />}
+        {snap && <QuizHost snap={snap} />}
+        <Toasts />
+      </div>
 
       {!embed && (
-        <footer className="border-t-2 border-edge bg-surface">
+        <footer className="no-print border-t-2 border-edge bg-surface">
           <div className="meta mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-1 px-4 py-3 sm:px-6">
             <span>
               Data:{" "}
@@ -188,7 +191,7 @@ function DateChip({ today, me }: { today: string; me: Employee | null }) {
   const simulated = today !== DEMO_TODAY;
   return (
     <span className={`chip normal-case tracking-normal ${simulated ? "bg-warn-soft" : "bg-raised"}`} title={simulated ? `The time slider moved the date. The demo date is ${formatDate(DEMO_TODAY)}.` : "Demo date"}>
-      <CalendarDays className="h-3.5 w-3.5" aria-hidden />
+      <CalendarDays className="h-4 w-4" aria-hidden />
       <span className="num">{formatDate(today)}</span>
       {simulated && (
         <>

@@ -128,7 +128,7 @@ export function TaskEvidence({ task, snap, me, onOpenDoc }: { task: Task; snap: 
               {d.done || done ? <CheckCircle2 className="h-4 w-4 text-ok" aria-label="read" /> : <Circle className="h-4 w-4 text-fg-3" aria-label="not read yet" />}
               {onOpenDoc && isJoiner ? (
                 <button type="button" onClick={() => onOpenDoc(d.id)} className="inline-flex min-h-8 items-center gap-1 font-semibold text-accent-text underline-offset-2 hover:underline">
-                  <BookOpen className="h-3.5 w-3.5" aria-hidden /> {d.title}
+                  <BookOpen className="h-4 w-4" aria-hidden /> {d.title}
                 </button>
               ) : (
                 <span>{d.title}</span>
@@ -137,7 +137,7 @@ export function TaskEvidence({ task, snap, me, onOpenDoc }: { task: Task; snap: 
             </li>
           ))}
         </ul>
-        {(task.time_spent_s ?? 0) > 0 && !isJoiner && <p className="meta flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden /> Reading time {minutes(task.time_spent_s)}</p>}
+        {(task.time_spent_s ?? 0) > 0 && !isJoiner && <p className="meta flex items-center gap-1"><Clock className="h-4 w-4" aria-hidden /> Reading time {minutes(task.time_spent_s)}</p>}
         {attempts.length > 0 && (
           <p className="meta">
             {attempts.length} attempt{attempts.length > 1 ? "s" : ""} · last {last.score}/{last.total} {last.passed ? "passed" : "not passed"}
@@ -151,7 +151,7 @@ export function TaskEvidence({ task, snap, me, onOpenDoc }: { task: Task; snap: 
         )}
         {done && task.talk_prompts?.length && !isJoiner ? (
           <p className="meta flex items-center gap-1">
-            <MessagesSquare className="h-3.5 w-3.5" aria-hidden /> {task.discussed_by ? `Discussed in a 1:1 ${task.discussed_at ? `on ${formatDate(task.discussed_at.slice(0, 10))}` : ""}` : "1:1 questions ready for the manager"}
+            <MessagesSquare className="h-4 w-4" aria-hidden /> {task.discussed_by ? `Discussed in a 1:1 ${task.discussed_at ? `on ${formatDate(task.discussed_at.slice(0, 10))}` : ""}` : "1:1 questions ready for the manager"}
           </p>
         ) : null}
         {isJoiner && !done && (
@@ -190,7 +190,7 @@ export function TaskEvidence({ task, snap, me, onOpenDoc }: { task: Task; snap: 
               <span className="text-[14px]">Waiting for {vName} to {task.verify === "hr_verify" ? "approve" : "confirm"}.</span>
               {isJoiner && (
                 <button type="button" className="btn btn-sm" disabled={busy} onClick={() => send("in_progress")}>
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Withdraw
+                  <RotateCcw className="h-4 w-4" aria-hidden /> Withdraw
                 </button>
               )}
             </div>
@@ -504,7 +504,7 @@ export function EvidenceOverview({ snap, joiners, className }: { snap: Snapshot;
   return (
     <Section title="Evidence & knowledge checks" subtitle="How much completed work is verified, and anything worth a second look" icon={ShieldCheck} info="verification" className={className}>
       {rows.length === 0 ? (
-        <Empty title="No joiners yet" />
+        <Empty title="No joiners yet">Knowledge-check results appear here once someone starts onboarding.</Empty>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[30rem] text-left text-[14px]">
@@ -557,7 +557,7 @@ export function OneOnOnePrompts({ me, joiner, tasks }: { me: Employee; joiner: E
   const [busy, setBusy] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const withPrompts = tasks.filter((t) => t.status === "completed" && t.talk_prompts?.length).sort((a, b) => String(b.completed_at).localeCompare(String(a.completed_at)));
-  if (!withPrompts.length) return null;
+  if (!withPrompts.length) return <p className="meta mt-3">1:1 prompts appear here after {joiner.name.split(" ")[0]} passes a knowledge check.</p>;
   const open = withPrompts.filter((t) => !t.discussed_by);
   const shown = all ? withPrompts : (open.length ? open : withPrompts).slice(0, 1);
   const toggle = async (t: Task) => {

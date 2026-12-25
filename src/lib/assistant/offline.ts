@@ -25,6 +25,8 @@ export interface AssistantReply {
   provider?: string;
   tools: ToolCall[];
   citations: Citation[];
+  /** Served from the answer cache: no LLM call was made. */
+  cached?: boolean;
 }
 
 /** Runs a tool and records the call (incl. refusals) for the transparency line under each answer. */

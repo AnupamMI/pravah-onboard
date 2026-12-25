@@ -51,7 +51,7 @@ export default function DemoPage() {
           <span className="grid h-8 w-8 place-items-center rounded-[8px] border-2 border-edge bg-accent font-display text-base font-bold text-accent-fg" style={{ boxShadow: "2px 2px 0 var(--shadow-ink)" }}>P</span>
           <span className="font-display text-lg font-bold">Live sync demo</span>
         </Link>
-        <p className="meta hidden xl:block">Change anything in one pane — the others update within about a second, no refresh. Expand a pane to work in it.</p>
+        <p className="meta hidden md:block">Joiner, manager and HR on one live plan — change anything in one pane and the others update within a second.</p>
         <div className="ml-auto flex items-center gap-2">
           <select className="select" value={i} onChange={(e) => setI(Number(e.target.value))} aria-label="Joiner and manager pair">
             {PAIRS.map((x, idx) => (
@@ -60,7 +60,7 @@ export default function DemoPage() {
           </select>
           {custom && (
             <button type="button" className="btn btn-sm" onClick={() => { setExpanded(null); setState({ joiner: "auto", manager: "auto", hr: "auto" }); }}>
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden /> <span className="hidden sm:inline">Reset layout</span>
+              <RotateCcw className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Reset layout</span>
             </button>
           )}
           <ThemeToggle />
@@ -78,12 +78,12 @@ export default function DemoPage() {
                 <div className="flex items-center gap-1 border-b-2 border-edge bg-accent-soft py-1 pr-1 pl-3">
                   <span className="label flex-1 truncate text-fg">{pane.title}</span>
                   <button type="button" className="btn btn-sm px-2 py-0.5" onClick={() => setExpanded(isExpanded ? null : pane.key)} aria-pressed={isExpanded} aria-label={isExpanded ? `Restore ${pane.title} to side-by-side` : `Expand ${pane.title} to full width`}>
-                    {isExpanded ? <Minimize2 className="h-3.5 w-3.5" aria-hidden /> : <Maximize2 className="h-3.5 w-3.5" aria-hidden />}
+                    {isExpanded ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
                     <span className="hidden sm:inline">{isExpanded ? "Restore" : "Expand"}</span>
                   </button>
                   {!expanded && (
                     <button type="button" className="btn btn-sm px-2 py-0.5" onClick={() => setState((s) => ({ ...s, [pane.key]: "collapsed" }))} aria-label={`Collapse ${pane.title}`}>
-                      <PanelLeftClose className="h-3.5 w-3.5" aria-hidden />
+                      <PanelLeftClose className="h-4 w-4" aria-hidden />
                     </button>
                   )}
                 </div>
@@ -98,7 +98,7 @@ export default function DemoPage() {
                 className={`${v.tab} shrink-0 items-center justify-center gap-2 rounded-[14px] border-2 border-edge bg-accent-soft px-3 py-2 transition-colors hover:bg-raised lg:w-11 lg:flex-col lg:px-0 lg:py-3`}
                 style={{ boxShadow: "3px 3px 0 var(--shadow-ink)" }}
               >
-                <Maximize2 className="h-3.5 w-3.5" aria-hidden />
+                <Maximize2 className="h-4 w-4" aria-hidden />
                 <span className="label text-fg lg:[writing-mode:vertical-rl]">{pane.title}</span>
               </button>
             </div>

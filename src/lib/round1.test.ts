@@ -32,9 +32,10 @@ describe("anonymous questions: nothing identifying is stored", () => {
     const body = AskBody.parse({ question: "Can I bring my dog to the office?", department: "HR", actorId: "emp_sneha", email: "sneha@acevector.example", source: "tab123", ip: "10.0.0.1" });
     expect(Object.keys(body).sort()).toEqual(["department", "question"]);
     const before = rows().length;
-    expect((await askAnonymous(body, store, OFFLINE)).route).toBe("queued");
+    expect((await askAnonymous(body, store, OFFLINE, OFFLINE)).route).toBe("queued");
     const row = rows()[before];
-    expect(Object.keys(row).sort()).toEqual(["created_at", "department", "id", "question", "replied_at", "reply", "status"]);
+    // Round 2 added triage columns — still nothing about the asker (no user, email, session, tab or IP field).
+    expect(Object.keys(row).sort()).toEqual(["answered_from", "board_queue", "created_at", "department", "draft_reply", "id", "me_too", "question", "replied_at", "reply", "status", "topic", "triage", "triage_reason", "triage_source"]);
     expect(row.created_at).toMatch(/^\d{4}-\d{2}-\d{2}$/); // a day, no time of day
     const text = JSON.stringify(row);
     for (const e of (await loadSnapshot(store)).employees) {
@@ -49,12 +50,12 @@ describe("anonymous questions: nothing identifying is stored", () => {
     const people = (await loadSnapshot(store)).employees;
     expect(departmentToStore("Technology", people)).toBeNull(); // 2 joiners
     expect(departmentToStore("Customer Success", people)).toBeNull(); // 1
-    await askAnonymous({ question: "Can I bring my dog to the office?", department: "Technology" }, store, OFFLINE);
+    await askAnonymous({ question: "Can I bring my dog to the office?", department: "Technology" }, store, OFFLINE, OFFLINE);
     expect(rows().at(-1)!.department).toBeNull();
 
     await addJoiner({ actorId: "emp_meera", name: "Tara Bose", department: "Technology", designation: "Software Engineer", managerId: "emp_rahul", buddyId: "emp_karan", joiningDate: "2027-01-04" }, store);
     expect(departmentToStore("Technology", (await loadSnapshot(store)).employees)).toBe("Technology"); // now 3
-    await askAnonymous({ question: "Is there a dress code for client visits?", department: "Technology" }, store, OFFLINE);
+    await askAnonymous({ question: "Is there a dress code for client visits?", department: "Technology" }, store, OFFLINE, OFFLINE);
     expect(rows().at(-1)!.department).toBe("Technology");
   });
 });
@@ -66,7 +67,7 @@ describe("anonymous questions: safety routing", () => {
     const before = rows().length;
     for (const q of safety) {
       expect(isSafetyQuestion(q), q).toBe(true);
-      const r = await askAnonymous({ question: q }, store, OFFLINE);
+      const r = await askAnonymous({ question: q }, store, OFFLINE, OFFLINE);
       expect(r.route).toBe("safety");
       if (r.route === "safety") expect(JSON.stringify(r.safety)).toMatch(/ic@acevector\.example.*Meera Joshi|Meera Joshi[\s\S]*ic@acevector/s);
     }
@@ -84,7 +85,7 @@ describe("anonymous questions: safety routing", () => {
 
 describe("anonymous questions: AI answer, HR queue, public FAQ, moderation", () => {
   it("covered by the documents → answered at once with citations; not covered → HR's queue only", async () => {
-    const r = await askAnonymous({ question: "How many days of earned leave do I get?" }, store, OFFLINE);
+    const r = await askAnonymous({ question: "How many days of earned leave do I get?" }, store, OFFLINE, OFFLINE);
     expect(r.route).toBe("answered");
     if (r.route === "answered") {
       expect(r.citations.map((c) => c.title)).toContain("Leave policy summary");
@@ -93,7 +94,7 @@ describe("anonymous questions: AI answer, HR queue, public FAQ, moderation", () 
     }
     expect(rows().at(-1)!.status).toBe("ai_answered");
 
-    const q = await askAnonymous({ question: "Can I bring my dog to the office?" }, store, OFFLINE);
+    const q = await askAnonymous({ question: "Can I bring my dog to the office?" }, store, OFFLINE, OFFLINE);
     expect(q.route).toBe("queued");
     const id = rows().at(-1)!.id;
     let snap = await loadSnapshot(store);
@@ -111,7 +112,7 @@ describe("anonymous questions: AI answer, HR queue, public FAQ, moderation", () 
   });
 
   it("an AI-answered question can still be sent to HR, anonymously", async () => {
-    const r = await askAnonymous({ question: "How many days of earned leave do I get?" }, store, OFFLINE);
+    const r = await askAnonymous({ question: "How many days of earned leave do I get?" }, store, OFFLINE, OFFLINE);
     if (r.route !== "answered") throw new Error("expected an answer");
     await escalateAnonymous({ id: r.id }, store);
     expect(rows().find((x) => x.id === r.id)!.status).toBe("pending");
@@ -132,19 +133,20 @@ describe("anonymous questions: AI answer, HR queue, public FAQ, moderation", () 
   it("recurring questions are grouped, with a possible document gap, and reach the Insight agent", async () => {
     const s = buildSeed();
     const groups = recurringQuestions(s.anon_questions, s.documents);
-    expect(groups[0]).toMatchObject({ count: 3, gap: { doc: expect.any(String) } });
+    expect(groups[0]).toMatchObject({ count: 4, gap: { doc: expect.any(String) } }); // 3 questions, one with a merged "Me too" (Round 2 seed)
     expect(groups[0].sample).toMatch(/work from home/i);
     const snap = await loadSnapshot(store);
     const report = rulesReport(snap, snap.employees.filter((e) => e.role === "joiner"), groups);
-    expect(report.summary).toMatch(/Recurring anonymous questions: “Can I work from home on Fridays\?” ×3 \(possible document gap/);
-    expect(report.questions?.[0].count).toBe(3);
+    expect(report.summary).toMatch(/Recurring anonymous questions: “Can I work from home on Fridays\?” ×4 \(possible document gap/);
+    expect(report.questions?.[0].count).toBe(4);
   });
 });
 
 // ------------------------------------------------------------------ B. integrity-friendly quiz
 describe("reading gate", () => {
-  it("minimum reading time = words at 200 wpm, at least 60 s, at most 5 min", () => {
-    expect(minReadSeconds({ body: "word ".repeat(50) })).toBe(60);
+  it("minimum reading time = words at 200 wpm, at least 20 s, at most 5 min", () => {
+    expect(minReadSeconds({ body: "word ".repeat(30) })).toBe(20); // 9 s at 200 wpm → the 20 s floor
+    expect(minReadSeconds({ body: "word ".repeat(100) })).toBe(30); // no longer lifted to 60 s
     expect(minReadSeconds({ body: "word ".repeat(400) })).toBe(120);
     expect(minReadSeconds({ body: "word ".repeat(5000) })).toBe(300);
   });
@@ -168,7 +170,7 @@ describe("reading gate", () => {
     const docs = ["doc_posh", "doc_pii"].map((id) => snap.documents.find((d) => d.id === id)!);
     expect(readingGate(t, docs)).toMatchObject({ ready: false, done: 0 });
 
-    await readAll(VERIFY.READ_MIN_S); // reading time adds up across visits
+    await readAll(VERIFY.READ_MAX_S); // reading time adds up across visits
     snap = await loadSnapshot(store);
     t = snap.tasks.find((x) => x.id === POSH)!;
     expect(readingGate(t, docs)).toMatchObject({ ready: true, done: 2 });

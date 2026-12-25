@@ -13,6 +13,9 @@ import { joinersOf, type JoinerSummary } from "@/lib/views";
 import { AgentBoard, AgentChip, ApprovalQueue } from "./Agents";
 import { EvidenceOverview, VerifyQueue } from "./Verification";
 import { HrAnonQuestions } from "./AnonQuestions";
+import { AiUsageCard, ContentGaps } from "./HrInsights";
+import { PulseTrend } from "./Pulse";
+import { PrepareReviewButton, ReviewsDue } from "./ReviewPack";
 import { SinceLastVisit } from "./PageNav";
 import { AddJoiner } from "./AddJoiner";
 import { AppShell } from "./AppShell";
@@ -49,6 +52,7 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
     <div className="space-y-8">
       <PageHeader eyebrow="HR · People Partner" title="Onboarding overview" subtitle={`${me.name} · all departments · ${all.length} joiners in their first 90 days`} />
       <SinceLastVisit snap={snap} me={me} joinerIds={all.map((j) => j.joiner.id)} />
+      <ReviewsDue snap={snap} viewer={me} joiners={all.map((j) => j.joiner)} />
 
       <MetricStrip>
         <Metric label="Joiners" value={all.length} unit="people" sub={`across ${depts} departments`} />
@@ -70,7 +74,7 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
       </Section>
 
       <Section title="Risks & onboarding health" subtitle="Everyone ranked by health, lowest first — pick a person to see why" icon={AlertTriangle} info="health">
-        <Risks all={all} />
+        <Risks all={all} snap={snap} me={me} />
       </Section>
 
       <Section title="Phase-wise completion" subtitle="Each joiner × each phase — deeper teal means more done; hover or tap a cell" icon={Grid3x3} info="phase_matrix">
@@ -115,6 +119,8 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <HrAnonQuestions snap={snap} me={me} />
       </div>
 
+      <ContentGaps snap={snap} me={me} />
+
       <div className="grid grid-cols-1 items-start gap-6 lg:gap-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <VerifyQueue snap={snap} me={me} />
         <EvidenceOverview snap={snap} joiners={all.map((s) => s.joiner)} />
@@ -125,12 +131,13 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <JourneyTemplates snap={snap} />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
         <Section title="Time slider" subtitle="Demo control — move the date and watch every number recompute" icon={Clock} info="time_slider">
           <TimeSlider snap={snap} me={me} />
         </Section>
-        <ActivityPanel snap={snap} limit={4} />
+        <AiUsageCard snap={snap} me={me} />
       </div>
+      <ActivityPanel snap={snap} limit={4} />
     </div>
   );
 }
@@ -255,7 +262,7 @@ function Heatmap({ all, today }: { all: JoinerSummary[]; today: string }) {
   );
 }
 
-function Risks({ all }: { all: JoinerSummary[] }) {
+function Risks({ all, snap, me }: { all: JoinerSummary[]; snap: Snapshot; me: Employee }) {
   const sorted = [...all].sort((a, b) => a.health.score - b.health.score);
   const [sel, setSel] = useState<string | null>(null);
   const current = sorted.find((s) => s.joiner.id === sel) ?? sorted[0];
@@ -292,6 +299,11 @@ function Risks({ all }: { all: JoinerSummary[] }) {
         <div className="mt-5 border-t-[1.5px] border-line pt-4">
           <WhyList health={current.health} />
         </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t-[1.5px] border-line pt-4">
+          <span className="label">Weekly pulse</span>
+          <PulseTrend snap={snap} joiner={current.joiner} />
+        </div>
+        <PrepareReviewButton snap={snap} viewer={me} joiner={current.joiner} className="mt-4 w-full" />
       </div>
     </div>
   );

@@ -1,20 +1,28 @@
 "use client";
-// "Ask HR anything, anonymously": the joiner's question box + the public FAQ, and HR's queue + recurring groups.
+// "Ask HR anything, anonymously": the joiner's question box + the public FAQ, and HR's triaged queue + insights.
 // The ask request carries only the question and the department — never who is asking (src/lib/anon.ts).
-import { BookOpen, EyeOff, HelpCircle, Inbox, Loader2, Repeat, Search, Send, ShieldAlert, Sparkles, Undo2 } from "lucide-react";
+import { BookOpen, Check, EyeOff, HelpCircle, Inbox, Loader2, MessageCircleQuestion, PieChart, Search, Send, ShieldAlert, ShieldOff, Sparkles, Undo2, Users } from "lucide-react";
+import { createClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
-import type { AnonQuestion, RecurringQuestion } from "@/lib/anon";
+import { isSafetyQuestion, type AnonQuestion, type RecurringQuestion } from "@/lib/anon";
+import { AI_LIMITS } from "@/lib/aiUsage";
+import { browserStorage, countOne, remainingToday } from "@/lib/client/anonLimit";
 import { useData } from "@/lib/client/data";
 import { formatDate } from "@/lib/dates";
 import type { Employee, Snapshot } from "@/lib/types";
 import { DocViewer } from "./shared";
 import { InfoButton } from "./Tip";
-import { Empty, Section, ShowAll } from "./ui";
+import { Bar, Empty, Section, ShowAll, Skeleton } from "./ui";
 
 type AskResult =
   | { route: "safety"; safety: { title: string; text: string; routes: readonly { label: string; detail: string }[] } }
-  | { route: "answered"; id: string; answer: string; citations: { docId: string; title: string }[]; mode: "llm" | "offline"; reason: string | null }
-  | { route: "queued" };
+  | { route: "needs_detail"; text: string }
+  | { route: "held"; text: string }
+  | { route: "answered"; id: string; answer: string; citations: { docId: string; title: string }[]; mode: "llm" | "offline"; reason: string | null; cached: boolean; meToo: number | null }
+  | { route: "public_answer"; reply: string; meToo: number }
+  | { route: "queued"; reason: string; meToo: number | null };
+
+const COUNTED: AskResult["route"][] = ["answered", "public_answer", "queued", "held"];
 
 /** The question box. Used in the joiner's card and in the Ask Pravah drawer. */
 export function AnonAskBox({ me, snap, autoFocus }: { me: Employee; snap: Snapshot; autoFocus?: boolean }) {
@@ -25,10 +33,21 @@ export function AnonAskBox({ me, snap, autoFocus }: { me: Employee; snap: Snapsh
   const [asked, setAsked] = useState("");
   const [sent, setSent] = useState(false);
   const [docId, setDocId] = useState<string | null>(null);
+  const [left, setLeft] = useState<number>(AI_LIMITS.ANON_PER_BROWSER);
+  useEffect(() => {
+    const id = setTimeout(() => setLeft(remainingToday(browserStorage())), 0);
+    return () => clearTimeout(id);
+  }, []);
 
   const ask = async () => {
     const q = text.trim();
     if (!q || busy) return;
+    // The daily limit never blocks the safety route: those questions go through (and aren't stored or counted).
+    const safety = isSafetyQuestion(q);
+    if (!safety && remainingToday(browserStorage()) <= 0) {
+      setErr(`You've asked ${AI_LIMITS.ANON_PER_BROWSER} anonymous questions today — the daily limit, to keep the box useful for everyone. Try again tomorrow, or browse the answered questions.`);
+      return;
+    }
     setBusy(true);
     setErr(null);
     setRes(null);
@@ -38,9 +57,14 @@ export function AnonAskBox({ me, snap, autoFocus }: { me: Employee; snap: Snapsh
       const r = await fetch("/api/questions/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: q, department: me.department }) });
       const json = await r.json();
       if (!r.ok) throw new Error(json.error ?? r.statusText);
-      setRes(json.result as AskResult);
+      const result = json.result as AskResult;
+      setRes(result);
       setAsked(q);
-      setText("");
+      if (COUNTED.includes(result.route)) {
+        countOne(browserStorage());
+        setLeft(remainingToday(browserStorage()));
+      }
+      if (result.route !== "needs_detail") setText(""); // keep it so they can add detail
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -72,7 +96,9 @@ export function AnonAskBox({ me, snap, autoFocus }: { me: Employee; snap: Snapsh
           ask();
         }}
       >
-        <label className="sr-only" htmlFor={`anon-${autoFocus ? "drawer" : "card"}`}>Your anonymous question</label>
+        <label className="sr-only" htmlFor={`anon-${autoFocus ? "drawer" : "card"}`}>
+          Your anonymous question
+        </label>
         <textarea
           id={`anon-${autoFocus ? "drawer" : "card"}`}
           autoFocus={autoFocus}
@@ -83,21 +109,34 @@ export function AnonAskBox({ me, snap, autoFocus }: { me: Employee; snap: Snapsh
           onChange={(e) => setText(e.target.value)}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <button type="submit" className="btn-primary" disabled={busy || text.trim().length < 8}>
+          <button type="submit" className="btn-primary" disabled={busy || !text.trim()}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />} Ask anonymously
           </button>
-          <span className="meta">The documents answer first; anything else goes to HR without your name.</span>
+          <span className="meta">
+            {left} of {AI_LIMITS.ANON_PER_BROWSER} left today · the documents answer first
+          </span>
         </div>
       </form>
-      {err && <p className="text-[14px] font-medium text-bad" role="alert">{err}</p>}
+      {err && (
+        <p className="text-[14px] font-medium text-bad" role="alert">
+          {err}
+        </p>
+      )}
 
       {res?.route === "answered" && (
         <div className="space-y-2 rounded-[12px] border-2 border-edge bg-raised p-3.5" aria-live="polite">
           <div className="flex flex-wrap items-center gap-2">
             <span className="label">Answer from the documents</span>
-            {res.mode === "offline" ? <span className="chip bg-warn-soft">AI offline · quoted from the documents</span> : <span className="chip bg-ok-soft"><Sparkles className="h-3 w-3" aria-hidden /> AI</span>}
+            {res.mode === "offline" ? (
+              <span className="chip bg-warn-soft">{/daily limit/i.test(res.reason ?? "") ? "AI offline — daily limit" : "AI offline · quoted from the documents"}</span>
+            ) : (
+              <span className="chip bg-ok-soft">
+                <Sparkles className="h-3 w-3" aria-hidden /> AI
+              </span>
+            )}
+            {res.cached && <span className="chip bg-surface-2">cached</span>}
           </div>
-          <p className="meta">You asked: “{asked}”</p>
+          <p className="meta">You asked: “{asked}”{res.meToo ? ` · ${res.meToo} people have asked this` : ""}</p>
           <p>{res.answer}</p>
           <div className="flex flex-wrap items-center gap-1.5 border-t-[1.5px] border-line pt-2">
             <span className="label">Sources</span>
@@ -107,6 +146,7 @@ export function AnonAskBox({ me, snap, autoFocus }: { me: Employee; snap: Snapsh
               </button>
             ))}
           </div>
+          <p className="meta">Only you see this answer — HR wasn&apos;t involved.</p>
           {sent ? (
             <p className="text-[14px] font-semibold text-ok">Sent to HR anonymously. Their reply will appear under “Answered questions”.</p>
           ) : (
@@ -116,10 +156,34 @@ export function AnonAskBox({ me, snap, autoFocus }: { me: Employee; snap: Snapsh
           )}
         </div>
       )}
+      {res?.route === "public_answer" && (
+        <div className="space-y-2 rounded-[12px] border-2 border-edge bg-raised p-3.5" aria-live="polite">
+          <div className="label">Already answered by HR</div>
+          <p className="meta">Someone asked this before — you&apos;re one of {res.meToo}.</p>
+          <p>{res.reply}</p>
+        </div>
+      )}
       {res?.route === "queued" && (
         <div className="rounded-[12px] border-2 border-edge bg-ok-soft p-3.5" aria-live="polite">
           <div className="font-semibold">Sent to HR anonymously</div>
-          <p className="mt-1 text-[14px]">The documents don&apos;t cover “{asked}”, so it&apos;s in HR&apos;s queue — with no name attached. When HR replies, the answer appears under “Answered questions” for every joiner.</p>
+          <p className="mt-1 text-[14px]">
+            {res.meToo ? `It's already with HR — we added your “Me too” (${res.meToo} people asked this). ` : `The documents don't settle “${asked}” (${res.reason}), so it's in HR's queue with no name attached. `}
+            When HR replies, the answer appears under “Answered questions” for every joiner.
+          </p>
+        </div>
+      )}
+      {res?.route === "needs_detail" && (
+        <div className="rounded-[12px] border-2 border-edge bg-surface-2 p-3.5" aria-live="polite">
+          <div className="flex items-center gap-2 font-semibold">
+            <MessageCircleQuestion className="h-4 w-4" aria-hidden /> A little more detail?
+          </div>
+          <p className="mt-1 text-[14px]">{res.text}</p>
+        </div>
+      )}
+      {res?.route === "held" && (
+        <div className="rounded-[12px] border-2 border-edge bg-surface-2 p-3.5" aria-live="polite">
+          <div className="font-semibold">Held for review</div>
+          <p className="mt-1 text-[14px]">{res.text}</p>
         </div>
       )}
       {res?.route === "safety" && (
@@ -172,7 +236,10 @@ export function FaqList({ snap, limit = 3 }: { snap: Snapshot; limit?: number })
                 {f.question}
               </div>
               <p className="mt-1.5 pl-6 text-fg-2">{f.reply}</p>
-              <p className="meta mt-1.5 pl-6">HR replied {formatDate(f.replied_at)}{f.department ? ` · asked in ${f.department}` : ""}</p>
+              <p className="meta mt-1.5 pl-6">
+                HR replied {formatDate(f.replied_at)}
+                {f.department ? ` · asked in ${f.department}` : ""}
+              </p>
             </li>
           ))}
         </ul>
@@ -194,10 +261,22 @@ export function AnonCard({ snap, me, className }: { snap: Snapshot; me: Employee
 }
 
 // ------------------------------------------------------------------ HR
-type HrData = { pending: AnonQuestion[]; answered: AnonQuestion[]; hidden: AnonQuestion[]; aiAnswered: number; recurring: RecurringQuestion[] };
+type Row = Omit<AnonQuestion, "board_queue">;
+interface Insights {
+  total: number;
+  answeredByDocs: number;
+  sentToHr: number;
+  publicAnswers: number;
+  held: number;
+  topics: { id: string; label: string; count: number; byDocs: number }[];
+}
+type HrData = { pending: Row[]; held: Row[]; answered: Row[]; hidden: Row[]; aiAnswered: number; recurring: RecurringQuestion[]; insights: Insights };
 
-/** HR's queue data. Not part of the shared snapshot (unanswered questions never go to every browser): fetched with
- * HR's id, refreshed when anything changes and every 15 s. */
+/**
+ * HR's queue data. Not part of the shared snapshot (unanswered questions never go to every browser): fetched with
+ * HR's id. Live: a Realtime broadcast ping from the anon_questions table (a statement trigger, no row data) triggers
+ * a refetch; without Supabase (in-memory demo) it polls every 5 s like the rest of the app.
+ */
 function useHrQuestions(snap: Snapshot, me: Employee) {
   const [data, setData] = useState<HrData | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -214,22 +293,43 @@ function useHrQuestions(snap: Snapshot, me: Employee) {
   }, [me.id]);
   const lastEvent = snap.events[0]?.id;
   useEffect(() => {
-    const first = setTimeout(load, 0);
-    const id = setInterval(load, 15_000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
+    const id = setTimeout(load, 0);
+    return () => clearTimeout(id);
   }, [load, lastEvent, snap.today]);
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const live = snap.mode === "supabase" && !!url && !!key;
+  useEffect(() => {
+    if (!live) {
+      const id = setInterval(load, 5000);
+      return () => clearInterval(id);
+    }
+    const client = createClient(url!, key!, { auth: { persistSession: false } });
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const channel = client
+      .channel("anon-questions", { config: { private: false } })
+      .on("broadcast", { event: "changed" }, () => {
+        clearTimeout(t);
+        t = setTimeout(load, 150);
+      })
+      .subscribe();
+    return () => {
+      clearTimeout(t);
+      client.removeChannel(channel);
+    };
+  }, [live, url, key, load]);
   return { data, err, reload: load };
 }
+
+type Tab = "pending" | "held" | "answered" | "hidden";
 
 export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) {
   const { data, err, reload } = useHrQuestions(snap, me);
   const { post } = useData();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const [showHidden, setShowHidden] = useState(false);
+  const [tab, setTab] = useState<Tab>("pending");
   const [actionErr, setActionErr] = useState<string | null>(null);
   const act = async (id: string, url: string, body: Record<string, unknown>) => {
     setBusy(id);
@@ -243,102 +343,201 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
       setBusy(null);
     }
   };
+  const tabs: { key: Tab; label: string; n: number }[] = data
+    ? [
+        { key: "pending", label: "Needs HR", n: data.pending.length },
+        { key: "held", label: "Held", n: data.held.length },
+        { key: "answered", label: "Answered", n: data.answered.length },
+        { key: "hidden", label: "Hidden", n: data.hidden.length },
+      ]
+    : [];
 
   return (
     <>
-      <Section title="Anonymous questions" subtitle="Questions the documents couldn't answer — your reply is published to every joiner" icon={Inbox} info="anon_questions" id="anonymous-questions">
+      <Section title="Anonymous questions" subtitle="The Triage agent answers what the documents cover; you approve the rest — nothing is public without your click" icon={Inbox} info="anon_questions" id="anonymous-questions">
         {!data ? (
-          err ? <p className="text-[14px] font-medium text-bad" role="alert">{err}</p> : <QueueSkeleton />
+          err ? (
+            <p className="text-[14px] font-medium text-bad" role="alert">
+              {err}
+            </p>
+          ) : (
+            <Skeleton rows={3} className="h-20" />
+          )
         ) : (
           <div className="space-y-4">
-            <p className="meta">
-              {data.pending.length} waiting · {data.answered.length} answered in the FAQ · {data.aiAnswered} answered by the documents · no names are ever stored
-            </p>
-            {data.pending.length === 0 ? (
-              <Empty title="No questions waiting">New anonymous questions the documents can&apos;t answer show up here.</Empty>
-            ) : (
-              <ul className="space-y-3">
-                {data.pending.map((q) => (
-                  <li key={q.id} className="panel space-y-2 p-3.5">
-                    <div className="font-semibold">“{q.question}”</div>
-                    <div className="meta">Asked {formatDate(q.created_at)}{q.department ? ` · ${q.department}` : " · department withheld (fewer than 3 joiners)"}</div>
-                    <label className="block">
-                      <span className="sr-only">Public reply</span>
-                      <textarea className="input min-h-[72px]" maxLength={1500} placeholder="Write a public reply — every joiner will see it" value={drafts[q.id] ?? ""} onChange={(e) => setDrafts((d) => ({ ...d, [q.id]: e.target.value }))} />
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" className="btn-primary btn-sm" disabled={busy !== null || (drafts[q.id] ?? "").trim().length < 10} onClick={() => act(q.id, "/api/questions/reply", { reply: drafts[q.id] })}>
-                        <Send className="h-4 w-4" aria-hidden /> {busy === q.id ? "Publishing…" : "Publish reply"}
-                      </button>
-                      <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => act(q.id, "/api/questions/hide", { hidden: true })}>
-                        <EyeOff className="h-4 w-4" aria-hidden /> Hide
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {data.hidden.length > 0 && (
-              <div>
-                <button type="button" className="btn btn-sm" aria-expanded={showHidden} onClick={() => setShowHidden((s) => !s)}>
-                  {showHidden ? "Hide the hidden list" : `Hidden (${data.hidden.length})`}
+            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Anonymous questions">
+              {tabs.map((t) => (
+                <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`btn btn-sm ${tab === t.key ? "bg-accent-soft" : ""}`}>
+                  {t.label} <span className="num">{t.n}</span>
                 </button>
-                {showHidden && (
-                  <ul className="mt-2 space-y-2">
-                    {data.hidden.map((q) => (
-                      <li key={q.id} className="flex flex-wrap items-center gap-2 rounded-[10px] border-[1.5px] border-dashed border-line px-3 py-2">
-                        <span className="min-w-0 flex-1 text-fg-2">“{q.question}”</span>
-                        <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => act(q.id, "/api/questions/hide", { hidden: false })}>
-                          <Undo2 className="h-4 w-4" aria-hidden /> Restore
-                        </button>
+              ))}
+            </div>
+
+            {tab === "pending" &&
+              (data.pending.length === 0 ? (
+                <Empty title="Nothing needs you right now">Questions the documents can&apos;t answer land here with the AI&apos;s reason and a draft reply.</Empty>
+              ) : (
+                <ul className="space-y-3">
+                  {data.pending.map((q) => {
+                    const draft = drafts[q.id] ?? q.draft_reply ?? "";
+                    const placeholder = /\[add [^\]]*\]/i.test(draft);
+                    return (
+                      <li key={q.id} className="panel space-y-2.5 p-3.5">
+                        <div className="flex flex-wrap items-start gap-2">
+                          <span className="min-w-0 flex-1 font-semibold">“{q.question}”</span>
+                          {(q.me_too ?? 1) > 1 && (
+                            <span className="chip bg-accent-soft" title="Similar questions merged into this one">
+                              <Users className="h-3 w-3" aria-hidden /> Me too ×{q.me_too}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="chip max-w-full whitespace-normal bg-warn-soft normal-case tracking-normal">Sent to HR — {q.triage_reason ?? "not covered by any document"}</span>
+                          <span className="meta">
+                            {q.triage_source === "llm" ? "AI triage" : "Rules triage"} · asked {formatDate(q.created_at)}
+                            {q.department ? ` · ${q.department}` : " · department withheld (fewer than 3 joiners)"}
+                          </span>
+                        </div>
+                        <label className="block">
+                          <span className="label">{q.draft_reply ? "AI draft — edit, then approve" : "Public reply"}</span>
+                          <textarea className="input mt-1 min-h-[88px]" maxLength={1500} placeholder="Write a public reply — every joiner will see it" value={draft} onChange={(e) => setDrafts((d) => ({ ...d, [q.id]: e.target.value }))} />
+                        </label>
+                        {placeholder && <p className="meta">Fill in the [add …] part before publishing.</p>}
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" className="btn-primary btn-sm" disabled={busy !== null || draft.trim().length < 10 || placeholder} onClick={() => act(q.id, "/api/questions/reply", { reply: draft })}>
+                            <Check className="h-4 w-4" aria-hidden /> {busy === q.id ? "Publishing…" : "Approve & publish"}
+                          </button>
+                          <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => act(q.id, "/api/questions/moderate", { action: "hide" })}>
+                            <EyeOff className="h-4 w-4" aria-hidden /> Hide
+                          </button>
+                          <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => act(q.id, "/api/questions/moderate", { action: "spam" })}>
+                            <ShieldOff className="h-4 w-4" aria-hidden /> Mark as spam
+                          </button>
+                        </div>
                       </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+                    );
+                  })}
+                </ul>
+              ))}
+
+            {tab === "held" &&
+              (data.held.length === 0 ? (
+                <Empty title="Nothing held">Spam and abusive questions are held here — never shown to joiners.</Empty>
+              ) : (
+                <ul className="space-y-2">
+                  {data.held.map((q) => (
+                    <li key={q.id} className="flex flex-wrap items-center gap-2 rounded-[10px] border-[1.5px] border-dashed border-line px-3 py-2">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-fg-2">“{q.question}”</span>
+                        <span className="meta block">
+                          Held: {q.triage_reason === "spam" ? "looks like spam" : q.triage_reason === "abuse" ? "abusive language" : (q.triage_reason ?? "spam or abuse")} · {q.triage_source === "llm" ? "AI" : "rules"} · {formatDate(q.created_at)}
+                        </span>
+                      </span>
+                      <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => act(q.id, "/api/questions/moderate", { action: "restore" })}>
+                        <Undo2 className="h-4 w-4" aria-hidden /> Not spam — restore
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ))}
+
+            {tab === "answered" &&
+              (data.answered.length === 0 ? (
+                <Empty title="No public answers yet">Approved replies appear here and in every joiner&apos;s FAQ.</Empty>
+              ) : (
+                <ul className="space-y-2">
+                  {data.answered.map((q) => (
+                    <li key={q.id} className="panel space-y-1 p-3">
+                      <div className="flex flex-wrap items-start gap-2">
+                        <span className="min-w-0 flex-1 font-semibold">“{q.question}”</span>
+                        {(q.me_too ?? 1) > 1 && <span className="chip bg-accent-soft">Me too ×{q.me_too}</span>}
+                        <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => act(q.id, "/api/questions/moderate", { action: "hide" })}>
+                          <EyeOff className="h-4 w-4" aria-hidden /> Hide
+                        </button>
+                      </div>
+                      <p className="text-fg-2">{q.reply}</p>
+                    </li>
+                  ))}
+                </ul>
+              ))}
+
+            {tab === "hidden" &&
+              (data.hidden.length === 0 ? (
+                <Empty title="Nothing hidden">Hidden questions stay out of the FAQ and the insights.</Empty>
+              ) : (
+                <ul className="space-y-2">
+                  {data.hidden.map((q) => (
+                    <li key={q.id} className="flex flex-wrap items-center gap-2 rounded-[10px] border-[1.5px] border-dashed border-line px-3 py-2">
+                      <span className="min-w-0 flex-1 text-fg-2">“{q.question}”</span>
+                      <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => act(q.id, "/api/questions/moderate", { action: "restore" })}>
+                        <Undo2 className="h-4 w-4" aria-hidden /> Restore
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ))}
+            {actionErr && (
+              <p className="text-[14px] font-medium text-bad" role="alert">
+                {actionErr}
+              </p>
             )}
-            {actionErr && <p className="text-[14px] font-medium text-bad" role="alert">{actionErr}</p>}
+            <p className="meta">No names are ever stored. Triage decisions appear on the agent board with the next agent run (batched, so no per-question timestamps).</p>
           </div>
         )}
       </Section>
-      <Section title="Recurring questions" subtitle="Anonymous questions that keep coming up, and where a document may be missing" icon={Repeat} info="recurring_questions" id="recurring-questions">
+
+      <Section title="Question insights" subtitle="What joiners ask anonymously, by topic — including what the documents answered on their own" icon={PieChart} info="question_insights" id="question-insights">
         {!data ? (
-          <QueueSkeleton rows={2} />
-        ) : data.recurring.length === 0 ? (
-          <Empty title="Nothing recurring yet">When two or more anonymous questions ask the same thing, they&apos;re grouped here.</Empty>
+          <Skeleton rows={4} className="h-8" />
+        ) : data.insights.total === 0 ? (
+          <Empty title="No questions yet">Topic counts appear as soon as joiners start asking.</Empty>
         ) : (
-          <ul className="space-y-3">
-            {data.recurring.map((g) => (
-              <li key={g.ids.join()} className="panel flex flex-wrap items-start gap-3 p-3.5">
-                <span className="num grid h-10 min-w-10 place-items-center rounded-[10px] border-2 border-edge bg-accent-soft px-2 text-lg" aria-label={`asked ${g.count} times`}>
-                  ×{g.count}
-                </span>
-                <span className="min-w-[12rem] flex-1">
-                  <span className="block font-semibold">“{g.sample}”</span>
-                  <span className="meta block">
-                    {g.count} similar questions · {g.unanswered} not answered by the documents
-                  </span>
-                  {g.gap && (
-                    <span className="chip mt-1.5 max-w-full whitespace-normal bg-warn-soft normal-case tracking-normal">
-                      Possible document gap: {g.gap.doc ?? "no document covers this"}
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Stat label="Asked" value={data.insights.total} />
+              <Stat label="By documents" value={data.insights.answeredByDocs} />
+              <Stat label="Sent to HR" value={data.insights.sentToHr} />
+              <Stat label="Held" value={data.insights.held} />
+            </div>
+            <ul className="space-y-3">
+              {data.insights.topics.map((t) => (
+                <li key={t.id}>
+                  <div className="mb-1 flex items-baseline justify-between gap-2">
+                    <span className="font-semibold">{t.label}</span>
+                    <span className="meta num">
+                      {t.count}
+                      {t.byDocs ? ` · ${t.byDocs} by documents` : ""}
                     </span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
+                  </div>
+                  <Bar pct={Math.round((t.count / data.insights.topics[0].count) * 100)} label={`${t.label}: ${t.count}`} />
+                </li>
+              ))}
+            </ul>
+            {data.recurring.length > 0 && (
+              <div>
+                <div className="label mb-2">Top recurring</div>
+                <ul className="space-y-1.5">
+                  {data.recurring.slice(0, 2).map((g) => (
+                    <li key={g.ids.join()} className="text-[14px]">
+                      <b>×{g.count}</b> “{g.sample}”
+                      {g.gap && <span className="meta"> — possible document gap: {g.gap.doc ?? "no document covers it"}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         )}
       </Section>
     </>
   );
 }
 
-function QueueSkeleton({ rows = 3 }: { rows?: number }) {
+function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="Loading">
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="skeleton h-16 rounded-[10px]" />
-      ))}
+    <div className="panel p-3">
+      <div className="num text-[26px] leading-none">{value}</div>
+      <div className="meta mt-1">{label}</div>
     </div>
   );
 }

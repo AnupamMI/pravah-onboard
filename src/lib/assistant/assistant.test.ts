@@ -42,7 +42,7 @@ describe("tool permissions (server-side)", () => {
     expect(() => runTool("get_health", { employee: "Aarav" }, ctx(ANANYA))).toThrow(ToolDenied);
     const r = runTool("get_health", { employee: "Sneha" }, ctx(ANANYA)) as { score: number };
     const sneha = snap.employees.find((e) => e.id === SNEHA)!;
-    expect(r.score).toBe(computeHealth(sneha, snap.tasks.filter((t) => t.employee_id === SNEHA), snap.feedback, snap.today).score);
+    expect(r.score).toBe(computeHealth(sneha, snap.tasks.filter((t) => t.employee_id === SNEHA), snap.feedback, snap.today, snap.quiz_attempts, snap.pulses).score);
   });
 
   it("rejects unknown tools and bad input", () => {

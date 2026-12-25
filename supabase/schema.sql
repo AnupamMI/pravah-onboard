@@ -1,7 +1,8 @@
--- Pravah Onboard schema. Safe to re-run: drops and recreates every demo table, except quiz_cache (below).
+-- Pravah Onboard schema. Safe to re-run: drops and recreates every demo table, except quiz_cache, ai_cache and
+-- ai_usage (below: LLM output and real quota use survive a demo reset).
 -- Writes happen only in server routes with the secret key; the browser (anon / publishable key) can only SELECT.
 
-drop table if exists anon_questions, quiz_attempts, agent_messages, events, nudges, feedback, tasks, template_activities,
+drop table if exists pulses, anon_questions, quiz_attempts, agent_messages, events, nudges, feedback, tasks, template_activities,
   journey_templates, documents, employees, app_clock cascade;
 
 create table employees (
@@ -188,9 +189,72 @@ create table anon_questions (
   question text not null check (char_length(question) between 1 and 500),
   created_at date not null,
   department text,
-  status text not null check (status in ('ai_answered', 'pending', 'answered', 'hidden')),
+  status text not null check (status in ('ai_answered', 'pending', 'answered', 'hidden', 'held')),
   reply text,
-  replied_at date
+  replied_at date,
+  -- Triage agent (src/lib/triage.ts): answered_by_docs | needs_hr | spam_or_abuse, why, and rules or llm.
+  triage text,
+  triage_reason text,
+  triage_source text,
+  answered_from text,               -- document title, when answered from the documents
+  draft_reply text,                 -- AI draft for HR; nothing is public until HR approves a reply
+  me_too int not null default 1,    -- similar questions merged into this one
+  topic text,                       -- leave, pay, remote work… (rules), for anonymous topic counts
+  board_queue text[] not null default '{}' -- triage decisions waiting for the next agent run's board (no text)
+);
+
+-- Realtime for HR's queue WITHOUT exposing the rows: a statement-level trigger broadcasts a content-free "changed"
+-- ping on the public topic 'anon-questions'; HR's browser then refetches /api/questions (HR only). Rows stay
+-- unreadable with the anon key.
+create or replace function anon_questions_ping() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  perform realtime.send(jsonb_build_object('op', tg_op), 'changed', 'anon-questions', false);
+  return null;
+exception when others then
+  return null; -- Realtime unavailable: the HR view still loads on its own
+end $$;
+create trigger anon_questions_ping after insert or update or delete on anon_questions
+  for each statement execute function anon_questions_ping();
+
+-- Weekly pulse: one per joiner per week. Personal (not anonymous): it feeds health and the manager's view.
+create table pulses (
+  id text primary key default gen_random_uuid()::text,
+  employee_id text not null references employees(id) on delete cascade,
+  week_start date not null,         -- Monday of the simulated week
+  score int not null check (score between 1 and 5),
+  blocker text check (char_length(blocker) <= 300),
+  created_at date not null,         -- simulated day (time travel)
+  unique (employee_id, week_start)
+);
+
+-- AI usage and cache. KEPT across db:reset. ai_usage: one row per real UTC day and key (feature, or
+-- user:<id>:assistant for per-person limits); the daily budget reads it. ai_cache: cached answers, triage
+-- classifications, review summaries and document fixes, with an expiry. Server only (no anon access).
+create table if not exists ai_usage (
+  id text primary key,              -- '<day>|<key>'
+  day date not null,
+  key text not null,
+  calls int not null default 0,
+  cache_hits int not null default 0,
+  tokens_in int not null default 0,
+  tokens_out int not null default 0,
+  fallbacks int not null default 0
+);
+create or replace function ai_usage_bump(p_day date, p_key text, p_calls int, p_hits int, p_in int, p_out int, p_fallbacks int)
+returns void language sql as $$
+  insert into ai_usage (id, day, key, calls, cache_hits, tokens_in, tokens_out, fallbacks)
+  values (p_day::text || '|' || p_key, p_day, p_key, p_calls, p_hits, p_in, p_out, p_fallbacks)
+  on conflict (id) do update set calls = ai_usage.calls + excluded.calls, cache_hits = ai_usage.cache_hits + excluded.cache_hits,
+    tokens_in = ai_usage.tokens_in + excluded.tokens_in, tokens_out = ai_usage.tokens_out + excluded.tokens_out,
+    fallbacks = ai_usage.fallbacks + excluded.fallbacks;
+$$;
+revoke all on function ai_usage_bump(date, text, int, int, int, int, int) from public, anon, authenticated;
+create table if not exists ai_cache (
+  id text primary key,              -- feature:hash
+  feature text not null,
+  value jsonb not null,
+  expires_at timestamptz,           -- null = until the inputs change (the key holds their versions)
+  created_at timestamptz not null default now()
 );
 
 create table app_clock (
@@ -215,13 +279,13 @@ do $$
 declare t text;
 begin
   foreach t in array array['employees', 'journey_templates', 'template_activities', 'tasks', 'feedback', 'nudges',
-                           'agent_messages', 'events', 'documents', 'app_clock'] loop
+                           'agent_messages', 'events', 'documents', 'app_clock', 'pulses'] loop
     execute format('alter table %I enable row level security', t);
     execute format('create policy %I on %I for select to anon, authenticated using (true)', t || '_read', t);
     -- Defense in depth: also remove the table-level write grants Supabase gives anon by default.
     execute format('revoke insert, update, delete, truncate on %I from anon, authenticated', t);
   end loop;
-  foreach t in array array['quiz_attempts', 'quiz_cache', 'anon_questions'] loop
+  foreach t in array array['quiz_attempts', 'quiz_cache', 'anon_questions', 'ai_usage', 'ai_cache'] loop
     execute format('alter table %I enable row level security', t);
     execute format('revoke all on %I from anon, authenticated', t);
   end loop;
@@ -234,7 +298,7 @@ begin
   if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     create publication supabase_realtime;
   end if;
-  foreach t in array array['tasks', 'feedback', 'nudges', 'events', 'agent_messages', 'app_clock'] loop
+  foreach t in array array['tasks', 'feedback', 'nudges', 'events', 'agent_messages', 'app_clock', 'pulses'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = t) then
       execute format('alter publication supabase_realtime add table %I', t);
     end if;

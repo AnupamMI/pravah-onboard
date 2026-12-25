@@ -12,6 +12,7 @@ import { TRIGGER_LABEL, type BandInfo, type InsightReport, type Line, type Plann
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import type { AgentMessage, Nudge } from "@/lib/types";
 import { logEvent } from "./actions";
+import { takeBoardQueue } from "./anon";
 import { getLlm } from "./llm";
 import { getStore, loadSnapshot, type Store } from "./store";
 
@@ -40,7 +41,7 @@ export interface RunSummary {
 
 let chain: Promise<unknown> = Promise.resolve();
 
-export function runAgents(opts: RunOptions, store: Store = getStore(), llm: LlmProvider = getLlm()): Promise<RunSummary> {
+export function runAgents(opts: RunOptions, store: Store = getStore(), llm: LlmProvider = getLlm("agents")): Promise<RunSummary> {
   const run = chain.then(() => doRun(opts, store, llm));
   chain = run.catch(() => undefined);
   return run;
@@ -92,6 +93,18 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
   body.push({ from: "coordinator", to: "nudge", text: "Check overdue work, missing feedback, milestones and pre-joining readiness." }, ...plan.lines.nudge);
   const { kept, limited } = capLines(body, AGENT_RULES.MAX_MESSAGES, full ? 1 : 0);
   for (const l of kept) await line(l, l.text.startsWith("Message limit reached") ? { limit: true } : {});
+
+  // ---- Triage agent: anonymous-question decisions since the last run. Batched into runs on purpose: a board line
+  // per question at the moment it was asked would carry a timestamp. Plain labels only, never the question text.
+  const triage = await takeBoardQueue(store, snap.today);
+  if (triage.length) {
+    const counts = new Map<string, number>();
+    for (const t of triage) counts.set(t, (counts.get(t) ?? 0) + 1);
+    const shown = [...counts].slice(0, AGENT_RULES.TRIAGE_LINES);
+    for (const [text, n] of shown) await line({ from: "triage", to: "coordinator", text: n > 1 ? `${text} (×${n})` : text, audience: "hr" });
+    const rest = [...counts].slice(AGENT_RULES.TRIAGE_LINES).reduce((s, [, n]) => s + n, 0);
+    if (rest) await line({ from: "triage", to: "coordinator", text: `…and ${rest} more triage decision${rest === 1 ? "" : "s"} (HR › Anonymous questions).`, audience: "hr" });
+  }
 
   // ---- proposals (idempotent upsert), written with template drafts first so the queue fills at once
   const openById = new Map(snap.nudges.map((n) => [n.id, n]));

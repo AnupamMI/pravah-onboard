@@ -1,6 +1,6 @@
 "use client";
 // Agent board (live log of the latest run) and approval queue (human decisions on agent proposals).
-import { ArrowRight, BellRing, Bot, Check, HeartPulse, Inbox, Lightbulb, Loader2, Pencil, Play, Route, Workflow, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellRing, Bot, Check, HeartPulse, Inbox, Lightbulb, Loader2, Pencil, Play, Route, Workflow, X, type LucideIcon, Filter } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { TRIGGER_LABEL } from "@/lib/agents/types";
 import { content, decidedFor, queueFor, runsFor, type RunView } from "@/lib/agents/view";
@@ -11,13 +11,14 @@ import { Tip, TipBody } from "./Tip";
 import { Avatar, Collapse, Empty, Section, ShowAll } from "./ui";
 
 // ------------------------------------------------------------------ agent identity
-type AgentKey = "coordinator" | "journey" | "nudge" | "risk" | "insight";
+type AgentKey = "coordinator" | "journey" | "nudge" | "risk" | "insight" | "triage";
 export const AGENT_META: Record<AgentKey, { label: string; short: string; icon: LucideIcon; role: string }> = {
   coordinator: { label: "Coordinator", short: "Coordinator", icon: Workflow, role: "Starts runs, enforces the guards, collects proposals." },
   journey: { label: "Journey agent", short: "Journey", icon: Route, role: "Picks the template and proposes plan changes." },
   nudge: { label: "Nudge agent", short: "Nudge", icon: BellRing, role: "Finds late work, the right owner and tone, drafts reminders and escalations." },
   risk: { label: "Risk agent", short: "Risk", icon: HeartPulse, role: "Recomputes health with the rules and reports band changes." },
   insight: { label: "Insight agent", short: "Insight", icon: Lightbulb, role: "Finds feedback themes with evidence quotes." },
+  triage: { label: "Triage agent", short: "Triage", icon: Filter, role: "Sorts anonymous questions: answered from documents, sent to HR, merged or held." },
 };
 const isAgent = (a: string): a is AgentKey => a in AGENT_META;
 
@@ -90,7 +91,7 @@ export function AgentBoard({ snap, me, className = "" }: { snap: Snapshot; me: E
       id="agents"
       action={
         <button type="button" className="btn-primary btn-sm" onClick={() => start("manual")} disabled={busy || run?.running}>
-          {busy || run?.running ? <Loader2 className="spin h-3.5 w-3.5" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}
+          {busy || run?.running ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
           {busy || run?.running ? "Running…" : "Run agents now"}
         </button>
       }
@@ -132,7 +133,7 @@ function RunHeader({ run, runs, now, onPick }: { run: RunView; runs: RunView[]; 
           <div className="num text-[14px] font-semibold">
             {run.running ? (
               <span className="inline-flex items-center gap-1.5">
-                <Loader2 className="spin h-3.5 w-3.5" aria-hidden /> running
+                <Loader2 className="spin h-4 w-4" aria-hidden /> running
               </span>
             ) : (
               `${((end?.duration_ms ?? 0) / 1000).toFixed(1)} s`
@@ -174,7 +175,7 @@ function RunHeader({ run, runs, now, onPick }: { run: RunView; runs: RunView[]; 
   );
 }
 
-const TO_LABEL: Record<string, string> = { coordinator: "Coordinator", journey: "Journey", nudge: "Nudge", risk: "Risk", insight: "Insight", queue: "Approval queue", all: "everyone" };
+const TO_LABEL: Record<string, string> = { triage: "Triage", coordinator: "Coordinator", journey: "Journey", nudge: "Nudge", risk: "Risk", insight: "Insight", queue: "Approval queue", all: "everyone" };
 
 function BoardLines({ run, now }: { run: RunView; now: number }) {
   // Lines already present when the board mounts don't animate; lines that arrive live slide in.
@@ -210,7 +211,7 @@ function BoardLines({ run, now }: { run: RunView; now: number }) {
       })}
       {run.running && (
         <li className="flex items-center gap-2 border-t-[1.5px] border-line px-3 py-2.5 text-[14px] text-fg-2">
-          <Loader2 className="spin h-3.5 w-3.5" aria-hidden /> Agents are working…
+          <Loader2 className="spin h-4 w-4" aria-hidden /> Agents are working…
         </li>
       )}
     </ol>
@@ -350,7 +351,7 @@ function Changes({ changes, snap }: { changes: PlanChange[]; snap: Snapshot }) {
               <span className="line-through decoration-2">
                 {formatDate(c.from.start_date)} – {formatDate(c.from.due_date)}
               </span>
-              <ArrowRight className="h-3.5 w-3.5" aria-label="becomes" />
+              <ArrowRight className="h-4 w-4" aria-label="becomes" />
               <span className="font-semibold text-fg">
                 {formatDate(c.to.start_date)} – {formatDate(c.to.due_date)}
               </span>
@@ -446,20 +447,20 @@ function ProposalCard({ n, snap, me, now }: { n: Nudge; snap: Snapshot; me: Empl
         {mode === "view" && (
           <>
             <button type="button" className="btn-primary btn-sm" disabled={!!busy} onClick={() => act("approve")}>
-              {busy === "approve" ? <Loader2 className="spin h-3.5 w-3.5" aria-hidden /> : <Check className="h-3.5 w-3.5" aria-hidden />} {approveLabel}
+              {busy === "approve" ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />} {approveLabel}
             </button>
             <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => (setText(n.draft_text), setMode("edit"))}>
-              <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+              <Pencil className="h-4 w-4" aria-hidden /> Edit
             </button>
             <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => setMode("dismiss")}>
-              <X className="h-3.5 w-3.5" aria-hidden /> Dismiss
+              <X className="h-4 w-4" aria-hidden /> Dismiss
             </button>
           </>
         )}
         {mode === "edit" && (
           <>
             <button type="button" className="btn-primary btn-sm" disabled={!!busy || text.trim().length < 1} onClick={() => act("approve", { text })}>
-              {busy === "approve" ? <Loader2 className="spin h-3.5 w-3.5" aria-hidden /> : <Check className="h-3.5 w-3.5" aria-hidden />} Save &amp; approve
+              {busy === "approve" ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />} Save &amp; approve
             </button>
             <button type="button" className="btn btn-sm" disabled={!!busy || text.trim().length < 1} onClick={() => act("edit", { text })}>
               Save draft
@@ -472,7 +473,7 @@ function ProposalCard({ n, snap, me, now }: { n: Nudge; snap: Snapshot; me: Empl
         {mode === "dismiss" && (
           <>
             <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => act("dismiss", reason.trim() ? { reason } : {})}>
-              {busy === "dismiss" ? <Loader2 className="spin h-3.5 w-3.5" aria-hidden /> : <X className="h-3.5 w-3.5" aria-hidden />} Dismiss proposal
+              {busy === "dismiss" ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <X className="h-4 w-4" aria-hidden />} Dismiss proposal
             </button>
             <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => setMode("view")}>
               Cancel

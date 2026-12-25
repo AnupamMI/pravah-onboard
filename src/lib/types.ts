@@ -225,6 +225,18 @@ export interface IntegritySignals {
   over_time?: boolean;
 }
 
+/** Weekly pulse: one tap a week ("How was your week?", 1–5) and an optional "What blocked you?". */
+export interface Pulse {
+  id: string;
+  employee_id: string;
+  /** Monday of the (simulated) week it is about. One pulse per joiner per week. */
+  week_start: string;
+  score: number; // 1 = very hard … 5 = great
+  blocker: string | null;
+  /** Simulated day it was given (time travel hides later ones). */
+  created_at: string;
+}
+
 /** Everything the dashboards need, in one payload. Small enough for a demo org. */
 export interface Snapshot {
   today: string;
@@ -239,6 +251,7 @@ export interface Snapshot {
   agent_messages: AgentMessage[];
   documents: DocumentRow[];
   quiz_attempts: QuizAttemptSummary[];
+  pulses: Pulse[];
   /** Anonymous questions HR answered publicly (never unanswered, AI-answered or hidden ones). */
   faq: FaqItem[];
 }

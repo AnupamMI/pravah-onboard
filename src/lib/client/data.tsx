@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { formatDate } from "@/lib/dates";
 import type { AppEvent, Snapshot } from "@/lib/types";
 
-const REALTIME_TABLES = ["tasks", "feedback", "nudges", "events", "agent_messages", "app_clock"] as const;
+const REALTIME_TABLES = ["tasks", "feedback", "nudges", "events", "agent_messages", "app_clock", "pulses"] as const;
 
 /** Identifies this browser tab, so it can tell its own writes from writes made elsewhere. */
 const TAB_ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : "tab";
@@ -173,6 +173,10 @@ export function describeEvent(e: AppEvent, snap: Snapshot): string {
       return `${who} hid an anonymous question`;
     case "anon.restored":
       return `${who} restored an anonymous question`;
+    case "anon.spam":
+      return `${who} marked an anonymous question as spam (held, never public)`;
+    case "pulse.given":
+      return `${who} gave this week's pulse`;
     default:
       return `${who}: ${e.action.replace(/[._]/g, " ")}`;
   }

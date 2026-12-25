@@ -36,7 +36,7 @@ export function joinerSummary(snap: Snapshot, joiner: Employee) {
     manager: byId(joiner.manager_id),
     buddy: byId(joiner.buddy_id),
     feedback: snap.feedback.filter((f) => f.employee_id === joiner.id),
-    health: computeHealth(joiner, tasks, snap.feedback, snap.today, snap.quiz_attempts),
+    health: computeHealth(joiner, tasks, snap.feedback, snap.today, snap.quiz_attempts, snap.pulses),
   };
 }
 export type JoinerSummary = ReturnType<typeof joinerSummary>;

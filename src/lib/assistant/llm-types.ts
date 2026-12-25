@@ -18,6 +18,8 @@ export interface ToolDef {
 export interface ChatResult {
   content: string | null;
   tool_calls: ToolCallMsg[];
+  /** Tokens in / out, when the provider reports them (AI usage card). */
+  usage?: { in: number; out: number };
 }
 
 export interface ChatOptions {

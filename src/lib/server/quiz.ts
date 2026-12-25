@@ -112,7 +112,7 @@ export interface WarmResult {
  */
 export async function warmQuizCache(
   store: Store = getStore(),
-  llm: LlmProvider = getLlm(),
+  llm: LlmProvider = getLlm("quizzes"),
   opts: { maxTries?: number; baseDelayMs?: number; sleep?: (ms: number) => Promise<void>; log?: (line: string) => void } = {},
 ): Promise<WarmResult[]> {
   const { maxTries = 5, baseDelayMs = 5000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => undefined } = opts;
@@ -163,7 +163,7 @@ export async function warmQuizCache(
 }
 
 /** Start a knowledge check: unlocked once all linked material is opened. Fresh questions on every attempt. */
-export async function startQuiz(input: { actorId: string; taskId: string }, store: Store = getStore(), llm: LlmProvider = getLlm()) {
+export async function startQuiz(input: { actorId: string; taskId: string }, store: Store = getStore(), llm: LlmProvider = getLlm("quizzes")) {
   const { byId, tasks, activities, documents, approvedIds, today } = await context(store);
   const actor = byId.get(input.actorId);
   const task = tasks.find((t) => t.id === input.taskId);
@@ -288,7 +288,7 @@ export async function submitQuiz(
  * After a pass: replace the template 1:1 prompts with LLM ones (cached per document version). Runs after the
  * response (next/server `after`), so a slow or rate-limited LLM never delays the result screen.
  */
-export async function upgradeTalkPrompts(taskId: string, store: Store = getStore(), llm: LlmProvider = getLlm()) {
+export async function upgradeTalkPrompts(taskId: string, store: Store = getStore(), llm: LlmProvider = getLlm("quizzes")) {
   const [tasks, activities, documents, cache] = await Promise.all([
     store.all<Task>("tasks"),
     store.all<TemplateActivity>("template_activities"),

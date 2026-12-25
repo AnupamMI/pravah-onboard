@@ -4,6 +4,11 @@ import { AGENT_RULES } from "./agentRules";
 import { ANON } from "./anon";
 import { HEALTH } from "./health";
 import { RULES } from "./rules";
+import { AI_LIMITS } from "./aiUsage";
+import { DOC_QUALITY } from "./docQuality";
+import { PULSE } from "./pulse";
+import { REVIEW } from "./review";
+import { TRIAGE } from "./triage";
 import { VERIFY } from "./verification";
 
 export interface Explainer {
@@ -173,6 +178,36 @@ export const EXPLAIN = {
     title: "Feedback & survey insights",
     what: "What joiners, managers and buddies are saying.",
     how: "Low ratings (≤ 2) are pulled to the top with the quote as evidence.",
+  },
+  readiness: {
+    title: "Your first day",
+    what: "Everything for Day 1 before you start: when and where, who meets you, what to bring, the schedule and what's left to do.",
+    how: "Built from your own plan (pre-joining tasks, buddy lunch, KRA meeting). “Add to calendar” makes an .ics file in your browser — nothing is sent anywhere.",
+  },
+  pulse: {
+    title: "Weekly pulse",
+    what: "One tap a week: how was your week, and (optionally) what blocked you.",
+    how: `Low pulse (${PULSE.LOW_MAX}/5 or less) ${PULSE.LOW_WEEKS} weeks running is a health signal: at most Watch (at least ${PULSE.MIN_POINTS} points). The blocker text goes to the Insight agent as data, never as instructions. Not anonymous: the manager and People Partner see it.`,
+  },
+  review_pack: {
+    title: "90-day review pack",
+    what: `A one-page pack for the review, from ${REVIEW.WINDOW_DAYS} days before Day ${REVIEW.DAY}: completion by phase, verified vs self-reported, knowledge checks, feedback with quotes, pulse trend, health history and open items.`,
+    how: "Every number comes from the rules. The AI summary (strengths, watch-outs with evidence, 3 talking points) only words what's in the pack — check it before use. Without the LLM, a rules summary is shown.",
+  },
+  content_gaps: {
+    title: "Content gaps",
+    what: "Where the documents may be letting joiners down: knowledge-check questions most people miss, and anonymous questions that keep coming up.",
+    how: `A question is flagged when at least ${DOC_QUALITY.MIN_ANSWERS} answers exist and ${DOC_QUALITY.MIN_MISS_PCT}%+ are wrong (unanswered counts as wrong). The suggested fix is one AI sentence (cached) or a rules suggestion. It points at the document, not at people.`,
+  },
+  question_insights: {
+    title: "Question insights",
+    what: "What joiners ask anonymously, by topic — including the questions the documents answered on their own.",
+    how: `Topics come from keywords (rules). Counts include merged “Me too”s. The Triage agent sorts every question first: rules (too short, under ${TRIAGE.MIN_WORDS} words, vague, spam, abuse, duplicates, document answers), then one small-model call for what's left.`,
+  },
+  ai_usage: {
+    title: "AI usage",
+    what: "How much the LLM is used today, and how much the rules and the cache save.",
+    how: `Rules run first; only what they can't decide reaches the model. Cached answers (${AI_LIMITS.ANSWER_TTL_HOURS} h) make no call. Limits: ${AI_LIMITS.ASSISTANT_PER_USER} assistant questions per person a day, ${AI_LIMITS.ANON_PER_BROWSER} anonymous questions per browser a day, and a global daily budget — past it, everything falls back to rules with “AI offline — daily limit”.`,
   },
   anon_questions: {
     title: "Ask HR anything, anonymously",

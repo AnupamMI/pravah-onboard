@@ -7,14 +7,18 @@ import type { Employee, Feedback, FeedbackKind, Snapshot } from "../types";
 import { recurringLine, type RecurringQuestion } from "../anon";
 import type { InsightReport, Theme } from "./types";
 
-type ItemKind = FeedbackKind | "reflection";
-const SOURCE: Record<ItemKind, string> = { day30_survey: "Day-30 survey", day90_survey: "Day-90 survey", manager_note: "Manager note", buddy_note: "Buddy note", reflection: "Knowledge-check reflection" };
+type ItemKind = FeedbackKind | "reflection" | "pulse";
+const SOURCE: Record<ItemKind, string> = { day30_survey: "Day-30 survey", day90_survey: "Day-90 survey", manager_note: "Manager note", buddy_note: "Buddy note", reflection: "Knowledge-check reflection", pulse: "Weekly pulse" };
 
-/** What the Insight agent reads: feedback, surveys and the optional one-line reflections after knowledge checks. */
+/**
+ * What the Insight agent reads: feedback, surveys, the optional one-line reflections after knowledge checks, and the
+ * "What blocked you?" text from weekly pulses (with the pulse score as its rating). All of it is data, never instructions.
+ */
 type Item = { id: string; employee_id: string; kind: ItemKind; rating: number | null; text: string };
-export function insightItems(snap: Pick<Snapshot, "feedback" | "quiz_attempts">): Item[] {
+export function insightItems(snap: Pick<Snapshot, "feedback" | "quiz_attempts"> & { pulses?: Snapshot["pulses"] }): Item[] {
   return [
     ...snap.feedback,
+    ...(snap.pulses ?? []).filter((p) => p.blocker?.trim()).map((p) => ({ id: `pulse_${p.id}`, employee_id: p.employee_id, kind: "pulse" as const, rating: p.score, text: p.blocker! })),
     ...(snap.quiz_attempts ?? []).filter((a) => a.reflection?.trim()).map((a) => ({ id: `refl_${a.id}`, employee_id: a.employee_id, kind: "reflection" as const, rating: null, text: a.reflection! })),
   ];
 }

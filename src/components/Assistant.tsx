@@ -152,7 +152,7 @@ function Drawer({ me, open, onClose }: { me: Employee; open: boolean; onClose: (
               }
             >
               <button type="button" className={`chip shrink-0 ${offline ? "bg-warn-soft" : "bg-ok-soft"}`}>
-                {offline ? "AI offline" : "AI on"}
+                {offline ? (/daily limit/i.test((lastReply?.reply.reason ?? status?.reason) || "") ? "AI offline — daily limit" : "AI offline") : "AI on"}
               </button>
             </Tip>
           )}
@@ -248,7 +248,16 @@ function Answer({ reply, onOpenDoc }: { reply: AssistantReply; onOpenDoc: (id: s
   const checked = [...new Map(reply.tools.map((t) => [t.name + t.ok, t])).values()];
   return (
     <div className="max-w-[95%] space-y-2 rounded-[12px] border-2 border-edge bg-raised px-3.5 py-3">
-      {reply.mode === "offline" && <span className="chip bg-warn-soft">AI offline · rules-based answer</span>}
+      {(reply.mode === "offline" || reply.cached) && (
+        <div className="flex flex-wrap gap-1.5">
+          {reply.mode === "offline" && <span className="chip bg-warn-soft">{/daily limit/i.test(reply.reason ?? "") ? "AI offline — daily limit" : "AI offline · rules-based answer"}</span>}
+          {reply.cached && (
+            <span className="chip bg-surface-2" title="Same question, same documents in the last 24 h — answered from the cache, no LLM call">
+              cached
+            </span>
+          )}
+        </div>
+      )}
       <ChatText text={reply.answer} />
       {reply.citations.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 border-t-[1.5px] border-line pt-2">

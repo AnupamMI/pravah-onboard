@@ -7,11 +7,12 @@ import { publicFaq, type AnonQuestion } from "@/lib/anon";
 import { asOf } from "@/lib/timeline";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildSeed } from "@/data/seed";
-import type { QuizAttemptSummary, Snapshot } from "@/lib/types";
+import type { Pulse, QuizAttemptSummary, Snapshot } from "@/lib/types";
 
 export type Table =
   | "employees" | "journey_templates" | "template_activities" | "tasks" | "feedback"
-  | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "anon_questions";
+  | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "anon_questions"
+  | "pulses" | "ai_usage" | "ai_cache";
 
 type Row = Record<string, unknown> & { id?: string | number };
 
@@ -22,6 +23,20 @@ export interface Store {
   update(table: Table, id: string | number, patch: Row): Promise<void>;
   /** Delete one row by id. Deleting an employee also deletes their tasks, feedback and proposals (FK cascade). */
   remove(table: Table, id: string): Promise<void>;
+  /** One row by id (null if missing). */
+  get<T>(table: Table, id: string): Promise<T | null>;
+  /** Insert or replace one row by id. */
+  upsert(table: Table, row: Row): Promise<void>;
+  /** Atomically add to today's AI usage counters (one row per day + key). */
+  bumpUsage(day: string, key: string, delta: UsageDelta): Promise<void>;
+}
+
+export interface UsageDelta {
+  calls?: number;
+  cache_hits?: number;
+  tokens_in?: number;
+  tokens_out?: number;
+  fallbacks?: number;
 }
 
 // ------------------------------------------------------------------ Supabase
@@ -53,6 +68,19 @@ function supabaseStore(client: SupabaseClient): Store {
       const { error } = await client.from(table).delete().eq("id", id);
       check(error, `delete ${table}`);
     },
+    async get<T>(table: Table, id: string) {
+      const { data, error } = await client.from(table).select("*").eq("id", id).maybeSingle();
+      check(error, `read ${table}`);
+      return (data ?? null) as T | null;
+    },
+    async upsert(table, row) {
+      const { error } = await client.from(table).upsert(row);
+      check(error, `upsert ${table}`);
+    },
+    async bumpUsage(day, key, d) {
+      const { error } = await client.rpc("ai_usage_bump", { p_day: day, p_key: key, p_calls: d.calls ?? 0, p_hits: d.cache_hits ?? 0, p_in: d.tokens_in ?? 0, p_out: d.tokens_out ?? 0, p_fallbacks: d.fallbacks ?? 0 });
+      check(error, "bump ai_usage");
+    },
   };
 }
 
@@ -72,7 +100,10 @@ export function freshMemory(): Mem {
     documents: clone(s.documents) as unknown as Row[],
     nudges: [],
     agent_messages: [],
-    quiz_attempts: [],
+    quiz_attempts: clone(s.quiz_attempts) as unknown as Row[],
+    pulses: clone(s.pulses) as unknown as Row[],
+    ai_usage: [],
+    ai_cache: [],
     quiz_cache: [],
     anon_questions: clone(s.anon_questions) as unknown as Row[],
     events: [{ id: "ev_seed", actor: "system", action: "seed", entity: "database", entity_id: "all", before: null, after: { tasks: s.tasks.length }, at: new Date().toISOString(), source: null }],
@@ -112,8 +143,26 @@ export function memoryStore(mem: Mem): Store {
       mem[table] = mem[table].filter((r) => r.id !== id);
       if (table === "employees") {
         // Same as the Postgres ON DELETE CASCADE rules.
-        for (const t of ["tasks", "feedback", "nudges", "quiz_attempts"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
+        for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
       }
+    },
+    async get<T>(table: Table, id: string) {
+      const row = mem[table].find((r) => r.id === id);
+      return row ? (structuredClone(row) as T) : null;
+    },
+    async upsert(table, row) {
+      const i = mem[table].findIndex((r) => r.id === row.id);
+      if (i >= 0) mem[table][i] = structuredClone(row);
+      else mem[table].push(structuredClone(row));
+    },
+    async bumpUsage(day, key, d) {
+      const id = `${day}|${key}`;
+      let row = mem.ai_usage.find((r) => r.id === id);
+      if (!row) {
+        row = { id, day, key, calls: 0, cache_hits: 0, tokens_in: 0, tokens_out: 0, fallbacks: 0 };
+        mem.ai_usage.push(row);
+      }
+      for (const k of ["calls", "cache_hits", "tokens_in", "tokens_out", "fallbacks"] as const) row[k] = Number(row[k] ?? 0) + (d[k] ?? 0);
     },
   };
 }
@@ -134,7 +183,7 @@ export function getStore(): Store {
 }
 
 export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot> {
-  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions] = await Promise.all([
+  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses] = await Promise.all([
     store.all<Snapshot["employees"][number]>("employees"),
     store.all<Snapshot["templates"][number]>("journey_templates"),
     store.all<Snapshot["activities"][number]>("template_activities"),
@@ -147,6 +196,7 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     store.all<{ today: string }>("app_clock"),
     store.all<QuizAttemptSummary & { questions?: unknown; answers?: unknown }>("quiz_attempts"),
     store.all<AnonQuestion>("anon_questions"),
+    store.all<Pulse>("pulses"),
   ]);
   const today = String(clock[0]?.today ?? "").slice(0, 10);
   // Time travel: hide everything stamped after the simulated date (src/lib/timeline.ts).
@@ -167,6 +217,7 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
       .filter((a) => a.submitted_at)
       .map(({ id, task_id, employee_id, score, total, passed, duration_s, source, reflection, on_date, submitted_at, signals }) => ({ id, task_id, employee_id, score, total, passed, duration_s, source, reflection, on_date: String(on_date).slice(0, 10), submitted_at, signals: signals ?? null }))
       .sort((a, b) => String(b.submitted_at ?? "").localeCompare(String(a.submitted_at ?? ""))),
+    pulses: pulses.map((p) => ({ ...p, week_start: String(p.week_start).slice(0, 10), created_at: String(p.created_at).slice(0, 10) })),
     // Anonymous questions: only HR's public answers reach the snapshot (everything else stays on the server).
     faq: publicFaq(questions, today),
   });

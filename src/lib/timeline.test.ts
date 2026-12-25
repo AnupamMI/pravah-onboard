@@ -86,14 +86,14 @@ describe("time travel: Day 8 vs Day 31 for Sneha", () => {
     const posh8 = snap.tasks.find((t) => t.id === "emp_sneha__posh_pii")!;
     expect(posh8.status).toBe("not_started"); // completed, verified and opened later → none of it has happened yet
     expect([posh8.verified_by, posh8.opened_docs.length]).toEqual([null, 0]);
-    expect(snap.quiz_attempts).toHaveLength(0);
+    expect(snap.quiz_attempts.filter((a) => a.employee_id === "emp_sneha")).toHaveLength(0); // (other joiners have seeded attempts)
     expect(snap.events.some((e) => e.action === "nudge.plan_change_approved")).toBe(false);
 
     setToday(DAY31);
     snap = await loadSnapshot(store);
     expect(snap.tasks.some((t) => t.id === "emp_sneha__adapt_buddy_checkin")).toBe(true);
     expect(snap.tasks.find((t) => t.id === "emp_sneha__posh_pii")!).toMatchObject({ status: "completed", verified_by: "quiz" });
-    expect(snap.quiz_attempts).toHaveLength(1);
+    expect(snap.quiz_attempts.filter((a) => a.employee_id === "emp_sneha")).toHaveLength(1);
   });
 
   it("feedback written at a date is stamped with that simulated date", async () => {

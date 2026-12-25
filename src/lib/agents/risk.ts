@@ -7,7 +7,7 @@ import type { BandInfo, Line } from "./types";
 export function computeBands(snap: Snapshot, joiners: Employee[]): Record<string, BandInfo> {
   return Object.fromEntries(
     joiners.map((j) => {
-      const h = computeHealth(j, snap.tasks.filter((t) => t.employee_id === j.id), snap.feedback, snap.today, snap.quiz_attempts);
+      const h = computeHealth(j, snap.tasks.filter((t) => t.employee_id === j.id), snap.feedback, snap.today, snap.quiz_attempts, snap.pulses);
       return [j.id, { score: h.score, band: h.band }];
     }),
   );

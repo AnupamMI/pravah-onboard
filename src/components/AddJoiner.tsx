@@ -141,7 +141,7 @@ export function AddJoiner({ snap, me }: { snap: Snapshot; me: Employee }) {
                   {j.department} · joins {j.joining_date ? formatDate(j.joining_date) : "—"}
                 </span>
                 <button type="button" className="btn btn-sm ml-auto" onClick={() => remove(j.id)}>
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden /> Remove demo joiner
+                  <Trash2 className="h-4 w-4" aria-hidden /> Remove demo joiner
                 </button>
               </li>
             ))}

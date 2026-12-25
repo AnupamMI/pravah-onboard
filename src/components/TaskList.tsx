@@ -87,7 +87,7 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { tas
               {activity.resources.map((r) =>
                 r.doc_id && onOpenDoc ? (
                   <button key={r.title} type="button" onClick={() => onOpenDoc(r.doc_id!)} className="inline-flex items-center gap-1 text-[14px] font-semibold text-accent-text underline-offset-2 hover:underline">
-                    <BookOpen className="h-3.5 w-3.5" aria-hidden /> {r.title}
+                    <BookOpen className="h-4 w-4" aria-hidden /> {r.title}
                   </button>
                 ) : (
                   <span key={r.title} className="meta">{r.title}</span>

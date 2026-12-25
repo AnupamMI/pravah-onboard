@@ -2,13 +2,15 @@
 // Both wired providers speak OpenAI-style chat completions with function calling.
 // Timeout + one retry. Errors never include the key. No key / "none" / failure → callers fall back ("AI offline").
 import "server-only";
+import type { AiFeature } from "@/lib/aiUsage";
 import type { ChatMessage, ChatOptions, ChatResult, LlmProvider, ToolDef } from "@/lib/assistant/llm-types";
+import { trackLlm } from "./ai";
 
 // The model comes from LLM_MODEL. Unset → the provider default below. (Groq retired llama-3.3-70b-versatile,
 // which the brief names; openai/gpt-oss-120b is the current default with tool calling.)
 const CONFIG = {
-  groq: { url: "https://api.groq.com/openai/v1/chat/completions", keyEnv: "GROQ_API_KEY", model: "openai/gpt-oss-120b" },
-  gemini: { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", keyEnv: "GEMINI_API_KEY", model: "gemini-2.5-flash" },
+  groq: { url: "https://api.groq.com/openai/v1/chat/completions", keyEnv: "GROQ_API_KEY", model: "openai/gpt-oss-120b", small: "openai/gpt-oss-20b" },
+  gemini: { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", keyEnv: "GEMINI_API_KEY", model: "gemini-2.5-flash", small: "gemini-2.5-flash-lite" },
 } as const;
 
 export const LLM_TIMEOUT_MS = 15_000;
@@ -19,7 +21,19 @@ function offline(name: string, reason: string): LlmProvider {
   return { name, model: null, available: false, reason, chat: () => Promise.reject(new Error(reason)) };
 }
 
-export function getLlm(): LlmProvider {
+/** "small" = LLM_MODEL_SMALL, for triage and classification; "full" = LLM_MODEL, for answers and summaries. */
+export type ModelTier = "full" | "small";
+
+/**
+ * The provider for one feature. Every call is counted for that feature and stops at the global daily budget
+ * (AI_DAILY_CALL_LIMIT) — past it, callers fall back to rules with "AI offline — daily limit reached".
+ */
+export function getLlm(feature: AiFeature = "assistant", tier: ModelTier = "full"): LlmProvider {
+  return trackLlm(rawLlm(tier), feature);
+}
+
+/** The provider without usage tracking (scripts such as quiz:warm count nothing against the demo's budget). */
+export function rawLlm(tier: ModelTier = "full"): LlmProvider {
   const name = (process.env.LLM_PROVIDER ?? "groq").trim().toLowerCase();
   if (name === "none") return offline("none", "LLM_PROVIDER is set to none");
   if (name === "anthropic") return offline("anthropic", "The anthropic adapter isn't wired in this build — use groq or gemini");
@@ -27,7 +41,7 @@ export function getLlm(): LlmProvider {
   const cfg = CONFIG[name as keyof typeof CONFIG];
   const key = process.env[cfg.keyEnv];
   if (!key) return offline(name, `${cfg.keyEnv} is not set`);
-  const model = process.env.LLM_MODEL?.trim() || cfg.model;
+  const model = (tier === "small" ? process.env.LLM_MODEL_SMALL?.trim() || cfg.small : process.env.LLM_MODEL?.trim()) || cfg.model;
   // Reasoning models spend output tokens on thinking; for JSON batch jobs keep that short so the reply isn't cut off.
   // (JSON is requested in the prompt and validated with zod — strict JSON mode rejects whole batches on one slip.)
   const reasoning = name === "groq" && /gpt-oss|qwen3/.test(model);
@@ -45,10 +59,10 @@ export function getLlm(): LlmProvider {
       const retryAfter = Number(res.headers.get("retry-after"));
       throw Object.assign(new Error(`${name} returned ${res.status}${code ? ` (${code})` : ""}`), { status: res.status, retryAfter: Number.isFinite(retryAfter) ? retryAfter : undefined });
     }
-    const json = (await res.json()) as { choices?: { message?: { content?: string | null; tool_calls?: ChatResult["tool_calls"] } }[] };
+    const json = (await res.json()) as { choices?: { message?: { content?: string | null; tool_calls?: ChatResult["tool_calls"] } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
     const msg = json.choices?.[0]?.message;
     if (!msg) throw new Error(`${name} returned no message`);
-    return { content: msg.content ?? null, tool_calls: msg.tool_calls ?? [] };
+    return { content: msg.content ?? null, tool_calls: msg.tool_calls ?? [], usage: { in: json.usage?.prompt_tokens ?? 0, out: json.usage?.completion_tokens ?? 0 } };
   }
 
   return {

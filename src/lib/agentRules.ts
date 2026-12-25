@@ -35,12 +35,14 @@ export const AGENT_RULES = {
   REPROPOSE_COOLDOWN_DAYS: 7,
   /** Hard cap on agent_messages per run. */
   MAX_MESSAGES: 20,
+  /** Triage-agent lines per run (anonymous-question decisions, grouped); the rest are summarised in one line. */
+  TRIAGE_LINES: 4,
 } as const;
 
 export type Tone = "friendly" | "direct" | "formal";
 export const toneFor = (role: OwnerRole): Tone => (role === "joiner" ? "friendly" : role === "manager" || role === "buddy" ? "direct" : "formal");
 
-export type AgentName = "coordinator" | "journey" | "nudge" | "risk" | "insight";
+export type AgentName = "coordinator" | "journey" | "nudge" | "risk" | "insight" | "triage";
 
 export interface Candidate {
   agent: Extract<AgentName, "nudge" | "journey">;

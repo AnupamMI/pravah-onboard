@@ -13,6 +13,8 @@ import { StatusDonut } from "./charts";
 import { Gantt } from "./Gantt";
 import { AnonCard } from "./AnonQuestions";
 import { SinceLastVisit } from "./PageNav";
+import { PulseCard } from "./Pulse";
+import { Day1Readiness } from "./Readiness";
 import { ActivityPanel, DocViewer, FeedbackForm, FeedbackList, type ReadStats } from "./shared";
 import { TaskList } from "./TaskList";
 import { InfoButton, Tip, TipBody } from "./Tip";
@@ -51,6 +53,8 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         subtitle={`${me.designation} · joined ${formatDate(me.joining_date!)} · ${s.phase === "done" ? "journey complete" : PHASE_LABEL[s.phase].toLowerCase()}`}
       />
       <SinceLastVisit snap={snap} me={me} joinerIds={[me.id]} />
+      {s.day <= 0 && <Day1Readiness snap={snap} me={me} />}
+      {s.day > 0 && <PulseCard snap={snap} me={me} />}
 
       <MetricStrip>
         <Metric label="Journey day" value={s.day < 0 ? -s.day : s.day} unit={s.day < 0 ? "days to go" : "of 90"} sub={s.day < 0 ? "until your first day" : `joined ${formatDate(me.joining_date!)}`} />

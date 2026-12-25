@@ -2,7 +2,8 @@
 // Pure rules, every point explained. The LLM may describe these signals but never changes the number.
 import { diffDays, journeyDay } from "./dates";
 import { daysOverdue, expectedProgress, overdueTasks, progress, RULES } from "./rules";
-import type { Employee, Feedback, QuizAttemptSummary, Task } from "./types";
+import { lowPulseStreak, PULSE } from "./pulse";
+import type { Employee, Feedback, Pulse, QuizAttemptSummary, Task } from "./types";
 import { checkName, fastPasses, VERIFY } from "./verification";
 
 export const HEALTH = {
@@ -72,7 +73,7 @@ export function bandOf(score: number): Band {
   return "needs_support";
 }
 
-export function computeHealth(joiner: Employee, tasks: Task[], feedback: Feedback[], today: string, attempts: QuizAttemptSummary[] = []): Health {
+export function computeHealth(joiner: Employee, tasks: Task[], feedback: Feedback[], today: string, attempts: QuizAttemptSummary[] = [], pulses: Pulse[] = []): Health {
   const signals: Signal[] = [];
   const day = joiner.joining_date ? journeyDay(joiner.joining_date, today) : 0;
 
@@ -125,6 +126,14 @@ export function computeHealth(joiner: Employee, tasks: Task[], feedback: Feedbac
   const milestone = tasks.find((t) => t.tags.includes("milestone") && t.status === "not_started" && diffDays(today, t.due_date) >= 0 && diffDays(today, t.due_date) <= HEALTH.MILESTONE_LOOKAHEAD_DAYS);
   if (milestone) {
     signals.push({ key: "milestone", label: "Milestone without prep", detail: `${milestone.title.split(",")[0]} in ${diffDays(today, milestone.due_date)}d, not started`, points: -HEALTH.MILESTONE_UNPREPARED });
+  }
+
+  // 7. Weekly pulse low two weeks running → at most Watch (enough points to leave On track, at least PULSE.MIN_POINTS).
+  const low = lowPulseStreak(pulses, joiner.id, today);
+  if (low) {
+    const before = 100 + signals.reduce((s, x) => s + x.points, 0);
+    const pts = Math.max(PULSE.MIN_POINTS, before - (HEALTH.ON_TRACK_MIN - 1));
+    signals.push({ key: "pulse", label: "Low weekly pulse", detail: `${low.map((p) => `${p.score}/5`).join(", ")} in the last ${low.length} weeks — at most Watch`, points: -pts });
   }
 
   signals.sort((a, b) => a.points - b.points);

@@ -1,9 +1,16 @@
 // Ask the assistant. The asking person is resolved on the server; tools are scoped to their role there.
 // Read-only: the assistant never writes, sends or approves anything.
+// AI usage: a cached document answer makes no LLM call; each person has a daily limit; past the global daily
+// budget everyone gets the rules-based answer with "AI offline — daily limit reached".
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_LIMITS, BUDGET_REASON, hashKey } from "@/lib/aiUsage";
+import type { LlmProvider } from "@/lib/assistant/llm-types";
+import type { AssistantReply } from "@/lib/assistant/offline";
 import { runAssistant } from "@/lib/assistant/run";
+import { normaliseQuestion } from "@/lib/triage";
 import { ActionError } from "@/lib/server/actions";
+import { budgetExhausted, cacheGet, cacheSet, takeUserQuota } from "@/lib/server/ai";
 import { handle, id } from "@/lib/server/http";
 import { getLlm } from "@/lib/server/llm";
 import { loadSnapshot } from "@/lib/server/store";
@@ -16,17 +23,41 @@ const Body = z.object({
   history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(4000) })).max(12).default([]),
 });
 
+const offline = (base: LlmProvider, reason: string): LlmProvider => ({ ...base, available: false, reason });
+
 export async function POST(req: Request) {
   return handle(req, Body, async (b) => {
     const snap = await loadSnapshot();
     const me = snap.employees.find((e) => e.id === b.actorId);
     if (!me) throw new ActionError("Unknown person", 404);
-    return runAssistant(b.question, b.history, { snap, me }, getLlm());
+    let llm = getLlm("assistant");
+
+    // Document answers are the same for everyone with this role while the documents don't change: cache them 24 h.
+    // Personal answers (tasks, health, people) are never cached. Follow-ups (with history) aren't either.
+    const versions = snap.documents.filter((d) => d.approved !== false).map((d) => `${d.id}@${d.version}`).sort().join(",");
+    const key = b.history.length ? null : `answer:${me.role}:${hashKey(versions)}:${hashKey(normaliseQuestion(b.question))}`;
+    if (key && llm.available) {
+      const hit = await cacheGet<AssistantReply>(key, "assistant");
+      if (hit) return { ...hit, cached: true };
+    }
+
+    if (llm.available) {
+      if (await budgetExhausted()) llm = offline(llm, BUDGET_REASON);
+      else {
+        const quota = await takeUserQuota(me.id, "assistant", AI_LIMITS.ASSISTANT_PER_USER);
+        if (!quota.ok) llm = offline(llm, `AI offline — you've asked ${quota.limit} questions today, your daily limit. Answers come from the rules until tomorrow.`);
+      }
+    }
+    const reply = await runAssistant(b.question, b.history, { snap, me }, llm);
+    const docsOnly = reply.tools.length > 0 && reply.tools.every((t) => t.name === "search_docs" && t.ok);
+    if (key && reply.mode === "ai" && docsOnly && reply.citations.length) await cacheSet(key, "assistant", reply, AI_LIMITS.ANSWER_TTL_HOURS);
+    return reply;
   });
 }
 
 /** Which provider is active (no secrets): lets the UI show "AI offline" before the first question. */
 export async function GET() {
-  const llm = getLlm();
-  return NextResponse.json({ provider: llm.name, model: llm.model, available: llm.available, reason: llm.reason ?? null });
+  const llm = getLlm("assistant");
+  const exhausted = llm.available && (await budgetExhausted().catch(() => false));
+  return NextResponse.json({ provider: llm.name, model: llm.model, available: llm.available && !exhausted, reason: exhausted ? BUDGET_REASON : (llm.reason ?? null) });
 }

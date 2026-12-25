@@ -28,7 +28,7 @@ export const ANON = {
  */
 export const AskBody = z.object({ question: z.string().min(1).max(700), department: z.string().max(80).nullable().optional() });
 
-export type AnonStatus = "ai_answered" | "pending" | "answered" | "hidden";
+export type AnonStatus = "ai_answered" | "pending" | "answered" | "hidden" | "held";
 
 /** The full row. Read only on the server (RLS: no anon access) and by HR through /api/questions. */
 export interface AnonQuestion {
@@ -40,6 +40,18 @@ export interface AnonQuestion {
   status: AnonStatus;
   reply: string | null;
   replied_at: string | null; // simulated date of HR's reply (time travel)
+  /** Triage agent (src/lib/triage.ts). Optional so older rows still read. */
+  triage?: "answered_by_docs" | "needs_hr" | "spam_or_abuse" | null;
+  triage_reason?: string | null;
+  triage_source?: "rules" | "llm" | null;
+  answered_from?: string | null;
+  /** AI-drafted reply for HR. Never public: HR approves (and may edit) before anything is published. */
+  draft_reply?: string | null;
+  /** This question plus similar ones merged into it ("Me too"). */
+  me_too?: number;
+  topic?: string | null;
+  /** Triage decisions waiting for the next agent run's board — plain labels, no question text. */
+  board_queue?: string[];
 }
 
 /** What every joiner may browse: answered questions only, never hidden or unanswered ones. */
@@ -86,7 +98,7 @@ export function publicFaq(rows: AnonQuestion[], today: string): FaqItem[] {
 }
 
 // ------------------------------------------------------------------ recurring questions (TF-IDF)
-function vectors(texts: string[]): Map<string, number>[] {
+export function vectors(texts: string[]): Map<string, number>[] {
   const toks = texts.map((t) => tokenize(t));
   const df = new Map<string, number>();
   toks.forEach((ts) => new Set(ts).forEach((t) => df.set(t, (df.get(t) ?? 0) + 1)));
@@ -98,7 +110,7 @@ function vectors(texts: string[]): Map<string, number>[] {
     return v;
   });
 }
-function cosine(a: Map<string, number>, b: Map<string, number>): number {
+export function cosine(a: Map<string, number>, b: Map<string, number>): number {
   let dot = 0;
   for (const [t, x] of a) dot += x * (b.get(t) ?? 0);
   const na = Math.sqrt([...a.values()].reduce((s, x) => s + x * x, 0));
@@ -118,8 +130,9 @@ export interface RecurringQuestion {
 }
 
 /** Groups similar questions (TF-IDF cosine ≥ ANON.SIMILARITY, average linkage), biggest groups first. */
-export function recurringQuestions(rows: Pick<AnonQuestion, "id" | "question" | "status">[], docs: DocumentRow[]): RecurringQuestion[] {
-  const list = rows.filter((r) => r.status !== "hidden");
+export function recurringQuestions(rows: Pick<AnonQuestion, "id" | "question" | "status" | "me_too">[], docs: DocumentRow[]): RecurringQuestion[] {
+  // Oldest first, so the (greedy) grouping is the same whichever order the caller passes.
+  const list = rows.filter((r) => r.status !== "hidden" && r.status !== "held").sort((a, b) => String((a as { created_at?: string }).created_at ?? "").localeCompare(String((b as { created_at?: string }).created_at ?? "")) || a.id.localeCompare(b.id));
   const vec = vectors(list.map((r) => r.question));
   const groups: number[][] = [];
   list.forEach((_, i) => {
@@ -134,17 +147,19 @@ export function recurringQuestions(rows: Pick<AnonQuestion, "id" | "question" | 
   });
   const approved = docs.filter((d) => d.approved !== false);
   return groups
-    .filter((g) => g.length >= ANON.RECURRING_MIN)
+    .filter((g) => g.reduce((s, i) => s + Math.max(1, list[i].me_too ?? 1), 0) >= ANON.RECURRING_MIN)
     .map((g) => {
       const qs = g.map((i) => list[i]);
-      const unanswered = qs.filter((q) => q.status !== "ai_answered").length;
+      const weight = (q: (typeof qs)[number]) => Math.max(1, q.me_too ?? 1); // merged "Me too"s count as asks
+      const unanswered = qs.filter((q) => q.status !== "ai_answered").reduce((s, q) => s + weight(q), 0);
+      const count = qs.reduce((s, q) => s + weight(q), 0);
       const sample = [...qs].sort((a, b) => a.question.length - b.question.length)[0].question;
       let gap: RecurringQuestion["gap"] = null;
-      if (unanswered * 2 > qs.length) {
+      if (unanswered * 2 > count) {
         const r = searchDocs(approved, qs.map((q) => q.question).join(" "));
         gap = { doc: r.closestTitle };
       }
-      return { sample, count: qs.length, unanswered, gap, ids: qs.map((q) => q.id) };
+      return { sample, count, unanswered, gap, ids: qs.map((q) => q.id) };
     })
     .sort((a, b) => b.count - a.count || b.unanswered - a.unanswered);
 }

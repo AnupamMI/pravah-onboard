@@ -13,6 +13,8 @@ import { AgentBoard, ApprovalQueue } from "./Agents";
 import { AppShell } from "./AppShell";
 import { BuddyView } from "./BuddyView";
 import { SinceLastVisit } from "./PageNav";
+import { PulseTrend } from "./Pulse";
+import { PrepareReviewButton, ReviewsDue } from "./ReviewPack";
 import { OneOnOnePrompts, VerifyQueue } from "./Verification";
 import { OverdueTrend } from "./charts";
 import { ActivityPanel, FeedbackForm, FeedbackList } from "./shared";
@@ -38,6 +40,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
     <div className="space-y-8">
       <PageHeader eyebrow={`Hiring manager · ${me.department}`} title={`${me.name.split(" ")[0]}'s joiners`} subtitle="Who needs you this week, what you owe them, and what's late." />
       <SinceLastVisit snap={snap} me={me} joinerIds={ids} />
+      <ReviewsDue snap={snap} viewer={me} joiners={mine.map((s) => s.joiner)} />
 
       <MetricStrip>
         <Metric label="Joiners" value={mine.length} unit={mine.length === 1 ? "person" : "people"} sub="onboarding with you" />
@@ -91,13 +94,14 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {mine.map((s) => (
-              <JoinerCard key={s.joiner.id} s={s} today={snap.today} onFeedback={() => setFeedbackFor(s.joiner)} />
+              <JoinerCard key={s.joiner.id} s={s} snap={snap} me={me} onFeedback={() => setFeedbackFor(s.joiner)} />
             ))}
           </div>
         )}
       </Section>
 
       <Section title="My responsibilities" subtitle="The four things only you can do for each joiner — one click moves each forward" icon={UserCheck} info="responsibilities">
+        {mine.length === 0 && <Empty title="Nothing to do yet">Your four responsibilities per joiner show up here when someone joins your team.</Empty>}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {mine.map((s) => (
             <Responsibilities key={s.joiner.id} s={s} snap={snap} me={me} onFeedback={() => setFeedbackFor(s.joiner)} />
@@ -128,7 +132,8 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
   );
 }
 
-function JoinerCard({ s, today, onFeedback }: { s: JoinerSummary; today: string; onFeedback: () => void }) {
+function JoinerCard({ s, snap, me, onFeedback }: { s: JoinerSummary; snap: Snapshot; me: Employee; onFeedback: () => void }) {
+  const today = snap.today;
   const m = s.nextMilestone;
   const behind = s.progress < s.expected - 15;
   return (
@@ -155,20 +160,27 @@ function JoinerCard({ s, today, onFeedback }: { s: JoinerSummary; today: string;
           <Bar pct={s.progress} label={`${s.joiner.name} progress`} />
         </button>
       </Tip>
+      <div className="flex items-center justify-between gap-2">
+        <span className="label">Weekly pulse</span>
+        <PulseTrend snap={snap} joiner={s.joiner} />
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         {s.overdue.length > 0 ? <Tag tone="bad">{s.overdue.length} overdue</Tag> : <Tag tone="ok">Nothing overdue</Tag>}
         {behind && <Tag tone="warn">Behind plan</Tag>}
       </div>
       {m && (
         <p className="meta flex items-center gap-1.5">
-          <Flag className="h-3.5 w-3.5 text-accent-text" aria-hidden />
+          <Flag className="h-4 w-4 text-accent-text" aria-hidden />
           Next: {m.title.split(",")[0].replace(" with People Partner", "")} ·{" "}
           {diffDays(today, m.due_date) >= 0 ? `in ${diffDays(today, m.due_date)} days` : <b className="font-semibold text-bad">{-diffDays(today, m.due_date)} days late</b>}
         </p>
       )}
-      <button type="button" className="btn mt-auto w-full" onClick={onFeedback}>
-        <MessageSquarePlus className="h-4 w-4" aria-hidden /> Add feedback
-      </button>
+      <div className="mt-auto space-y-2">
+        <PrepareReviewButton snap={snap} viewer={me} joiner={s.joiner} className="w-full" />
+        <button type="button" className="btn w-full" onClick={onFeedback}>
+          <MessageSquarePlus className="h-4 w-4" aria-hidden /> Add feedback
+        </button>
+      </div>
     </div>
   );
 }

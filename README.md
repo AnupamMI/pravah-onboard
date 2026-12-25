@@ -68,7 +68,10 @@ flowchart LR
 | `documents` | Policies, joining docs, learning paths (assistant search, knowledge checks): `version`, `approved` |
 | `quiz_attempts` | Knowledge-check attempts: questions with correct answers, answers, score, pass, duration, reflection, integrity `signals`. **No anon access** (RLS, no policy), so the browser never sees answers |
 | `quiz_cache` | LLM-written question pools and 1:1 prompts, one row per document version (kept across `db:reset`) |
-| `anon_questions` | Anonymous questions: text, day asked, department (only if 3+ joiners share it), status, HR's public reply. **No user id, email, session, tab or IP column.** No anon access (RLS); answered ones reach browsers as the FAQ through `/api/state` |
+| `anon_questions` | Anonymous questions: text, day asked, department (only if 3+ joiners share it), status (pending / ai_answered / answered / hidden / held), HR's public reply, and the triage result: `triage`, `triage_reason`, `triage_source` (rules / ai), `answered_from`, `draft_reply`, `me_too`, `topic`, `board_queue` (plain-English lines for the next agent run). **No user id, email, session, tab or IP column.** No anon access (RLS); answered ones reach browsers as the FAQ through `/api/state` |
+| `pulses` | Weekly pulse: joiner, week (Monday), score 1–5, optional "What blocked you?" text. One per joiner per week |
+| `ai_usage` | Per real (UTC) day and feature: calls, cache hits, tokens in / out, fallbacks; also per-person assistant counters (`user:` keys, never shown). Kept across `db:reset`. Server only |
+| `ai_cache` | Cached LLM results (document answers 24 h, triage, review summaries, document fixes) keyed by a hash of the normalised input + role + document versions. Kept across `db:reset`. Server only |
 | `app_clock` | The simulated "today" |
 
 ## Rules vs LLM
@@ -95,6 +98,27 @@ flowchart LR
 
 Health is an **early-warning indicator, not a performance judgement**. Every score has a "Why?" breakdown, and the signals always add up to 100 − score (tested). Scores have a floor of 20: past that point, more points only alarm without adding information. When the floor applies, "Why?" shows it as its own "+n" line, so the sum still holds. Tests check that no seeded joiner drops below the floor at any time-slider date from Day −7 to Day 95.
 
+## Round 2 features
+
+- **90-day review pack** (`src/lib/review.ts`, `/review/[id]`). For a joiner within 7 days of Day 90 (Rohan at the demo date), HR and that joiner's manager see "Prepare 90-day review". One page compiled from the data: completion by phase, verified vs self-reported, knowledge-check scores, feedback and surveys with quotes, pulse trend, health history (every 14 days, through `asOf`), open items. The summary (strengths, watch-outs with evidence, 3 talking points) is one LLM call, cached by a fingerprint of the pack, labelled **"AI summary · check before use"**; the rules summary is the fallback. "Download as PDF" uses the browser's print dialog with a print stylesheet.
+- **Weekly pulse** (`src/lib/pulse.ts`). A one-tap "How was your week?" card with 5 faces and an optional "What blocked you?". It isn't anonymous (the card says so). Health signal: a score ≤ 2 two weeks running in the last 14 days → at most Watch. Small trend on the manager's joiner cards and in HR's risk panel. Blocker text goes to the Insight agent fenced as data. Seed: Sneha 4 → 3 → 2 → 2, Rohan steady 5s.
+- **Day-1 readiness** (`src/components/Readiness.tsx`, `src/lib/ics.ts`). Before Day 0 a joiner sees a countdown, what to bring, the (fictional) office address with a map link, who meets them at reception, the Day-1 schedule, manager and buddy cards and the pre-joining checklist. "Add to calendar" builds an `.ics` file in the browser (Day 1, buddy lunch, KRA conversation; CRLF, folded lines, UTC times).
+- **Content gaps** (`src/lib/docQuality.ts`). Most-missed knowledge-check questions per document with % missed and the source section ("Documents that may be unclear", at least 3 answers and 40% missed), a suggested fix (one small-model line, cached; rules fallback), next to recurring anonymous questions.
+
+## AI cost & limits
+
+| Control | How |
+|---|---|
+| Rules first | Spam, gibberish, too-short, vague and duplicate checks run before any LLM call; documents answer what they can. Only what's left reaches the model |
+| Answer cache | Normalised question + role + document versions → cached answer for 24 h (`ai_cache`). A hit makes no LLM call and shows a "cached" chip. Triage, review summaries and document fixes are cached too |
+| Model tiers | `LLM_MODEL_SMALL` (default `openai/gpt-oss-20b`) for triage and document fixes; `LLM_MODEL` (default `openai/gpt-oss-120b`) for answers, agents, knowledge checks and the review pack |
+| Per-user limits | Assistant 20 questions per person per day (server); anonymous 3 per browser per day (client) + 10 per hashed address (server, in memory). Friendly message, rules answers still work |
+| Batching | One call per agent run for all drafts; triage board lines are batched into agent runs |
+| Global budget | `AI_DAILY_CALL_LIMIT` (default 600) per real UTC day. When reached, every feature falls back to rules with an **"AI offline — daily limit"** badge |
+| Visibility | HR › "AI usage": calls today vs limit, cache hit rate, tokens in / out, fallbacks, and a per-feature table (assistant, anonymous answers, triage, agents, knowledge checks, review pack, document fixes) |
+
+`npm run quiz:warm` is a setup script and isn't counted against the budget.
+
 ## Live sync and time travel
 
 - **Live sync:** a change made in one pane shows in the others within about a second. Changes made by someone else appear as a toast in the bottom-left (at most 2, gone after 3 s).
@@ -111,9 +135,24 @@ Health is an **early-warning indicator, not a performance judgement**. Every sco
 A joiner can ask HR a question with no name attached — from a card on their dashboard or the "Ask HR anonymously" tab in the Ask Pravah drawer. Rules in `src/lib/anon.ts`, server in `src/lib/server/anon.ts`.
 
 - **Nothing identifying is stored.** The browser sends only `{ question, department }` (a plain `fetch`, without the tab id other writes carry); the zod schema drops any other key. The row holds the text, the simulated **day** (no time of day), the department **only if 3+ joiners share it** (otherwise null), a status and HR's reply. Asking writes no event. (Hosting access logs are outside the app; a production version would strip IPs at the edge too.)
-- **Documents first.** Grounded search over approved documents; if they cover it, the answer comes at once with its sources (LLM-worded, or quoted with an "AI offline" badge). "Not what I needed" sends it to HR anyway. If they don't cover it: "Sent to HR anonymously".
-- **HR replies publicly.** HR › "Anonymous questions" lists what's waiting; a reply publishes the question and answer to "Answered questions", an FAQ every joiner can browse. Nothing is published without an HR reply, and HR can hide (and restore) a question.
-- **Recurring questions.** Similar questions are grouped by TF-IDF similarity (rules, no LLM): HR › "Recurring questions" shows the count and "possible document gap: {closest document}" when the documents mostly couldn't answer. The Insight agent's summary includes the top group.
+- **AI-first triage** (`src/lib/triage.ts`, `src/lib/server/anon.ts`). Every question goes through the same pipeline; rules run first and only what's left reaches the model:
+
+  ```
+  question
+    ├─ harassment / POSH / abuse / self-harm words ──► ic_route: Internal Committee message, never stored (as before)
+    ├─ under 3 words, gibberish, or vague ───────────► needs_detail: "Could you add a little more detail?" (text kept in the box)
+    ├─ spam links / ads, abusive words ──────────────► spam_or_abuse: stored as Held, never public
+    ├─ same as an earlier question (TF-IDF ≥ 0.5) ───► duplicate: merged, "Me too" +1, the asker gets that question's answer
+    ├─ approved documents cover it (BM25 + grounding) ► answered_by_docs: private answer with citations, no HR involvement
+    └─ the rest ─► one small-model call (cached; rules fallback) ─► answered_by_docs or needs_hr
+                                                                   needs_hr reasons: not covered by any document ·
+                                                                   ambiguous · depends on personal situation · personal or sensitive
+  ```
+- **HR approves, AI drafts.** HR › "Anonymous questions" has four tabs: **Needs HR** (sorted by Me-too count, each with the AI's reason and a drafted reply to approve, edit or replace), **Held**, **Answered** and **Hidden**. Actions: *Approve & publish*, *Hide*, *Mark as spam*. A draft with an `[add …]` placeholder can't be published. **Nothing enters the public "Answered questions" FAQ without an HR approval click** — answers from documents are private to the asker.
+- **Live HR queue.** The queue updates through a Supabase Realtime **broadcast** on the `anon-questions` channel, sent by a statement-level trigger on `anon_questions` (`anon_questions_ping`). The message is only `{op}` — no row, no text, no identity — and the HR view refetches through the server. (Making the table itself readable to the browser would expose pending and held text to anyone with the publishable key.) Asking still writes no event row. In memory mode it polls every 5 s.
+- **Spam and quality guards, still anonymous.** 3 questions per day per browser (a `localStorage` counter, wrapped in try/catch) plus an in-memory server throttle of 10 per day keyed by a SHA-256 of the address and a random salt that is regenerated daily and never stored. *In production* this would be a daily-rotating salted token issued at the edge, so even the throttle never sees an address.
+- **Question insights.** HR › "Question insights": topic counts for **all** questions — including those the documents answered — top recurring questions and document gaps. HR › "Content gaps" combines recurring questions with knowledge-check misses.
+- **Agent board.** Triage decisions appear in plain English on the next agent run ("Triage: answered from Leave policy summary", "Triage: sent to HR — depends on personal situation"), batched, so there are no per-question timestamps.
 - **Safety.** A question mentioning harassment, POSH, abuse, threats or self-harm is **never stored, queued or shown in the FAQ**. The person sees a respectful message with the Internal Committee route (ic@acevector.example), Meera Joshi, the ethics line and emergency / Tele-MANAS support.
 
 ## Evidence-based completion
@@ -134,7 +173,7 @@ A tick isn't proof. Each activity has an evidence rule (`template_activities.ver
 - **Reflection:** after a check, the joiner can add one optional line. The Insight agent reads it as evidence for themes; it's never part of pass/fail.
 - **Who confirms where:** managers and HR have "Waiting for your confirmation". Buddies use the manager page in a slim buddy view (`/manager?as=emp_pooja`).
 - **Seed:** completions made before the demo date are "verified by seed", so the brief's progress table (75 / 45 / 90 / 35 / 60) is unchanged (tested).
-- **Reading gate:** the check unlocks only when the joiner has scrolled to the end of every linked document **and** spent its minimum reading time there (words ÷ 200 wpm, at least 60 s, at most 5 min; adds up across visits). The reader shows "Read 2 of 3 sections" and the reading time; the task shows "Read 1 of 2 documents".
+- **Reading gate:** the check unlocks only when the joiner has scrolled to the end of every linked document **and** spent its minimum reading time there (words ÷ 200 wpm, at least 20 s, at most 5 min; adds up across visits). The reader shows "Read 2 of 3 sections" and the reading time; the task shows "Read 1 of 2 documents".
 - **Timer:** 2 minutes for the whole check, visible countdown; questions and their options are shuffled from the cached pool, with a fresh set on every retry. At 0:00 it submits what was answered (unanswered questions count as wrong).
 - **Integrity signals (recorded, never blocking):** leaving the tab (`visibilitychange`), pasting into the reflection box, finishing in under 30 s, submitting after the limit. Managers and HR see them as neutral lines ("Left the tab 2 times") on the attempt and in HR › "Evidence & knowledge checks". The joiner sees "Take your time with the document — the check is short."
 - **Ask in your next 1:1:** after a pass, three short conversation questions from the document appear in the manager's "My responsibilities" card (templates at once; the LLM rewords them after the response, validated and cached per document version). "Mark as discussed" adds a signal to the task's evidence ("Also discussed in a 1:1 with Vikram Singh").
@@ -282,6 +321,8 @@ If `DATABASE_URL` is empty, paste `supabase/schema.sql`, then `supabase/seed.sql
 | `GROQ_API_KEY` | server | When `LLM_PROVIDER=groq` |
 | `GEMINI_API_KEY` | server | When `LLM_PROVIDER=gemini` |
 | `LLM_MODEL` | server | Model name; default `openai/gpt-oss-120b` on Groq |
+| `LLM_MODEL_SMALL` | server | Small model for triage and document fixes; default `openai/gpt-oss-20b` on Groq |
+| `AI_DAILY_CALL_LIMIT` | server | Global LLM calls per day before everything falls back to rules; default 600 |
 | `DATABASE_URL` | local scripts only | Postgres connection for `db:reset` / `db:migrate`; not needed on Vercel |
 
 ### Deploy (Vercel)
@@ -342,6 +383,8 @@ Status key: ✅ built · 🟡 partly built.
 | Feedback received | ✅ | "Feedback & surveys" › Feedback you received |
 | Assistant | ✅ | "Ask Pravah": role-aware, tool-calling, grounded answers with sources (`Assistant.tsx`) |
 | Evidence-based completion | ✅ | Knowledge checks, buddy / manager confirmation, HR approval; "Verified" / "Self-reported" on every completed task (`Verification.tsx`) |
+| Weekly pulse | ✅ | "How was your week?" card (`Pulse.tsx`, `POST /api/pulse`); feeds health as a signal |
+| Day-1 readiness (pre-joiners) | ✅ | "Your first day" before Day 0: countdown, address + map, who meets you, schedule, bring list, checklist, `.ics` download (`Readiness.tsx`, `ics.ts`) |
 
 ### B. Hiring Manager dashboard (`/manager`, `src/components/ManagerDashboard.tsx`)
 | Brief item | Status | Where |
@@ -353,6 +396,8 @@ Status key: ✅ built · 🟡 partly built.
 | Add feedback | ✅ | "Add feedback" on each joiner card and in the responsibilities card; shows live on the joiner and HR views |
 | Who needs attention and why | ✅ | "Who needs attention" (rules, `attention.ts`); the assistant answers "Who needs attention?" in words |
 | Approval queue for nudges and plan changes | ✅ | "Approval queue" + "Agent board", scoped to their own joiners (`Agents.tsx`); header badge with the count |
+| 90-day review pack | ✅ | "90-day review coming up" callout and "Prepare 90-day review" on the joiner card → `/review/[id]` (`ReviewPack.tsx`) |
+| Pulse trend | ✅ | "Weekly pulse" row on each joiner card |
 
 ### C. HR dashboard (`/hr`, `src/components/HrDashboard.tsx`)
 | Brief item | Status | Where |
@@ -367,6 +412,11 @@ Status key: ✅ built · 🟡 partly built.
 | Approval queue + agent board | ✅ | Everything, for every joiner |
 | Add new joiner | ✅ | "Add new joiner" (`AddJoiner.tsx`, `POST /api/joiners`): template picked, tasks generated, agents run; "Remove demo joiner" |
 | Journey templates (templates are data) | ✅ | "Journey templates", read-only (`Templates.tsx`) |
+| 90-day review pack | ✅ | Callout under "Since your last visit" and in the risk panel; `/review/[id]`, AI summary labelled "check before use", Download as PDF |
+| Anonymous questions: AI-first triage, HR approves | ✅ | "Anonymous questions" tabs Needs HR / Held / Answered / Hidden, Me-too sorting, AI drafts (`AnonQuestions.tsx`) |
+| Question insights | ✅ | Topic counts for all questions incl. AI-answered, top recurring, document gaps |
+| Content gaps | ✅ | "Content gaps": documents that may be unclear (most-missed questions) + recurring questions (`HrInsights.tsx`) |
+| AI usage | ✅ | "AI usage": calls vs limit, cache hit rate, tokens, fallbacks, by feature (`HrInsights.tsx`, `GET /api/ai-usage`) |
 
 ### Shared / platform
 | Brief item | Status | Where |
@@ -387,7 +437,9 @@ Status key: ✅ built · 🟡 partly built.
 | Health score 0–100 with "Why?" | ✅ | `src/lib/health.ts`, `HealthBadge` / `WhyList` in `ui.tsx` |
 | Role-aware assistant with tool calling | ✅ | "Ask Pravah" button on every dashboard (`Assistant.tsx`), `/api/assistant`, `src/lib/assistant/` (tools, loop, fallback) |
 | Grounded policy answers from `documents` | ✅ | `src/lib/docs/search.ts` (BM25 + grounding check); sources open the document |
-| Anonymous questions with document-first answers, public FAQ, recurring-question insight and safety routing | ✅ | "Ask HR anything, anonymously" (`AnonQuestions.tsx`, `src/lib/anon.ts`, `/api/questions/*`); see the section above |
+| Anonymous questions with AI-first triage, private document answers, HR-approved FAQ, Me too merging, Held tab, rate limits and safety routing | ✅ | "Ask HR anything, anonymously" (`AnonQuestions.tsx`, `src/lib/triage.ts`, `src/lib/server/anon.ts`, `/api/questions/*`); see the section above |
+| Triage agent on the agent board | ✅ | `agents.ts`, "Triage: …" lines in plain English |
+| AI usage controls | ✅ | Rules first, answer cache, model tiers, per-user limits, daily budget; see "AI cost & limits" |
 | Integrity-friendly knowledge checks: reading gate, 2-minute timer, shuffled questions, integrity signals, 1:1 prompts | ✅ | `src/lib/verification.ts` (`readingGate`, `integrityLines`), `src/lib/talk.ts`, `Verification.tsx`, `shared.tsx › DocViewer` |
 | AI-generated learning (knowledge checks) | ✅ | `src/lib/quiz.ts`: 4–5 multiple-choice questions written by the LLM only from the linked approved documents, validated with zod and a word-for-word quote check, cached per document version; pre-written bank as the fallback (`src/data/questionBank.ts`) |
 | HR insights (themes and evidence) | ✅ | Insight agent (`agents/insight.ts`) feeds HR › "AI summary & interventions": labelled "Insight agent" when the LLM ran, rules fallback otherwise |
@@ -407,20 +459,19 @@ Status key: ✅ built · 🟡 partly built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 174 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them, anonymity, safety routing, reading gate, timer, integrity signals, 1:1 prompts) |
+| Tests (40+) | ✅ 201 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them, anonymity, safety routing, reading gate, timer, integrity signals, 1:1 prompts; Round 2: review pack, pulse signal, `.ics`, most-missed, rate limits, every triage class, FAQ approval, caching, per-user limits, budget fallback, progress table unchanged) |
 | Vercel deploy | 🟡 | Build verified with env vars only; deploy steps above |
 
 ## What I'd do with 2 more days
 
 1. **Real login** (Supabase Auth with magic links) and RLS policies per role, so the server checks become database checks too.
 2. **Real delivery** of approved nudges (Slack webhook / email) behind a feature flag, with delivery receipts in `events`.
-3. **Template editor** in HR (add, reorder, edit activities) with versioning, so a running joiner's plan isn't changed by a template edit.
-4. **Evaluation set** for the LLM parts: 30 recorded assistant questions and draft batches, checked in CI for grounding and tone.
-5. **Calendar integration** for milestones and buddy check-ins, and a weekly digest for managers.
-6. **History table for task changes** so time travel can also undo in-progress status changes (today only completions and plan changes are dated).
-7. **Micro-checks:** one question at the end of each document section instead of one check at the end, so understanding is checked while reading.
-8. **Retention check:** two or three questions again around Day 30 and Day 60 for the mandatory policies, to see what stuck.
-9. **Teach-back:** the joiner explains a policy in two sentences in their own words; the LLM compares it with the document and the manager sees the gaps (never a score).
+3. **Anonymous token at the edge:** a daily-rotating salted token issued by middleware, replacing the in-memory throttle, so rate limits survive serverless restarts without ever seeing an address.
+4. **Evaluation set** for the LLM parts: recorded assistant questions, triage examples and review packs, checked in CI for grounding, routing accuracy and tone.
+5. **Template editor** in HR with versioning, so a running joiner's plan isn't changed by a template edit.
+6. **Calendar integration** (real invites instead of an `.ics` download) and a weekly manager digest with the pulse trend.
+7. **History table for task changes** so time travel can also undo in-progress status changes.
+8. **Micro-checks and retention checks:** one question per document section, and a few questions again around Day 30 and Day 60, feeding the content-gap card.
 
 ### Why no webcam proctoring
 
@@ -441,4 +492,4 @@ Instead: a reading gate, a short timer, fresh shuffled questions, **neutral** si
 | Time | Simulated "today" in `app_clock`, time-travel-consistent views | The date itself (time slider) |
 | Agents | Rules, proposals, idempotency, guards, approvals, plan changes applied to tasks | Sending: approved reminders and escalations are "Sent (SIMULATED)" and logged; no email, Slack or call goes out |
 | AI | LLM wording, tool-calling assistant, grounded document answers, grounded knowledge checks, deterministic fallback | — |
-| Learning | Opening documents, reading gate (scroll to the end + minimum time), timed knowledge checks graded on the server, integrity signals, 1:1 prompts, confirmations, HR approval | The e-learning content itself: the documents are short fictional summaries |
+| Learning | Opening documents, reading gate (scroll to the end + minimum time, words ÷ 200 wpm, at least 20 s), timed knowledge checks graded on the server, integrity signals, 1:1 prompts, confirmations, HR approval | The e-learning content itself: the documents are short fictional summaries |

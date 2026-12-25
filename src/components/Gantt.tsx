@@ -152,7 +152,7 @@ function GanttRow({ t, snap, joining }: { t: Task; snap: Snapshot; joining: stri
   return (
     <li className="flex h-8 items-center">
       <div className={`${LABEL_W} flex shrink-0 items-center gap-1 pr-3 text-[14px] text-fg-2`} title={t.title}>
-        {t.origin === "agent_plan_change" && <Route className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--agent-journey)" }} strokeWidth={2.5} aria-label="Adapted by the Journey agent" />}
+        {t.origin === "agent_plan_change" && <Route className="h-4 w-4 shrink-0" style={{ color: "var(--agent-journey)" }} strokeWidth={2.5} aria-label="Adapted by the Journey agent" />}
         <span className="truncate">{t.title}</span>
       </div>
       <div className="relative h-full flex-1">

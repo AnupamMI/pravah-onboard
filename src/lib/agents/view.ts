@@ -91,7 +91,7 @@ export function queueFor(snap: Snapshot, me: Employee): Nudge[] {
   const health = new Map(
     [...ids].map((id) => {
       const j = snap.employees.find((e) => e.id === id)!;
-      return [id, computeHealth(j, snap.tasks.filter((t) => t.employee_id === id), snap.feedback, snap.today, snap.quiz_attempts).score];
+      return [id, computeHealth(j, snap.tasks.filter((t) => t.employee_id === id), snap.feedback, snap.today, snap.quiz_attempts, snap.pulses).score];
     }),
   );
   const biggest = (n: Nudge) => Math.max(0, ...(n.signals?.items ?? []).map((s) => s.value));

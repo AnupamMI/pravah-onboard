@@ -73,6 +73,8 @@
   --agent-risk-soft: #f2dcd8;
   --agent-insight: #2b6a9a;
   --agent-insight-soft: #dbe8f3;
+  --agent-triage: #8a4f9e;
+  --agent-triage-soft: #efe2f3;
 }
 
 [data-theme="dark"] {
@@ -112,6 +114,8 @@
   --agent-risk-soft: #3b211e;
   --agent-insight: #8cbce3;
   --agent-insight-soft: #1b2d3d;
+  --agent-triage: #d0a5e0;
+  --agent-triage-soft: #2e2036;
 }
 
 html {
@@ -326,4 +330,39 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   .verified-pop { animation: none !important; }
   .tour-target { transition: none; }
+}
+
+/* Print (90-day review pack → "Download as PDF"): page only, no chrome, ink on white. */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  .card,
+  .panel {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  .print-page {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .print-page h1 {
+    font-size: 24px !important;
+    line-height: 30px !important;
+  }
+  .print-page h2 {
+    font-size: 16px !important;
+    line-height: 22px !important;
+  }
+  @page {
+    margin: 12mm;
+  }
 }

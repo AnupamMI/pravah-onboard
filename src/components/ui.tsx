@@ -146,6 +146,17 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
   );
 }
 
+/** Loading placeholder rows (a soft pulse; static with reduced motion). */
+export function Skeleton({ rows = 3, className = "h-14" }: { rows?: number; className?: string }) {
+  return (
+    <div className="space-y-2" aria-busy="true" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className={`skeleton rounded-[10px] ${className}`} />
+      ))}
+    </div>
+  );
+}
+
 export function Bar({ pct, color = "var(--accent)", label, height = 10 }: { pct: number; color?: string; label?: string; height?: number }) {
   return (
     <div className="w-full overflow-hidden rounded-full border-[1.5px] border-edge bg-surface-2" style={{ height }} role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
@@ -321,7 +332,7 @@ export function HealthBadge({ health, name }: { health: Health; name: string }) 
         align="end"
         trigger={
           <button type="button" className="inline-flex items-center gap-0.5 rounded text-[14px] font-semibold text-accent-text underline-offset-2 hover:underline">
-            <HelpCircle className="h-3.5 w-3.5" aria-hidden /> Why?
+            <HelpCircle className="h-4 w-4" aria-hidden /> Why?
           </button>
         }
       >
