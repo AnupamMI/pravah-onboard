@@ -12,15 +12,44 @@ const REALTIME_TABLES = ["tasks", "feedback", "nudges", "events", "agent_message
 /** Identifies this browser tab, so it can tell its own writes from writes made elsewhere. */
 const TAB_ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : "tab";
 
-export type Toast = { id: number; text: string };
-const TOAST_MS = 3000;
-const TOAST_MAX = 2;
+/** verified = teal check · approval = amber (approvals, escalations, conflicts) · plan = teal arrow · info = teal dot. */
+export type ToastKind = "verified" | "approval" | "plan" | "info";
+/** live: a change made elsewhere ("Live update ·"). Otherwise a confirmation of this tab's own action. */
+export type Toast = { id: number; text: string; kind: ToastKind; live: boolean };
+/** How long a toast stays (the timer pauses while the pointer is over it). */
+export const TOAST_MS = 6000;
+export const TOAST_MAX = 3;
+
+export function toastKind(e: Pick<AppEvent, "action" | "after">): ToastKind {
+  const after = (e.after ?? {}) as Record<string, unknown>;
+  switch (e.action) {
+    case "task.verified":
+      return "verified";
+    case "quiz.attempted":
+      return after.passed ? "verified" : "info";
+    case "task.status_changed":
+      return after.status === "completed" && after.verified_by ? "verified" : "info";
+    case "nudge.sent_simulated":
+    case "task.verification_requested":
+    case "task.verification_rejected":
+      return "approval";
+    case "agents.run":
+      return Number(after.created ?? 0) > 0 ? "approval" : "info";
+    case "nudge.plan_change_approved":
+      return "plan";
+    default:
+      return "info";
+  }
+}
 
 interface DataCtx {
   snap: Snapshot | null;
   error: string | null;
   /** Changes made elsewhere (other tab / person). Shown as floating toasts, never inside the header. */
   toasts: Toast[];
+  /** Show a toast for this tab's own action (e.g. "Verified — …"). */
+  notify: (text: string, kind?: ToastKind) => void;
+  dismiss: (id: number) => void;
   sync: "realtime" | "polling" | "connecting";
   refresh: () => Promise<void>;
   post: <T = unknown>(url: string, body: Record<string, unknown>) => Promise<T>;
@@ -36,6 +65,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastEventId = useRef<string | null>(null);
   const toastSeq = useRef(0);
+  // Each toast removes itself after TOAST_MS (see <Toasts>), so hovering can pause it.
+  const push = useCallback((text: string, kind: ToastKind, live: boolean) => {
+    const toast: Toast = { id: ++toastSeq.current, text, kind, live };
+    setToasts((list) => [...list, toast].slice(-TOAST_MAX));
+  }, []);
+  const dismiss = useCallback((id: number) => setToasts((list) => list.filter((t) => t.id !== id)), []);
+  const notify = useCallback((text: string, kind: ToastKind = "info") => push(text, kind, false), [push]);
 
   const refresh = useCallback(async () => {
     try {
@@ -49,11 +85,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const seen = next.events.findIndex((e) => e.id === lastEventId.current);
         const fresh = next.events.slice(0, seen < 0 ? 1 : seen).filter((e) => e.source !== TAB_ID && !e.action.endsWith("_by_plan_change") && e.action !== "quiz.reflection_added");
         const picked = [...fresh.filter((e) => e.action !== "agents.run"), ...fresh.filter((e) => e.action === "agents.run")].slice(0, TOAST_MAX).reverse();
-        for (const ev of picked) {
-          const toast = { id: ++toastSeq.current, text: describeEvent(ev, next) };
-          setToasts((list) => [...list, toast].slice(-TOAST_MAX));
-          setTimeout(() => setToasts((list) => list.filter((t) => t.id !== toast.id)), TOAST_MS);
-        }
+        for (const ev of picked) push(describeEvent(ev, next), toastKind(ev), true);
       }
       lastEventId.current = newest?.id ?? null;
       setSnap(next);
@@ -61,7 +93,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       setError((e as Error).message);
     }
-  }, []);
+  }, [push]);
 
   const scheduleRefresh = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -105,9 +137,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const json = await res.json().catch(() => ({}));
       if (res.status === 409 && json.conflict) {
         // Someone else changed this row first: nothing was written. Refetch now and say so.
-        const toast = { id: ++toastSeq.current, text: String(json.error) };
-        setToasts((list) => [...list, toast].slice(-TOAST_MAX));
-        setTimeout(() => setToasts((list) => list.filter((t) => t.id !== toast.id)), TOAST_MS + 2000);
+        push(String(json.error), "approval", true);
         await refresh();
         throw Object.assign(new Error(json.error), { conflict: true });
       }
@@ -115,10 +145,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       scheduleRefresh(); // don't wait for the Realtime echo to show our own change
       return json.result as T;
     },
-    [scheduleRefresh, refresh],
+    [scheduleRefresh, refresh, push],
   );
 
-  const value = useMemo(() => ({ snap, error, toasts, sync, refresh, post }), [snap, error, toasts, sync, refresh, post]);
+  const value = useMemo(() => ({ snap, error, toasts, notify, dismiss, sync, refresh, post }), [snap, error, toasts, notify, dismiss, sync, refresh, post]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

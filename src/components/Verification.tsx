@@ -225,7 +225,7 @@ type Started = { attemptId: string; check: string; questions: { id: string; q: s
 type Result = { score: number; total: number; passed: boolean; passMarkPct: number; missingAck: boolean; durationS: number; fast: boolean; results: GradedQuestion[] };
 
 export function QuizDialog({ task, me, onClose }: { task: Task; me: Employee; onClose: () => void }) {
-  const { post } = useData();
+  const { post, notify } = useData();
   const [quiz, setStarted] = useState<Started | null>(null);
   const [answers, setAnswers] = useState<(number | null)[]>([]);
   const [ack, setAck] = useState(false);
@@ -269,14 +269,17 @@ export function QuizDialog({ task, me, onClose }: { task: Task; me: Employee; on
     setErr(null);
     setLeft(null);
     try {
-      setResult(await post<Result>("/api/quiz/submit", { actorId: me.id, attemptId: quiz.attemptId, answers, acknowledged: ack, tabSwitches: tabSwitches.current }));
+      const r = await post<Result>("/api/quiz/submit", { actorId: me.id, attemptId: quiz.attemptId, answers, acknowledged: ack, tabSwitches: tabSwitches.current });
+      setResult(r);
+      // Other tabs get a "Live update"; this tab's own event is filtered out there, so confirm it here.
+      if (r.passed) notify("Verified — your manager and HR can see it", "verified");
     } catch (e) {
       setErr((e as Error).message);
     } finally {
       submitting.current = false;
       setBusy(false);
     }
-  }, [quiz, post, me.id, ack, answers]);
+  }, [quiz, post, notify, me.id, ack, answers]);
 
   // Countdown while answering; at 0 it submits what was answered (unanswered questions count as wrong).
   const answering = !!quiz && !result;

@@ -1,10 +1,10 @@
 "use client";
-import { CalendarDays, Radio, RotateCcw } from "lucide-react";
+import { ArrowRight, BadgeCheck, BellRing, CalendarDays, Radio, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { DEMO_TODAY } from "@/data/constants";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useData } from "@/lib/client/data";
+import { TOAST_MS, useData, type Toast } from "@/lib/client/data";
 import { dashboardFor, useEmbed } from "@/lib/client/identity";
 import { formatDate } from "@/lib/dates";
 import type { Employee } from "@/lib/types";
@@ -168,20 +168,59 @@ function LivePulse() {
   );
 }
 
-/** Changes made by someone else: bottom-left, above the page, fade after 3 s, at most 2 stacked. */
+/** Live updates and own-action confirmations: top-right just under the header, above modals and the
+ *  assistant button, at most 3 stacked, 6 s each (paused while hovered). Inside /demo panes each iframe
+ *  is its own viewport, so they sit under that pane's header. */
 function Toasts() {
-  const { toasts } = useData();
+  const { toasts, dismiss } = useData();
   return (
-    <div className="pointer-events-none fixed bottom-4 left-4 z-[45] flex w-[min(22rem,calc(100vw-6rem))] flex-col gap-2" role="status" aria-live="polite">
+    <div
+      className="pointer-events-none fixed right-3 z-[60] flex w-[min(24rem,calc(100vw-1.5rem))] flex-col gap-2 sm:right-4"
+      style={{ top: "calc(var(--header-h, 64px) + 0.75rem)" }}
+      role="status"
+      aria-live="polite"
+    >
       {toasts.map((t) => (
-        <div key={t.id} className="toast flex items-start gap-2 rounded-[10px] border-2 border-edge bg-raised px-3 py-2 text-[14px] leading-[18px]" style={{ boxShadow: "3px 3px 0 var(--shadow-ink)" }}>
-          <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />
-          <span>
-            <b className="font-semibold">Live update · </b>
-            {t.text}
-          </span>
-        </div>
+        <ToastItem key={t.id} toast={t} onDone={dismiss} />
       ))}
+    </div>
+  );
+}
+
+const TOAST_ICON = {
+  verified: { Icon: BadgeCheck, cls: "bg-accent-soft text-accent-text" },
+  approval: { Icon: BellRing, cls: "bg-warn-soft text-warn" },
+  plan: { Icon: ArrowRight, cls: "bg-accent-soft text-accent-text" },
+  info: { Icon: Radio, cls: "bg-accent-soft text-accent-text" },
+} as const;
+
+function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => void }) {
+  const [paused, setPaused] = useState(false);
+  const left = useRef(TOAST_MS);
+  useEffect(() => {
+    if (paused) return;
+    const started = Date.now();
+    const id = setTimeout(() => onDone(toast.id), left.current);
+    return () => {
+      clearTimeout(id);
+      left.current = Math.max(0, left.current - (Date.now() - started));
+    };
+  }, [paused, toast.id, onDone]);
+  const { Icon, cls } = TOAST_ICON[toast.kind];
+  return (
+    <div
+      className="toast pointer-events-auto flex items-start gap-3 rounded-[10px] border-2 border-edge bg-raised px-3 py-2.5 text-[15px] leading-[21px]"
+      style={{ boxShadow: "4px 4px 0 var(--shadow-ink)" }}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-edge ${cls}`} aria-hidden>
+        <Icon className="h-4 w-4" strokeWidth={2.5} />
+      </span>
+      <span className="min-w-0 pt-0.5">
+        {toast.live && <b className="font-semibold">Live update · </b>}
+        {toast.text}
+      </span>
     </div>
   );
 }

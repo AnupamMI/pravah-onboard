@@ -331,15 +331,13 @@ h1,
   }
 }
 
-/* Live-update toasts: slide in, hold, fade out over 3 s (JS removes them at 3 s). */
-@keyframes toast-life {
-  0% { opacity: 0; transform: translateY(8px); }
-  8% { opacity: 1; transform: none; }
-  82% { opacity: 1; }
-  100% { opacity: 0; }
+/* Toasts: slide in from the right (JS removes them after 6 s; hover pauses that). */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
 }
 .toast {
-  animation: toast-life 3s ease-out both;
+  animation: toast-in 0.22s ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none !important; }
