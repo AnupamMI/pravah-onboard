@@ -54,7 +54,9 @@ async function main() {
   // "Who needs attention" insights: one batched call per manager, cached per joiner until the signals change.
   const { warmAttentionInsights } = await import("../src/lib/server/attentionInsights");
   console.log("\nAttention insights:");
-  const attn = await warmAttentionInsights(store, llm, (l) => console.log(`  ${l}`));
+  const small = rawLlm("small"); // same tier as the live feature (LLM_MODEL_SMALL)
+  console.log(`  model: ${small.available ? small.model : `offline — ${small.reason}`}`);
+  const attn = await warmAttentionInsights(store, small, (l) => console.log(`  ${l}`));
   for (const r of attn) console.log(`  ${r.ok === r.joiners ? "✓" : "✗"} ${r.manager.padEnd(32)} ${r.ok}/${r.joiners} joiners`);
   const attnFails = attn.reduce((n, r) => n + r.joiners - r.ok, 0);
   if (failed || summaryFails || attnFails) process.exitCode = 1;
