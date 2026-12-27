@@ -93,6 +93,12 @@ const LlmInsight = z.object({
   interventions: z.array(z.string().min(10).max(240)).min(1).max(3),
 });
 
+/** Every number in `text` appears in `source`. */
+export function numbersFrom(text: string, source: string): boolean {
+  const allowed = new Set(source.match(/\d+/g) ?? []);
+  return (text.match(/\d+/g) ?? []).every((n) => allowed.has(n));
+}
+
 /** One LLM call: rewrite the summary + interventions from the rule-extracted themes. Falls back to rules. */
 export async function llmReport(base: InsightReport, llm: LlmProvider): Promise<InsightReport> {
   if (!llm.available || !base.themes.length) return base;
@@ -117,6 +123,10 @@ export async function llmReport(base: InsightReport, llm: LlmProvider): Promise<
   );
   const parsed = LlmInsight.safeParse(parseJsonObject(res.content));
   if (!parsed.success) throw new Error("Insight reply didn't match the expected JSON");
+  // It never sees joiner counts or bands, so any number it states must come from the themes it was given — an
+  // invented count ("3 of 5 on track") would contradict the rules overview next to it.
+  if (!numbersFrom(parsed.data.summary, JSON.stringify(data))) throw new Error("Insight summary used a number that isn't in the data");
+  if (/\b(on track|on watch|needs? support)\b/i.test(parsed.data.summary)) throw new Error("Insight summary described health bands it wasn't given");
   return { ...base, summary: parsed.data.summary, interventions: parsed.data.interventions, source: "llm" };
 }
 

@@ -54,7 +54,8 @@ export function AnonAskBox({ me, snap, autoFocus }: { me: Employee; snap: Snapsh
     setSent(false);
     try {
       // Deliberately a plain fetch with ONLY these two fields: no actorId, no tab id (the shared `post` adds one).
-      const r = await fetch("/api/questions/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: q, department: me.department }) });
+      // no-referrer: the page URL carries ?as=<who you are>, and a default Referer header would send it along.
+      const r = await fetch("/api/questions/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: q, department: me.department }), referrerPolicy: "no-referrer", credentials: "omit" });
       const json = await r.json();
       if (!r.ok) throw new Error(json.error ?? r.statusText);
       const result = json.result as AskResult;
@@ -86,7 +87,7 @@ export function AnonAskBox({ me, snap, autoFocus }: { me: Employee; snap: Snapsh
       <p className="flex items-start gap-2 rounded-[10px] border-[1.5px] border-line bg-raised px-3 py-2 text-[14px]">
         <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" aria-hidden />
         <span>
-          <b className="font-semibold">Your name is never stored.</b> Not your name, email, session or IP — your browser doesn&apos;t even send who you are. <InfoButton k="anon_questions" />
+          <b className="font-semibold">Your name, email and account are never stored with your question</b> — HR sees only the text (and your department, if 3 or more joiners share it). <InfoButton k="anon_questions" />
         </span>
       </p>
       <form

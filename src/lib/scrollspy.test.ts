@@ -37,7 +37,7 @@ describe("scroll-spy", () => {
     expect(scrollProgress(0, 800, 900)).toBe(1);
   });
   it("short single-line labels for long section names", () => {
-    expect(shortLabel("Ask HR anything, anonymously")).toBe("Ask HR anonymously");
+    expect(shortLabel("Ask HR anything, anonymously")).toBe("Ask anonymously");
     expect(shortLabel("Documents & learning")).toBe("Documents");
     expect(shortLabel("This week")).toBe("This week");
   });

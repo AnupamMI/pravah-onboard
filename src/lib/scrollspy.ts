@@ -32,7 +32,7 @@ export function scrollProgress(scrollY: number, scrollHeight: number, viewportHe
 
 /** Short single-line menu labels; the full section name goes in the tooltip. */
 const SHORT: Record<string, string> = {
-  "Ask HR anything, anonymously": "Ask HR anonymously",
+  "Ask HR anything, anonymously": "Ask anonymously",
   "Documents & learning": "Documents",
   "Feedback & surveys": "Surveys",
   "Feedback & survey insights": "Survey insights",

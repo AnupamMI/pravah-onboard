@@ -230,7 +230,7 @@ export const EXPLAIN = {
   anon_questions: {
     title: "Ask HR anything, anonymously",
     what: "A question box with no name attached. The documents answer first; anything they don't cover goes to HR, whose public reply joins the FAQ every joiner can browse.",
-    how: `Stored: the question, the day it was asked (no time), a status, HR's reply, and your department only if ${ANON.MIN_DEPT_GROUP}+ joiners share it. Never stored: your name, id, email, session, browser tab or IP — the browser doesn't even send who you are. Questions about harassment, abuse, threats or self-harm are not stored: you get the Internal Committee route and support contacts instead.`,
+    how: `Stored: the question, the day it was asked (no time), a status, HR's reply, and your department only if ${ANON.MIN_DEPT_GROUP}+ joiners share it. Never sent with the question or stored: your name, id, email, account or browser tab. Like any web request it reaches the server with your network address; the app uses that only for a spam limit (hashed with a daily random key, kept in memory, never stored). Questions about harassment, abuse, threats or self-harm are not stored: you get the Internal Committee route and support contacts instead.`,
     todo: "Nothing is published until HR replies; HR can also hide a question.",
   },
   recurring_questions: {

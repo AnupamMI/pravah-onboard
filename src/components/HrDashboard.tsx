@@ -9,6 +9,7 @@ import { useData } from "@/lib/client/data";
 import { useIdentity } from "@/lib/client/identity";
 import { diffDays } from "@/lib/dates";
 import { BAND_LABEL, type Band } from "@/lib/health";
+import { healthOverview } from "@/lib/overview";
 import { overdueTrend } from "@/lib/rules";
 import type { Employee, Phase, Snapshot } from "@/lib/types";
 import { joinersOf, type JoinerSummary } from "@/lib/views";
@@ -387,7 +388,7 @@ function Summary({ all, snap }: { all: JoinerSummary[]; snap: Snapshot }) {
   ).sort((a, b) => b[1] - a[1]);
   const ownerCounts = overdue.reduce<Record<string, number>>((m, t) => ((m[t.owner_role] = (m[t.owner_role] ?? 0) + 1), m), {});
   const topOwner = Object.entries(ownerCounts).sort((a, b) => b[1] - a[1])[0];
-  const onTrack = all.filter((j) => j.health.band === "on_track").length;
+  const overview = healthOverview(all);
 
   const report = latestInsight(snap);
   const ai = report?.source === "llm";
@@ -405,7 +406,7 @@ function Summary({ all, snap }: { all: JoinerSummary[]; snap: Snapshot }) {
         </div>
       )}
       <p className="leading-relaxed text-fg-2">
-        <b className="font-semibold text-fg">{onTrack} of {all.length} joiners are on track.</b> {attention.length > 0 && <>{attention.map((a) => a.joiner.name.split(" ")[0]).join(" and ")} need{attention.length === 1 ? "s" : ""} attention. </>}
+        {overview.text}{" "}
         {overdue.length} tasks are overdue{byDept[0] && <>, {Math.round((byDept[0][1] / overdue.length) * 100)}% of them in {byDept[0][0]}</>}
         {compliance.length > 0 && <>; {compliance.length} are mandatory or compliance items</>}.
         {topOwner && <> Most overdue work sits with the <b className="font-semibold text-fg">{topOwner[0] === "joiner" ? "joiners themselves" : topOwner[0]}</b> ({topOwner[1]}).</>}
