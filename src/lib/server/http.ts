@@ -18,7 +18,7 @@ export async function handle<S extends z.ZodType>(req: Request, schema: S, fn: (
   try {
     return NextResponse.json({ ok: true, result: await fn(parsed.data) });
   } catch (e) {
-    if (e instanceof ActionError) return NextResponse.json({ error: e.message }, { status: e.status });
+    if (e instanceof ActionError) return NextResponse.json({ error: e.message, ...(e.conflict ? { conflict: true } : {}) }, { status: e.status });
     console.error(e);
     return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
   }

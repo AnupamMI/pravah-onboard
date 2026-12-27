@@ -79,7 +79,7 @@ export function TaskEvidence({ task, snap, me, onOpenDoc }: { task: Task; snap: 
     setBusy(true);
     setErr(null);
     try {
-      await post("/api/tasks", { actorId: me.id, taskId: task.id, status });
+      await post("/api/tasks", { actorId: me.id, taskId: task.id, status, expectedStatus: task.status });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -89,7 +89,7 @@ export function TaskEvidence({ task, snap, me, onOpenDoc }: { task: Task; snap: 
   const override = (note: string) =>
     editable ? (
       <div className="space-y-1">
-        <StatusControl task={task} options={["not_started", "in_progress", "completed"]} onChange={(s) => post("/api/tasks", { actorId: me.id, taskId: task.id, status: s })} />
+        <StatusControl task={task} options={["not_started", "in_progress", "completed"]} onChange={(s) => post("/api/tasks", { actorId: me.id, taskId: task.id, status: s, expectedStatus: task.status }).then(() => undefined, () => undefined)} />
         <p className="meta">{note}</p>
       </div>
     ) : null;
@@ -442,7 +442,7 @@ export function VerifyQueue({ snap, me, className }: { snap: Snapshot; me: Emplo
     setBusy(t.id + status);
     setErr(null);
     try {
-      await post("/api/tasks", { actorId: me.id, taskId: t.id, status });
+      await post("/api/tasks", { actorId: me.id, taskId: t.id, status, expectedStatus: t.status });
     } catch (e) {
       setErr((e as Error).message);
     } finally {

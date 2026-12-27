@@ -1,4 +1,6 @@
 // Every write goes through here: permission check → write → append an `events` row.
+// Task status, feedback and approval decisions are atomic and conflict-safe: the row write and its event go through
+// one store call (one Postgres transaction), which also checks the row hasn't changed since it was read (409).
 import "server-only";
 import { DEMO_TODAY } from "@/data/constants";
 import { canAddFeedback, canUpdateTask } from "@/lib/permissions";
@@ -8,12 +10,41 @@ import { SURVEY_ACTIVITY, surveyOpen } from "@/lib/rules";
 import { simStamp, tasksAsOf } from "@/lib/timeline";
 import type { Answers, DocumentRow, Employee, Feedback, FeedbackKind, TemplateActivity, Task, TaskStatus } from "@/lib/types";
 import { materialDocs, resolveStatusChange, VerifyError } from "@/lib/verification";
-import { getStore, type Store } from "./store";
+import { getStore, StoreConflict, type EventRow, type Store } from "./store";
 
 export class ActionError extends Error {
-  constructor(message: string, public status = 400) {
+  constructor(
+    message: string,
+    public status = 400,
+    /** A concurrent change: the browser refetches and shows the message. */
+    public conflict = false,
+  ) {
     super(message);
   }
+}
+
+export const TASK_CONFLICT = "This task was just updated by someone else — refreshed";
+export const CONFLICT = "This was just updated by someone else — refreshed";
+
+/** Run an atomic store write; a StoreConflict becomes a 409 with `message`. */
+export async function atomically<T>(write: () => Promise<T>, message: string = CONFLICT): Promise<T> {
+  try {
+    return await write();
+  } catch (e) {
+    if (e instanceof StoreConflict) throw new ActionError(message, 409, true);
+    throw e;
+  }
+}
+
+/** An events row as the atomic writes take it. */
+export function eventRow(e: { actor: string; action: string; entity: string; entity_id: string; before?: unknown; after?: unknown; source?: string | null }, on_date: string): EventRow {
+  return { actor: e.actor, action: e.action, entity: e.entity, entity_id: e.entity_id, before: e.before ?? null, after: e.after ?? null, source: e.source ?? null, on_date };
+}
+
+/** After a task changed: maybe a whole pod just finished a phase together (logged once, as its own event). */
+export async function afterTaskChange(store: Store, on_date: string) {
+  const { checkPodMilestones } = await import("./pods");
+  await checkPodMilestones(store, on_date);
 }
 
 export async function getToday(store: Store): Promise<string> {
@@ -25,7 +56,8 @@ export async function getToday(store: Store): Promise<string> {
 export async function load(store: Store) {
   const [employees, raw, today] = await Promise.all([store.all<Employee>("employees"), store.all<Task>("tasks"), getToday(store)]);
   const byId = new Map(employees.map((e) => [e.id, e]));
-  return { employees, tasks: tasksAsOf(raw, today), byId, today };
+  // `stored`: the rows as written (the concurrency check compares against these, not the time-travel view).
+  return { employees, tasks: tasksAsOf(raw, today), stored: new Map(raw.map((t) => [t.id, t])), byId, today };
 }
 
 export async function logEvent(
@@ -34,24 +66,22 @@ export async function logEvent(
 ) {
   const on_date = e.on_date ?? (await getToday(store));
   await store.insert("events", [{ ...e, before: e.before ?? null, after: e.after ?? null, source: e.source ?? null, on_date }]);
-  // A task changed: maybe a whole pod just finished a phase together (logged once, as its own event).
-  if (e.entity === "task") {
-    const { checkPodMilestones } = await import("./pods");
-    await checkPodMilestones(store, on_date);
-  }
+  if (e.entity === "task") await afterTaskChange(store, on_date);
 }
 
 export async function updateTaskStatus(
-  input: { actorId: string; taskId: string; status: TaskStatus; source?: string },
+  /** expectedStatus: the status the person saw. If the task has moved on since, nothing is written (409). */
+  input: { actorId: string; taskId: string; status: TaskStatus; expectedStatus?: TaskStatus; source?: string },
   store: Store = getStore(),
 ) {
-  const { tasks, byId, today } = await load(store);
+  const { tasks, stored, byId, today } = await load(store);
   const actor = byId.get(input.actorId);
   const task = tasks.find((t) => t.id === input.taskId);
   if (!actor) throw new ActionError("Unknown person", 404);
   if (!task) throw new ActionError("Unknown task", 404);
   const joiner = byId.get(task.employee_id)!;
   if (!canUpdateTask(actor, task, joiner)) throw new ActionError(`${actor.name} can't update “${task.title}”`, 403);
+  if (input.expectedStatus && input.expectedStatus !== task.status) throw new ActionError(TASK_CONFLICT, 409, true);
   if (task.status === input.status) return task;
 
   // Evidence rules (src/lib/verification.ts): a knowledge check can't be ticked off, a meeting needs its counterpart.
@@ -73,16 +103,10 @@ export async function updateTaskStatus(
     verified_at: r.status === "completed" && r.verified_by ? stamp : null,
     updated_by: actor.id,
   };
-  await store.update("tasks", task.id, patch);
-  await logEvent(store, {
-    actor: actor.id,
-    action: r.action,
-    entity: "task",
-    entity_id: task.id,
-    before: { status: task.status },
-    after: { status: r.status, title: task.title, employee_id: task.employee_id, verified_by: patch.verified_by },
-    source: input.source,
-  });
+  // One transaction: the status is still what we read → update the task and append its event; otherwise neither (409).
+  const event = eventRow({ actor: actor.id, action: r.action, entity: "task", entity_id: task.id, before: { status: task.status }, after: { status: r.status, title: task.title, employee_id: task.employee_id, verified_by: patch.verified_by }, source: input.source }, today);
+  await atomically(() => store.updateTaskStatus(task.id, stored.get(task.id)!.status, patch, event), TASK_CONFLICT);
+  await afterTaskChange(store, today);
   return { ...task, ...patch };
 }
 
@@ -90,7 +114,7 @@ export async function addFeedback(
   input: { actorId: string; employeeId: string; kind: FeedbackKind; rating: number | null; text: string; answers?: Answers | null; source?: string },
   store: Store = getStore(),
 ) {
-  const { tasks, byId, today } = await load(store);
+  const { tasks, stored, byId, today } = await load(store);
   const existing = await store.all<Feedback>("feedback");
   const actor = byId.get(input.actorId);
   const joiner = byId.get(input.employeeId);
@@ -103,6 +127,7 @@ export async function addFeedback(
     throw new ActionError("This survey isn't open yet", 409);
   }
   // Week-1 check-in, Day-60 survey and the pre-joining expectations: fixed journey-day windows, once each.
+  const once = input.kind === "week1_checkin" || input.kind === "day60_survey" || input.kind === "expectations";
   if (input.kind === "week1_checkin" || input.kind === "day60_survey" || input.kind === "expectations") {
     const mine = existing.filter((f) => f.employee_id === joiner.id && String(f.created_at).slice(0, 10) <= today).map((f) => ({ ...f, created_at: String(f.created_at) }));
     if (!checkinOpen(input.kind, joiner, mine, today)) throw new ActionError(mine.some((f) => f.kind === input.kind) ? "Already answered — thank you" : "This check-in isn't open right now", 409);
@@ -121,17 +146,26 @@ export async function addFeedback(
     answers,
     created_at: simStamp(today), // simulated day, so moving the clock back hides it
   };
-  await store.insert("feedback", [row as unknown as Record<string, unknown>]);
-  await logEvent(store, { actor: actor.id, action: "feedback.added", entity: "feedback", entity_id: row.id, after: { kind: row.kind, rating: row.rating, employee_id: joiner.id }, source: input.source });
-
-  // Submitting a survey completes its task.
-  if (isSurvey) {
-    const surveyTask = own.find((t) => t.id.endsWith(`__${SURVEY_ACTIVITY[input.kind as keyof typeof SURVEY_ACTIVITY]}`));
-    if (surveyTask) {
-      await store.update("tasks", surveyTask.id, { status: "completed", completed_at: row.created_at, updated_by: actor.id, verified_by: "survey", verified_at: row.created_at });
-      await logEvent(store, { actor: actor.id, action: "task.status_changed", entity: "task", entity_id: surveyTask.id, before: { status: surveyTask.status }, after: { status: "completed", title: surveyTask.title, employee_id: joiner.id }, source: input.source });
-    }
-  }
+  // Submitting a survey completes its task — in the same transaction as the feedback row and both events.
+  const surveyTask = isSurvey ? own.find((t) => t.id.endsWith(`__${SURVEY_ACTIVITY[input.kind as keyof typeof SURVEY_ACTIVITY]}`) && t.status !== "completed") : undefined;
+  await atomically(
+    () =>
+      store.addFeedback({
+        feedback: row as unknown as Record<string, unknown>,
+        event: eventRow({ actor: actor.id, action: "feedback.added", entity: "feedback", entity_id: row.id, after: { kind: row.kind, rating: row.rating, employee_id: joiner.id }, source: input.source }, today),
+        onceUntil: once ? today : null,
+        task: surveyTask
+          ? {
+              id: surveyTask.id,
+              expected: stored.get(surveyTask.id)!.status,
+              patch: { status: "completed", completed_at: row.created_at, updated_by: actor.id, verified_by: "survey", verified_at: row.created_at },
+              event: eventRow({ actor: actor.id, action: "task.status_changed", entity: "task", entity_id: surveyTask.id, before: { status: surveyTask.status }, after: { status: "completed", title: surveyTask.title, employee_id: joiner.id }, source: input.source }, today),
+            }
+          : null,
+      }),
+    once ? "Already answered — thank you" : CONFLICT,
+  );
+  if (surveyTask) await afterTaskChange(store, today);
   return row;
 }
 

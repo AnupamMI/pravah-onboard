@@ -103,11 +103,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async <T,>(url: string, body: Record<string, unknown>): Promise<T> => {
       const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, source: TAB_ID }) });
       const json = await res.json().catch(() => ({}));
+      if (res.status === 409 && json.conflict) {
+        // Someone else changed this row first: nothing was written. Refetch now and say so.
+        const toast = { id: ++toastSeq.current, text: String(json.error) };
+        setToasts((list) => [...list, toast].slice(-TOAST_MAX));
+        setTimeout(() => setToasts((list) => list.filter((t) => t.id !== toast.id)), TOAST_MS + 2000);
+        await refresh();
+        throw Object.assign(new Error(json.error), { conflict: true });
+      }
       if (!res.ok) throw new Error(json.error ?? (json.issues ? json.issues.join("; ") : res.statusText));
       scheduleRefresh(); // don't wait for the Realtime echo to show our own change
       return json.result as T;
     },
-    [scheduleRefresh],
+    [scheduleRefresh, refresh],
   );
 
   const value = useMemo(() => ({ snap, error, toasts, sync, refresh, post }), [snap, error, toasts, sync, refresh, post]);

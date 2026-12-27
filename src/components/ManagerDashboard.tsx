@@ -303,7 +303,9 @@ function Responsibilities({ s, snap, me, onFeedback }: { s: JoinerSummary; snap:
                   onClick={async () => {
                     setBusy(task.id);
                     try {
-                      await post("/api/tasks", { actorId: me.id, taskId: task.id, status: NEXT[task.status].to });
+                      await post("/api/tasks", { actorId: me.id, taskId: task.id, status: NEXT[task.status].to, expectedStatus: task.status });
+                    } catch {
+                      /* shown as a toast (conflict) or by the next refresh */
                     } finally {
                       setBusy(null);
                     }

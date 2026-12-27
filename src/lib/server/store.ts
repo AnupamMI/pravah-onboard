@@ -29,6 +29,30 @@ export interface Store {
   upsert(table: Table, row: Row): Promise<void>;
   /** Atomically add to today's AI usage counters (one row per day + key). */
   bumpUsage(day: string, key: string, delta: UsageDelta): Promise<void>;
+  // Atomic writes (one transaction each; see supabase/migrations/010_atomic_writes.sql). A row that changed since the
+  // caller read it → StoreConflict, and nothing is written.
+  /** Task status change + its event, if the task's status is still `expected`. */
+  updateTaskStatus(taskId: string, expected: string, patch: Row, event: EventRow): Promise<void>;
+  /** Feedback row + its event; `onceUntil`: fail if this joiner already has this kind by that date; `task`: the survey task it completes. */
+  addFeedback(input: { feedback: Row; event: EventRow; onceUntil?: string | null; task?: { id: string; expected: string; patch: Row; event: EventRow } | null }): Promise<void>;
+  /** Approval decision: nudge patch (if still `expected`) + plan-change task inserts and moves + all their events. */
+  decideNudge(input: { nudgeId: string; expected: string; patch: Row; taskInserts?: Row[]; taskUpdates?: { id: string; expected: string; patch: Row }[]; events: EventRow[] }): Promise<void>;
+}
+
+export interface EventRow {
+  actor: string;
+  action: string;
+  entity: string;
+  entity_id: string;
+  before: unknown;
+  after: unknown;
+  source: string | null;
+  on_date: string;
+}
+
+/** The row changed since it was read (or a once-only answer already exists). Nothing was written. */
+export class StoreConflict extends Error {
+  conflict = true;
 }
 
 export interface UsageDelta {
@@ -81,7 +105,37 @@ function supabaseStore(client: SupabaseClient): Store {
       const { error } = await client.rpc("ai_usage_bump", { p_day: day, p_key: key, p_calls: d.calls ?? 0, p_hits: d.cache_hits ?? 0, p_in: d.tokens_in ?? 0, p_out: d.tokens_out ?? 0, p_fallbacks: d.fallbacks ?? 0 });
       check(error, "bump ai_usage");
     },
+    async updateTaskStatus(taskId, expected, patch, event) {
+      rpcCheck(await client.rpc("update_task_status", { p_task_id: taskId, p_expected_status: expected, p_patch: patch, p_event: event }), "update task");
+    },
+    async addFeedback({ feedback, event, onceUntil, task }) {
+      rpcCheck(
+        await client.rpc("add_feedback_atomic", {
+          p_feedback: feedback,
+          p_event: event,
+          p_once_until: onceUntil ?? null,
+          p_task_id: task?.id ?? null,
+          p_task_expected: task?.expected ?? null,
+          p_task_patch: task?.patch ?? null,
+          p_task_event: task?.event ?? null,
+        }),
+        "add feedback",
+      );
+    },
+    async decideNudge({ nudgeId, expected, patch, taskInserts = [], taskUpdates = [], events }) {
+      rpcCheck(
+        await client.rpc("decide_nudge", { p_nudge_id: nudgeId, p_expected_status: expected, p_patch: patch, p_task_inserts: taskInserts, p_task_updates: taskUpdates.map((u) => ({ id: u.id, expected_status: u.expected, patch: u.patch })), p_events: events }),
+        "decide proposal",
+      );
+    },
   };
+}
+
+/** P0409 (raised by the atomic functions) → StoreConflict; anything else → a plain error. */
+function rpcCheck(res: { error: { message: string; code?: string } | null }, what: string) {
+  if (!res.error) return;
+  if (res.error.code === "P0409") throw new StoreConflict(res.error.message);
+  throw new Error(`${what}: ${res.error.message}`);
 }
 
 // ------------------------------------------------------------------ In-memory
@@ -165,7 +219,54 @@ export function memoryStore(mem: Mem): Store {
       }
       for (const k of ["calls", "cache_hits", "tokens_in", "tokens_out", "fallbacks"] as const) row[k] = Number(row[k] ?? 0) + (d[k] ?? 0);
     },
+    // The atomic writes: every check runs first, then every write, with no await in between — so, like the Postgres
+    // functions, either all rows are written or none, and no other request can slip in between check and write.
+    async updateTaskStatus(taskId, expected, patch, event) {
+      const task = expectTask(taskId, expected);
+      checkEvent(event);
+      Object.assign(task, structuredClone(patch));
+      appendEvents([event]);
+    },
+    async addFeedback({ feedback, event, onceUntil, task }) {
+      checkEvent(event);
+      if (task) checkEvent(task.event);
+      if (onceUntil && mem.feedback.some((f) => f.employee_id === feedback.employee_id && f.kind === feedback.kind && String(f.created_at).slice(0, 10) <= onceUntil)) throw new StoreConflict("conflict: already answered");
+      if (mem.feedback.some((f) => f.id === feedback.id)) throw new Error(`insert feedback: ${String(feedback.id)} exists`);
+      const t = task ? expectTask(task.id, task.expected) : null;
+      mem.feedback.push(structuredClone({ ...feedback, created_at: feedback.created_at ?? new Date().toISOString() }));
+      appendEvents([event]);
+      if (t && task) {
+        Object.assign(t, structuredClone(task.patch));
+        appendEvents([task.event]);
+      }
+    },
+    async decideNudge({ nudgeId, expected, patch, taskInserts = [], taskUpdates = [], events }) {
+      const nudge = mem.nudges.find((n) => n.id === nudgeId);
+      if (!nudge) throw new Error(`proposal not found: ${nudgeId}`);
+      if (nudge.status !== expected) throw new StoreConflict(`conflict: proposal ${nudgeId} is ${String(nudge.status)}, expected ${expected}`);
+      if (taskInserts.some((r) => mem.tasks.some((t) => t.id === r.id))) throw new StoreConflict("conflict: a planned task already exists");
+      const moved = taskUpdates.map((u) => [expectTask(u.id, u.expected), u.patch] as const);
+      events.forEach(checkEvent);
+      Object.assign(nudge, structuredClone(patch));
+      for (const r of taskInserts) mem.tasks.push(structuredClone(r));
+      for (const [t, p] of moved) Object.assign(t, structuredClone(p));
+      appendEvents(events);
+    },
   };
+
+  function expectTask(id: string, expected: string): Row {
+    const task = mem.tasks.find((t) => t.id === id);
+    if (!task) throw new Error(`task not found: ${id}`);
+    if (task.status !== expected) throw new StoreConflict(`conflict: task ${id} is ${String(task.status)}, expected ${expected}`);
+    return task;
+  }
+  /** Same NOT NULL rules as the events table, checked before anything is written. */
+  function checkEvent(e: EventRow) {
+    for (const k of ["actor", "action", "entity", "entity_id"] as const) if (typeof e?.[k] !== "string" || !e[k]) throw new Error(`insert events: ${k} is required`);
+  }
+  function appendEvents(events: EventRow[]) {
+    for (const e of events) mem.events.push(structuredClone({ ...e, id: crypto.randomUUID(), at: new Date().toISOString() }) as unknown as Row);
+  }
 }
 
 let cached: Store | undefined;
