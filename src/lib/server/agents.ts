@@ -2,6 +2,10 @@
 // Guards: only proposals are written (never tasks/feedback); one open proposal per key (re-runs refresh it);
 // ≤ 20 agent_messages per run; one LLM call for all drafts + at most one for insights, none if nothing changed;
 // every run is logged to events. Runs are serialised so two triggers can't race on the same proposals.
+// The run's RESULTS are one atomic write (store.writeAgentRun → Postgres agent_write_run): proposal closes, refreshes
+// and inserts, the Insight + run-end board messages and the agents.run event — all or nothing. If a person decided a
+// proposal (or another instance opened one) after the run read the data, nothing is written and the run re-plans
+// from fresh data (same idempotency keys, so a re-plan never duplicates). Narrative lines still stream live.
 import "server-only";
 import { AGENT_RULES } from "@/lib/agentRules";
 import { capLines, planRun } from "@/lib/agents/coordinator";
@@ -10,11 +14,11 @@ import { feedbackFingerprint, insightItems, llmReport, rulesReport } from "@/lib
 import { recurringQuestions, type AnonQuestion } from "@/lib/anon";
 import { TRIGGER_LABEL, type BandInfo, type InsightReport, type Line, type Planned, type Trigger } from "@/lib/agents/types";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
-import type { AgentMessage, Nudge } from "@/lib/types";
-import { logEvent } from "./actions";
+import type { AgentMessage, Nudge, Snapshot } from "@/lib/types";
+import { eventRow } from "./actions";
 import { takeBoardQueue } from "./anon";
 import { getLlm } from "./llm";
-import { getStore, loadSnapshot, type Store } from "./store";
+import { getStore, loadSnapshot, StoreConflict, type Store } from "./store";
 
 export interface RunOptions {
   trigger: Trigger;
@@ -62,19 +66,25 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
 
   // Time travel: open proposals made after the (moved-back) simulated date haven't happened yet. Close them so
   // they can't block a fresh proposal with the same key; they stay hidden while the clock is earlier.
+  // (Written with the rest of the results, below.)
   const scopeIds = new Set(snap.employees.filter((e) => e.role === "joiner" && (!opts.joinerIds || opts.joinerIds.includes(e.id))).map((e) => e.id));
-  const future = (await store.all<Nudge>("nudges")).filter((n) => n.status === "proposed" && n.created_on && n.created_on > snap.today && scopeIds.has(n.employee_id));
-  await Promise.all(future.map((n) => store.update("nudges", n.id, { status: "dismissed", dismiss_reason: "Clock moved back before this proposal", decided_by: "agent:coordinator", decided_at: new Date().toISOString(), updated_at: new Date().toISOString() })));
+  const futureCloses = async (today: string) =>
+    (await store.all<Nudge>("nudges"))
+      .filter((n) => n.status === "proposed" && n.created_on && n.created_on > today && scopeIds.has(n.employee_id))
+      .map((n) => ({ id: n.id, patch: { status: "dismissed", dismiss_reason: "Clock moved back before this proposal", decided_by: "agent:coordinator", decided_at: new Date().toISOString(), updated_at: new Date().toISOString() } }));
 
-  const plan = planRun(snap, { joinerIds: opts.joinerIds, previousBands });
+  let plan = planRun(snap, { joinerIds: opts.joinerIds, previousBands });
   const scopeLabel = full ? `${plan.joiners.length} joiners` : plan.joiners.map((j) => j.name.split(" ")[0]).join(", ");
 
   // ---- messages, written one by one so the board fills live
   let seq = 0;
   let written = 0;
-  const say = async (from: string, to: string, content: Omit<Content, "seq">) => {
+  const message = (from: string, to: string, content: Omit<Content, "seq">) => {
     written++;
-    await store.insert("agent_messages", [{ id: `am_${crypto.randomUUID().slice(0, 12)}`, run_id, from_agent: from, to_agent: to, content: { ...content, seq: seq++, on: snap.today }, created_at: new Date().toISOString() }]);
+    return { id: `am_${crypto.randomUUID().slice(0, 12)}`, run_id, from_agent: from, to_agent: to, content: { ...content, seq: seq++, on: snap.today }, created_at: new Date().toISOString() };
+  };
+  const say = async (from: string, to: string, content: Omit<Content, "seq">) => {
+    await store.insert("agent_messages", [message(from, to, content)]);
   };
   const line = (l: Line, extra: Record<string, unknown> = {}) => say(l.from, l.to, { type: "line", text: l.text, joiner_ids: l.joiner_ids, audience: l.audience, ...extra });
 
@@ -106,63 +116,14 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     if (rest) await line({ from: "triage", to: "coordinator", text: `…and ${rest} more triage decision${rest === 1 ? "" : "s"} (HR › Anonymous questions).`, audience: "hr" });
   }
 
-  // ---- proposals (idempotent upsert), written with template drafts first so the queue fills at once
-  const openById = new Map(snap.nudges.map((n) => [n.id, n]));
-  const now = new Date().toISOString();
-  let created = 0;
-  let updated = 0;
-  const ids = new Map<string, string>(); // proposal key → nudge id
-  // Independent rows → written in parallel (the unique index still blocks duplicates).
-  await Promise.all(
-    plan.planned.map(async (p) => {
-      if (p.state === "new") {
-        const row = toRow(p, p.template, "template", run_id, now, snap.today);
-        try {
-          await store.insert("nudges", [row]);
-          ids.set(p.key, row.id as string);
-          created++;
-        } catch (e) {
-          if (!/duplicate|unique/i.test((e as Error).message)) throw e; // a concurrent run beat us to it
-        }
-      } else if (p.state === "changed") {
-        const keepEdited = openById.get(p.existing_id!)?.draft_source === "edited";
-        await store.update("nudges", p.existing_id!, {
-          summary: p.summary,
-          recipient_role: p.recipient_role,
-          recipient_id: p.recipient_id,
-          signals: { items: p.signals, trigger: p.trigger },
-          proposed_changes: p.proposed_changes,
-          run_id,
-          updated_at: now,
-          ...(keepEdited ? {} : { draft_text: p.template, draft_source: "template" }),
-        });
-        if (!keepEdited) ids.set(p.key, p.existing_id!);
-        updated++;
-      }
-    }),
-  );
-  await Promise.all(
-    plan.stale.map((n) => store.update("nudges", n.id, { status: "dismissed", dismiss_reason: "No longer applies — closed by the Coordinator", decided_by: "agent:coordinator", decided_at: now, run_id, updated_at: now })),
-  );
-
-  // ---- wording: ONE LLM call for the new/changed drafts (never overwrites a human edit or a decided proposal)
-  const needDraft = plan.planned.filter((p) => ids.has(p.key));
+  // ---- wording: ONE LLM call for the new/changed drafts, before anything is written (never a human edit)
+  const editedNow = (snapNow: Snapshot, p: Planned) => p.state === "changed" && snapNow.nudges.find((n) => n.id === p.existing_id)?.draft_source === "edited";
+  const needDraft = plan.planned.filter((p) => p.state === "new" || (p.state === "changed" && !editedNow(snap, p)));
   const drafts = await draftAll(needDraft, llm);
-  if (drafts.llm === "llm") {
-    const current = new Map((await store.all<Nudge>("nudges")).map((n) => [n.id, n]));
-    await Promise.all(
-      [...drafts.texts].map(([key, d]) => {
-        const id = ids.get(key);
-        const n = id ? current.get(id) : undefined;
-        if (d.source !== "llm" || !n || n.status !== "proposed" || n.draft_source !== "template") return null;
-        return store.update("nudges", n.id, { draft_text: d.text, draft_source: "llm" });
-      }),
-    );
-  }
-  const llmDrafts = [...drafts.texts.values()].filter((d) => d.source === "llm").length;
 
   // ---- Insight agent (full runs only; at most one LLM call, none if feedback didn't change)
   let insight: RunSummary["llm"]["insight"] = "skipped";
+  let insightMsg: { from: string; to: string; content: Omit<Content, "seq"> } | null = null;
   if (full) {
     const anon = (await store.all<AnonQuestion>("anon_questions")).filter((q) => q.created_at <= snap.today);
     const recurring = recurringQuestions(anon, snap.documents);
@@ -190,43 +151,90 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
           : `No recurring problems in ${report.feedback_count} feedback items.`;
     const q = report.questions ?? [];
     const qText = q.length ? ` Recurring anonymous question: “${q[0].sample}” ×${q[0].count}${q[0].gap ? ` — possible document gap (${q[0].gap.doc ?? "no document covers it"})` : ""}.` : "";
-    await say("insight", "coordinator", { type: "insight_report", text: text + qText, audience: "hr", fingerprint: fp, report });
+    insightMsg = { from: "insight", to: "coordinator", content: { type: "insight_report", text: text + qText, audience: "hr", fingerprint: fp, report } };
   }
 
-  // ---- end of run
-  const open = snap.nudges.filter((n) => n.status === "proposed").length + created - plan.stale.length;
-  const duration_ms = Date.now() - t0;
+  // ---- results: one atomic write; re-plan from fresh data if a person (or another instance) got there first
+  const seqBase = seq;
+  const writtenBase = written;
   const llmUsed = { drafts: drafts.llm, insight };
-  const bands = { ...(previousBands ?? {}), ...plan.bands };
-  await say("coordinator", "queue", {
-    type: "run_end",
-    text: `Done in ${(duration_ms / 1000).toFixed(1)} s: ${created} new, ${updated} updated, ${plan.stale.length} closed${needDraft.length ? ` (${llmDrafts ? `${llmDrafts} worded by the LLM` : "template drafts — AI offline"})` : ""}. Nothing is sent until a person approves it.`,
-    trigger: opts.trigger,
-    detail: opts.detail ?? null,
-    duration_ms,
-    created,
-    updated,
-    closed: plan.stale.length,
-    open,
-    limited,
-    bands,
-    llm: llmUsed,
-    llm_error: drafts.error ?? null,
-    llm_drafts: llmDrafts,
-    joiner_ids: full ? undefined : opts.joinerIds,
-  });
-
-  await logEvent(store, {
-    actor: opts.actorId,
-    action: "agents.run",
-    entity: "agent_run",
-    entity_id: run_id,
-    on_date: snap.today,
-    after: { trigger: opts.trigger, detail: opts.detail ?? null, duration_ms, created, updated, closed: plan.stale.length, messages: written, limited, llm: llmUsed, joiners: plan.joiners.length },
-    source: opts.source,
-  });
-
-  return { run_id, created, updated, closed: plan.stale.length, messages: written, limited, duration_ms, llm: llmUsed };
+  let result: { created: number; updated: number; closed: number; duration_ms: number; llmDrafts: number } | null = null;
+  let current = snap;
+  for (let attempt = 1; attempt <= AGENT_RULES.WRITE_ATTEMPTS && !result; attempt++) {
+    seq = seqBase;
+    written = writtenBase;
+    if (attempt > 1) {
+      current = await loadSnapshot(store);
+      plan = planRun(current, { joinerIds: opts.joinerIds, previousBands });
+    }
+    const now = new Date().toISOString();
+    const closes = [...(await futureCloses(current.today)), ...plan.stale.map((n) => ({ id: n.id, patch: { status: "dismissed", dismiss_reason: "No longer applies — closed by the Coordinator", decided_by: "agent:coordinator", decided_at: now, run_id, updated_at: now } }))];
+    const inserts: Record<string, unknown>[] = [];
+    const updates: { id: string; patch: Record<string, unknown> }[] = [];
+    let llmDrafts = 0;
+    const draftFor = (p: Planned) => {
+      const d = drafts.texts.get(p.key); // a re-plan reuses the wording; a key it didn't word keeps its template
+      if (d?.source === "llm") llmDrafts++;
+      return d?.source === "llm" ? { draft_text: d.text, draft_source: "llm" } : { draft_text: p.template, draft_source: "template" };
+    };
+    for (const p of plan.planned) {
+      if (p.state === "new") {
+        const d = draftFor(p);
+        inserts.push(toRow(p, d.draft_text, d.draft_source as "llm" | "template", run_id, now, current.today));
+      } else if (p.state === "changed") {
+        const keepEdited = editedNow(current, p);
+        updates.push({
+          id: p.existing_id!,
+          patch: { summary: p.summary, recipient_role: p.recipient_role, recipient_id: p.recipient_id, signals: { items: p.signals, trigger: p.trigger }, proposed_changes: p.proposed_changes, run_id, updated_at: now, ...(keepEdited ? {} : draftFor(p)) },
+        });
+      }
+    }
+    const created = inserts.length;
+    const updated = updates.length;
+    const closed = plan.stale.length;
+    const open = current.nudges.filter((n) => n.status === "proposed").length + created - closed;
+    const duration_ms = Date.now() - t0;
+    const bands = { ...(previousBands ?? {}), ...plan.bands };
+    const messages = [
+      ...(insightMsg ? [message(insightMsg.from, insightMsg.to, insightMsg.content)] : []),
+      message("coordinator", "queue", {
+        type: "run_end",
+        text: `Done in ${(duration_ms / 1000).toFixed(1)} s: ${created} new, ${updated} updated, ${closed} closed${needDraft.length ? ` (${llmDrafts ? `${llmDrafts} worded by the LLM` : "template drafts — AI offline"})` : ""}. Nothing is sent until a person approves it.`,
+        trigger: opts.trigger,
+        detail: opts.detail ?? null,
+        duration_ms,
+        created,
+        updated,
+        closed,
+        open,
+        limited,
+        bands,
+        llm: llmUsed,
+        llm_error: drafts.error ?? null,
+        llm_drafts: llmDrafts,
+        joiner_ids: full ? undefined : opts.joinerIds,
+      }),
+    ];
+    const event = eventRow(
+      {
+        actor: opts.actorId,
+        action: "agents.run",
+        entity: "agent_run",
+        entity_id: run_id,
+        after: { trigger: opts.trigger, detail: opts.detail ?? null, duration_ms, created, updated, closed, messages: written, limited, llm: llmUsed, joiners: plan.joiners.length, ...(attempt > 1 ? { replanned: attempt - 1 } : {}) },
+        source: opts.source,
+      },
+      current.today,
+    );
+    try {
+      await store.writeAgentRun({ closes, updates, inserts, messages, events: [event] });
+      result = { created, updated, closed, duration_ms, llmDrafts };
+    } catch (e) {
+      if (!(e instanceof StoreConflict) || attempt === AGENT_RULES.WRITE_ATTEMPTS) throw e;
+    }
+  }
+  const r = result!;
+  return { run_id, created: r.created, updated: r.updated, closed: r.closed, messages: written, limited, duration_ms: r.duration_ms, llm: llmUsed };
 }
 
 function toRow(p: Planned, draft: string, source: "llm" | "template", run_id: string, now: string, today: string): Record<string, unknown> {

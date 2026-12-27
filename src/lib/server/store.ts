@@ -37,6 +37,10 @@ export interface Store {
   addFeedback(input: { feedback: Row; event: EventRow; onceUntil?: string | null; task?: { id: string; expected: string; patch: Row; event: EventRow } | null }): Promise<void>;
   /** Approval decision: nudge patch (if still `expected`) + plan-change task inserts and moves + all their events. */
   decideNudge(input: { nudgeId: string; expected: string; patch: Row; taskInserts?: Row[]; taskUpdates?: { id: string; expected: string; patch: Row }[]; events: EventRow[] }): Promise<void>;
+  /** Knowledge-check submission: the attempt (if not submitted yet) + on a pass the task (if still `task.expected`) + the event. */
+  submitQuiz(input: { attemptId: string; attemptPatch: Row; task: { id: string; expected: string; patch: Row } | null; event: EventRow }): Promise<void>;
+  /** An agent run's results: closes + refreshes (only proposals still open) + inserts (no open duplicate) + board messages + events. */
+  writeAgentRun(input: { closes: { id: string; patch: Row }[]; updates: { id: string; patch: Row }[]; inserts: Row[]; messages: Row[]; events: EventRow[] }): Promise<void>;
 }
 
 export interface EventRow {
@@ -127,6 +131,12 @@ function supabaseStore(client: SupabaseClient): Store {
         await client.rpc("decide_nudge", { p_nudge_id: nudgeId, p_expected_status: expected, p_patch: patch, p_task_inserts: taskInserts, p_task_updates: taskUpdates.map((u) => ({ id: u.id, expected_status: u.expected, patch: u.patch })), p_events: events }),
         "decide proposal",
       );
+    },
+    async submitQuiz({ attemptId, attemptPatch, task, event }) {
+      rpcCheck(await client.rpc("submit_quiz_attempt", { p_attempt_id: attemptId, p_attempt_patch: attemptPatch, p_task_id: task?.id ?? null, p_task_expected: task?.expected ?? null, p_task_patch: task?.patch ?? null, p_event: event }), "submit knowledge check");
+    },
+    async writeAgentRun({ closes, updates, inserts, messages, events }) {
+      rpcCheck(await client.rpc("agent_write_run", { p_closes: closes, p_updates: updates, p_inserts: inserts, p_messages: messages, p_events: events }), "write agent run");
     },
   };
 }
@@ -252,8 +262,49 @@ export function memoryStore(mem: Mem): Store {
       for (const [t, p] of moved) Object.assign(t, structuredClone(p));
       appendEvents(events);
     },
+    async submitQuiz({ attemptId, attemptPatch, task, event }) {
+      const attempt = mem.quiz_attempts.find((a) => a.id === attemptId);
+      if (!attempt) throw new Error(`attempt not found: ${attemptId}`);
+      if (attempt.submitted_at) throw new StoreConflict("conflict: attempt already submitted");
+      const t = task ? expectTask(task.id, task.expected) : null;
+      checkEvent(event);
+      Object.assign(attempt, structuredClone(attemptPatch));
+      if (t && task) Object.assign(t, structuredClone(task.patch));
+      appendEvents([event]);
+    },
+    async writeAgentRun({ closes, updates, inserts, messages, events }) {
+      const closing = closes.map((c) => [expectNudge(c.id), c.patch] as const);
+      const refreshing = updates.map((u) => {
+        const n = expectNudge(u.id);
+        if (n.draft_source !== "edited") return [n, u.patch] as const;
+        const rest = { ...u.patch }; // a human edit is never overwritten
+        delete rest.draft_text;
+        delete rest.draft_source;
+        return [n, rest] as const;
+      });
+      // The open-proposal unique key, as it will be after the closes.
+      const key = (r: Row) => `${String(r.employee_id)}|${String(r.task_id ?? "")}|${String(r.reason)}`;
+      const closingIds = new Set(closes.map((c) => c.id));
+      const open = new Set(mem.nudges.filter((n) => n.status === "proposed" && !closingIds.has(String(n.id))).map(key));
+      for (const r of inserts) {
+        if (open.has(key(r))) throw new StoreConflict("conflict: an open proposal with the same key already exists");
+        open.add(key(r));
+      }
+      for (const m of messages) for (const k of ["run_id", "from_agent", "to_agent"] as const) if (!m[k]) throw new Error(`insert agent_messages: ${k} is required`);
+      events.forEach(checkEvent);
+      for (const [n, p] of [...closing, ...refreshing]) Object.assign(n, structuredClone(p));
+      for (const r of inserts) mem.nudges.push(structuredClone(r));
+      for (const m of messages) mem.agent_messages.push(structuredClone({ ...m, id: m.id ?? crypto.randomUUID(), created_at: m.created_at ?? new Date().toISOString() }));
+      appendEvents(events);
+    },
   };
 
+  function expectNudge(id: string): Row {
+    const n = mem.nudges.find((x) => x.id === id);
+    if (!n) throw new Error(`proposal not found: ${id}`);
+    if (n.status !== "proposed") throw new StoreConflict(`conflict: proposal ${id} is ${String(n.status)}, expected proposed`);
+    return n;
+  }
   function expectTask(id: string, expected: string): Row {
     const task = mem.tasks.find((t) => t.id === id);
     if (!task) throw new Error(`task not found: ${id}`);

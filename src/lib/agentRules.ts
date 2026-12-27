@@ -39,6 +39,8 @@ export const AGENT_RULES = {
   REPROPOSE_COOLDOWN_DAYS: 7,
   /** Hard cap on agent_messages per run. */
   MAX_MESSAGES: 20,
+  /** A run whose results conflict with a newer change (a person decided a proposal meanwhile) re-plans this many times in all. */
+  WRITE_ATTEMPTS: 3,
   /** Triage-agent lines per run (anonymous-question decisions, grouped); the rest are summarised in one line. */
   TRIAGE_LINES: 4,
 } as const;

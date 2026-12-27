@@ -8,9 +8,9 @@ import { isManagerOf } from "@/lib/permissions";
 import { llmPrompts, talkCacheKey, templatePrompts } from "@/lib/talk";
 import type { DocumentRow, IntegritySignals, QuizQuestion, Task, TemplateActivity } from "@/lib/types";
 import { checkName, gateHint, isQuiz, materialDocs, passMarkPct, questionCount, quizPassed, readingGate, VERIFY } from "@/lib/verification";
-import { ActionError, load, logEvent } from "./actions";
+import { ActionError, afterTaskChange, eventRow, load, logEvent, TASK_CONFLICT } from "./actions";
 import { getLlm } from "./llm";
-import { getStore, type Store } from "./store";
+import { getStore, StoreConflict, type Store } from "./store";
 
 interface AttemptRow {
   id: string;
@@ -236,7 +236,7 @@ export async function submitQuiz(
   input: { actorId: string; attemptId: string; answers: (number | null)[]; acknowledged?: boolean; tabSwitches?: number; source?: string },
   store: Store = getStore(),
 ) {
-  const { byId, tasks, documents, today } = await context(store);
+  const { byId, tasks, stored, documents, today } = await context(store);
   const actor = byId.get(input.actorId);
   const attempt = (await store.all<AttemptRow>("quiz_attempts")).find((a) => a.id === input.attemptId);
   if (!actor || !attempt) throw new ActionError("Unknown attempt", 404);
@@ -254,22 +254,35 @@ export async function submitQuiz(
   const duration_s = Math.max(0, Math.round((now.getTime() - new Date(attempt.started_at).getTime()) / 1000));
   // Integrity signals: recorded for managers / HR, never used to block or to score.
   const signals: IntegritySignals = { tab_switches: Math.max(0, Math.min(99, Math.round(input.tabSwitches ?? 0))), pastes: 0, ...(duration_s > VERIFY.QUIZ_TIME_S + VERIFY.QUIZ_GRACE_S ? { over_time: true } : {}) };
-  await store.update("quiz_attempts", attempt.id, { answers: input.answers, score, passed, acknowledged, duration_s, submitted_at: now.toISOString(), signals });
+  const attemptPatch = { answers: input.answers, score, passed, acknowledged, duration_s, submitted_at: now.toISOString(), signals };
+  let taskPatch: Record<string, unknown> | null = null;
   if (passed) {
     const stamp = simStamp(today, now);
     // Template 1:1 prompts right away; upgradeTalkPrompts may replace them with LLM ones after the response.
     const docs = attempt.doc_ids.map((id) => documents.find((d) => d.id === id)).filter((d): d is DocumentRow => !!d);
-    await store.update("tasks", task.id, { status: "completed", completed_at: stamp, verified_by: "quiz", verified_at: stamp, updated_by: actor.id, talk_prompts: templatePrompts(docs), talk_source: "template", discussed_by: null, discussed_at: null });
+    taskPatch = { status: "completed", completed_at: stamp, verified_by: "quiz", verified_at: stamp, updated_by: actor.id, talk_prompts: templatePrompts(docs), talk_source: "template", discussed_by: null, discussed_at: null };
   }
-  await logEvent(store, {
-    actor: actor.id,
-    action: "quiz.attempted",
-    entity: "task",
-    entity_id: task.id,
-    before: { status: task.status },
-    after: { title: task.title, check: checkName(task.title), score, total, passed, acknowledged, duration_s, employee_id: actor.id, source: attempt.source, status: passed ? "completed" : task.status, signals },
-    source: input.source,
-  });
+  const event = eventRow(
+    {
+      actor: actor.id,
+      action: "quiz.attempted",
+      entity: "task",
+      entity_id: task.id,
+      before: { status: task.status },
+      after: { title: task.title, check: checkName(task.title), score, total, passed, acknowledged, duration_s, employee_id: actor.id, source: attempt.source, status: passed ? "completed" : task.status, signals },
+      source: input.source,
+    },
+    today,
+  );
+  // One transaction: the attempt (only if not submitted yet), the task on a pass (only if its status is still what we
+  // read — the stored row, not the time-travel view) and the event. Otherwise nothing is written (409).
+  try {
+    await store.submitQuiz({ attemptId: attempt.id, attemptPatch, task: taskPatch ? { id: task.id, expected: stored.get(task.id)!.status, patch: taskPatch } : null, event });
+  } catch (e) {
+    if (e instanceof StoreConflict) throw new ActionError(/attempt/.test(e.message) ? "This attempt was already submitted — start a new one" : TASK_CONFLICT, 409, true);
+    throw e;
+  }
+  await afterTaskChange(store, today);
   const scoreOk = quizPassed(score, total, task.verify, true);
   return {
     score,
