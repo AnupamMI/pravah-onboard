@@ -101,7 +101,7 @@ export const EXPLAIN = {
   attention: {
     title: "Who needs attention",
     what: "Joiners who aren't on track, or who have one big warning signal.",
-    how: "Chosen by the health rules, worst first. The actions are picked from the top two signals.",
+    how: "Chosen by the health rules, worst first. The actions are picked from the top two signals. The one-line insight on top is phrased by AI from those same signals (labelled “AI insight”), or written by the rules when AI is offline (labelled “Rules”).",
     todo: "Do the first action this week. The list updates live as things get done.",
   },
   responsibilities: {

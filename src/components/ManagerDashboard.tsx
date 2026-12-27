@@ -1,9 +1,10 @@
 "use client";
 import { alignment } from "@/lib/expectations";
 import { AlignmentChip, ExpectationPanel, SuccessMeasuresForm } from "./Checkins";
-import { AlertTriangle, Flag, ListChecks, MessageSquarePlus, MessageSquareText, TrendingUp, UserCheck, Users } from "lucide-react";
-import { useState } from "react";
-import { whoNeedsAttention } from "@/lib/attention";
+import { AlertTriangle, Flag, Sparkles, ListChecks, MessageSquarePlus, MessageSquareText, TrendingUp, UserCheck, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { whoNeedsAttention, type Attention } from "@/lib/attention";
+import { insightFacts, insightFingerprint, insightLabel, rulesInsight, type AttentionInsightsResult } from "@/lib/attentionInsight";
 import { useData } from "@/lib/client/data";
 import { useIdentity } from "@/lib/client/identity";
 import { addDays, diffDays, formatDate } from "@/lib/dates";
@@ -22,7 +23,7 @@ import { OverdueTrend } from "./charts";
 import { ActivityPanel, FeedbackForm, FeedbackList } from "./shared";
 import { dueText, GroupedPending } from "./TaskList";
 import { InfoButton, Tip, TipBody } from "./Tip";
-import { Avatar, Bar, Empty, HealthBadge, mainReason, Metric, MetricStrip, Modal, PageHeader, Section, StatusChip, Tag } from "./ui";
+import { Avatar, Bar, Empty, HealthBadge, mainReason, Metric, MetricStrip, Modal, PageHeader, Section, Skeleton, StatusChip, Tag } from "./ui";
 
 export function ManagerDashboard() {
   const { snap } = useData();
@@ -35,6 +36,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
   const [feedbackFor, setFeedbackFor] = useState<Employee | null>(null);
   const ids = mine.map((m) => m.joiner.id);
   const attention = whoNeedsAttention(mine);
+  const insights = useAttentionInsights(me, attention, mine);
   const overdue = mine.flatMap((s) => s.overdue);
   const avg = mine.length ? Math.round(mine.reduce((n, s) => n + s.progress, 0) / mine.length) : 0;
 
@@ -71,6 +73,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
                       <HealthBadge health={a.health} name={a.joiner.name} />
                     </span>
                   </div>
+                  <InsightLine insight={insights.get(a.joiner.id)} />
                   <p className="meta mt-2">Why: {a.reason}.</p>
                   <ul className="mt-2 space-y-1.5">
                     {a.actions.map((x) => (
@@ -130,6 +133,52 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
           <FeedbackForm me={me} joiner={feedbackFor} kind="manager_note" title="Manager note" hint="Shows up live on the joiner's and HR's dashboards, and feeds the health score." onDone={() => setTimeout(() => setFeedbackFor(null), 600)} />
         </Modal>
       )}
+    </div>
+  );
+}
+
+type InsightState = { text: string; source: "llm" | "rules"; reason: string | null } | null;
+
+/** One batched request per change of the attention facts; the server answers from cache until the signals change. */
+function useAttentionInsights(me: Employee, attention: Attention[], mine: JoinerSummary[]): Map<string, InsightState> {
+  const { post } = useData();
+  const facts = attention.map((a) => insightFacts(a, mine.find((s) => s.joiner.id === a.joiner.id)!));
+  const fp = facts.map(insightFingerprint).join(",");
+  const [res, setRes] = useState<{ fp: string; r: AttentionInsightsResult } | null>(null);
+  useEffect(() => {
+    if (!facts.length) return;
+    let live = true;
+    const offline = (reason: string): AttentionInsightsResult => ({ insights: facts.map((f) => ({ joinerId: f.id, text: rulesInsight(f), source: "rules", cached: false })), reason });
+    post<AttentionInsightsResult>("/api/attention-insights", { actorId: me.id })
+      .then((r) => live && setRes({ fp, r }))
+      .catch(() => live && setRes({ fp, r: offline("Couldn't reach the server") }));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fp, me.id]);
+  const out = new Map<string, InsightState>();
+  const r = res?.fp === fp ? res.r : null;
+  for (const f of facts) {
+    const i = r?.insights.find((x) => x.joinerId === f.id);
+    out.set(f.id, i ? { text: i.text, source: i.source, reason: i.source === "rules" ? r!.reason : null } : null);
+  }
+  return out;
+}
+
+function InsightLine({ insight }: { insight: InsightState | undefined }) {
+  if (!insight) return <Skeleton rows={1} className="mt-3 h-5" />;
+  const ai = insight.source === "llm";
+  return (
+    <div className="mt-3 flex flex-col items-start gap-1.5 rounded-[10px] border-[1.5px] border-line bg-raised px-3 py-2 sm:flex-row sm:gap-2">
+      <span
+        className={`chip shrink-0 ${ai ? "" : "bg-warn-soft"}`}
+        title={ai ? "Phrased by AI from the rule signals below — check before use. Who and what stays rule-based." : `Written by the rules${insight.reason ? ` (AI offline: ${insight.reason})` : ""}.`}
+      >
+        {ai && <Sparkles className="h-3.5 w-3.5" aria-hidden />}
+        {insightLabel(insight.source)}
+      </span>
+      <p className="min-w-0 flex-1 text-fg-2">{insight.text}</p>
     </div>
   );
 }
