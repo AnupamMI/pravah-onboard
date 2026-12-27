@@ -25,7 +25,28 @@ export interface RunPlan {
 }
 
 const first = (e: Employee) => e.name.split(" ")[0];
-const fingerprint = (c: Pick<Candidate, "summary" | "signals" | "proposed_changes">) => JSON.stringify([c.summary, c.signals, c.proposed_changes ?? null]);
+/**
+ * JSON with object keys sorted at every level (undefined members dropped, as JSON does), so the same value gives the
+ * same text whatever the key order: Postgres jsonb stores keys in its own order, the planner builds them in another.
+ */
+export function canonicalJson(value: unknown): string {
+  const norm = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map((x) => (x === undefined ? null : norm(x)));
+    if (v && typeof v === "object") {
+      return Object.fromEntries(
+        Object.keys(v as Record<string, unknown>)
+          .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+          .sort()
+          .map((k) => [k, norm((v as Record<string, unknown>)[k])]),
+      );
+    }
+    return v;
+  };
+  return JSON.stringify(norm(value));
+}
+
+/** A proposal's details, compared key-order-independently on both sides (planned vs stored). */
+const fingerprint = (c: Pick<Candidate, "summary" | "signals" | "proposed_changes">) => canonicalJson([c.summary, c.signals, c.proposed_changes ?? null]);
 
 export function classify(snap: Snapshot, candidates: Candidate[]): Planned[] {
   const open = new Map(snap.nudges.filter((n) => n.status === "proposed").map((n) => [proposalKey(n), n]));

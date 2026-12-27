@@ -5,6 +5,7 @@ import type { LlmProvider } from "@/lib/assistant/llm-types";
 import type { AgentMessage, Nudge, QuizQuestion, Task } from "@/lib/types";
 import { VERIFY } from "@/lib/verification";
 import { TASK_CONFLICT } from "@/lib/server/actions";
+import { canonicalJson } from "@/lib/agents/coordinator";
 import { runAgents } from "@/lib/server/agents";
 import { approveNudge } from "@/lib/server/approvals";
 import { openMaterial, startQuiz, submitQuiz } from "@/lib/server/quiz";
@@ -168,5 +169,52 @@ describe("agent runs: proposals + board messages + event in one write", () => {
     target.draft_source = "edited";
     await store.writeAgentRun({ closes: [], updates: [{ id: target.id, patch: { summary: "new summary", draft_text: "agent wording", draft_source: "template" } }], inserts: [], messages: [], events: [ev({ action: "agents.run" })] });
     expect(nudges().find((n) => n.id === target.id)).toMatchObject({ summary: "new summary", draft_text: "Edited by a person.", draft_source: "edited" });
+  });
+});
+
+describe("proposal details compare regardless of key order", () => {
+  /** Postgres jsonb returns object keys shorter-first, then bytewise — not the order they were written in. */
+  const jsonbOrder = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(jsonbOrder);
+    if (v && typeof v === "object") {
+      const keys = Object.keys(v).sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
+      return Object.fromEntries(keys.map((k) => [k, jsonbOrder((v as Record<string, unknown>)[k])]));
+    }
+    return v;
+  };
+  /** The memory store, but proposals read back the way Supabase returns them. */
+  const supabaseLike = (): Store => ({
+    ...store,
+    all: async <T,>(t: Table) => {
+      const rows = await store.all<Record<string, unknown>>(t);
+      return (t === "nudges" ? rows.map((r) => ({ ...r, signals: jsonbOrder(r.signals), proposed_changes: jsonbOrder(r.proposed_changes) })) : rows) as T[];
+    },
+  });
+  const twice = async (s: Store) => {
+    const r1 = await runAgents({ trigger: "manual", actorId: "emp_meera" }, s, OFFLINE);
+    const r2 = await runAgents({ trigger: "manual", actorId: "emp_meera" }, s, OFFLINE);
+    return { r1, r2 };
+  };
+
+  it("canonicalJson ignores key order at every level, keeps array order", () => {
+    expect(canonicalJson({ b: 1, a: { d: [2, 1], c: null } })).toBe(canonicalJson({ a: { c: null, d: [2, 1] }, b: 1 }));
+    expect(canonicalJson([1, 2])).not.toBe(canonicalJson([2, 1]));
+    expect(canonicalJson({ a: 1, b: undefined })).toBe(canonicalJson({ a: 1 }));
+  });
+
+  it("memory store: a second run with no data change reports 0 new, 0 updated, 0 closed", async () => {
+    const { r1, r2 } = await twice(store);
+    expect(r1.created).toBeGreaterThan(0);
+    expect({ created: r2.created, updated: r2.updated, closed: r2.closed }).toEqual({ created: 0, updated: 0, closed: 0 });
+  });
+
+  it("Supabase-style reads (jsonb key order): a second run still reports 0 new, 0 updated, 0 closed", async () => {
+    const s = supabaseLike();
+    // The reordering really changes the text, so a plain JSON.stringify comparison would see every proposal as changed.
+    await runAgents({ trigger: "manual", actorId: "emp_meera" }, s, OFFLINE);
+    const raw = (mem.nudges as unknown as Nudge[]).filter((n) => n.status === "proposed");
+    expect(raw.some((n) => JSON.stringify(n.signals) !== JSON.stringify(jsonbOrder(n.signals)))).toBe(true);
+    const r2 = await runAgents({ trigger: "manual", actorId: "emp_meera" }, s, OFFLINE);
+    expect({ created: r2.created, updated: r2.updated, closed: r2.closed }).toEqual({ created: 0, updated: 0, closed: 0 });
   });
 });
