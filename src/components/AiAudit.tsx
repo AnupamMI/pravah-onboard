@@ -4,6 +4,7 @@
 // Server: GET /api/ai-audit (HR only). What is logged and how: src/lib/server/audit.ts.
 import { Activity, ArrowLeft, ListTree, ScrollText, ShieldCheck } from "lucide-react";
 import { ControlRoom, ControlRoomSkeleton, tracingText } from "./controlRoom/ControlRoom";
+import type { TracingStatus } from "@/lib/langfuseTrace";
 import { ScenarioBank, ScenarioBankSkeleton } from "./ScenarioBank";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -18,7 +19,7 @@ import { AiUsageCard, fmt, Mini } from "./HrInsights";
 import { Bar, Empty, PageHeader, Section } from "./ui";
 
 type Usage = UsageSummary & { provider: string; available: boolean; reason: string | null; models: { full: string | null; small: string | null } };
-type Audit = { usage: Usage; summary: AuditSummary; calls: AiCallRow[]; runs: RunTrace[]; langfuse: boolean };
+type Audit = { usage: Usage; summary: AuditSummary; calls: AiCallRow[]; runs: RunTrace[]; tracing: TracingStatus };
 
 export function AiAuditPage() {
   const { snap } = useData();
@@ -66,7 +67,7 @@ function useAudit(me: Employee, refreshKey: unknown) {
 }
 
 function AuditView({ snap, me }: { snap: Snapshot; me: Employee }) {
-  const { data, err } = useAudit(me, snap.events[0]?.id);
+  const { data, err, reload } = useAudit(me, snap.events[0]?.id);
   // The Control Room shows at once from the snapshot; only the AI-log numbers wait for /api/ai-audit (in place).
   return (
     <AuditFrame asId={me.id}>
@@ -76,7 +77,7 @@ function AuditView({ snap, me }: { snap: Snapshot; me: Employee }) {
         </p>
       )}
       <div id="ai-control-room">
-        <ControlRoom snap={snap} me={me} calls={data ? data.calls : null} tracing={data ? data.langfuse : null} />
+        <ControlRoom snap={snap} me={me} calls={data ? data.calls : null} tracing={data ? data.tracing : null} onTraced={reload} />
       </div>
       <ScenarioBank snap={snap} me={me} />
       <EveryCall data={data} snap={snap} me={me} />
@@ -134,8 +135,8 @@ function TodayTiles({ data }: { data: Audit }) {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {!usage.available ? <span className="chip bg-warn-soft">AI offline · {usage.reason ?? "no key"}</span> : usage.exhausted ? <span className="chip bg-warn-soft">AI offline — daily limit</span> : <span className="chip bg-ok-soft">AI on</span>}
-          <span className={`chip ${data.langfuse ? "bg-accent-soft" : "bg-neutral-soft"}`} title={data.langfuse ? "Each call is also sent to Langfuse as a trace (masked previews and roles only)" : "Set LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY (LANGFUSE_HOST optional) to also send traces to Langfuse"}>
-            {tracingText(data.langfuse)}
+          <span className={`chip ${data.tracing.state === "on" ? "bg-accent-soft" : data.tracing.state === "error" ? "bg-bad-soft" : "bg-neutral-soft"}`} title={data.tracing.state === "off" ? "Set LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY (LANGFUSE_HOST optional) to also send traces to Langfuse" : data.tracing.reason ?? "Each call is also sent to Langfuse as a trace (masked previews and roles only)"}>
+            {tracingText(data.tracing)}
           </span>
         </div>
         <div>

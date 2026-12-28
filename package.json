@@ -19,10 +19,16 @@
     "scenario:warm": "tsx --conditions=react-server scripts/scenario-warm.ts"
   },
   "dependencies": {
+    "@langfuse/otel": "^6.2.0",
+    "@langfuse/tracing": "^6.2.0",
+    "@opentelemetry/api": "~1.9.0",
+    "@opentelemetry/core": "^2.12.2",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.223.3",
+    "@opentelemetry/otlp-exporter-base": "^0.223.3",
+    "@opentelemetry/sdk-trace-base": "^2.12.2",
     "@radix-ui/react-popover": "^1.4.1",
     "@radix-ui/react-tooltip": "^1.5.1",
     "@supabase/supabase-js": "^2.121.0",
-    "langfuse": "^3.39.2",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "next": "^16.5.3",

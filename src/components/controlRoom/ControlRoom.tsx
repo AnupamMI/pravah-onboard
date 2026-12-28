@@ -9,6 +9,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { createPopoverGroup, type Clock, type PopoverGroup } from "@/lib/client/popoverGroup";
 import { cardLook, cardPhase, corePhase, countUp, dropletAt, initialTeamOpen, OPEN_MS, CORE_PX, STAGE_H, STRIP_H, TEAM_ORDER, TEAM_STORAGE_KEY, teamLayout, type TeamKey } from "@/lib/teamLayout";
 import type { AiCallRow } from "@/lib/aiAudit";
+import { tracingStatusText, type TracingStatus } from "@/lib/langfuseTrace";
+import { useData } from "@/lib/client/data";
 import { buildControlRoom, runAgentsIn, CTA, DOES, GUARDRAILS, NODE_META, type AgentNode, type ControlRoom as Room, type CoreState, type NodeDetail, type RunMode, type TeamCard } from "@/lib/controlRoom";
 import type { Employee, Snapshot } from "@/lib/types";
 import { ago, PlainSteps, useRunAgents } from "../Agents";
@@ -29,8 +31,8 @@ function useNow(ms: number) {
 
 /** calls = null while the AI log is still loading: everything from the snapshot shows at once, the AI-call numbers
  *  say "Loading…" in their final places, so nothing moves when they arrive. */
-/** tracing: Langfuse keys present on the server (null while the AI log loads). */
-export function ControlRoom({ snap, me, calls, tracing = null }: { snap: Snapshot; me: Employee; calls: AiCallRow[] | null; tracing?: boolean | null }) {
+/** tracing: the last Langfuse export's result, from the server (null while the AI log loads). onTraced: read it again. */
+export function ControlRoom({ snap, me, calls, tracing = null, onTraced }: { snap: Snapshot; me: Employee; calls: AiCallRow[] | null; tracing?: TracingStatus | null; onTraced?: () => void }) {
   const now = useNow(10_000);
   const room = useMemo(() => buildControlRoom(snap, me, calls ?? [], now), [snap, me, calls, now]);
   const loadingCalls = calls === null;
@@ -67,7 +69,7 @@ export function ControlRoom({ snap, me, calls, tracing = null }: { snap: Snapsho
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <LastRun room={room} now={now} />
         <Waiting room={room} me={me} />
-        <CallsToday room={room} loading={loadingCalls} tracing={tracing} />
+        <CallsToday room={room} loading={loadingCalls} tracing={tracing} me={me} onTraced={onTraced} />
         <Guardrails />
       </div>
     </div>
@@ -647,12 +649,46 @@ function Waiting({ room, me }: { room: Room; me: Employee }) {
 
 const msText = (n: number | null) => (n === null ? "—" : n >= 1000 ? `${(n / 1000).toFixed(1)} s` : `${n} ms`);
 
-/** Honest tracing status: the server says whether the Langfuse keys are set; nothing else is claimed. */
-export function tracingText(on: boolean | null): string {
-  return on === null ? "Tracing: …" : on ? "Tracing: Langfuse on" : "Tracing: off (local log only)";
+/** Honest tracing status: "on" only when the server's LAST export to Langfuse succeeded; an error shows its masked reason. */
+export function tracingText(s: TracingStatus | null): string {
+  // The chip stays short; an error's reason is shown on its own line under the header.
+  return s?.state === "error" ? "Tracing: error" : tracingStatusText(s);
 }
 
-function CallsToday({ room, loading = false, tracing = null }: { room: Room; loading?: boolean; tracing?: boolean | null }) {
+const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+
+/** HR only: send one small test trace to Langfuse now and say whether it arrived (ok / the masked error). */
+function TestTrace({ me, onTraced }: { me: Employee; onTraced?: () => void }) {
+  const { post } = useData();
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  if (me.role !== "hr") return null;
+  const run = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      const r = await post<{ ok: boolean; status: TracingStatus }>("/api/tracing/test", { actorId: me.id });
+      setResult({ ok: r.ok, text: r.ok ? "Test trace sent — look for “Tracing test” in Langfuse" : `Test trace failed: ${r.status.reason ?? "unknown error"}` });
+    } catch (e) {
+      setResult({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+      onTraced?.();
+    }
+  };
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <button type="button" className="btn btn-sm" onClick={run} disabled={busy} aria-describedby={result ? "trace-test-result" : undefined}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />} Send test trace
+      </button>
+      <span id="trace-test-result" role="status" className={`meta ${result && !result.ok ? "text-bad" : ""}`}>
+        {result?.text ?? ""}
+      </span>
+    </span>
+  );
+}
+
+function CallsToday({ room, loading = false, tracing = null, me, onTraced }: { room: Room; loading?: boolean; tracing?: TracingStatus | null; me: Employee; onTraced?: () => void }) {
   const c = room.calls;
   const total24 = c.spark.reduce((s, n) => s + n, 0);
   const v = (x: string) => (loading ? "…" : x);
@@ -663,14 +699,22 @@ function CallsToday({ room, loading = false, tracing = null }: { room: Room; loa
       icon={Sparkles}
       action={
         <span
-          className={`chip normal-case tracking-normal ${tracing ? "bg-accent-soft" : "bg-neutral-soft"}`}
-          title={tracing ? "Each AI call is also sent to Langfuse — the same masked previews and roles as this log" : tracing === false ? "Only the AI log in this app (ai_calls); nothing is sent to Langfuse" : undefined}
+          className={`chip normal-case tracking-normal ${tracing?.state === "on" ? "bg-accent-soft" : tracing?.state === "error" ? "bg-bad-soft" : "bg-neutral-soft"}`}
+          title={
+            tracing?.state === "on"
+              ? "The last export to Langfuse succeeded — each AI call is sent with the same masked previews and roles as this log"
+              : tracing?.state === "pending"
+                ? "Langfuse keys are set; nothing has been exported yet"
+                : tracing?.state === "off"
+                  ? "Only the AI log in this app (ai_calls); nothing is sent to Langfuse"
+                  : undefined
+          }
         >
           {tracing === null ? (
             // Loading: hold the longest label's width, so the header doesn't re-wrap when the answer arrives.
             <>
               <span className="invisible" aria-hidden>
-                {tracingText(false)}
+                {tracingText({ state: "off", reason: null, at: null })}
               </span>
               <span className="sr-only">Tracing status loading</span>
             </>
@@ -690,6 +734,21 @@ function CallsToday({ room, loading = false, tracing = null }: { room: Room; loa
         <div className="label mb-1.5">Last 24 h · calls per hour</div>
         {/* Same height with or without bars, so nothing moves when the log arrives. */}
         <div className="h-[72px]">{loading ? <div className="skeleton h-12 rounded" aria-hidden /> : total24 ? <Spark values={c.spark} /> : <p className="meta">No AI calls in the last 24 hours.</p>}</div>
+      </div>
+      {/* Tracing: the last export's result (an error with its masked reason) and HR's test button. Fixed min height. */}
+      <div className="mt-3 flex min-h-[36px] flex-wrap items-center justify-between gap-2 border-t-[1.5px] border-line pt-3">
+        <p className={`meta ${tracing?.state === "error" ? "text-bad" : ""}`}>
+          {tracing === null
+            ? "Langfuse: checking…"
+            : tracing.state === "error"
+              ? `Last Langfuse export failed${tracing.at ? ` at ${clock(tracing.at)}` : ""}: ${tracing.reason ?? "unknown error"}`
+              : tracing.state === "on"
+                ? `Last Langfuse export succeeded${tracing.at ? ` at ${clock(tracing.at)}` : ""}`
+                : tracing.state === "pending"
+                  ? "Langfuse keys set · no export yet"
+                  : "Langfuse not set up — the AI log here is the only record"}
+        </p>
+        {tracing && tracing.state !== "off" && <TestTrace me={me} onTraced={onTraced} />}
       </div>
     </Section>
   );

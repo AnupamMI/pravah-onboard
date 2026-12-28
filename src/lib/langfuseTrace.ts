@@ -7,7 +7,30 @@
 import { AUDIT_FEATURE_LABEL, isSetupCall, preview, type AiCallRow, type AuditFeature } from "./aiAudit";
 import { NODE_META } from "./controlRoom";
 
-export type LangfuseEvent = { kind: "trace" | "span" | "generation"; body: Record<string, unknown> };
+/**
+ * One Langfuse observation (OpenTelemetry span), as plain data. Parents come before children. A root observation
+ * carries the trace's name, tags and metadata (`trace`); input/output live on observations — trace-level input/output
+ * is deprecated in Langfuse v4+, so a trace shows its root observation's.
+ */
+export interface LangfuseObservation {
+  /** Local key (an ai_calls id, a run id, "<run>:<agent>"); Langfuse assigns its own span ids. */
+  id: string;
+  parentId: string | null;
+  asType: "span" | "agent" | "generation";
+  name: string;
+  startTime: Date;
+  endTime: Date;
+  attributes: {
+    input?: unknown;
+    output?: unknown;
+    metadata?: Record<string, unknown>;
+    level?: "DEBUG" | "DEFAULT" | "WARNING" | "ERROR";
+    statusMessage?: string;
+    model?: string;
+    usageDetails?: Record<string, number>;
+  };
+  trace?: { name: string; tags: string[]; metadata: Record<string, unknown> };
+}
 export interface RunForTrace {
   runId: string;
   startedAt: string;
@@ -49,42 +72,64 @@ export function callMetadata(r: AiCallRow) {
   };
 }
 
-function generation(r: AiCallRow, traceId: string, parentObservationId?: string): LangfuseEvent {
+function generation(r: AiCallRow, parentId: string): LangfuseObservation {
   const start = new Date(r.at);
   return {
-    kind: "generation",
-    body: {
-      id: r.id,
-      traceId,
-      ...(parentObservationId ? { parentObservationId } : {}),
-      name: AUDIT_FEATURE_LABEL[r.feature],
-      model: r.model ?? undefined,
-      startTime: start,
-      endTime: new Date(start.getTime() + r.latency_ms),
+    id: r.id,
+    parentId,
+    asType: "generation",
+    name: AUDIT_FEATURE_LABEL[r.feature],
+    startTime: start,
+    endTime: new Date(start.getTime() + r.latency_ms),
+    attributes: {
       input: r.input_preview,
       output: r.output_preview,
-      usage: { input: r.tokens_in, output: r.tokens_out },
+      ...(r.model ? { model: r.model } : {}),
+      usageDetails: { input: r.tokens_in, output: r.tokens_out },
       level: r.outcome === "ok" ? "DEFAULT" : r.outcome === "error" ? "ERROR" : "WARNING",
-      statusMessage: r.reject_reason ?? r.fallback_reason ?? undefined,
+      ...((r.reject_reason ?? r.fallback_reason) ? { statusMessage: (r.reject_reason ?? r.fallback_reason)! } : {}),
       metadata: callMetadata(r),
     },
   };
 }
 
 const tags = (r: AiCallRow) => [r.feature, r.outcome, r.actor_role, ...(r.cache_hit ? ["cache_hit"] : []), ...(isSetupCall(r) ? ["setup"] : [])];
+export const traceRootId = (id: string) => `${id}:trace`;
 
 /** rows: calls flushed now that aren't part of an agent run. runs: agent runs that just ended, with their lines + calls. */
-export function langfuseEvents(rows: AiCallRow[], runs: RunForTrace[]): LangfuseEvent[] {
-  const out: LangfuseEvent[] = [];
+export function langfuseEvents(rows: AiCallRow[], runs: RunForTrace[]): LangfuseObservation[] {
+  const out: LangfuseObservation[] = [];
   for (const r of rows) {
     if (r.feature === "agent_run" || r.run_id) continue; // sent with its run
-    out.push({ kind: "trace", body: { id: r.id, name: traceName(r.feature), timestamp: new Date(r.at), input: r.input_preview, output: r.output_preview, metadata: callMetadata(r), tags: tags(r) } });
-    out.push(generation(r, r.id));
+    const start = new Date(r.at);
+    // Root observation (the trace's input/output) → the AI call as a generation inside it.
+    out.push({
+      id: traceRootId(r.id),
+      parentId: null,
+      asType: "span",
+      name: traceName(r.feature),
+      startTime: start,
+      endTime: new Date(start.getTime() + r.latency_ms),
+      attributes: { input: r.input_preview, output: r.output_preview, metadata: { feature: r.feature, actor_role: r.actor_role } },
+      trace: { name: traceName(r.feature), tags: tags(r), metadata: callMetadata(r) },
+    });
+    out.push(generation(r, traceRootId(r.id)));
   }
   for (const run of runs) {
     const lines = [...run.lines].sort((a, b) => Number(a.content.seq ?? 0) - Number(b.content.seq ?? 0));
     const calls = run.calls.filter((c) => c.feature !== "agent_run");
-    out.push({ kind: "trace", body: { id: run.runId, name: COORDINATOR, timestamp: new Date(run.startedAt), output: preview(run.summary), metadata: { duration_ms: run.durationMs, actor_role: "system", ai_calls: calls.length }, tags: ["agent_run"] } });
+    const start = new Date(run.startedAt);
+    const meta = { run_id: run.runId, duration_ms: run.durationMs, actor_role: "system", ai_calls: calls.length };
+    out.push({
+      id: run.runId,
+      parentId: null,
+      asType: "agent",
+      name: COORDINATOR,
+      startTime: start,
+      endTime: new Date(start.getTime() + Math.max(0, run.durationMs)),
+      attributes: { output: preview(run.summary), metadata: meta },
+      trace: { name: COORDINATOR, tags: ["agent_run"], metadata: meta },
+    });
     // One span per agent that spoke or made an AI call, from its first to its last moment in the run.
     const agents = [...new Set([...lines.map((l) => l.from_agent), ...calls.map((c) => AGENT_OF_FEATURE[c.feature]).filter((a): a is string => !!a)])].filter((a) => a !== "coordinator");
     for (const a of agents) {
@@ -92,22 +137,44 @@ export function langfuseEvents(rows: AiCallRow[], runs: RunForTrace[]): Langfuse
       const myCalls = calls.filter((c) => AGENT_OF_FEATURE[c.feature] === a);
       const times = [...mine.map((l) => Date.parse(l.created_at)), ...myCalls.flatMap((c) => [Date.parse(c.at), Date.parse(c.at) + c.latency_ms])].filter(Number.isFinite);
       out.push({
-        kind: "span",
-        body: {
-          id: agentSpanId(run.runId, a),
-          traceId: run.runId,
-          name: AGENT_NAME[a] ?? a,
-          startTime: new Date(Math.min(...times)),
-          endTime: new Date(Math.max(...times)),
-          output: mine.map((l) => preview(String(l.content.text ?? l.content.type ?? ""))).join("\n") || null,
-          metadata: { agent: a, ai_calls: myCalls.length },
-        },
+        id: agentSpanId(run.runId, a),
+        parentId: run.runId,
+        asType: "agent",
+        name: AGENT_NAME[a] ?? a,
+        startTime: new Date(times.length ? Math.min(...times) : start.getTime()),
+        endTime: new Date(times.length ? Math.max(...times) : start.getTime()),
+        attributes: { output: mine.map((l) => preview(String(l.content.text ?? l.content.type ?? ""))).join("\n") || null, metadata: { agent: a, ai_calls: myCalls.length } },
       });
     }
     for (const c of calls) {
       const a = AGENT_OF_FEATURE[c.feature];
-      out.push(generation(c, run.runId, a ? agentSpanId(run.runId, a) : undefined));
+      out.push(generation(c, a && agents.includes(a) ? agentSpanId(run.runId, a) : run.runId));
     }
   }
   return out;
+}
+
+// ------------------------------------------------------------------ export status (honest: "on" only after a success)
+/** What the Control Room says about tracing. on = the LAST export to Langfuse succeeded; error = it failed (masked why). */
+export interface TracingStatus {
+  state: "off" | "pending" | "on" | "error";
+  reason: string | null;
+  at: string | null;
+}
+/** An export error as HR may see it: no keys, no auth header, no credentials in URLs; one short line. */
+export function maskTracingReason(raw: string): string {
+  return raw
+    .replace(/\b(?:pk|sk)-lf-[A-Za-z0-9-]+/g, "[key]")
+    .replace(/\b(Basic|Bearer)\s+[A-Za-z0-9+/=._-]+/gi, "$1 [masked]")
+    .replace(/\/\/[^/\s:@]+:[^/\s@]+@/g, "//[masked]@")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 160);
+}
+export function tracingStatusText(s: TracingStatus | null): string {
+  if (!s) return "Tracing: …";
+  if (s.state === "off") return "Tracing: off (local log only)";
+  if (s.state === "pending") return "Tracing: Langfuse set up · no export yet";
+  if (s.state === "on") return "Tracing: Langfuse on";
+  return `Tracing: error${s.reason ? ` — ${s.reason}` : ""}`;
 }

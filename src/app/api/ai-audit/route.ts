@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { buildRunTraces, summariseCalls, type AiCallRow, type TraceMessage } from "@/lib/aiAudit";
 import { realDay, usageSummary } from "@/lib/server/ai";
-import { langfuseEnabled } from "@/lib/server/audit";
+import { tracingStatus } from "@/lib/server/tracing";
 import { getLlm } from "@/lib/server/llm";
 import { getStore, loadSnapshot } from "@/lib/server/store";
 
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     const calls = await store.all<AiCallRow>("ai_calls");
     return NextResponse.json({ ok: true, result: { summary: summariseCalls(calls, realDay()) } }, { headers: { "cache-control": "no-store" } });
   }
-  const [calls, messages, usage] = await Promise.all([store.all<AiCallRow>("ai_calls"), store.all<TraceMessage>("agent_messages"), usageSummary()]);
+  const [calls, messages, usage, tracing] = await Promise.all([store.all<AiCallRow>("ai_calls"), store.all<TraceMessage>("agent_messages"), usageSummary(), tracingStatus(store)]);
   const full = getLlm("assistant");
   const small = getLlm("triage", "small");
   return NextResponse.json(
@@ -29,7 +29,8 @@ export async function GET(req: Request) {
         summary: summariseCalls(calls, realDay()),
         calls,
         runs: buildRunTraces(calls, messages),
-        langfuse: langfuseEnabled(),
+        // "on" only when the last export succeeded; "error" with the masked reason.
+        tracing,
       },
     },
     { headers: { "cache-control": "no-store" } },

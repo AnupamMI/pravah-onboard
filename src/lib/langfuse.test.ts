@@ -1,27 +1,29 @@
-// Langfuse wiring: env names + default host, flush inside after(), the payload is the masked ai_calls data, and the
+// Langfuse wiring (OpenTelemetry, Langfuse JS SDK v6): env names + default host, flush inside after(), honest status
+// (on only after a successful export; error with a masked reason), the payload is the masked ai_calls data, and the
 // trace shape (Coordinator run → agent spans → AI calls; Helpdesk and Ask Pravah as their own traces).
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AiCallRow } from "@/lib/aiAudit";
 import type { ChatResult, LlmProvider } from "@/lib/assistant/llm-types";
-import { agentSpanId, COORDINATOR, langfuseEvents } from "@/lib/langfuseTrace";
+import { agentSpanId, COORDINATOR, langfuseEvents, maskTracingReason, tracingStatusText, traceRootId, type LangfuseObservation } from "@/lib/langfuseTrace";
 import { tracingText } from "@/components/controlRoom/ControlRoom";
 import { trackLlm } from "@/lib/server/ai";
 import { runAgents } from "@/lib/server/agents";
-import { flushAiAudit, LANGFUSE_DEFAULT_HOST, langfuseEnabled, langfuseHost, setLangfuseSinkForTests, withAiContext, withAudit, type LangfuseSink } from "@/lib/server/audit";
+import { flushAiAudit, LANGFUSE_DEFAULT_HOST, langfuseEnabled, langfuseHost, setTraceSinkForTests, withAiContext, withAudit, type TraceSink } from "@/lib/server/audit";
+import { sendTestTrace, tracingStatus } from "@/lib/server/tracing";
 import { freshMemory, memoryStore, type Store } from "@/lib/server/store";
 
-type Sent = { kind: "trace" | "span" | "generation"; body: Record<string, unknown> };
-function captureSink() {
-  const sent: Sent[] = [];
-  let flushed = 0;
-  const sink: LangfuseSink & { sent: Sent[]; flushed: () => number } = {
+function captureSink(result: { ok: boolean; reason: string | null } = { ok: true, reason: null }) {
+  const sent: LangfuseObservation[] = [];
+  let sends = 0;
+  const sink: TraceSink & { sent: LangfuseObservation[]; sends: () => number } = {
     sent,
-    flushed: () => flushed,
-    trace: (b) => sent.push({ kind: "trace", body: b }),
-    span: (b) => sent.push({ kind: "span", body: b }),
-    generation: (b) => sent.push({ kind: "generation", body: b }),
-    flushAsync: async () => void flushed++,
+    sends: () => sends,
+    send: async (obs) => {
+      sends++;
+      sent.push(...obs);
+      return result;
+    },
   };
   return sink;
 }
@@ -34,16 +36,18 @@ beforeEach(() => {
   mem = freshMemory();
   store = memoryStore(mem);
   sink = captureSink();
-  setLangfuseSinkForTests(sink);
+  setTraceSinkForTests(sink);
 });
-afterEach(() => setLangfuseSinkForTests(undefined));
+afterEach(() => setTraceSinkForTests(undefined));
 const stored = () => mem.ai_calls as unknown as AiCallRow[];
+const roots = () => sink.sent.filter((o) => o.parentId === null);
+const childrenOf = (id: string) => sink.sent.filter((o) => o.parentId === id);
 
 describe("Langfuse: env names, default host, honest status", () => {
   it("LANGFUSE_PUBLIC_KEY + LANGFUSE_SECRET_KEY turn it on; LANGFUSE_HOST (or LANGFUSE_BASEURL) is optional, default cloud.langfuse.com", () => {
     const env = { ...process.env };
     try {
-      for (const k of ["LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_HOST", "LANGFUSE_BASEURL"]) delete process.env[k];
+      for (const k of ["LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_HOST", "LANGFUSE_BASE_URL", "LANGFUSE_BASEURL"]) delete process.env[k];
       expect(langfuseEnabled()).toBe(false);
       expect(langfuseHost()).toBe("https://cloud.langfuse.com");
       expect(LANGFUSE_DEFAULT_HOST).toBe("https://cloud.langfuse.com");
@@ -53,27 +57,69 @@ describe("Langfuse: env names, default host, honest status", () => {
       expect(langfuseEnabled()).toBe(true);
       process.env.LANGFUSE_BASEURL = "https://us.cloud.langfuse.com";
       expect(langfuseHost()).toBe("https://us.cloud.langfuse.com");
+      process.env.LANGFUSE_BASE_URL = "https://jp.cloud.langfuse.com/";
+      expect(langfuseHost()).toBe("https://jp.cloud.langfuse.com"); // the SDK's own name; trailing slash dropped
       process.env.LANGFUSE_HOST = "https://eu.example.test";
       expect(langfuseHost()).toBe("https://eu.example.test");
     } finally {
       process.env = env;
     }
   });
-  it("Control Room status says only what the server knows", () => {
-    expect(tracingText(true)).toBe("Tracing: Langfuse on");
-    expect(tracingText(false)).toBe("Tracing: off (local log only)");
-    expect(readFileSync("src/components/AiAudit.tsx", "utf8")).toContain("tracing={data ? data.langfuse : null}");
+  it("status: 'on' only after the last export succeeded; 'error' with a masked reason; shared via the store", async () => {
+    expect(tracingStatusText({ state: "off", reason: null, at: null })).toBe("Tracing: off (local log only)");
+    expect(await tracingStatus(store)).toMatchObject({ state: "pending" }); // keys set, nothing exported yet
+    expect(tracingText(await tracingStatus(store))).not.toBe("Tracing: Langfuse on");
+    const llm = trackLlm(fake("Hello."), "assistant", store);
+    await llm.chat([{ role: "user", content: "Hi" }], []);
+    await flushAiAudit();
+    expect(await tracingStatus(store)).toMatchObject({ state: "on", reason: null });
+    expect(tracingText(await tracingStatus(store))).toBe("Tracing: Langfuse on");
+    // A failed export → error, with the reason masked (no keys, no auth header).
+    setTraceSinkForTests(captureSink({ ok: false, reason: maskTracingReason(`401 Unauthorized for ${"sk-lf"}-abc123 with Basic cGstbGY6c2s=`) }));
+    await llm.chat([{ role: "user", content: "Hi again" }], []);
+    await flushAiAudit();
+    const st = await tracingStatus(store);
+    expect(st.state).toBe("error");
+    expect(st.reason).toBe("401 Unauthorized for [key] with Basic [masked]");
+    expect(tracingText(st)).toBe("Tracing: error");
+    expect(tracingStatusText(st)).toBe("Tracing: error — 401 Unauthorized for [key] with Basic [masked]");
+    setTraceSinkForTests(null);
+    expect((await tracingStatus(store)).state).toBe("off");
+    expect(readFileSync("src/components/AiAudit.tsx", "utf8")).toContain("tracing={data ? data.tracing : null}");
   });
-  it("flushed on serverless: the audit flush runs inside after() (waitUntil on Vercel) and ends with flushAsync()", async () => {
+  it("HR's Send test trace: one fixed span (no person, no data), ok / error; the route is HR only", async () => {
+    expect(await sendTestTrace(store)).toMatchObject({ state: "on" });
+    expect(sink.sent).toEqual([expect.objectContaining({ name: "Tracing test", parentId: null, trace: expect.objectContaining({ tags: ["test"] }) })]);
+    setTraceSinkForTests(captureSink({ ok: false, reason: "404 Not Found" }));
+    expect(await sendTestTrace(store)).toMatchObject({ state: "error", reason: "404 Not Found" });
+    setTraceSinkForTests(null);
+    expect((await sendTestTrace(store)).state).toBe("off");
+    const route = readFileSync("src/app/api/tracing/test/route.ts", "utf8");
+    expect(route).toMatch(/role !== "hr"\) return NextResponse\.json\(\{ error: "Only HR can send a test trace" \}, \{ status: 403 \}\)/);
+    expect(readFileSync("src/components/controlRoom/ControlRoom.tsx", "utf8")).toMatch(/if \(me\.role !== "hr"\) return null;[\s\S]*Send test trace/);
+  });
+  it("OpenTelemetry, not the removed ingestion API: v6 packages, the OTel endpoint, a private provider, forceFlush; legacy package gone", () => {
+    const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+    expect(pkg.dependencies.langfuse).toBeUndefined();
+    expect(pkg.dependencies["@langfuse/otel"]).toMatch(/^\^6\./);
+    expect(pkg.dependencies["@langfuse/tracing"]).toMatch(/^\^6\./);
+    const src = readFileSync("src/lib/server/tracing.ts", "utf8");
+    expect(src).toContain("/api/public/otel/v1/traces");
+    expect(src).toContain("setLangfuseTracerProvider(provider)");
+    expect(src).toMatch(/await processor\.forceFlush\(\)/);
+    expect(src).not.toMatch(/console\.\w+\([^)]*(secretKey|publicKey|Authorization)/);
+    expect(src).not.toMatch(/sk-lf-[A-Za-z0-9]|pk-lf-[A-Za-z0-9]/);
+  });
+  it("flushed on serverless: the audit flush runs inside after() (waitUntil on Vercel) and ends with the export", async () => {
     const src = readFileSync("src/lib/server/audit.ts", "utf8");
     expect(src).toMatch(/after\(job\)/);
     expect(src).toMatch(/await sendToLangfuse\(/);
-    expect(src).toMatch(/await client\.flushAsync\(\)/);
+    expect(src).toMatch(/await sendObservations\(/);
     const llm = trackLlm(fake("Hello."), "assistant", store);
     await llm.chat([{ role: "user", content: "Hi" }], []);
     await flushAiAudit();
     expect(sink.sent.length).toBeGreaterThan(0);
-    expect(sink.flushed()).toBe(1);
+    expect(sink.sends()).toBe(1);
   });
 });
 
@@ -84,22 +130,23 @@ describe("Langfuse: the payload is the masked one (same as ai_calls)", () => {
     await withAiContext({ actorId: "emp_sneha" }, () => llm.chat([{ role: "user", content: `Question: ${PII}` }], []));
     await flushAiAudit();
     const row = stored().find((r) => r.feature === "assistant")!;
-    const trace = sink.sent.find((e) => e.kind === "trace")!;
-    const gen = sink.sent.find((e) => e.kind === "generation")!;
-    expect(trace.body).toMatchObject({ name: "Ask Pravah", input: row.input_preview, output: row.output_preview });
-    expect(gen.body).toMatchObject({ input: row.input_preview, output: row.output_preview, model: "openai/gpt-oss-120b" });
+    const root = roots()[0];
+    const gen = childrenOf(root.id)[0];
+    // Input/output on the observations (trace-level input/output is deprecated in Langfuse v4+).
+    expect(root).toMatchObject({ id: traceRootId(row.id), name: "Ask Pravah", attributes: { input: row.input_preview, output: row.output_preview }, trace: { name: "Ask Pravah" } });
+    expect(gen).toMatchObject({ asType: "generation", attributes: { input: row.input_preview, output: row.output_preview, model: "openai/gpt-oss-120b", usageDetails: { input: 12, output: 34 } } });
     const json = JSON.stringify(sink.sent);
     for (const raw of ["priya.nair@example.com", "98765 43210", "ABCDE1234F", "1234 5678 9012", "emp_sneha"]) expect(json).not.toContain(raw);
     expect(json).toContain("[masked]");
-    expect((trace.body.metadata as { actor_role: string }).actor_role).toBe("joiner");
+    expect(root.trace!.metadata.actor_role).toBe("joiner");
+    expect(root.trace!.tags).toEqual(expect.arrayContaining(["assistant", "ok", "joiner"]));
   });
   it("Helpdesk (anonymous): its own trace, the anonymised question only, no person id even in memory", async () => {
     const llm = trackLlm(fake('{"class":"answer"}'), "triage", store);
     await withAiContext({ actorId: "emp_sneha" }, () => llm.chat([{ role: "user", content: `<question>Can I share ${PII}</question><closest>doc_pii</closest>` }], []));
     await flushAiAudit();
     const row = stored().find((r) => r.feature === "helpdesk")!;
-    const trace = sink.sent.find((e) => e.kind === "trace")!;
-    expect(trace.body).toMatchObject({ name: "Helpdesk", input: row.input_preview });
+    expect(roots()[0]).toMatchObject({ name: "Helpdesk", attributes: { input: row.input_preview } });
     const json = JSON.stringify(sink.sent);
     expect(json).not.toContain("emp_sneha");
     expect(json).not.toContain("closest");
@@ -112,27 +159,30 @@ describe("Langfuse: one trace per agent run (Coordinator), each agent's AI call 
     // A reply that fails the drafts checks → a validation reject, the rules word it.
     await runAgents({ trigger: "manual", actorId: "emp_meera" }, store, withAudit(trackLlm(fake("not json"), "agents", store), {}));
     await flushAiAudit();
-    const trace = sink.sent.find((e) => e.kind === "trace" && e.body.name === COORDINATOR)!;
-    expect(trace).toBeTruthy();
-    const runId = trace.body.id as string;
-    const spans = sink.sent.filter((e) => e.kind === "span" && e.body.traceId === runId).map((e) => e.body.name);
+    const trace = roots().find((o) => o.name === COORDINATOR)!;
+    expect(trace).toMatchObject({ asType: "agent", trace: { name: COORDINATOR, tags: ["agent_run"] } });
+    const runId = trace.id;
+    const spans = childrenOf(runId).filter((o) => o.asType === "agent").map((o) => o.name);
     expect(spans).toEqual(expect.arrayContaining(["Risk", "Follow-up"]));
     for (const n of spans) expect(["Risk", "Journey", "Follow-up", "Analyst", "Helpdesk"]).toContain(n);
-    const drafts = sink.sent.find((e) => e.kind === "generation" && e.body.traceId === runId && e.body.name === "Agent drafts")!;
-    expect(drafts.body.parentObservationId).toBe(agentSpanId(runId, "nudge"));
-    expect(drafts.body.metadata).toMatchObject({ model: "openai/gpt-oss-120b", tokens_in: 12, tokens_out: 34, cache_hit: false, outcome: "validated_reject", fallback: "rules" });
-    expect(String((drafts.body.metadata as { validation: string }).validation)).toMatch(/^rejected: /);
-    // No run call is also sent as a loose trace.
-    expect(sink.sent.filter((e) => e.kind === "trace").every((e) => e.body.id === runId || e.body.name !== "Agent drafts")).toBe(true);
+    const drafts = sink.sent.find((o) => o.asType === "generation" && o.name === "Agent drafts")!;
+    expect(drafts.parentId).toBe(agentSpanId(runId, "nudge"));
+    expect(drafts.attributes.metadata).toMatchObject({ model: "openai/gpt-oss-120b", tokens_in: 12, tokens_out: 34, cache_hit: false, outcome: "validated_reject", fallback: "rules" });
+    expect(drafts.attributes.level).toBe("WARNING");
+    expect(String((drafts.attributes.metadata as { validation: string }).validation)).toMatch(/^rejected: /);
+    // No run call is also sent as a loose trace; parents always come before children.
+    expect(roots().every((o) => o.id === runId || o.name !== "Agent drafts")).toBe(true);
+    sink.sent.forEach((o, i) => o.parentId && expect(sink.sent.findIndex((p) => p.id === o.parentId)).toBeLessThan(i));
   });
   it("pure shape: metadata on every call (model, latency, tokens, cache hit, fallback, validation)", () => {
     const base = { id: "aic_1", at: "2026-12-29T10:00:00.000Z", model: "m", prompt_version: "p", latency_ms: 800, tokens_in: 5, tokens_out: 7, cache_hit: false, outcome: "ok", reject_reason: null, fallback_reason: null, run_id: "run_1", actor_role: "system", input_preview: "in", output_preview: "out" };
     const ev = langfuseEvents([], [{ runId: "run_1", startedAt: base.at, durationMs: 2000, summary: "done", lines: [{ from_agent: "risk", created_at: base.at, content: { text: "5 joiners checked", seq: 1 } }], calls: [{ ...base, feature: "insight" } as unknown as AiCallRow, { ...base, id: "aic_2", feature: "agent_draft", outcome: "fallback", fallback_reason: "timeout" } as unknown as AiCallRow] }]);
-    expect(ev.filter((e) => e.kind === "trace").map((e) => e.body.name)).toEqual(["Coordinator"]);
-    expect(ev.filter((e) => e.kind === "span").map((e) => e.body.name).sort()).toEqual(["Analyst", "Follow-up", "Risk"]);
-    const ins = ev.find((e) => e.body.id === "aic_1")!.body;
-    expect(ins).toMatchObject({ parentObservationId: "run_1:insight", name: "Analyst agent" });
-    expect(ins.metadata).toMatchObject({ model: "m", latency_ms: 800, tokens_in: 5, tokens_out: 7, cache_hit: false, fallback: null, validation: "passed" });
-    expect(ev.find((e) => e.body.id === "aic_2")!.body.metadata).toMatchObject({ fallback: "timeout", validation: "no reply" });
+    expect(ev.filter((e) => e.parentId === null).map((e) => e.name)).toEqual(["Coordinator"]);
+    expect(ev.filter((e) => e.parentId === "run_1").map((e) => e.name).sort()).toEqual(["Analyst", "Follow-up", "Risk"]);
+    const ins = ev.find((e) => e.id === "aic_1")!;
+    expect(ins).toMatchObject({ parentId: "run_1:insight", name: "Analyst agent", asType: "generation" });
+    expect(ins.endTime.getTime() - ins.startTime.getTime()).toBe(800); // explicit times from the stored row
+    expect(ins.attributes.metadata).toMatchObject({ model: "m", latency_ms: 800, tokens_in: 5, tokens_out: 7, cache_hit: false, fallback: null, validation: "passed" });
+    expect(ev.find((e) => e.id === "aic_2")!.attributes).toMatchObject({ level: "WARNING", statusMessage: "timeout", metadata: { fallback: "timeout", validation: "no reply" } });
   });
 });

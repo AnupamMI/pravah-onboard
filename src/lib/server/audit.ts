@@ -6,9 +6,9 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { after } from "next/server";
-import { Langfuse } from "langfuse";
 import { anonPreview, auditRole, PROMPT_VERSION, preview, type AiCallRow, type AuditFeature, type AuditOutcome } from "@/lib/aiAudit";
 import { langfuseEvents } from "@/lib/langfuseTrace";
+import { sendObservations } from "./tracing";
 import type { ChatMessage, ChatResult, LlmProvider } from "@/lib/assistant/llm-types";
 import { onReject } from "@/lib/llmReject";
 import type { AgentMessage, Employee } from "@/lib/types";
@@ -193,7 +193,8 @@ async function flush() {
       console.error("ai audit:", (e as Error).message);
     }
   }
-  await sendToLangfuse(rows.map(strip), runs).catch((e) => console.error("langfuse:", (e as Error).message));
+  // The status row goes to the store these calls came from (one store per process in practice).
+  await sendToLangfuse(rows.map(strip), runs, [...stores][0] ?? runs[0]?.store).catch((e) => console.error("langfuse:", (e as Error).message));
 }
 
 /** Tests and scripts: wait until everything queued so far is written. */
@@ -206,44 +207,15 @@ export async function flushAiAudit(): Promise<void> {
   }
 }
 
-// ------------------------------------------------------------------ Langfuse (optional)
-// Env (server only, set in Vercel): LANGFUSE_PUBLIC_KEY + LANGFUSE_SECRET_KEY turn it on; LANGFUSE_HOST (or the SDK's
-// own LANGFUSE_BASEURL) picks the region, default https://cloud.langfuse.com. Keys are never logged or sent anywhere else.
-// What is sent is built from the SAME stored ai_calls rows (already masked: emails, phones, ID numbers; helpdesk
-// questions anonymised; a role, never a person id) — see langfuseEvents() in src/lib/langfuseTrace.ts.
-export const LANGFUSE_DEFAULT_HOST = "https://cloud.langfuse.com";
-export const langfuseHost = () => process.env.LANGFUSE_HOST?.trim() || process.env.LANGFUSE_BASEURL?.trim() || LANGFUSE_DEFAULT_HOST;
-
-/** The client surface we use (lets tests capture exactly what would be sent). */
-export interface LangfuseSink {
-  trace(body: Record<string, unknown>): unknown;
-  span(body: Record<string, unknown>): unknown;
-  generation(body: Record<string, unknown>): unknown;
-  flushAsync(): Promise<unknown>;
-}
-let lf: LangfuseSink | null | undefined;
-function langfuse(): LangfuseSink | null {
-  if (lf !== undefined) return lf;
-  const publicKey = process.env.LANGFUSE_PUBLIC_KEY?.trim();
-  const secretKey = process.env.LANGFUSE_SECRET_KEY?.trim();
-  lf = publicKey && secretKey ? (new Langfuse({ publicKey, secretKey, baseUrl: langfuseHost(), flushAt: 50 }) as unknown as LangfuseSink) : null;
-  return lf;
-}
-/** Tests only: capture what would go to Langfuse (null = off, undefined = read the env again). */
-export function setLangfuseSinkForTests(sink: LangfuseSink | null | undefined) {
-  lf = sink;
-}
-
-/** Is Langfuse configured? (Both keys present; never exposes them.) */
-export const langfuseEnabled = () => !!(process.env.LANGFUSE_PUBLIC_KEY?.trim() && process.env.LANGFUSE_SECRET_KEY?.trim());
+// ------------------------------------------------------------------ Langfuse (optional) — see ./tracing.ts
+export { LANGFUSE_DEFAULT_HOST, langfuseEnabled, langfuseHost, setTraceSinkForTests, type TraceSink } from "./tracing";
 
 /**
  * Runs inside the audit flush, which runs inside Next's after() — on Vercel that is kept alive with waitUntil until it
- * settles — and ends with flushAsync(), so nothing is lost when the serverless function ends.
+ * settles — and ends with the span processor's forceFlush(), so nothing is lost when the serverless function ends.
  */
-async function sendToLangfuse(rows: AiCallRow[], runs: typeof runTraces) {
-  const client = langfuse();
-  if (!client || (!rows.length && !runs.length)) return;
+async function sendToLangfuse(rows: AiCallRow[], runs: typeof runTraces, store: Store | undefined) {
+  if (!store || (!rows.length && !runs.length)) return;
   const runsWithLines = await Promise.all(
     runs.map(async (run) => ({
       runId: run.runId,
@@ -255,6 +227,5 @@ async function sendToLangfuse(rows: AiCallRow[], runs: typeof runTraces) {
       calls: (await run.store.all<AiCallRow>("ai_calls").catch(() => [] as AiCallRow[])).filter((c) => c.run_id === run.runId),
     })),
   );
-  for (const e of langfuseEvents(rows, runsWithLines)) client[e.kind](e.body);
-  await client.flushAsync();
+  await sendObservations(store, langfuseEvents(rows, runsWithLines));
 }
