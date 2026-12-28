@@ -27,26 +27,29 @@ export function ControlCore({ state, label, size }: { state: CoreState; label: s
   return (
     <div role="img" aria-label={`AI core (the Coordinator): ${label}`} style={{ width: size, height: size }} className="relative shrink-0" data-core={reduced || failed ? "static" : "3d"}>
       {reduced || failed ? <CoreStatic state={state} /> : <CoreBlob state={state} className="h-full w-full" onFail={onFail} />}
+      {!(reduced || failed) && state === "attention" && <span className="cr-ring" aria-hidden data-urgent-ring />}
     </div>
   );
 }
 
-/** Static drawing of the core: wire rings and a dot shell, red when urgent items wait. No animation. */
+/** Static drawing of the core: wire rings and a dot shell, in the theme's colours (the same CSS variables as the
+ *  3D core); the outer ring turns red when urgent items wait. No animation. */
 export function CoreStatic({ state }: { state: CoreState }) {
-  const ink = state === "attention" ? "#d27a70" : "#a9a59b";
-  const light = state === "attention" ? "#f3d9d4" : "#f3efe6";
+  const urgent = state === "attention";
+  const ring = urgent ? "var(--cr-red)" : "var(--cr-core-a)";
+  const wire = "var(--cr-core-c)";
   const dots = Array.from({ length: 36 }, (_, i) => {
     const a = (i / 36) * Math.PI * 2;
-    return <circle key={i} cx={50 + Math.cos(a) * 44} cy={50 + Math.sin(a) * 44} r={0.7} fill={light} opacity={0.55} />;
+    return <circle key={i} cx={50 + Math.cos(a) * 44} cy={50 + Math.sin(a) * 44} r={0.7} style={{ fill: wire }} opacity={0.55} />;
   });
   return (
     <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden data-core-state={state}>
       {dots}
-      <circle cx="50" cy="50" r="36" fill="none" stroke={ink} strokeWidth="0.6" strokeDasharray="1.5 1.5" />
-      <ellipse cx="50" cy="50" rx="30" ry="12" fill="none" stroke={ink} strokeWidth="0.5" transform="rotate(-25 50 50)" />
-      <ellipse cx="50" cy="50" rx="30" ry="12" fill="none" stroke={ink} strokeWidth="0.5" transform="rotate(35 50 50)" />
-      <circle cx="50" cy="50" r="26" fill="#22211e" stroke={light} strokeWidth="0.8" />
-      <circle cx="50" cy="50" r="6" fill={state === "attention" ? "#d27a70" : light} />
+      <circle cx="50" cy="50" r="36" fill="none" style={{ stroke: ring }} strokeWidth={urgent ? 1.2 : 0.6} strokeDasharray="1.5 1.5" />
+      <ellipse cx="50" cy="50" rx="30" ry="12" fill="none" style={{ stroke: wire }} strokeWidth="0.5" transform="rotate(-25 50 50)" />
+      <ellipse cx="50" cy="50" rx="30" ry="12" fill="none" style={{ stroke: wire }} strokeWidth="0.5" transform="rotate(35 50 50)" />
+      <circle cx="50" cy="50" r="26" style={{ fill: "var(--cr-core-fill)", stroke: wire }} strokeWidth="0.8" />
+      <circle cx="50" cy="50" r="6" style={{ fill: "var(--cr-core-a)" }} />
     </svg>
   );
 }

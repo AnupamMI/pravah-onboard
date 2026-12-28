@@ -513,9 +513,31 @@ h1,
   .ai-orb-working::after { animation: none; }
 }
 
-/* HR › AI Control Room: a dark "see the internals" panel, the same in both themes. Monochrome, hairlines,
-   mono numerals, one red for "needs attention". Text contrast on --cr-bg: fg 16:1, fg-3 8:1, red 5.6:1. */
+/* HR › AI Control Room panel. Follows the theme: light = a neo-brutal cream card (ink border, offset shadow, faint
+   dot grid, ink/teal wireframe core); dark = the black "see the internals" panel with a light wireframe core.
+   Red (--cr-red) only for urgent text, the urgent connector and the urgent ring around the core.
+   The 3D core reads --cr-core-* at runtime (CoreBlob.tsx) and re-reads them when the theme toggles.
+   Contrast (light, on --surface): fg 15:1, fg-3 9:1, red 6.2:1 · (dark, on #161513): fg 16:1, fg-3 8:1, red 5.6:1. */
 .cr-panel {
+  --cr-bg: var(--surface);
+  --cr-fg: var(--fg);
+  --cr-fg-3: var(--fg-2);
+  --cr-line: var(--hairline);
+  --cr-line-2: var(--connector);
+  --cr-dot: var(--hairline);
+  --cr-red: var(--bad);
+  --cr-node-bg: var(--raised);
+  --cr-node-border: 2px solid var(--edge);
+  --cr-node-shadow: 3px 3px 0 var(--shadow-ink);
+  --cr-core-a: var(--accent);
+  --cr-core-b: var(--accent);
+  --cr-core-c: var(--ink);
+  --cr-core-opacity: 0.55;
+  --cr-core-fill: var(--raised);
+  background: var(--cr-bg);
+  color: var(--cr-fg);
+}
+[data-theme="dark"] .cr-panel {
   --cr-bg: #161513;
   --cr-fg: #f3efe6;
   --cr-fg-3: #b3ada1;
@@ -523,8 +545,35 @@ h1,
   --cr-line-2: #57534a;
   --cr-dot: #2a2824;
   --cr-red: #d27a70;
-  background: var(--cr-bg);
-  color: var(--cr-fg);
+  --cr-node-bg: #161513;
+  --cr-node-border: 1px solid #57534a;
+  --cr-node-shadow: none;
+  --cr-core-a: #3a3833;
+  --cr-core-b: #a9a59b;
+  --cr-core-c: #f3efe6;
+  --cr-core-opacity: 1;
+  --cr-core-fill: #22211e;
+}
+/* Urgent items waiting: a red ring around the core that pulses gently (static with reduced motion). */
+.cr-ring {
+  position: absolute;
+  inset: 4%;
+  border-radius: 9999px;
+  border: 2px dashed var(--cr-red);
+  pointer-events: none;
+  animation: cr-pulse 2.4s ease-in-out infinite;
+}
+@keyframes cr-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1.02); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-ring { animation: none; opacity: 1; }
+}
+.cr-node {
+  background: var(--cr-node-bg);
+  border: var(--cr-node-border);
+  box-shadow: var(--cr-node-shadow);
 }
 .cr-label {
   font-family: var(--font-mono);

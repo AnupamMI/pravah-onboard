@@ -124,3 +124,35 @@ describe("AI Control Room: three.js stays on /hr/ai", () => {
     expect(readFileSync("src/components/controlRoom/ControlRoom.tsx", "utf8")).not.toMatch(/from "three"|from "\.\/CoreBlob"/);
   });
 });
+
+describe("AI Control Room follows the theme", () => {
+  const css = readFileSync("src/app/globals.css", "utf8");
+  const blob = readFileSync("src/components/controlRoom/CoreBlob.tsx", "utf8");
+  const svg = readFileSync("src/components/controlRoom/ControlCore.tsx", "utf8");
+
+  it("the 3D core has no hard-coded colours: it reads the theme variables and re-reads them on a theme toggle", () => {
+    expect(blob).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
+    for (const v of ["--cr-core-a", "--cr-core-b", "--cr-core-c"]) expect(blob).toContain(`"${v}"`);
+    expect(blob).not.toMatch(/--cr-red|urgent-/); // the blob itself never turns red
+    expect(blob).toMatch(/attributeFilter: \["data-theme"\]/);
+  });
+
+  it("light mode uses the app's own tokens (cream card, ink lines, ink/teal core); dark mode keeps the black panel", () => {
+    const light = css.slice(css.indexOf(".cr-panel {"), css.indexOf('[data-theme="dark"] .cr-panel'));
+    expect(light).toMatch(/--cr-bg: var\(--surface\)/);
+    expect(light).toMatch(/--cr-line-2: var\(--connector\)/);
+    expect(light).toMatch(/--cr-core-a: var\(--accent\)/);
+    expect(light).toMatch(/--cr-core-c: var\(--ink\)/);
+    expect(light).toMatch(/--cr-node-border: 2px solid var\(--edge\)/);
+    expect(css).toMatch(/\[data-theme="dark"\] \.cr-panel \{[^}]*--cr-bg: #161513/);
+  });
+
+  it("red is only for urgent: a ring around the core (3D and static), never the core itself", () => {
+    expect(svg).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
+    expect(svg.match(/var\(--cr-red\)/g)).toHaveLength(1);
+    expect(svg).toMatch(/const ring = urgent \? "var\(--cr-red\)"/);
+    expect(svg).toMatch(/state === "attention" && <span className="cr-ring"/);
+    expect(css).toMatch(/\.cr-ring \{[^}]*border: 2px dashed var\(--cr-red\)/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.cr-ring \{ animation: none/);
+  });
+});

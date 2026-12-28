@@ -2,8 +2,11 @@
 // The AI core (the Coordinator) for HR › AI Control Room: a noise-displaced wireframe blob in three.js.
 // Loaded only on /hr/ai through next/dynamic (ssr: false) — see ControlCore.tsx — so three.js stays out of every
 // other page's bundle. It shows real state only: calm drift when idle, a pulse while a run is actually in
-// progress, a red tint while urgent items wait for a person. Rendering stops while the tab is hidden or the core
+// progress, livelier while urgent items wait (the red ring around it is drawn by ControlCore — the blob itself never
+// turns red). Rendering stops while the tab is hidden or the core
 // is off-screen. Reduced motion never loads this file (ControlCore shows a static drawing instead).
+// Colours come from the theme (CSS variables --cr-core-* on .cr-panel, globals.css) — no hex here —
+// and are read again whenever <html data-theme> changes, so the core follows the theme toggle without a reload.
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { CoreState } from "@/lib/controlRoom";
@@ -72,9 +75,13 @@ void main(){
 }
 `;
 
-// Monochrome on the dark panel; the only colour is the red used for "needs attention" (same red as the page).
-const INK = { a: "#3a3833", b: "#a9a59b", c: "#f3efe6" };
-const RED = { a: "#4a2420", b: "#d27a70", c: "#f3d9d4" };
+type Palette = { a: string; b: string; c: string; opacity: number };
+/** The core's colours for the current theme (light: ink/teal on cream; dark: light wireframe on black). */
+function readPalette(el: Element): Palette {
+  const css = getComputedStyle(el);
+  const v = (name: string) => css.getPropertyValue(name).trim() || css.color;
+  return { a: v("--cr-core-a"), b: v("--cr-core-b"), c: v("--cr-core-c"), opacity: Number(css.getPropertyValue("--cr-core-opacity")) || 1 };
+}
 /** Per state: how far the surface moves, how fast time runs, how much it beats. Idle is a slow drift. */
 const MOTION: Record<CoreState, { amp: number; speed: number; pulse: number }> = {
   idle: { amp: 0.16, speed: 0.35, pulse: 0 },
@@ -109,13 +116,25 @@ export default function CoreBlob({ state, className, onFail }: { state: CoreStat
     canvas.style.display = "block";
     host.appendChild(canvas);
 
-    const color = (hex: string) => new THREE.Color(hex);
+    const color = (css: string) => new THREE.Color(css);
+    let pal = readPalette(host);
+    const INK = pal;
+    // Theme toggle: read the variables again; the frame loop eases to the new colours.
+    const themeWatch = new MutationObserver(() => {
+      pal = readPalette(host);
+      if (!raf) frame(performance.now()); // paused (hidden/off-screen): still repaint once
+      if (!playing()) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    });
+    themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     const uniforms = {
       uTime: { value: 0 },
       uAmp: { value: MOTION.idle.amp },
       uFreq: { value: 1.35 },
       uPulse: { value: 0 },
-      uOpacity: { value: 1 },
+      uOpacity: { value: pal.opacity },
       uColorA: { value: color(INK.a) },
       uColorB: { value: color(INK.b) },
       uColorC: { value: color(INK.c) },
@@ -164,7 +183,9 @@ export default function CoreBlob({ state, className, onFail }: { state: CoreStat
       uniforms.uPulse.value += (m.pulse - uniforms.uPulse.value) * k;
       uniforms.uTime.value = t;
       shellUniforms.uAmp.value = uniforms.uAmp.value * 1.35;
-      const pal = stateRef.current === "attention" ? RED : INK;
+      uniforms.uOpacity.value += (pal.opacity - uniforms.uOpacity.value) * k;
+      shellUniforms.uOpacity.value = 0.22 * uniforms.uOpacity.value;
+      dotsMat.opacity = 0.5 * uniforms.uOpacity.value;
       target.a.set(pal.a);
       target.b.set(pal.b);
       target.c.set(pal.c);
@@ -185,6 +206,7 @@ export default function CoreBlob({ state, className, onFail }: { state: CoreStat
 
     // Draw only while the tab is visible and the core is on screen.
     let onScreen = true;
+    const playing = () => document.visibilityState === "visible" && onScreen;
     const play = () => {
       if (raf || document.visibilityState !== "visible" || !onScreen) return;
       last = performance.now();
@@ -206,6 +228,7 @@ export default function CoreBlob({ state, className, onFail }: { state: CoreStat
 
     return () => {
       pause();
+      themeWatch.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       io.disconnect();
       ro.disconnect();

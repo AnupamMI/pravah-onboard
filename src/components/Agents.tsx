@@ -578,7 +578,7 @@ export function QueueBadge({ snap, me }: { snap: Snapshot; me: Employee }) {
     <Tip content={<TipBody title="Approval queue" lines={[`${n} agent proposal${n === 1 ? "" : "s"} waiting for your decision.`, "Nothing is sent until you approve."]} />}>
       <a href="#approvals" className={`chip ${n ? "bg-warn-soft" : "bg-neutral-soft"} hover:brightness-95`} aria-label={`${n} to approve — approval queue`}>
         <Inbox className="h-3 w-3" aria-hidden />
-        <span className="num">{n}</span>
+        <span className="num">{n}</span>{" "}
         <span className="hidden sm:inline">to approve</span>
       </a>
     </Tip>

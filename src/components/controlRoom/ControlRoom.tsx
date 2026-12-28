@@ -4,7 +4,7 @@
 // the core pulses only while a run is really in progress.
 import { ArrowRight, ArrowUpRight, Cpu, Hourglass, Loader2, Play, ShieldCheck, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AiCallRow } from "@/lib/aiAudit";
 import { buildControlRoom, GUARDRAILS, type AgentNode, type ControlRoom as Room, type CoreState, type RunMode } from "@/lib/controlRoom";
 import type { Employee, Snapshot } from "@/lib/types";
@@ -59,6 +59,15 @@ const STATUS_TEXT = (n: AgentNode, now: number) =>
 
 function CorePanel({ room, state, label, now, onRun, running, err }: { room: Room; state: CoreState; label: string; now: number; onRun: () => void; running: boolean; err: string | null }) {
   const wide = useMedia("(min-width: 1024px)");
+  const stage = useRef<HTMLDivElement>(null);
+  const [stageW, setStageW] = useState(0);
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setStageW(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [wide]);
   const last = room.run ? ago(room.run.at, now) : null;
   return (
     <section className="cr-panel overflow-hidden rounded-[14px] border-2 border-edge" style={{ boxShadow: "6px 6px 0 var(--shadow-ink)" }} aria-label="AI core and agents">
@@ -82,15 +91,11 @@ function CorePanel({ room, state, label, now, onRun, running, err }: { room: Roo
       )}
 
       {wide ? (
-        <div className="relative h-[560px]">
+        <div className="relative h-[560px]" ref={stage}>
           <DotGrid />
-          <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-            {room.agents.map((a) => (
-              <line key={a.key} x1={CORE.x} y1={CORE.y} x2={NODE_POS[a.key].x} y2={NODE_POS[a.key].y} stroke={a.alert ? "var(--cr-red)" : "var(--cr-line-2)"} strokeWidth={1} strokeDasharray={a.status === "idle" ? "3 4" : undefined} vectorEffect="non-scaling-stroke" />
-            ))}
-          </svg>
+          <Connectors agents={room.agents} width={stageW} />
           <div className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" style={{ left: `${CORE.x}%`, top: `${CORE.y}%` }}>
-            <ControlCore state={state} label={label} size={300} />
+            <ControlCore state={state} label={label} size={CORE_SIZE} />
             <div className="mt-1 text-center">
               <div className="cr-label">00 · Coordinator</div>
               <div className={`cr-num text-[15px] ${state === "attention" ? "text-[var(--cr-red)]" : ""}`}>{label}</div>
@@ -129,7 +134,7 @@ function CorePanel({ room, state, label, now, onRun, running, err }: { room: Roo
 
 function Node({ n, i, now, hasRun, flat = false }: { n: AgentNode; i: number; now: number; hasRun: boolean; flat?: boolean }) {
   return (
-    <div className={flat ? "px-4 py-3" : "rounded-[8px] border border-[var(--cr-line-2)] bg-[var(--cr-bg)] px-3 py-2.5"}>
+    <div className={flat ? "px-4 py-3" : "cr-node rounded-[10px] px-3 py-2.5"}>
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="cr-label">{String(i + 1).padStart(2, "0")}</span>
         <span className="font-display text-[15px] font-bold">{n.label}</span>
@@ -138,6 +143,26 @@ function Node({ n, i, now, hasRun, flat = false }: { n: AgentNode; i: number; no
       <div className={`cr-num mt-1 text-[15px] leading-5 ${n.alert ? "text-[var(--cr-red)]" : ""}`}>{n.value ?? (hasRun ? "Nothing to report yet" : NO_RUNS)}</div>
       <div className="mt-0.5 text-[12px] leading-4 text-[var(--cr-fg-3)]">{n.role}</div>
     </div>
+  );
+}
+
+const STAGE_H = 560;
+const CORE_SIZE = 300;
+/** Thin lines from the edge of the core to each agent (in pixels, so they stop at the core instead of crossing it). */
+function Connectors({ agents, width }: { agents: AgentNode[]; width: number }) {
+  if (!width) return null;
+  const cx = (CORE.x / 100) * width;
+  const cy = (CORE.y / 100) * STAGE_H;
+  const r = CORE_SIZE * 0.47; // just outside the urgent ring
+  return (
+    <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${width} ${STAGE_H}`} aria-hidden>
+      {agents.map((a) => {
+        const x = (NODE_POS[a.key].x / 100) * width;
+        const y = (NODE_POS[a.key].y / 100) * STAGE_H;
+        const d = Math.hypot(x - cx, y - cy) || 1;
+        return <line key={a.key} x1={cx + ((x - cx) / d) * r} y1={cy + ((y - cy) / d) * r} x2={x} y2={y} stroke={a.alert ? "var(--cr-red)" : "var(--cr-line-2)"} strokeWidth={a.alert ? 1.5 : 1} strokeDasharray={a.status === "idle" ? "3 4" : undefined} />;
+      })}
+    </svg>
   );
 }
 
