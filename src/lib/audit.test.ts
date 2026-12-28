@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it } from "vitest";
 import { anonPreview, buildRunTraces, maskPii, preview, summariseCalls, type AiCallRow } from "@/lib/aiAudit";
 import type { ChatMessage, LlmProvider } from "@/lib/assistant/llm-types";
@@ -144,12 +145,22 @@ describe("AI audit: HR only", () => {
     expect(await status("emp_meera")).toBe(200);
   });
 
-  it("the page throws Next's 403 (forbidden) for anyone but HR", async () => {
-    process.env.__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS = "true"; // what next.config's experimental.authInterrupts sets
+  it("the page answers HTTP 403 with “Not allowed — HR only” for anyone but HR (no experimental flag)", async () => {
+    const { proxy, config } = await import("@/proxy");
+    expect(config.matcher).toContain("/hr/ai");
+    const at = async (as: string | null) => proxy(new NextRequest(`http://x/hr/ai${as ? `?as=${as}` : ""}`));
+    for (const who of ["emp_ananya", "emp_sneha", "emp_nobody"]) {
+      const res = await at(who);
+      expect(res.status).toBe(403);
+      expect(res.headers.get("x-middleware-rewrite")).toContain(`/hr/ai/not-allowed?as=${who}`);
+    }
+    expect((await at("emp_meera")).headers.get("x-middleware-rewrite")).toBeNull();
+    expect((await at(null)).headers.get("x-middleware-rewrite")).toBeNull();
+
+    // Second line of defence: the page itself renders the same message.
     const { default: Page } = await import("@/app/hr/ai/page");
-    const digest = async (as: string) => Page({ searchParams: Promise.resolve({ as }) }).then(() => "rendered", (e: { digest?: string }) => e.digest ?? String(e));
-    expect(await digest("emp_ananya")).toMatch(/403/);
-    expect(await digest("emp_sneha")).toMatch(/403/);
-    expect(await digest("emp_meera")).toBe("rendered");
+    const { NotAllowed } = await import("@/components/NotAllowed");
+    expect(((await Page({ searchParams: Promise.resolve({ as: "emp_ananya" }) })) as { type: unknown }).type).toBe(NotAllowed);
+    expect(((await Page({ searchParams: Promise.resolve({ as: "emp_meera" }) })) as { type: unknown }).type).not.toBe(NotAllowed);
   });
 });
