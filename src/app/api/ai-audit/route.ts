@@ -1,0 +1,32 @@
+import { NextResponse } from "next/server";
+import { buildRunTraces, summariseCalls, type AiCallRow, type TraceMessage } from "@/lib/aiAudit";
+import { realDay, usageSummary } from "@/lib/server/ai";
+import { langfuseEnabled } from "@/lib/server/audit";
+import { getLlm } from "@/lib/server/llm";
+import { getStore, loadSnapshot } from "@/lib/server/store";
+
+export const dynamic = "force-dynamic";
+
+// HR's AI audit page: today's tiles, the recent calls (masked previews, roles only) and agent run traces. HR only.
+export async function GET(req: Request) {
+  const actorId = new URL(req.url).searchParams.get("actorId") ?? "";
+  const snap = await loadSnapshot();
+  if (snap.employees.find((e) => e.id === actorId)?.role !== "hr") return NextResponse.json({ error: "Only HR can see the AI audit" }, { status: 403 });
+  const store = getStore();
+  const [calls, messages, usage] = await Promise.all([store.all<AiCallRow>("ai_calls"), store.all<TraceMessage>("agent_messages"), usageSummary()]);
+  const full = getLlm("assistant");
+  const small = getLlm("triage", "small");
+  return NextResponse.json(
+    {
+      ok: true,
+      result: {
+        usage: { ...usage, provider: full.name, available: full.available, reason: full.reason ?? null, models: { full: full.model, small: small.model } },
+        summary: summariseCalls(calls, realDay()),
+        calls,
+        runs: buildRunTraces(calls, messages),
+        langfuse: langfuseEnabled(),
+      },
+    },
+    { headers: { "cache-control": "no-store" } },
+  );
+}

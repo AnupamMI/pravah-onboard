@@ -1,7 +1,8 @@
 "use client";
 import { CheckpointInsights, ExpectationPanel } from "./Checkins";
 import { HrPods } from "./Pods";
-import { AlertTriangle, BarChart3, Clock, Grid3x3, ListChecks, MessageSquareText, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowRight, BarChart3, Clock, Cpu, Grid3x3, ListChecks, MessageSquareText, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { latestInsight } from "@/lib/agents/view";
 import { whoNeedsAttention } from "@/lib/attention";
@@ -16,7 +17,7 @@ import { joinersOf, type JoinerSummary } from "@/lib/views";
 import { AgentBoard, AgentChip, ApprovalQueue } from "./Agents";
 import { EvidenceOverview, VerifyQueue } from "./Verification";
 import { HrAnonQuestions } from "./AnonQuestions";
-import { AiUsageCard, ContentGaps } from "./HrInsights";
+import { ContentGaps } from "./HrInsights";
 import { PulseDetail, PulseSpark } from "./Pulse";
 import { PrepareReviewButton, ReviewsDue } from "./ReviewPack";
 import { SinceLastVisit } from "./PageNav";
@@ -140,7 +141,12 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Section title="Time slider" subtitle="Demo control — move the date and watch every number recompute" icon={Clock} info="time_slider">
           <TimeSlider snap={snap} me={me} />
         </Section>
-        <AiUsageCard snap={snap} me={me} />
+        <Section title="AI audit" subtitle="AI usage, every LLM call, rejected replies, fallbacks and agent run traces" icon={Cpu} info="ai_audit">
+          <p className="mb-4 text-fg-2">Calls today against the budget, the cache hit rate and the per-feature usage moved to their own page, with every call and each agent run step by step.</p>
+          <Link href={`/hr/ai?as=${me.id}`} className="btn-primary w-fit">
+            Open the AI audit <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </Section>
       </div>
       <ActivityPanel snap={snap} limit={4} />
     </div>

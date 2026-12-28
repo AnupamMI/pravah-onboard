@@ -11,6 +11,7 @@ import { ActionError } from "./actions";
 import { cacheGet, cacheSet } from "./ai";
 import { getLlm } from "./llm";
 import { getStore, loadSnapshot, type Store } from "./store";
+import { llmReject } from "./audit";
 
 /** The facts for one manager's "Who needs attention" list, in the list's order. */
 export async function attentionFacts(managerId: string, store: Store = getStore()): Promise<InsightFacts[]> {
@@ -30,12 +31,13 @@ export async function generateInsights(facts: InsightFacts[], llm: LlmProvider):
     { json: true, maxTokens: 300 + 160 * facts.length, timeoutMs: 20_000 },
   );
   const p = LlmInsights.safeParse(parseJsonObject(res.content));
-  if (!p.success) throw new Error("The insights didn't match the expected JSON");
+  if (!p.success) throw llmReject(res, "The insights didn't match the expected JSON");
   const out = new Map<string, string>();
   for (const f of facts) {
     const text = p.data.insights.find((i) => i.id === f.id)?.text.trim();
     if (text && validInsight(text, f)) out.set(f.id, text);
   }
+  if (facts.length && !out.size) llmReject(res, "No insight passed the checks");
   return out;
 }
 

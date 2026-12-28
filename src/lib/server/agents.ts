@@ -19,6 +19,7 @@ import { eventRow } from "./actions";
 import { takeBoardQueue } from "./anon";
 import { getLlm } from "./llm";
 import { getStore, loadSnapshot, StoreConflict, type Store } from "./store";
+import { recordAgentRun, recordAiCall, withAudit } from "./audit";
 
 export interface RunOptions {
   trigger: Trigger;
@@ -46,7 +47,11 @@ export interface RunSummary {
 let chain: Promise<unknown> = Promise.resolve();
 
 export function runAgents(opts: RunOptions, store: Store = getStore(), llm: LlmProvider = getLlm("agents")): Promise<RunSummary> {
-  const run = chain.then(() => doRun(opts, store, llm));
+  const t0 = Date.now();
+  const run = chain.then(() => doRun(opts, store, llm)).catch((e) => {
+    recordAiCall({ feature: "agent_run", outcome: "error", fallbackReason: String((e as Error).message).slice(0, 120), latencyMs: Date.now() - t0 }, store);
+    throw e;
+  });
   chain = run.catch(() => undefined);
   return run;
 }
@@ -119,7 +124,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
   // ---- wording: ONE LLM call for the new/changed drafts, before anything is written (never a human edit)
   const editedNow = (snapNow: Snapshot, p: Planned) => p.state === "changed" && snapNow.nudges.find((n) => n.id === p.existing_id)?.draft_source === "edited";
   const needDraft = plan.planned.filter((p) => p.state === "new" || (p.state === "changed" && !editedNow(snap, p)));
-  const drafts = await draftAll(needDraft, llm);
+  const drafts = await draftAll(needDraft, withAudit(llm, { feature: "agent_draft", runId: run_id }));
 
   // ---- Insight agent (full runs only; at most one LLM call, none if feedback didn't change)
   let insight: RunSummary["llm"]["insight"] = "skipped";
@@ -136,7 +141,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     } else {
       const base = rulesReport(snap, plan.joiners, recurring);
       try {
-        report = await llmReport(base, llm);
+        report = await llmReport(base, withAudit(llm, { feature: "insight", runId: run_id }));
       } catch {
         report = base;
       }
@@ -234,8 +239,12 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     }
   }
   const r = result!;
+  recordAgentRun({ runId: run_id, startedAt: new Date(t0).toISOString(), durationMs: r.duration_ms, summary: `${TRIGGER_LABEL[opts.trigger]}: ${r.created} new, ${r.updated} updated, ${r.closed} closed · drafts: ${DRAFTS_WORDED[llmUsed.drafts]} · Analyst: ${ANALYST_WORDED[llmUsed.insight]}` }, store);
   return { run_id, created: r.created, updated: r.updated, closed: r.closed, messages: written, limited, duration_ms: r.duration_ms, llm: llmUsed };
 }
+
+const DRAFTS_WORDED: Record<RunSummary["llm"]["drafts"], string> = { llm: "LLM", template: "templates", "none-needed": "none needed" };
+const ANALYST_WORDED: Record<RunSummary["llm"]["insight"], string> = { llm: "LLM", rules: "rules", unchanged: "unchanged", skipped: "skipped" };
 
 function toRow(p: Planned, draft: string, source: "llm" | "template", run_id: string, now: string, today: string): Record<string, unknown> {
   const row: Omit<Nudge, "id"> & { id: string } = {

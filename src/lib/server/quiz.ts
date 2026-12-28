@@ -9,6 +9,7 @@ import { llmPrompts, talkCacheKey, templatePrompts } from "@/lib/talk";
 import type { DocumentRow, IntegritySignals, QuizQuestion, Task, TemplateActivity } from "@/lib/types";
 import { checkName, gateHint, isQuiz, materialDocs, passMarkPct, questionCount, quizPassed, readingGate, VERIFY } from "@/lib/verification";
 import { ActionError, afterTaskChange, eventRow, load, logEvent, TASK_CONFLICT } from "./actions";
+import { recordCacheHit } from "./audit";
 import { getLlm } from "./llm";
 import { getStore, StoreConflict, type Store } from "./store";
 
@@ -84,7 +85,10 @@ export async function openMaterial(input: { actorId: string; docId: string; seco
 async function llmPool(doc: DocumentRow, llm: LlmProvider, store: Store): Promise<QuizQuestion[] | null> {
   const key = `${doc.id}@v${doc.version ?? 1}`;
   const cached = (await store.all<{ id: string; questions: QuizQuestion[] }>("quiz_cache")).find((c) => c.id === key);
-  if (cached && cached.questions.length >= VERIFY.MIN_QUESTIONS) return cached.questions;
+  if (cached && cached.questions.length >= VERIFY.MIN_QUESTIONS) {
+    recordCacheHit("quiz_gen", `${cached.questions.length} cached questions for ${doc.title}`, store);
+    return cached.questions;
+  }
   if (!llm.available) return null;
   try {
     const qs = await generateQuestions(doc, llm);
@@ -316,6 +320,7 @@ export async function upgradeTalkPrompts(taskId: string, store: Store = getStore
   for (const doc of docs) {
     const hit = cache.find((c) => c.id === talkCacheKey(doc));
     if (hit && Array.isArray(hit.questions)) {
+      recordCacheHit("quiz_gen", hit.questions, store);
       per.push(hit.questions as string[]);
       continue;
     }

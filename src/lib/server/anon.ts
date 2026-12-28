@@ -34,6 +34,7 @@ import { ActionError, logEvent } from "./actions";
 import { anonThrottle, cacheGet, cacheSet } from "./ai";
 import { getLlm } from "./llm";
 import { getStore, type Store } from "./store";
+import { llmReject } from "./audit";
 
 export type AskResult =
   | { route: "safety"; safety: typeof SAFETY_ROUTE }
@@ -109,7 +110,10 @@ export async function classifyRest(question: string, found: SearchResult, docs: 
         { json: true, maxTokens: 500, timeoutMs: 8_000 },
       );
       const parsed = LlmTriage.safeParse(parseJsonObject(res.content));
-      if (!parsed.success) return rules();
+      if (!parsed.success) {
+        llmReject(res, "Helpdesk reply didn't match the expected JSON");
+        return rules();
+      }
       out = { class: parsed.data.class, reason: parsed.data.reason ?? null, draft: parsed.data.draft?.trim() || null };
       await cacheSet(key, "triage", out, null, store);
     } catch {

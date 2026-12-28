@@ -13,6 +13,7 @@ import { ActionError } from "./actions";
 import { cacheGet, cacheSet } from "./ai";
 import { getLlm } from "./llm";
 import { getStore, type Store } from "./store";
+import { llmReject } from "./audit";
 
 const Fixes = z.object({ fixes: z.array(z.object({ doc_id: z.string(), fix: z.string().min(10).max(220) })) });
 
@@ -62,6 +63,6 @@ async function llmFixes(unclear: UnclearDoc[], docs: DocumentRow[], llm: LlmProv
     { json: true, maxTokens: 700, timeoutMs: 12_000 },
   );
   const parsed = Fixes.safeParse(parseJsonObject(res.content));
-  if (!parsed.success) throw new Error("bad fixes JSON");
+  if (!parsed.success) throw llmReject(res, "Document fixes didn't match the expected JSON");
   return Object.fromEntries(parsed.data.fixes.filter((f) => unclear.some((u) => u.doc_id === f.doc_id)).map((f) => [f.doc_id, f.fix]));
 }

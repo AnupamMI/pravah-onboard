@@ -8,6 +8,7 @@ import type { LlmProvider } from "./assistant/llm-types";
 import { parseJsonObject } from "./agents/insight";
 import type { DocumentRow, QuizQuestion } from "./types";
 import { VERIFY } from "./verification";
+import { llmReject } from "@/lib/server/audit";
 
 /** Lower-case, no markdown bold, straight quotes, single spaces — so "word for word" ignores formatting only. */
 export function norm(s: string): string {
@@ -71,7 +72,9 @@ export async function generateQuestions(doc: DocumentRow, llm: LlmProvider, n: n
     [],
     { json: true, maxTokens: 3000, timeoutMs: 25_000 },
   );
-  return validateGenerated(parseJsonObject(res.content), doc);
+  const qs = validateGenerated(parseJsonObject(res.content), doc);
+  if (qs.length < VERIFY.MIN_QUESTIONS) llmReject(res, `Only ${qs.length} grounded questions passed validation`);
+  return qs;
 }
 
 export function bankFor(docIds: string[]): QuizQuestion[] {

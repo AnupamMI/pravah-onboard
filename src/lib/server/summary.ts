@@ -10,6 +10,7 @@ import { ActionError } from "./actions";
 import { cacheGet, cacheSet } from "./ai";
 import { getLlm } from "./llm";
 import { getStore, type Store } from "./store";
+import { llmReject } from "./audit";
 
 export const summaryKey = (doc: Pick<DocumentRow, "id" | "version">) => `summary:${doc.id}:v${doc.version}`;
 
@@ -30,7 +31,7 @@ export async function generateSummary(doc: DocumentRow, llm: LlmProvider): Promi
     { json: true, maxTokens: 1400, timeoutMs: 25_000 },
   );
   const s = validateSummary(doc, parseJsonObject(res.content));
-  if (!s) throw new Error("The summary's quotes weren't found in the document");
+  if (!s) throw llmReject(res, "The summary's quotes weren't found in the document");
   return s;
 }
 

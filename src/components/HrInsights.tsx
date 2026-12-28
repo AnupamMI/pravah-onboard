@@ -181,9 +181,9 @@ export function AiUsageCard({ snap, me }: { snap: Snapshot; me: Employee }) {
   );
 }
 
-const fmt = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+export const fmt = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 
-function Mini({ label, value, sub }: { label: string; value: string; sub?: string }) {
+export function Mini({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="panel p-3">
       <div className="num text-[22px] leading-none">{value}</div>

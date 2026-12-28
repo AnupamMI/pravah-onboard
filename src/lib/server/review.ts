@@ -10,6 +10,7 @@ import { ActionError } from "./actions";
 import { cacheGet, cacheSet } from "./ai";
 import { getLlm } from "./llm";
 import { getStore, loadSnapshot, type Store } from "./store";
+import { llmReject } from "./audit";
 
 const LlmSummary = z.object({
   strengths: z.array(z.string().min(5).max(300)).min(1).max(4),
@@ -74,6 +75,6 @@ async function llmSummary(pack: ReviewPack, rules: ReviewSummary, llm: LlmProvid
     { json: true, maxTokens: 1200, timeoutMs: 20_000 },
   );
   const parsed = LlmSummary.safeParse(parseJsonObject(res.content));
-  if (!parsed.success) throw new Error("The summary didn't match the expected JSON");
+  if (!parsed.success) throw llmReject(res, "The review summary didn't match the expected JSON");
   return { strengths: parsed.data.strengths, watchOuts: parsed.data.watch_outs, talkingPoints: parsed.data.talking_points };
 }

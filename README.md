@@ -57,6 +57,7 @@ flowchart LR
 - **Atomic writes + optimistic concurrency:** a task status change, a feedback row, an approval decision (nudge + plan-change tasks), a knowledge-check submission (attempt + task + event) and an agent run's results (proposal closes / refreshes / inserts + its board messages + event) are each written in one Postgres transaction (`update_task_status`, `add_feedback_atomic`, `decide_nudge`, `submit_quiz_attempt`, `agent_write_run`; service role only, `migrations/010`–`011`). An agent run that finds a proposal decided meanwhile writes nothing and re-plans from fresh data; a human-edited draft is never overwritten. Each first checks the row still has the status that was read, else it writes nothing and the route returns 409 ("This task was just updated by someone else — refreshed"), and the browser refetches. The in-memory store does the same checks and writes in one synchronous step.
 - **Snapshot pattern:** the client fetches `/api/state` (one consistent snapshot, already filtered to the simulated date) and refetches about 120 ms after any Realtime change. Without Supabase env vars an in-memory store is used and browsers poll every 2 s.
 - **Rules in `src/lib/`, pure and unit-tested:** the UI, the agents and the assistant all call the same functions.
+- **AI audit in one place:** every LLM call, cache hit, rejected reply and fallback is recorded by the provider wrapper into `ai_calls` after the response (optional Langfuse traces); HR sees it at `/hr/ai`. See "AI audit & observability".
 
 ## Data model
 
@@ -78,6 +79,7 @@ flowchart LR
 | `pod_members` | Onboarding pods: joiner → pod, `opted_out`, who assigned it. **No anon access** (RLS, no policy): opting out is private, so `/api/state` carries active memberships only, without the flag |
 | `ai_usage` | Per real (UTC) day and feature: calls, cache hits, tokens in / out, fallbacks; also per-person assistant counters (`user:` keys, never shown). Kept across `db:reset`. Server only |
 | `ai_cache` | Cached LLM results (document answers 24 h, Helpdesk agent decisions, review summaries, document fixes) keyed by a hash of the normalised input + role + document versions. Kept across `db:reset`. Server only |
+| `ai_calls` | AI audit: one row per LLM call, cache hit, validation reject or fallback — feature, model, prompt version, latency, tokens, outcome, reasons, `run_id`, `actor_role` (a role, **no person id column**), masked input/output previews (≤ 300 chars). Kept across `db:reset`. Server only. See "AI audit & observability" |
 | `app_clock` | The simulated "today" |
 
 ## Rules vs LLM
@@ -133,9 +135,29 @@ New joiners are already anxious about measuring up; a leaderboard would turn onb
 | Per-user limits | Assistant 20 questions per person per day (server); anonymous 3 per browser per day (client) + 10 per hashed address (server, in memory). Friendly message, rules answers still work |
 | Batching | One call per agent run for all drafts; Helpdesk agent board lines are batched into agent runs |
 | Global budget | `AI_DAILY_CALL_LIMIT` (default 600) per real UTC day. When reached, every feature falls back to rules with an **"AI offline — daily limit"** badge |
-| Visibility | HR › "AI usage": calls today vs limit, cache hit rate, tokens in / out, fallbacks, and a per-feature table (assistant, anonymous answers, Helpdesk agent, agents, knowledge checks, review pack, document fixes, 2-minute summaries, expectation check, attention insights) |
+| Visibility | HR › AI audit (`/hr/ai`) › "AI usage": calls today vs limit, cache hit rate, tokens in / out, fallbacks, and a per-feature table (assistant, anonymous answers, Helpdesk agent, agents, knowledge checks, review pack, document fixes, 2-minute summaries, expectation check, attention insights) |
 
 `npm run quiz:warm` is a setup script (knowledge-check questions, 2-minute summaries and attention insights) and isn't counted against the budget.
+
+## AI audit & observability
+
+HR › **AI audit** (`/hr/ai`, linked from the HR page and its section menu) shows what the AI did and why it was trusted or not.
+
+- **One place logs everything.** Every LLM call goes through the tracked provider (`trackLlm` in `src/lib/server/ai.ts`), every cache read through `cacheGet`. Both hand a row to `src/lib/server/audit.ts`, the only module that writes `ai_calls`. Features don't log anything themselves. At a validation check they `throw llmReject(res, reason)` in place of `throw new Error(reason)`, which marks that call's row as `validated_reject`.
+- **What is recorded:** feature (`assistant`, `helpdesk`, `agent_run`, `agent_draft`, `quiz_gen`, `summary`, `insight`, `attention`, `expectations`, `content_gaps`, `review_pack`), model, prompt version (`PROMPT_VERSION` in `src/lib/aiAudit.ts`, bumped when a prompt changes), latency, tokens in/out, cache hit, outcome (`ok` · `validated_reject` · `fallback` · `error`), reject and fallback reasons (timeout, rate limit, daily limit, provider error), `run_id` for agent work, and `actor_role`.
+- **Never slows a request.** Rows are queued in memory and written with Next's `after()`, once the response has gone. Errors are swallowed (a failed audit write never fails the feature). Scripts and tests flush with `flushAiAudit()`.
+- **Privacy.**
+  - `actor_role` is joiner / manager / HR / system; the table has no person id column. The caller's id is kept in memory only, long enough to look up their role. Buddies use the manager page and are logged as manager.
+  - Helpdesk (anonymous questions) rows are always `joiner` with no id, even in memory, and keep only the first 120 characters of the question. Agent work is always `system`.
+  - Previews are at most 300 characters, with emails, phone numbers and PAN / Aadhaar-like numbers replaced by `[masked]` (`maskPii`). Full prompts are never stored.
+- **Not logged:** when no LLM key is set (or `LLM_PROVIDER=none`), no call is attempted, so there's nothing to log. The "AI offline" badge says so instead.
+- **The page.**
+  - Today's tiles (real UTC day): calls vs the budget, cache hit %, validation rejects, fallbacks by reason, p50 / p95 latency.
+  - The AI usage card, moved here from the HR page.
+  - The recent calls (newest 500), filterable by feature, outcome, role and cache. Tap a row for the masked previews.
+  - An **agent run trace**: one run's board lines and its LLM calls (drafts, Analyst summary), in order, with offsets from the start of the run.
+- **HR only.** Anyone else opening `/hr/ai?as=<id>` gets a real HTTP 403 (`forbidden()`, `experimental.authInterrupts`) with a link back to their own dashboard, and `GET /api/ai-audit` checks the role again. As everywhere in the demo, identity comes from the `?as=` switcher, not a login.
+- **Langfuse (optional).** With `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_HOST` set, each call is also sent to Langfuse with the official JS SDK (`langfuse`): one trace per call, and one trace per agent run with a span per agent and the run's LLM calls as generations. Only what's in `ai_calls` is sent: masked previews, roles and numbers, never a person id. Without the variables, nothing is sent and nothing is logged about it. The keys are read from the environment only and never logged.
 
 ## Live sync and time travel
 
@@ -346,6 +368,7 @@ If `DATABASE_URL` is empty, paste `supabase/schema.sql`, then `supabase/seed.sql
 | `LLM_MODEL` | server | Model name; default `openai/gpt-oss-120b` on Groq |
 | `LLM_MODEL_SMALL` | server | Small model for the Helpdesk agent and document fixes; default `openai/gpt-oss-20b` on Groq |
 | `AI_DAILY_CALL_LIMIT` | server | Global LLM calls per day before everything falls back to rules; default 600 |
+| `LANGFUSE_PUBLIC_KEY` · `LANGFUSE_SECRET_KEY` · `LANGFUSE_HOST` | server (optional) | Send AI audit traces to Langfuse as well; all three or nothing |
 | `DATABASE_URL` | local scripts only | Postgres connection for `db:reset` / `db:migrate`; not needed on Vercel |
 
 ### Deploy (Vercel)
@@ -446,7 +469,7 @@ Status key: ✅ built.
 | Anonymous questions: AI-first triage, HR approves | ✅ | "Anonymous questions" tabs Needs HR / Held / Answered / Hidden, Me-too sorting, AI drafts (`AnonQuestions.tsx`) |
 | Question insights | ✅ | Topic counts for all questions incl. AI-answered, top recurring, document gaps |
 | Content gaps | ✅ | "Content gaps": documents that may be unclear (most-missed questions) + recurring questions (`HrInsights.tsx`) |
-| AI usage | ✅ | "AI usage": calls vs limit, cache hit rate, tokens, fallbacks, by feature (`HrInsights.tsx`, `GET /api/ai-usage`) |
+| AI usage | ✅ | HR › AI audit (`/hr/ai`): "AI usage" (calls vs limit, cache hit rate, tokens, fallbacks, by feature), every AI call with masked previews, agent run traces (`AiAudit.tsx`, `GET /api/ai-audit`); see "AI audit & observability" |
 
 ### Shared / platform
 | Brief item | Status | Where |
@@ -489,7 +512,7 @@ Status key: ✅ built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 265 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them, anonymity, safety routing, reading gate, timer, integrity signals, 1:1 prompts; Round 2: review pack, pulse signal, `.ics`, most-missed, rate limits, every triage class, FAQ approval, caching, per-user limits, budget fallback, progress table unchanged; Round 3: expectation classification + gap proposal, belonging signal, Week-1 / Day-60 windows, content release by journey day, summary citation check, pod grouping, pod milestones only when all members finish, no individual ranking; scroll-spy at the top, middle and bottom of the page; attention insights: "Rules" fallback with LLM_PROVIDER=none, one batched call then cache until the signals change, fact check on numbers, name and pronouns; atomic writes: task / feedback / decision written with its event or not at all, concurrent and stale updates get 409; knowledge-check submission and agent-run results are all-or-nothing, a run re-plans instead of overwriting a decision; two runs with no data change → 0 new / 0 updated / 0 closed, also with Postgres jsonb key order; HR overview counts agree with the names, list grammar, no invented numbers or bands in the LLM summary; toast timing and icon type) |
+| Tests (40+) | ✅ 275 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them, anonymity, safety routing, reading gate, timer, integrity signals, 1:1 prompts; Round 2: review pack, pulse signal, `.ics`, most-missed, rate limits, every triage class, FAQ approval, caching, per-user limits, budget fallback, progress table unchanged; Round 3: expectation classification + gap proposal, belonging signal, Week-1 / Day-60 windows, content release by journey day, summary citation check, pod grouping, pod milestones only when all members finish, no individual ranking; scroll-spy at the top, middle and bottom of the page; attention insights: "Rules" fallback with LLM_PROVIDER=none, one batched call then cache until the signals change, fact check on numbers, name and pronouns; atomic writes: task / feedback / decision written with its event or not at all, concurrent and stale updates get 409; knowledge-check submission and agent-run results are all-or-nothing, a run re-plans instead of overwriting a decision; two runs with no data change → 0 new / 0 updated / 0 closed, also with Postgres jsonb key order; HR overview counts agree with the names, list grammar, no invented numbers or bands in the LLM summary; toast timing and icon type; AI audit: a row for ok / validation reject / fallback / cache hit / agent run with the run id on its calls, PII masking, anonymous calls carry no person id, non-HR gets 403 on the page and the API) |
 | Vercel deploy | ✅ | Live at https://pravah-onboard.vercel.app (auto-deploys from `main`) |
 
 ## What I'd do with 2 more days

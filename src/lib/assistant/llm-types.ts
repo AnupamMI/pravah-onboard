@@ -1,4 +1,5 @@
 // Provider-neutral chat types (OpenAI-style function calling, which Groq and Gemini both speak).
+import type { AuditFeature } from "@/lib/aiAudit";
 export interface ToolCallMsg {
   id: string;
   type: "function";
@@ -23,6 +24,8 @@ export interface ChatResult {
 }
 
 export interface ChatOptions {
+  /** AI audit details for this call (which agent step, which run). The provider ignores it; trackLlm records it. */
+  audit?: { feature?: AuditFeature; runId?: string | null; promptVersion?: string };
   maxTokens?: number;
   /** Ask for a JSON object reply (the caller still validates it). */
   json?: boolean;

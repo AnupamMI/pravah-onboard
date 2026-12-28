@@ -2,8 +2,10 @@
 // Rules decide what reaches the model; this module decides whether it may, and counts what it cost.
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import { AUDIT_FEATURE_OF, classifyFailure } from "@/lib/aiAudit";
 import { AI_LIMITS, BUDGET_REASON, dailyLimit, summariseUsage, type AiFeature, type UsageRow, type UsageSummary } from "@/lib/aiUsage";
 import type { ChatMessage, ChatOptions, ChatResult, LlmProvider, ToolDef } from "@/lib/assistant/llm-types";
+import { recordCacheHit, recordLlmFailure, recordLlmResult } from "./audit";
 import { getStore, type Store } from "./store";
 
 /** Budgets and limits run on the real calendar day (UTC), not the simulated demo date. */
@@ -41,23 +43,30 @@ export async function recordUsage(feature: AiFeature | `user:${string}`, delta: 
 
 /**
  * Wrap a provider: each call first checks the global daily budget (over it → BudgetError, which every caller already
- * treats as "AI offline"), then counts the call, its tokens, and any failure as a fallback.
+ * treats as "AI offline"), then counts the call, its tokens, and any failure as a fallback — and writes one AI audit
+ * row per call (src/lib/server/audit.ts). This is the only place LLM calls are logged.
  */
 export function trackLlm(inner: LlmProvider, feature: AiFeature, store: Store = getStore(), limit = dailyLimit()): LlmProvider {
   if (!inner.available) return inner;
   return {
     ...inner,
     async chat(messages: ChatMessage[], tools: ToolDef[], opts?: ChatOptions): Promise<ChatResult> {
+      const audited = opts?.audit?.feature ?? AUDIT_FEATURE_OF[feature];
       if ((await callsToday(store)) >= limit) {
         await recordUsage(feature, { fallbacks: 1 }, store);
+        recordLlmFailure(audited, inner, messages, "fallback", "daily limit", 0, opts?.audit, store);
         throw new BudgetError();
       }
+      const t0 = Date.now();
       try {
         const res = await inner.chat(messages, tools, opts);
         await recordUsage(feature, { calls: 1, tokens_in: res.usage?.in ?? 0, tokens_out: res.usage?.out ?? 0 }, store);
+        recordLlmResult(audited, inner, messages, res, Date.now() - t0, opts?.audit, store);
         return res;
       } catch (e) {
         await recordUsage(feature, { calls: 1, fallbacks: 1 }, store);
+        const f = classifyFailure(e);
+        recordLlmFailure(audited, inner, messages, f.outcome, f.reason, Date.now() - t0, opts?.audit, store);
         throw e;
       }
     },
@@ -80,6 +89,7 @@ export async function cacheGet<T>(key: string, feature: AiFeature, store: Store 
     if (!row) return null;
     if (row.expires_at && new Date(row.expires_at) <= now) return null;
     await recordUsage(feature, { cache_hits: 1 }, store);
+    recordCacheHit(AUDIT_FEATURE_OF[feature], row.value, store);
     return row.value;
   } catch (e) {
     console.error("ai cache:", (e as Error).message);

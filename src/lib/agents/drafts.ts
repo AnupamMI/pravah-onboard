@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { LlmProvider } from "../assistant/llm-types";
 import { parseJsonObject } from "./insight";
 import type { Planned } from "./types";
+import { llmReject } from "@/lib/server/audit";
 
 const Reply = z.object({
   drafts: z.array(z.object({ id: z.string(), text: z.string().min(20).max(700) })),
@@ -62,7 +63,7 @@ export async function draftAll(all: Planned[], llm: LlmProvider): Promise<DraftR
       { json: true, maxTokens: 4000, timeoutMs: 30_000 },
     );
     const parsed = Reply.safeParse(parseJsonObject(res.content));
-    if (!parsed.success) return { texts, llm: "template", error: "Draft reply didn't match the expected JSON" };
+    if (!parsed.success) return { texts, llm: "template", error: llmReject(res, "Draft reply didn't match the expected JSON").message };
     let used = 0;
     for (const d of parsed.data.drafts) {
       const i = ids.indexOf(d.id);

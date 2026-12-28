@@ -2,7 +2,8 @@
 // Page-level helpers for long dashboards: a sticky section menu (left rail on desktop, chips on mobile), a short
 // guided tour per role on the first visit, and a "Since your last visit" line. Visit state lives in localStorage
 // (wrapped in try/catch — private mode or blocked storage just means no memory, never an error).
-import { Compass, X } from "lucide-react";
+import { ArrowUpRight, Compass, X } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { pickActive, readingLine, scrollProgress, shortLabel } from "@/lib/scrollspy";
 import { describeEvent } from "@/lib/client/data";
@@ -32,7 +33,8 @@ const headerH = () => parseFloat(getComputedStyle(document.documentElement).getP
  * changes and scroll. Click → smooth scroll (scroll-margin-top clears the header), focus moves to the
  * section heading, the hash is pushed without a jump, back / forward scroll to the section.
  */
-export function SectionNav({ version }: { version: string }) {
+/** links: other pages, listed under this page's sections (e.g. HR › "AI audit"). */
+export function SectionNav({ version, links = [] }: { version: string; links?: { href: string; label: string }[] }) {
   const [items, setItems] = useState<Item[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
@@ -263,6 +265,18 @@ export function SectionNav({ version }: { version: string }) {
             ))}
           </ul>
         </div>
+        {links.length > 0 && (
+          <ul className="mt-3 space-y-0.5 border-t-[1.5px] border-line pt-3 pl-5">
+            {links.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="flex min-h-9 items-center gap-2 rounded-[8px] border-2 border-transparent px-2 py-1.5 text-[14px] leading-5 font-semibold text-fg-2 hover:border-line hover:bg-raised hover:text-fg">
+                  <span className="min-w-0 flex-1 truncate">{l.label}</span>
+                  <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </nav>
       {/* Below 1280px: sticky chip row under the header */}
       <nav
@@ -298,6 +312,13 @@ export function SectionNav({ version }: { version: string }) {
                 {i.label}
                 {i.count != null && <span className="num rounded-full border-[1.5px] border-edge bg-raised px-1.5 text-[12px] leading-[16px] text-fg">{i.count}</span>}
               </a>
+            </li>
+          ))}
+          {links.map((l) => (
+            <li key={l.href} className="relative shrink-0">
+              <Link href={l.href} className="secnav-chip flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-edge bg-raised px-3.5 text-[14px] font-semibold text-fg-2">
+                {l.label} <ArrowUpRight className="h-4 w-4" aria-hidden />
+              </Link>
             </li>
           ))}
         </ul>

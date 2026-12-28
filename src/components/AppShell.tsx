@@ -54,8 +54,8 @@ export function AppShell({ me, children, plain = false }: { me: Employee | null;
                 <Link
                   key={n.href}
                   href={n.href}
-                  aria-current={pathname === n.href ? "page" : undefined}
-                  className={`rounded-[8px] border-2 px-2.5 py-1 text-sm font-semibold transition-colors ${pathname === n.href ? "border-edge bg-accent-soft text-fg" : "border-transparent text-fg-2 hover:text-fg"}`}
+                  aria-current={pathname === n.href || pathname.startsWith(`${n.href}/`) ? "page" : undefined}
+                  className={`rounded-[8px] border-2 px-2.5 py-1 text-sm font-semibold transition-colors ${pathname === n.href || pathname.startsWith(`${n.href}/`) ? "border-edge bg-accent-soft text-fg" : "border-transparent text-fg-2 hover:text-fg"}`}
                 >
                   {n.label}
                 </Link>
@@ -80,7 +80,7 @@ export function AppShell({ me, children, plain = false }: { me: Employee | null;
           children
         ) : (
           <div className="xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6">
-            <SectionNav version={pageKey} />
+            <SectionNav version={pageKey} links={pathname === "/hr" && me?.role === "hr" ? [{ href: `/hr/ai?as=${me.id}`, label: "AI audit" }] : []} />
             <RevealOnScroll selector="main [data-section]" version={pageKey} />
             <div className="min-w-0">{children}</div>
           </div>

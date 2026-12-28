@@ -227,6 +227,21 @@ export const EXPLAIN = {
     what: "How much the LLM is used today, and how much the rules and the cache save.",
     how: `Rules run first; only what they can't decide reaches the model. Cached answers (${AI_LIMITS.ANSWER_TTL_HOURS} h) make no call. Limits: ${AI_LIMITS.ASSISTANT_PER_USER} assistant questions per person a day, ${AI_LIMITS.ANON_PER_BROWSER} anonymous questions per browser a day, and a global daily budget — past it, everything falls back to rules with “AI offline — daily limit”.`,
   },
+  ai_audit: {
+    title: "AI audit",
+    what: "Today's AI activity: calls against the budget, the cache, replies the checks rejected, fallbacks and how long calls take.",
+    how: "Every LLM call, cache hit, validation reject and fallback writes one row, from one place in the code (the provider wrapper). Rules still decide every number; the AI only words things. Real calendar day (UTC). p50 / p95: half / 95% of today's model calls finished within this time.",
+  },
+  ai_calls: {
+    title: "Recent AI calls",
+    what: "The latest calls, newest first, with model, prompt version, time, tokens and outcome.",
+    how: "Previews are at most 300 characters with emails, phone numbers and PAN/Aadhaar-like numbers masked. Anonymous questions keep only their first 120 characters. Who asked is a role (joiner, manager, HR, system), never a person; anonymous questions and agent work have no person at all.",
+  },
+  agent_trace: {
+    title: "Agent run trace",
+    what: "One agent run, step by step: each agent's board lines and the LLM calls in between, in order.",
+    how: "The run id links the board lines and the LLM calls (drafts by the Follow-up agent, the Analyst agent's summary). Times are offsets from the start of the run.",
+  },
   anon_questions: {
     title: "Ask HR anything, anonymously",
     what: "A question box with no name attached. The documents answer first; anything they don't cover goes to HR, whose public reply joins the FAQ every joiner can browse.",

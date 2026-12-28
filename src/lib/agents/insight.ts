@@ -6,6 +6,7 @@ import type { LlmProvider } from "../assistant/llm-types";
 import type { Employee, Feedback, FeedbackKind, Snapshot } from "../types";
 import { recurringLine, type RecurringQuestion } from "../anon";
 import type { InsightReport, Theme } from "./types";
+import { llmReject } from "@/lib/server/audit";
 
 type ItemKind = FeedbackKind | "reflection" | "pulse" | "belonging";
 const SOURCE: Record<ItemKind, string> = {
@@ -122,11 +123,11 @@ export async function llmReport(base: InsightReport, llm: LlmProvider): Promise<
     { json: true, maxTokens: 1500, timeoutMs: 20_000 },
   );
   const parsed = LlmInsight.safeParse(parseJsonObject(res.content));
-  if (!parsed.success) throw new Error("Insight reply didn't match the expected JSON");
+  if (!parsed.success) throw llmReject(res, "Insight reply didn't match the expected JSON");
   // It never sees joiner counts or bands, so any number it states must come from the themes it was given — an
   // invented count ("3 of 5 on track") would contradict the rules overview next to it.
-  if (!numbersFrom(parsed.data.summary, JSON.stringify(data))) throw new Error("Insight summary used a number that isn't in the data");
-  if (/\b(on track|on watch|needs? support)\b/i.test(parsed.data.summary)) throw new Error("Insight summary described health bands it wasn't given");
+  if (!numbersFrom(parsed.data.summary, JSON.stringify(data))) throw llmReject(res, "Insight summary used a number that isn't in the data");
+  if (/\b(on track|on watch|needs? support)\b/i.test(parsed.data.summary)) throw llmReject(res, "Insight summary described health bands it wasn't given");
   return { ...base, summary: parsed.data.summary, interventions: parsed.data.interventions, source: "llm" };
 }
 

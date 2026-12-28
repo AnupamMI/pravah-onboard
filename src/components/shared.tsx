@@ -75,7 +75,9 @@ function DocSummaryPanel({ doc, department, onReadFull }: { doc: DocumentRow; de
   const [res, setRes] = useState<{ summary: DocSummary; cached: boolean; reason: string | null } | null>(null);
   useEffect(() => {
     let live = true;
-    fetch(`/api/docs/summary?id=${encodeURIComponent(doc.id)}`)
+    // ?as= is sent only so the AI audit can record the reader's role (never their id).
+    const as = new URLSearchParams(window.location.search).get("as") ?? "";
+    fetch(`/api/docs/summary?id=${encodeURIComponent(doc.id)}${as ? `&actorId=${encodeURIComponent(as)}` : ""}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d) => live && setRes(d))
       .catch(() => live && setRes({ summary: rulesSummary(doc), cached: false, reason: "Couldn't reach the server" }));

@@ -12,9 +12,13 @@ import type { PodMember, Pulse, QuizAttemptSummary, Snapshot } from "@/lib/types
 export type Table =
   | "employees" | "journey_templates" | "template_activities" | "tasks" | "feedback"
   | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "anon_questions"
-  | "pulses" | "ai_usage" | "ai_cache" | "pod_members";
+  | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members";
 
 type Row = Record<string, unknown> & { id?: string | number };
+
+/** AI audit rows: the newest this many are read (the audit page and its tiles); memory mode keeps a few more. */
+export const AI_CALLS_READ = 500;
+const AI_CALLS_KEEP_MEMORY = 2000;
 
 export interface Store {
   mode: "supabase" | "memory";
@@ -78,6 +82,7 @@ function supabaseStore(client: SupabaseClient): Store {
       let q = client.from(table).select("*");
       if (table === "events") q = q.order("at", { ascending: false }).limit(60);
       else if (table === "agent_messages") q = q.order("created_at", { ascending: false }).limit(120);
+      else if (table === "ai_calls") q = q.order("at", { ascending: false }).limit(AI_CALLS_READ);
       const { data, error } = await q;
       check(error, `read ${table}`);
       return (data ?? []) as T[];
@@ -169,6 +174,7 @@ export function freshMemory(): Mem {
     pod_members: clone(s.pod_members) as unknown as Row[],
     ai_usage: [],
     ai_cache: [],
+    ai_calls: [],
     quiz_cache: [],
     anon_questions: clone(s.anon_questions) as unknown as Row[],
     events: [{ id: "ev_seed", actor: "system", action: "seed", entity: "database", entity_id: "all", before: null, after: { tasks: s.tasks.length }, at: new Date().toISOString(), source: null }],
@@ -181,6 +187,7 @@ export function memoryStore(mem: Mem): Store {
   const newest = (table: Table, rows: Row[]) => {
     if (table === "events") return [...rows].reverse().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 60);
     if (table === "agent_messages") return [...rows].reverse().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 120);
+    if (table === "ai_calls") return [...rows].reverse().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, AI_CALLS_READ);
     return rows;
   };
   return {
@@ -196,6 +203,7 @@ export function memoryStore(mem: Mem): Store {
         if ((table === "feedback" || table === "nudges" || table === "agent_messages") && !row.created_at) row.created_at = new Date().toISOString();
         mem[table].push(structuredClone(row));
       }
+      if (table === "ai_calls" && mem.ai_calls.length > AI_CALLS_KEEP_MEMORY) mem.ai_calls.splice(0, mem.ai_calls.length - AI_CALLS_KEEP_MEMORY);
     },
     async update(table, id, patch) {
       if (table === "events") throw new Error("events is append-only");

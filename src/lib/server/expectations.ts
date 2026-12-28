@@ -11,6 +11,7 @@ import { ActionError } from "./actions";
 import { cacheGet, cacheSet } from "./ai";
 import { getLlm } from "./llm";
 import { getStore, loadSnapshot, type Store } from "./store";
+import { llmReject } from "./audit";
 
 const LlmAlignment = z.object({
   summary: z.string().min(10).max(500),
@@ -56,10 +57,10 @@ export async function expectationCheck(input: { actorId: string; joinerId: strin
       { json: true, maxTokens: 700, timeoutMs: 15_000 },
     );
     const p = LlmAlignment.safeParse(parseJsonObject(res.content));
-    if (!p.success) throw new Error("The expectation summary didn't match the expected JSON");
+    if (!p.success) throw llmReject(res, "The expectation summary didn't match the expected JSON");
     const sources = [a.expectations.work, a.expectations.success, a.expectations.unsure];
     const diffs = p.data.differences.filter((d) => (d.expected || d.measures) && quotedFrom(d.expected, sources) && quotedFrom(d.measures, [a.measures]));
-    if (p.data.differences.length && !diffs.length) throw new Error("The quoted differences weren't in the answers");
+    if (p.data.differences.length && !diffs.length) throw llmReject(res, "The quoted differences weren't in the answers");
     const value = { summary: p.data.summary, differences: diffs.length ? diffs : a.differences };
     await cacheSet(key, "expectations", value, null, store);
     return { ...rules, ...value, source: "llm", cached: false };

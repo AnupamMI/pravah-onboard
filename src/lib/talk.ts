@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { LlmProvider } from "./assistant/llm-types";
 import { parseJsonObject } from "./agents/insight";
 import type { DocumentRow } from "./types";
+import { llmReject } from "@/lib/server/audit";
 
 export const TALK = { COUNT: 3, MAX_LEN: 160 } as const;
 
@@ -54,6 +55,6 @@ export async function llmPrompts(doc: DocumentRow, llm: LlmProvider): Promise<st
     { json: true, maxTokens: 800, timeoutMs: 15_000 },
   );
   const parsed = Reply.safeParse(parseJsonObject(res.content));
-  if (!parsed.success) throw new Error("1:1 prompts reply didn't match the expected JSON");
+  if (!parsed.success) throw llmReject(res, "1:1 prompts reply didn't match the expected JSON");
   return parsed.data.questions.slice(0, TALK.COUNT);
 }
