@@ -29,7 +29,47 @@ export type ModelTier = "full" | "small";
  * (AI_DAILY_CALL_LIMIT) — past it, callers fall back to rules with "AI offline — daily limit reached".
  */
 export function getLlm(feature: AiFeature = "assistant", tier: ModelTier = "full", model?: string): LlmProvider {
-  return trackLlm(rawLlm(tier, model), feature);
+  const main = trackLlm(rawLlm(tier, model), feature);
+  // Live answers: if the main model is rate-limited, try the small model before the rules fallback (120b → 20b → offline).
+  // Each attempt is tracked and audited with its own model. Setup scripts use rawLlm and never come through here.
+  if (tier !== "full" || model) return main;
+  return withRateLimitFallback(main, trackLlm(rawLlm("small"), feature));
+}
+
+// ------------------------------------------------------------------ rate-limit fallback
+/** Models that answered 429, and until when to skip them (per server instance, in memory). */
+const cooling = new Map<string, number>();
+/** How long to skip a rate-limited model when the provider doesn't say (seconds). Capped at an hour. */
+export const COOLDOWN_DEFAULT_S = 60;
+const COOLDOWN_MAX_S = 3600;
+export const isRateLimited = (e: unknown) => (e as { status?: number } | null)?.status === 429;
+export const clearRateLimitsForTests = () => cooling.clear();
+
+/**
+ * `primary`, but on a rate limit (429 / quota) the same call goes to `backup` — and later calls skip `primary` until
+ * its retry-after passes, so a question's tool-call steps don't each hit the limit again. Other errors (timeouts,
+ * the daily budget, bad requests) are not retried here: the feature falls back to rules as before. The backup call
+ * is audited with the backup model and a note naming the model it replaced.
+ */
+export function withRateLimitFallback(primary: LlmProvider, backup: LlmProvider, now: () => number = Date.now): LlmProvider {
+  if (!primary.available || !backup.available || !primary.model || primary.model === backup.model) return primary;
+  const key = `${primary.name}:${primary.model}`;
+  const note = `backup model — ${primary.model} was rate-limited`;
+  return {
+    ...primary,
+    async chat(messages, tools, opts) {
+      if ((cooling.get(key) ?? 0) <= now()) {
+        try {
+          return await primary.chat(messages, tools, opts);
+        } catch (e) {
+          if (!isRateLimited(e)) throw e;
+          const wait = Math.min(COOLDOWN_MAX_S, Math.max(1, (e as { retryAfter?: number }).retryAfter ?? COOLDOWN_DEFAULT_S));
+          cooling.set(key, now() + wait * 1000);
+        }
+      }
+      return backup.chat(messages, tools, { ...opts, audit: { ...opts?.audit, modelFallback: note } });
+    },
+  };
 }
 
 /** The live app's main model for the configured provider (LLM_MODEL or the provider default). */
@@ -37,6 +77,12 @@ export function liveModel(): string | null {
   const name = (process.env.LLM_PROVIDER ?? "groq").trim().toLowerCase();
   const cfg = CONFIG[name as keyof typeof CONFIG];
   return cfg ? process.env.LLM_MODEL?.trim() || cfg.model : null;
+}
+
+/** Setup scripts (quiz:warm, …): the small model (SETUP_MODEL, else LLM_MODEL_SMALL / the provider's small model),
+ *  untracked — never the live app's main model, so warming caches leaves its quota alone. */
+export function setupLlm(): LlmProvider {
+  return rawLlm("small", process.env.SETUP_MODEL?.trim() || undefined);
 }
 
 /** The provider without usage tracking (scripts such as quiz:warm count nothing against the demo's budget). */

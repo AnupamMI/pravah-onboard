@@ -25,7 +25,7 @@ export interface ChatResult {
 
 export interface ChatOptions {
   /** AI audit details for this call (which agent step, which run). The provider ignores it; trackLlm records it. */
-  audit?: { feature?: AuditFeature; runId?: string | null; promptVersion?: string };
+  audit?: { feature?: AuditFeature; runId?: string | null; promptVersion?: string; modelFallback?: string };
   maxTokens?: number;
   /** Ask for a JSON object reply (the caller still validates it). */
   json?: boolean;

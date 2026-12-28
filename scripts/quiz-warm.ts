@@ -10,10 +10,10 @@ for (const line of (() => { try { return readFileSync(".env.local", "utf8").spli
 
 async function main() {
   const { getStore } = await import("../src/lib/server/store");
-  const { rawLlm } = await import("../src/lib/server/llm");
+  const { setupLlm } = await import("../src/lib/server/llm");
   const { warmQuizCache } = await import("../src/lib/server/quiz");
   const store = getStore();
-  const llm = rawLlm(); // setup script: not counted against the demo's daily AI budget
+  const llm = setupLlm(); // setup script: the small model, untracked — never the live main model's quota
   console.log(`source: ${store.mode} · LLM: ${llm.available ? `${llm.name} (${llm.model})` : `offline — ${llm.reason}`}`);
   if (store.mode === "memory") console.log("Note: in-memory store — the cache lives only in this process. Set the Supabase env to warm the live database.");
   const results = await warmQuizCache(store, llm, { log: (l) => console.log(`  ${l}`) });
@@ -54,7 +54,7 @@ async function main() {
   // "Who needs attention" insights: one batched call per manager, cached per joiner until the signals change.
   const { warmAttentionInsights } = await import("../src/lib/server/attentionInsights");
   console.log("\nAttention insights:");
-  const small = rawLlm("small"); // same tier as the live feature (LLM_MODEL_SMALL)
+  const small = setupLlm();
   console.log(`  model: ${small.available ? small.model : `offline — ${small.reason}`}`);
   const attn = await warmAttentionInsights(store, small, (l) => console.log(`  ${l}`));
   for (const r of attn) console.log(`  ${r.ok === r.joiners ? "✓" : "✗"} ${r.manager.padEnd(32)} ${r.ok}/${r.joiners} joiners`);

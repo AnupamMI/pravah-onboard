@@ -78,6 +78,7 @@ export function callMetadata(r: AiCallRow) {
     tokens_out: r.tokens_out,
     cache_hit: r.cache_hit,
     fallback: r.outcome === "fallback" || r.outcome === "error" ? (r.fallback_reason ?? "unknown") : r.outcome === "validated_reject" ? "rules" : null,
+    ...(r.outcome === "ok" && r.fallback_reason?.startsWith("backup model") ? { model_fallback: r.fallback_reason } : {}),
     validation: r.cache_hit ? "cached reply" : r.outcome === "validated_reject" ? `rejected: ${r.reject_reason ?? "failed the checks"}` : r.outcome === "ok" ? "passed" : "no reply",
     outcome: r.outcome,
     actor_role: r.actor_role,
@@ -130,7 +131,7 @@ export function langfuseEvents(rows: AiCallRow[], runs: RunForTrace[], turns: Tu
       name: traceName("assistant"),
       startTime: start,
       endTime: end,
-      attributes: { input: t.question, output: t.answer, metadata: { mode: t.mode, cached: !!t.cached, model_calls: calls.filter((c) => !c.cache_hit).length, ...(t.reason ? { fallback_reason: t.reason } : {}) } },
+      attributes: { input: t.question, output: t.answer, metadata: { mode: t.mode, cached: !!t.cached, model_calls: calls.filter((c) => !c.cache_hit).length, models: [...new Set(calls.map((c) => c.model).filter(Boolean))].join(", ") || null, ...(t.reason ? { fallback_reason: t.reason } : {}) } },
       trace: { name: traceName("assistant"), tags: ["assistant", role, fallback ? "fallback" : "ai", ...(t.cached ? ["cache_hit"] : [])], metadata: { actor_role: role, mode: t.mode } },
     });
     const okCalls = calls.filter((c) => c.outcome === "ok" || c.outcome === "validated_reject");

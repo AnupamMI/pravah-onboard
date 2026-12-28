@@ -33,6 +33,8 @@ export interface AuditMeta {
   feature?: AuditFeature;
   runId?: string | null;
   promptVersion?: string;
+  /** Set on a call made by the backup model because the main one was rate-limited (shown in the AI log and Langfuse). */
+  modelFallback?: string;
 }
 
 /** The same provider, with audit details on every call (e.g. the run id and "agent_draft" for an agent run). */
@@ -110,13 +112,13 @@ export function recordAiCall(input: RecordInput, store: Store = getStore()): AiC
 /** Audit a completed provider call (called by trackLlm). The result is remembered so a later reject can mark it. */
 export function recordLlmResult(feature: AuditFeature, llm: { model: string | null }, messages: ChatMessage[], res: ChatResult, latencyMs: number, meta: AuditMeta | undefined, store: Store) {
   const out = res.content ?? (res.tool_calls.length ? `tool calls: ${res.tool_calls.map((t) => t.function.name).join(", ")}` : null);
-  const row = recordAiCall({ feature, model: llm.model, latencyMs, tokensIn: res.usage?.in, tokensOut: res.usage?.out, outcome: "ok", runId: meta?.runId, promptVersion: meta?.promptVersion, input: lastUser(messages), output: out, at: startedAt(latencyMs) }, store);
+  const row = recordAiCall({ feature, model: llm.model, latencyMs, tokensIn: res.usage?.in, tokensOut: res.usage?.out, outcome: "ok", fallbackReason: meta?.modelFallback ?? null, runId: meta?.runId, promptVersion: meta?.promptVersion, input: lastUser(messages), output: out, at: startedAt(latencyMs) }, store);
   if (row) onReject(res, (reason) => markRejected(row as Pending, reason));
 }
 
 /** Audit a failed provider call (timeout, rate limit, budget, provider error) — the feature then falls back. */
 export function recordLlmFailure(feature: AuditFeature, llm: { model: string | null }, messages: ChatMessage[], outcome: "fallback" | "error", reason: string, latencyMs: number, meta: AuditMeta | undefined, store: Store) {
-  recordAiCall({ feature, model: llm.model, latencyMs, outcome, fallbackReason: reason, runId: meta?.runId, promptVersion: meta?.promptVersion, input: lastUser(messages), at: startedAt(latencyMs) }, store);
+  recordAiCall({ feature, model: llm.model, latencyMs, outcome, fallbackReason: meta?.modelFallback ? `${reason} (${meta.modelFallback})` : reason, runId: meta?.runId, promptVersion: meta?.promptVersion, input: lastUser(messages), at: startedAt(latencyMs) }, store);
 }
 
 /** A tracked reply failed the feature's checks (src/lib/llmReject.ts): mark its row as a validation reject. */
