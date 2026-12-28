@@ -3,7 +3,7 @@
 // tiles, AI usage by feature, recent calls (filterable) and agent run traces.
 // Server: GET /api/ai-audit (HR only). What is logged and how: src/lib/server/audit.ts.
 import { Activity, ArrowLeft, ListTree, ScrollText, ShieldCheck } from "lucide-react";
-import { ControlRoom } from "./controlRoom/ControlRoom";
+import { ControlRoom, ControlRoomSkeleton } from "./controlRoom/ControlRoom";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AUDIT_FEATURE_LABEL, AUDIT_FEATURES, AUDIT_OUTCOMES, AUDIT_ROLES, type AiCallRow, type AuditOutcome, type AuditSummary, type RunTrace } from "@/lib/aiAudit";
@@ -14,7 +14,7 @@ import type { Employee, Snapshot } from "@/lib/types";
 import { AgentChip } from "./Agents";
 import { AppShell } from "./AppShell";
 import { AiUsageCard, fmt, Mini } from "./HrInsights";
-import { Bar, Empty, PageHeader, Section, Skeleton } from "./ui";
+import { Bar, Empty, PageHeader, Section } from "./ui";
 
 type Usage = UsageSummary & { provider: string; available: boolean; reason: string | null; models: { full: string | null; small: string | null } };
 type Audit = { usage: Usage; summary: AuditSummary; calls: AiCallRow[]; runs: RunTrace[]; langfuse: boolean };
@@ -22,7 +22,24 @@ type Audit = { usage: Usage; summary: AuditSummary; calls: AiCallRow[]; runs: Ru
 export function AiAuditPage() {
   const { snap } = useData();
   const me = useIdentity(snap, "hr");
-  return <AppShell me={me}>{snap && me && <AuditView snap={snap} me={me} />}</AppShell>;
+  // The loading state is the page itself — same header, same Control Room boxes — so nothing moves when data arrives.
+  return (
+    <AppShell me={me} loading={<AuditFrame asId={me?.id ?? null}><ControlRoomSkeleton /><EveryCallCard data={null} open={false} /></AuditFrame>}>
+      {snap && me ? <AuditView snap={snap} me={me} /> : <AuditFrame asId={me?.id ?? null}><ControlRoomSkeleton /><EveryCallCard data={null} open={false} /></AuditFrame>}
+    </AppShell>
+  );
+}
+
+function AuditFrame({ asId, children }: { asId: string | null; children: React.ReactNode }) {
+  return (
+    <div className="space-y-8">
+      <Link href={asId ? `/hr?as=${asId}` : "/hr"} className="btn btn-sm w-fit">
+        <ArrowLeft className="h-4 w-4" aria-hidden /> Onboarding overview
+      </Link>
+      <PageHeader eyebrow="HR · AI" title="AI Control Room" highlight="Control Room" subtitle="The AI core and its five agents, live — every number from the agent runs, the approval queue and the AI log. Rules decide the numbers; the AI only words them." />
+      {children}
+    </div>
+  );
 }
 
 function useAudit(me: Employee, refreshKey: unknown) {
@@ -49,36 +66,42 @@ function useAudit(me: Employee, refreshKey: unknown) {
 
 function AuditView({ snap, me }: { snap: Snapshot; me: Employee }) {
   const { data, err } = useAudit(me, snap.events[0]?.id);
+  // The Control Room shows at once from the snapshot; only the AI-log numbers wait for /api/ai-audit (in place).
   return (
-    <div className="space-y-8">
-      <Link href={`/hr?as=${me.id}`} className="btn btn-sm w-fit">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Onboarding overview
-      </Link>
-      <PageHeader eyebrow="HR · AI" title="AI Control Room" highlight="Control Room" subtitle="The AI core and its five agents, live — every number from the agent runs, the approval queue and the AI log. Rules decide the numbers; the AI only words them." />
-
-      {!data ? (
-        err ? (
-          <p className="card text-[14px] font-medium text-bad" role="alert">
-            {err}
-          </p>
-        ) : (
-          <Skeleton rows={4} className="h-24" />
-        )
-      ) : (
-        <>
-          <div id="ai-control-room">
-            <ControlRoom snap={snap} me={me} calls={data.calls} />
-          </div>
-          <EveryCall data={data} snap={snap} me={me} />
-        </>
+    <AuditFrame asId={me.id}>
+      {err && !data && (
+        <p className="card text-[14px] font-medium text-bad" role="alert">
+          {err}
+        </p>
       )}
-    </div>
+      <div id="ai-control-room">
+        <ControlRoom snap={snap} me={me} calls={data ? data.calls : null} />
+      </div>
+      <EveryCall data={data} snap={snap} me={me} />
+    </AuditFrame>
   );
 }
 
 /** The full audit, collapsed: today's tiles, usage by feature, every call, and each run's trace. */
-function EveryCall({ data, snap, me }: { data: Audit; snap: Snapshot; me: Employee }) {
+function EveryCall({ data, snap, me }: { data: Audit | null; snap: Snapshot; me: Employee }) {
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      <EveryCallCard data={data} open={open} onToggle={() => setOpen((o) => !o)} />
+      {open && data && (
+        <div id="every-ai-call-body" className="space-y-8">
+          <TodayTiles data={data} />
+          <AiUsageCard snap={snap} me={me} />
+          <CallsTable calls={data.calls} />
+          <RunTraces runs={data.runs} />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The collapsed "Every AI call" card (also its own loading state: same box, "Loading…"). */
+function EveryCallCard({ data, open, onToggle }: { data: Audit | null; open: boolean; onToggle?: () => void }) {
   return (
     <>
       <section className="card flex flex-wrap items-center gap-3" id="every-ai-call" aria-label="Every AI call" data-section>
@@ -88,21 +111,13 @@ function EveryCall({ data, snap, me }: { data: Audit; snap: Snapshot; me: Employ
         <div className="min-w-[min(100%_-_3.25rem,15rem)] flex-1">
           <h2 className="text-[22px] leading-[28px] font-bold sm:text-[26px] sm:leading-[32px]">Every AI call</h2>
           <p className="meta mt-0.5">
-            The full log: {data.calls.length} calls kept · budget, cache, rejects, fallbacks, masked previews and each run&apos;s trace
+            {data ? <>The full log: {data.calls.length} calls kept</> : "Loading the log…"} · budget, cache, rejects, fallbacks, masked previews and each run&apos;s trace
           </p>
         </div>
-        <button type="button" className="btn btn-sm ml-auto" aria-expanded={open} aria-controls="every-ai-call-body" onClick={() => setOpen((o) => !o)}>
+        <button type="button" className="btn btn-sm ml-auto" aria-expanded={open} aria-controls="every-ai-call-body" onClick={onToggle} disabled={!data || !onToggle}>
           {open ? "Hide" : "Show"} the log {open ? "▴" : "▾"}
         </button>
       </section>
-      {open && (
-        <div id="every-ai-call-body" className="space-y-8">
-          <TodayTiles data={data} />
-          <AiUsageCard snap={snap} me={me} />
-          <CallsTable calls={data.calls} />
-          <RunTraces runs={data.runs} />
-        </div>
-      )}
     </>
   );
 }

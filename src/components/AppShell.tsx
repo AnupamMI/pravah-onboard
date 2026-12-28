@@ -11,7 +11,7 @@ import type { Employee } from "@/lib/types";
 import { QueueBadge } from "./Agents";
 import { AssistantButton } from "./Assistant";
 import { ThemeToggle } from "./ThemeToggle";
-import { GuidedTour, restartTour, SectionNav } from "./PageNav";
+import { GuidedTour, restartTour, SectionNav, SectionNavPlaceholder } from "./PageNav";
 import { RevealOnScroll } from "./Reveal";
 import { QuizHost } from "./Verification";
 
@@ -23,7 +23,7 @@ const NAV = [
 ];
 
 /** plain: no section menu and no tour (single-purpose pages such as the 90-day review pack). */
-export function AppShell({ me, children, plain = false }: { me: Employee | null; children: React.ReactNode; plain?: boolean }) {
+export function AppShell({ me, children, plain = false, loading }: { me: Employee | null; children: React.ReactNode; plain?: boolean; /** Page-shaped skeleton while the data loads. */ loading?: React.ReactNode }) {
   const { snap, error, sync } = useData();
   const embed = useEmbed();
   const pathname = usePathname();
@@ -67,6 +67,15 @@ export function AppShell({ me, children, plain = false }: { me: Employee | null;
             {snap && me && <QueueBadge snap={snap} me={me} />}
             {snap && <DateChip today={snap.today} me={me} />}
             {snap && me && <RoleSwitcher me={me} people={snap.employees} />}
+            {/* Before the data: keep the queue badge, date chip and person switcher's space, so the header (and the
+                page under it) doesn't grow when they appear. */}
+            {!snap && !embed && (
+              <>
+                {pathname !== "/joiner" && <span className="skeleton h-6 w-[50px] rounded-full sm:w-[132px]" aria-hidden />}
+                <span className="skeleton h-6 w-[81px] rounded-full" aria-hidden />
+                <span className="skeleton h-10 w-[168px] rounded-[8px]" aria-hidden />
+              </>
+            )}
             {!embed && <ThemeToggle />}
           </div>
         </div>
@@ -75,7 +84,16 @@ export function AppShell({ me, children, plain = false }: { me: Employee | null;
       <main className={`mx-auto w-full flex-1 px-4 pt-8 pb-28 sm:px-6 ${embed ? "max-w-7xl" : "max-w-7xl xl:max-w-[1480px]"}`}>
         {error && <div className="card mb-6 bg-bad-soft font-medium" role="alert">Couldn&apos;t load data: {error}</div>}
         {!snap ? (
-          <LoadingSkeleton />
+          embed || plain ? (
+            (loading ?? <LoadingSkeleton />)
+          ) : (
+            // Same grid as the loaded page: the "On this page" column + the full-width main column.
+            <div className="xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6">
+              <SectionNavPlaceholder />
+              {/* At least a screen tall, so the footer isn't on screen while loading and then pushed away. */}
+              <div className="min-h-[calc(100vh-var(--header-h,64px))] min-w-0">{loading ?? <LoadingSkeleton />}</div>
+            </div>
+          )
         ) : embed || plain ? (
           children
         ) : (

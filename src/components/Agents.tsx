@@ -3,9 +3,10 @@
 // Wording and grouping: src/lib/agents/plain.ts. Approve waits 10 s for Undo: src/lib/client/deferred.ts.
 import { ArrowRight, BellRing, Bot, Check, Filter, HeartPulse, HelpCircle, Inbox, Lightbulb, Loader2, Pencil, Play, Route, Undo2, Workflow, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AGENT_RULES } from "@/lib/agentRules";
-import { approveEffect, approveLabel, foundLines, isUrgent, PLAIN_BAND, plainSteps, queueGroups } from "@/lib/agents/plain";
+import { approveEffect, approveLabel, foundLines, isUrgent, parseQueueFilter, PLAIN_BAND, plainSteps, QUEUE_FILTERS, queueGroups } from "@/lib/agents/plain";
 import { decidedFor, queueFor, runsFor } from "@/lib/agents/view";
 import type { Band } from "@/lib/health";
 import { useData } from "@/lib/client/data";
@@ -291,7 +292,17 @@ function HelpChip({ label, tip, cls }: { label: string; tip: string; cls: string
 }
 
 export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me: Employee; className?: string }) {
-  const q = useMemo(() => queueGroups(snap, me), [snap, me]);
+  // ?type=plan-change | messages — set by the AI Control Room nodes; "Clear" removes it.
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const filter = parseQueueFilter(params.get("type"));
+  const clearFilter = () => {
+    const next = new URLSearchParams(params.toString());
+    next.delete("type");
+    router.replace(`${pathname}?${next.toString()}#approvals`, { scroll: false });
+  };
+  const q = useMemo(() => queueGroups(snap, me, filter), [snap, me, filter]);
   const decided = useMemo(() => decidedFor(snap, me), [snap, me]);
   const [all, setAll] = useState(false);
   const [showDecided, setShowDecided] = useState(false);
@@ -316,8 +327,18 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
         </span>
       }
     >
+      {filter && (
+        <p className="mb-4 flex flex-wrap items-center gap-2 text-[14px]" role="status">
+          <span className="chip bg-accent-soft normal-case tracking-normal">
+            Showing: {QUEUE_FILTERS[filter].label} ({q.total} of {q.all})
+          </span>
+          <button type="button" className="btn btn-sm" onClick={clearFilter}>
+            <X className="h-4 w-4" aria-hidden /> Clear
+          </button>
+        </p>
+      )}
       {q.total === 0 ? (
-        <Empty title="Nothing waiting for you">When the AI suggests a reminder or a change to someone&apos;s plan, it lands here.</Empty>
+        <Empty title={filter ? `No ${QUEUE_FILTERS[filter].label} waiting` : "Nothing waiting for you"}>When the AI suggests a reminder or a change to someone&apos;s plan, it lands here.</Empty>
       ) : (
         <>
           <div className="space-y-6">

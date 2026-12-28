@@ -39,9 +39,26 @@ export interface QueueGroup {
   items: Nudge[];
 }
 
-/** The viewer's open proposals grouped by joiner: groups with urgent items first, then lowest health. */
-export function queueGroups(snap: Snapshot, me: Employee): { groups: QueueGroup[]; urgent: number; canWait: number; total: number } {
-  const queue = queueFor(snap, me);
+// ------------------------------------------------------------------ queue filters (URL: ?type=…)
+/** Approval-queue filters, by the agent that made the suggestion — so they match the Control Room node counts. */
+export const QUEUE_FILTERS = {
+  "plan-change": { label: "plan changes & 1:1s", agent: "journey" },
+  messages: { label: "messages & escalations", agent: "nudge" },
+} as const;
+export type QueueFilter = keyof typeof QUEUE_FILTERS;
+export const parseQueueFilter = (v: string | null | undefined): QueueFilter | null => (v && v in QUEUE_FILTERS ? (v as QueueFilter) : null);
+export const matchesFilter = (n: Nudge, f: QueueFilter | null) => !f || n.agent === QUEUE_FILTERS[f].agent;
+
+/** Risk list filter (URL: ?health=needs-help). */
+export const HEALTH_FILTERS = { "needs-help": { label: "joiners who need help", band: "needs_support" } } as const;
+export type HealthFilter = keyof typeof HEALTH_FILTERS;
+export const parseHealthFilter = (v: string | null | undefined): HealthFilter | null => (v && v in HEALTH_FILTERS ? (v as HealthFilter) : null);
+
+/** The viewer's open proposals grouped by joiner: groups with urgent items first, then lowest health.
+ *  With a filter, only matching proposals count; `all` is the unfiltered total. */
+export function queueGroups(snap: Snapshot, me: Employee, filter: QueueFilter | null = null): { groups: QueueGroup[]; urgent: number; canWait: number; total: number; all: number } {
+  const everything = queueFor(snap, me);
+  const queue = everything.filter((n) => matchesFilter(n, filter));
   const bands = bandsFor(snap, new Set(queue.map((n) => n.employee_id)));
   const groups = new Map<string, QueueGroup>();
   for (const n of queue) {
@@ -55,7 +72,7 @@ export function queueGroups(snap: Snapshot, me: Employee): { groups: QueueGroup[
   }
   const list = [...groups.values()].sort((a, b) => Number(b.urgent > 0) - Number(a.urgent > 0) || a.score - b.score || b.items.length - a.items.length);
   const urgent = list.reduce((s, g) => s + g.urgent, 0);
-  return { groups: list, urgent, canWait: queue.length - urgent, total: queue.length };
+  return { groups: list, urgent, canWait: queue.length - urgent, total: queue.length, all: everything.length };
 }
 
 // ------------------------------------------------------------------ board: "What your AI team found"
@@ -101,30 +118,35 @@ const plainBand = (s: string) => PLAIN_LABEL[s] ?? s.toLowerCase();
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const trimDot = (s: string) => s.trim().replace(/\.$/, "");
 
-/** One plain sentence per step that matters, from the run's own messages (already filtered to what the viewer may see). */
-export function plainSteps(run: RunView, snap: Snapshot, me: Employee): string[] {
+/** The plain steps, each with the agent it came from (run start/end and queue notes = "coordinator"). */
+export interface PlainStep {
+  agent: string;
+  text: string;
+}
+export function plainStepsTagged(run: RunView, snap: Snapshot, me: Employee): PlainStep[] {
   const ids = scopeIds(snap, me);
-  const out: string[] = [];
+  const out: PlainStep[] = [];
   for (const m of run.lines) {
     const c = content(m);
+    const add = (text: string) => out.push({ agent: c.type === "insight_report" ? "insight" : c.type === "run_start" || c.type === "run_end" ? "coordinator" : m.from_agent, text });
     const text = trimDot(c.text ?? "");
     if (c.type === "run_start") {
       const n = c.joiner_ids ? c.joiner_ids.filter((id) => ids.has(id)).length : ids.size;
-      out.push(`Looked at ${n === 1 ? "1 joiner" : `${n} joiners`}${me.role === "manager" ? " (yours)" : ""}`);
+      add(`Looked at ${n === 1 ? "1 joiner" : `${n} joiners`}${me.role === "manager" ? " (yours)" : ""}`);
       continue;
     }
     if (c.type === "run_end") {
       const n = newInRun(snap, me, run);
-      out.push(n ? `Left ${plural(n, "new suggestion")} for you to decide` : "Nothing new for you to decide");
+      add(n ? `Left ${plural(n, "new suggestion")} for you to decide` : "Nothing new for you to decide");
       continue;
     }
     if (c.type === "insight_report") {
       let r2: RegExpMatchArray | null;
-      if (/^No new feedback since the last run/.test(text)) out.push("No new feedback since last time");
-      else if ((r2 = text.match(/^(\d+) themes? from (\d+) feedback items/))) out.push(`Read ${r2[2]} pieces of feedback and found ${plural(Number(r2[1]), "recurring theme")}`);
-      else if ((r2 = text.match(/^No recurring problems in (\d+) feedback items/))) out.push(`Read ${r2[1]} pieces of feedback — no recurring problems`);
-      else out.push("Read the feedback");
-      if (/Recurring anonymous question/.test(text)) out.push("Spotted an anonymous question that keeps coming back");
+      if (/^No new feedback since the last run/.test(text)) add("No new feedback since last time");
+      else if ((r2 = text.match(/^(\d+) themes? from (\d+) feedback items/))) add(`Read ${r2[2]} pieces of feedback and found ${plural(Number(r2[1]), "recurring theme")}`);
+      else if ((r2 = text.match(/^No recurring problems in (\d+) feedback items/))) add(`Read ${r2[1]} pieces of feedback — no recurring problems`);
+      else add("Read the feedback");
+      if (/Recurring anonymous question/.test(text)) add("Spotted an anonymous question that keeps coming back");
       continue;
     }
     let s: string | null = null;
@@ -150,9 +172,14 @@ export function plainSteps(run: RunView, snap: Snapshot, me: Employee): string[]
       else if ((r = text.match(/^(\d+) proposals? skipped — decided by a person in the last (\d+) days/))) s = `${hr ? plural(Number(r[1]), "suggestion") : "Some suggestions"} skipped — someone decided on ${r[1] === "1" && hr ? "it" : "them"} in the last ${r[2]} days`;
       else if ((r = text.match(/^Closing (\d+) proposals? that no longer appl/))) s = `${hr ? `Closed ${plural(Number(r[1]), "suggestion")}` : "Closed suggestions"} that no longer apply — the work got done`;
     } else if (m.from_agent === "coordinator" && c.limit) s = "Some steps were left out to keep this short";
-    if (s && !JARGON.test(s)) out.push(cap(trimDot(s)));
+    if (s && !JARGON.test(s)) add(cap(trimDot(s)));
   }
   return out;
+}
+
+/** One plain sentence per step that matters, from the run's own messages (already filtered to what the viewer may see). */
+export function plainSteps(run: RunView, snap: Snapshot, me: Employee): string[] {
+  return plainStepsTagged(run, snap, me).map((s) => s.text);
 }
 
 // ------------------------------------------------------------------ approve: label + effect

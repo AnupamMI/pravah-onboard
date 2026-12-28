@@ -1,35 +1,55 @@
-// HR › AI Control Room (/hr/ai): what the core, the five agent nodes and the panels show. Pure and tested.
+// HR › AI Control Room (/hr/ai): what the core, the five agent nodes, their popovers and the panels show. Pure, tested.
 // Every number comes from agent runs (agent_messages), approvals (nudges) or ai_calls — nothing is invented.
 // No run / no calls → null fields, and the page shows an empty state instead of placeholder numbers.
 import { summariseCalls, type AiCallRow } from "./aiAudit";
-import { bandsFor, plainSteps, queueGroups } from "./agents/plain";
+import { bandsFor, plainStepsTagged, queueGroups, QUEUE_FILTERS, type PlainStep } from "./agents/plain";
 import { content, latestInsight, runsFor, scopeIds, type RunView } from "./agents/view";
 import type { Employee, Snapshot } from "./types";
 
 export type CoreState = "idle" | "working" | "attention";
 export type NodeKey = "risk" | "journey" | "nudge" | "insight" | "triage";
-export type NodeStatus = "idle" | "ran" | "fallback";
+export type NodeStatus = "idle" | "ran" | "fallback" | "on_demand" | "loading";
+
+/** What a node's (or the core's) popover says about its last run, and where its button goes. */
+export interface NodeDetail {
+  /** What it does, one plain sentence. */
+  does: string;
+  /** Last run: what it looked at, what it found, what it added. */
+  lookedAt: string | null;
+  found: string[];
+  added: string | null;
+  /** AI or rules, for this run. */
+  mode: string;
+  /** AI calls in this run (Helpdesk: today), or null when it never calls the AI. */
+  aiCalls: number | null;
+  aiNote: string | null;
+  href: string;
+  cta: string;
+}
 
 export interface AgentNode {
   key: NodeKey;
   label: string;
   /** What this agent does, in a few words. */
   role: string;
-  /** When it last did something (ISO), or null if never. */
+  /** When it last ran (ISO) — the latest run it took part in, even if it had nothing new to say — or null if never. */
   lastAt: string | null;
   status: NodeStatus;
   /** One real number in words ("1 joiner needs help"), or null when there's nothing to count yet. */
   value: string | null;
+  /** Open suggestions from this agent waiting for a person (the nodes add up to the approval-queue total). */
+  waiting: number;
   /** True when this node's number needs a person (the one red accent). */
   alert: boolean;
+  detail: NodeDetail;
 }
 
 export type RunMode = "ai" | "fallback" | "rules";
 
 export interface ControlRoom {
-  core: { state: CoreState; label: string };
+  core: { state: CoreState; label: string; detail: NodeDetail };
   run: { run: RunView; at: string; steps: string[]; mode: RunMode; running: boolean } | null;
-  waiting: { urgent: number; canWait: number; total: number };
+  waiting: { urgent: number; canWait: number; total: number; byAgent: Record<string, number> };
   calls: { count: number; cacheHits: number; p50: number | null; fallbacks: number; rejects: number; spark: number[]; day: string };
   agents: AgentNode[];
 }
@@ -63,6 +83,64 @@ export function runMode(run: RunView): RunMode {
   return "rules";
 }
 
+/** Which agents took part in a run. Every run checks Risk → Journey → Follow-up; full runs add the Analyst
+ *  (the start line names them). An agent with nothing new to say still ran. */
+export function runAgentsIn(run: RunView): Set<NodeKey> {
+  const start = content(run.start).text ?? "";
+  const out = new Set<NodeKey>(["risk", "journey", "nudge"]);
+  if (/Analyst/.test(start) || run.lines.some((m) => m.from_agent === "insight")) out.add("insight");
+  if (run.lines.some((m) => m.from_agent === "triage")) out.add("triage");
+  return out;
+}
+
+/** Where each node (and the core) leads. Section ids are the slugs of their titles (Section in ui.tsx). */
+export function nodeHref(key: NodeKey | "core", me: Pick<Employee, "id">): string {
+  const as = `as=${encodeURIComponent(me.id)}`;
+  switch (key) {
+    case "core":
+      return "#last-run";
+    case "risk":
+      return `/hr?${as}&health=needs-help#risks-and-onboarding-health`;
+    case "journey":
+      return `/hr?${as}&type=plan-change#approvals`;
+    case "nudge":
+      return `/hr?${as}&type=messages#approvals`;
+    case "insight":
+      return `/hr?${as}#ai-summary-and-interventions`;
+    case "triage":
+      return `/hr?${as}#anonymous-questions`;
+  }
+}
+
+/** The five agents around the core, in order: name and what they do in a few words. */
+export const NODE_META: { key: NodeKey; label: string; role: string }[] = [
+  { key: "risk", label: "Risk", role: "Checks every joiner's health with the rules" },
+  { key: "journey", label: "Journey", role: "Suggests plan changes and 1:1s" },
+  { key: "nudge", label: "Follow-up", role: "Drafts reminders and escalations" },
+  { key: "insight", label: "Analyst", role: "Finds themes in feedback" },
+  { key: "triage", label: "Helpdesk", role: "Sorts anonymous questions" },
+];
+const META = Object.fromEntries(NODE_META.map((m) => [m.key, m])) as Record<NodeKey, (typeof NODE_META)[number]>;
+
+export const DOES: Record<NodeKey | "core", string> = {
+  core: "The Coordinator starts each run, wakes the other agents in order, enforces the guardrails and collects their suggestions for a person to decide.",
+  risk: "Works out every joiner's health score with fixed rules and flags anyone who needs help — it never uses the AI.",
+  journey: "Suggests changes to a joiner's plan (like a buddy check-in) or a 1:1 conversation when expectations don't match.",
+  nudge: "Finds late or upcoming work, picks the right person and drafts a reminder — or an escalation to HR for required training.",
+  insight: "Reads all the feedback and surveys and groups what people say into themes, with quotes as evidence.",
+  triage: "Sorts each anonymous question: answers it from the documents, sends it to HR, merges duplicates or holds it.",
+};
+export const CTA: Record<NodeKey | "core", string> = {
+  core: "Open the last run",
+  risk: "Open joiners who need help",
+  journey: "Open plan changes",
+  nudge: "Open messages & escalations",
+  insight: "Open the feedback themes",
+  triage: "Open anonymous questions",
+};
+const DRAFTS_MODE: Record<string, string> = { llm: "The AI wrote the wording; the rules chose every fact", template: "Rules fallback — the AI was unavailable, so standard wording was used", "none-needed": "Rules only — nothing new needed wording" };
+const INSIGHT_MODE: Record<string, string> = { llm: "The AI wrote the summary from themes the rules picked", rules: "Rules fallback — the summary came from the rules", unchanged: "Rules only — no new feedback, nothing to re-summarise", skipped: "Skipped in this run" };
+
 export function buildControlRoom(snap: Snapshot, me: Employee, calls: AiCallRow[], nowMs: number): ControlRoom {
   const runs = runsFor(snap, me);
   const run = runs[0] ?? null;
@@ -71,49 +149,135 @@ export function buildControlRoom(snap: Snapshot, me: Employee, calls: AiCallRow[
   const bands = bandsFor(snap, ids);
   const open = snap.nudges.filter((n) => n.status === "proposed" && ids.has(n.employee_id));
   const llm = run?.end ? content(run.end).llm : undefined;
+  const steps: PlainStep[] = run ? plainStepsTagged(run, snap, me) : [];
+  const day = new Date(nowMs).toISOString().slice(0, 10);
+  const runCalls = run ? calls.filter((c) => c.run_id === run.run_id && isCall(c)) : [];
+
+  const byAgent: Record<string, number> = {};
+  for (const n of open) byAgent[n.agent] = (byAgent[n.agent] ?? 0) + 1;
 
   // Core: working while a run is in progress; red when urgent items wait for a person; otherwise idle.
   const state: CoreState = run?.running ? "working" : q.urgent > 0 ? "attention" : "idle";
-  const core = { state, label: state === "working" ? "Working…" : state === "attention" ? `${plural(q.urgent, "urgent item")} waiting` : run ? "Idle" : "No runs yet" };
+  const label = state === "working" ? "Working…" : state === "attention" ? `${plural(q.urgent, "urgent item")} waiting` : run ? "Idle" : "No runs yet";
 
-  const msgsFrom = (agent: string) => snap.agent_messages.filter((m) => m.from_agent === agent).map((m) => m.created_at);
-  const inLatest = (agent: string) => !!run && run.lines.some((m) => m.from_agent === agent);
-  const day = new Date(nowMs).toISOString().slice(0, 10);
+  // When each agent last ran: the latest run it took part in (end time), or its own latest line, whichever is later.
+  const lastRunOf = (key: NodeKey) => {
+    const r = runs.find((x) => runAgentsIn(x).has(key));
+    return r ? (r.end?.created_at ?? r.start.created_at) : null;
+  };
+  const own = (agent: string) => snap.agent_messages.filter((m) => m.from_agent === agent).map((m) => m.created_at);
   const helpdeskCalls = calls.filter((c) => c.feature === "helpdesk" && !c.cache_hit).sort((a, b) => b.at.localeCompare(a.at));
-  const helpdeskToday = helpdeskCalls.filter((c) => c.at.slice(0, 10) === day).length;
+  const helpdeskToday = helpdeskCalls.filter((c) => c.at.slice(0, 10) === day && isCall(c)).length;
+
+  const newBy = (agent: string) => (run ? open.filter((n) => n.run_id === run.run_id && n.agent === agent && n.created_at >= run.start.created_at).length : 0);
+  const added = (agent: string) => {
+    const n = newBy(agent);
+    return n ? `Added ${plural(n, "new suggestion")} to the approval queue` : "Added nothing new to the queue";
+  };
+  const stepsOf = (agent: string) => steps.filter((s) => s.agent === agent).map((s) => s.text);
+  const lookedAt = steps.find((s) => s.agent === "coordinator" && s.text.startsWith("Looked at"))?.text ?? null;
+  const draftCalls = runCalls.filter((c) => c.feature === "agent_draft").length;
 
   const needHelp = [...bands.values()].filter((b) => b.band === "needs_support").length;
-  const planChanges = open.filter((n) => n.kind === "plan_change").length;
-  const drafts = open.filter((n) => n.agent === "nudge").length;
+  const planChanges = open.filter((n) => n.agent === "journey" && n.kind === "plan_change").length;
+  const journeyNotes = (byAgent.journey ?? 0) - planChanges;
   const report = latestInsight(snap);
 
-  const node = (key: NodeKey, label: string, role: string, lastAt: string | null, fellBack: boolean, value: string | null, alert = false): AgentNode => ({
+  const detail = (key: NodeKey, d: Omit<NodeDetail, "does" | "href" | "cta">): NodeDetail => ({ does: DOES[key], href: nodeHref(key, me), cta: CTA[key], ...d });
+  const inRun = (key: NodeKey) => !!run && runAgentsIn(run).has(key);
+  const noRun = { lookedAt: null, found: [], added: null };
+
+  const node = (key: NodeKey, lastAt: string | null, fellBack: boolean, value: string | null, waiting: number, d: NodeDetail, alert = false, onDemand = false): AgentNode => ({
     key,
-    label,
-    role,
+    label: META[key].label,
+    role: META[key].role,
     lastAt,
-    status: !lastAt ? "idle" : fellBack ? "fallback" : "ran",
-    value: lastAt ? value : null,
+    status: !lastAt ? (onDemand ? "on_demand" : "idle") : fellBack ? "fallback" : "ran",
+    value: lastAt ? value : onDemand ? "Runs when someone asks a question" : null,
+    waiting,
     alert: !!lastAt && alert,
+    detail: d,
   });
 
+  const journeyWaiting = byAgent.journey ?? 0;
+  const nudgeWaiting = byAgent.nudge ?? 0;
   const agents: AgentNode[] = [
-    node("risk", "Risk", "Checks every joiner's health with the rules", latest(msgsFrom("risk")), false, needHelp ? `${plural(needHelp, "joiner")} ${needHelp === 1 ? "needs" : "need"} help` : "No one needs help", needHelp > 0),
-    node("journey", "Journey", "Suggests changes to a joiner's plan", latest(msgsFrom("journey")) ?? (run && inLatest("coordinator") ? run.start.created_at : null), inLatest("journey") && llm?.drafts === "template", planChanges ? `${plural(planChanges, "plan change")} waiting` : "No plan changes waiting"),
-    node("nudge", "Follow-up", "Drafts reminders and escalations", latest(msgsFrom("nudge")), llm?.drafts === "template", drafts ? `${plural(drafts, "draft")} waiting` : "No drafts waiting"),
-    node("insight", "Analyst", "Finds themes in feedback", latest(msgsFrom("insight")), llm?.insight === "rules", report ? plural(report.themes.length, "feedback theme") : null),
-    node("triage", "Helpdesk", "Sorts anonymous questions", latest([...msgsFrom("triage"), helpdeskCalls[0]?.at]), helpdeskCalls[0] ? helpdeskCalls[0].outcome === "fallback" || helpdeskCalls[0].outcome === "error" : false, `${plural(helpdeskToday, "question")} sorted by AI today`),
+    node(
+      "risk",
+      latest([lastRunOf("risk"), ...own("risk")]),
+      false,
+      needHelp ? `${plural(needHelp, "joiner")} ${needHelp === 1 ? "needs" : "need"} help` : "No one needs help",
+      0,
+      detail("risk", { ...(inRun("risk") ? { lookedAt, found: stepsOf("risk"), added: "Adds no suggestions itself — it tells the others who needs help" } : noRun), mode: "Rules only, always", aiCalls: 0, aiNote: "Health is never decided by the AI" }),
+      needHelp > 0,
+    ),
+    node(
+      "journey",
+      latest([lastRunOf("journey"), ...own("journey")]),
+      inRun("journey") && llm?.drafts === "template",
+      journeyWaiting ? `${journeyWaiting} waiting · ${[planChanges && plural(planChanges, "plan change"), journeyNotes && plural(journeyNotes, "1:1", "1:1s")].filter(Boolean).join(" + ")}` : "Nothing waiting",
+      journeyWaiting,
+      detail("journey", { ...(inRun("journey") ? { lookedAt, found: stepsOf("journey"), added: added("journey") } : noRun), mode: llm ? (DRAFTS_MODE[llm.drafts] ?? "—") : "—", aiCalls: run ? draftCalls : null, aiNote: draftCalls ? "One wording call shared with Follow-up" : null }),
+    ),
+    node(
+      "nudge",
+      latest([lastRunOf("nudge"), ...own("nudge")]),
+      llm?.drafts === "template",
+      nudgeWaiting ? `${plural(nudgeWaiting, "draft")} waiting` : "No drafts waiting",
+      nudgeWaiting,
+      detail("nudge", { ...(inRun("nudge") ? { lookedAt, found: [...stepsOf("nudge"), ...stepsOf("coordinator").filter((t) => !/^(Looked at|Left |Nothing new)/.test(t))], added: added("nudge") } : noRun), mode: llm ? (DRAFTS_MODE[llm.drafts] ?? "—") : "—", aiCalls: run ? draftCalls : null, aiNote: draftCalls ? "One wording call shared with Journey" : null }),
+    ),
+    node(
+      "insight",
+      latest([lastRunOf("insight"), ...own("insight")]),
+      llm?.insight === "rules",
+      report ? plural(report.themes.length, "feedback theme") : null,
+      0,
+      detail("insight", { ...(inRun("insight") ? { lookedAt: "Every piece of feedback and every survey", found: stepsOf("insight"), added: "Updated the feedback themes HR sees" } : noRun), mode: llm ? (INSIGHT_MODE[llm.insight] ?? "—") : "—", aiCalls: run ? runCalls.filter((c) => c.feature === "insight").length : null, aiNote: null }),
+    ),
+    node(
+      "triage",
+      latest([...own("triage"), helpdeskCalls[0]?.at]),
+      helpdeskCalls[0] ? helpdeskCalls[0].outcome === "fallback" || helpdeskCalls[0].outcome === "error" : false,
+      `${plural(helpdeskToday, "question")} sorted by AI today`,
+      0,
+      detail("triage", {
+        lookedAt: "Each anonymous question, as soon as it's asked",
+        found: stepsOf("triage"),
+        added: null,
+        mode: helpdeskCalls[0] ? (helpdeskCalls[0].outcome === "ok" ? "Last question: the AI sorted it (rules first)" : "Last question: rules fallback") : "Rules first; the AI only for what the rules can't decide",
+        aiCalls: helpdeskToday,
+        aiNote: "today",
+      }),
+      false,
+      true,
+    ),
   ];
+
+  const coreDetail: NodeDetail = {
+    does: DOES.core,
+    href: nodeHref("core", me),
+    cta: CTA.core,
+    lookedAt: run ? lookedAt : null,
+    found: run ? stepsOf("coordinator").filter((t) => !t.startsWith("Looked at")) : [],
+    added: run ? `${plural(open.filter((n) => n.run_id === run.run_id && n.created_at >= run.start.created_at).length, "new suggestion")} in total` : null,
+    mode: run ? { ai: "Used the AI for wording", fallback: "Rules fallback (AI unavailable)", rules: "Rules only — nothing needed wording" }[runMode(run)] : "—",
+    aiCalls: run ? runCalls.length : null,
+    aiNote: null,
+  };
 
   const s = summariseCalls(calls, day);
   return {
-    core,
-    run: run ? { run, at: run.end?.created_at ?? run.start.created_at, steps: plainSteps(run, snap, me), mode: runMode(run), running: run.running } : null,
-    waiting: { urgent: q.urgent, canWait: q.canWait, total: q.total },
+    core: { state, label, detail: coreDetail },
+    run: run ? { run, at: run.end?.created_at ?? run.start.created_at, steps: steps.map((x) => x.text), mode: runMode(run), running: run.running } : null,
+    waiting: { urgent: q.urgent, canWait: q.canWait, total: q.total, byAgent },
     calls: { count: s.calls, cacheHits: s.cacheHits, p50: s.p50, fallbacks: s.fallbacks, rejects: s.rejects, spark: hourlySpark(calls, nowMs), day },
     agents,
   };
 }
+
+/** The queue filter each node leads to (for the test: node counts = filtered queue counts). */
+export const NODE_FILTER = { journey: "plan-change", nudge: "messages" } as const satisfies Partial<Record<NodeKey, keyof typeof QUEUE_FILTERS>>;
 
 /** The guardrails, as enforced in code (path = where; shown as a link to the source). */
 export const GUARDRAILS: { text: string; path: string | null }[] = [

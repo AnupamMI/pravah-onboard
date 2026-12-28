@@ -210,7 +210,9 @@ export function SectionNav({ version, links = [] }: { version: string; links?: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items.length, goTo]);
 
-  if (items.length < 4) return null;
+  // Not enough sections (yet): keep the rail's column (and, while nothing is scanned yet, the chip row's height),
+  // so the page doesn't render squeezed and then jump when the sections appear.
+  if (items.length < 4) return <SectionNavPlaceholder chips={items.length === 0} />;
 
   const click = (id: string) => (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // new tab etc.
@@ -327,6 +329,24 @@ export function SectionNav({ version, links = [] }: { version: string; links?: {
   );
 }
 
+/** Same footprint as SectionNav: the rail's grid column (xl) and the sticky chip row's height (below xl). */
+export function SectionNavPlaceholder({ chips = true }: { chips?: boolean }) {
+  return (
+    <>
+      <div className="hidden xl:block" aria-hidden />
+      {chips && (
+        <div className="-mx-4 mb-6 border-b-[1.5px] border-line sm:-mx-6 xl:hidden" aria-hidden>
+          <div className="flex gap-2 overflow-hidden px-4 py-1.5 sm:px-6">
+            {[96, 132, 112].map((w) => (
+              <span key={w} className="skeleton h-11 shrink-0 rounded-full" style={{ width: w }} />
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 // ------------------------------------------------------------------ guided tour
 const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string; text: string }[]> = {
   joiner: [
@@ -431,7 +451,8 @@ export function SinceLastVisit({ snap, me, joinerIds }: { snap: Snapshot; me: Em
       window.removeEventListener("pagehide", save);
     };
   }, [key]);
-  if (since === null) return null;
+  // Before localStorage is read: keep the line's space, so the page doesn't jump down when it appears.
+  if (since === null) return <p className="meta" aria-hidden>&nbsp;</p>;
   if (!since) return <p className="meta">Welcome — this is your first visit on this browser. The short tour shows you around.</p>;
   const ids = new Set(joinerIds);
   const fresh = snap.events.filter((e) => e.at > since && e.actor !== me.id && e.action !== "seed").filter((e) => {

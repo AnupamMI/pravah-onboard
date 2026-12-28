@@ -529,6 +529,8 @@ h1,
   --cr-node-bg: var(--raised);
   --cr-node-border: 2px solid var(--edge);
   --cr-node-shadow: 3px 3px 0 var(--shadow-ink);
+  --cr-node-shadow-hover: 5px 5px 0 var(--shadow-ink);
+  --cr-hover-bg: var(--raised);
   --cr-core-a: var(--accent);
   --cr-core-b: var(--accent);
   --cr-core-c: var(--ink);
@@ -548,6 +550,8 @@ h1,
   --cr-node-bg: #161513;
   --cr-node-border: 1px solid #57534a;
   --cr-node-shadow: none;
+  --cr-node-shadow-hover: 0 0 0 1px #b3ada1;
+  --cr-hover-bg: #1f1e1b;
   --cr-core-a: #3a3833;
   --cr-core-b: #a9a59b;
   --cr-core-c: #f3efe6;
@@ -591,4 +595,42 @@ h1,
 }
 .cr-mono {
   font-family: var(--font-mono);
+}
+
+/* Control Room nodes are links: hover/focus lifts the card (neo-brutal shadow shift); no movement with reduced motion. */
+.cr-link {
+  color: inherit;
+}
+.cr-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.cr-link .cr-node,
+.cr-link .cr-core {
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.cr-link:hover .cr-node,
+.cr-link:focus-visible .cr-node {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--cr-node-shadow-hover);
+}
+.cr-link:hover .cr-core,
+.cr-link:focus-visible .cr-core {
+  transform: translateY(-2px);
+}
+.cr-link:hover .cr-node-flat,
+.cr-link:focus-visible .cr-node-flat {
+  background: var(--cr-hover-bg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-link .cr-node,
+  .cr-link .cr-core {
+    transition: none;
+  }
+  .cr-link:hover .cr-node,
+  .cr-link:focus-visible .cr-node,
+  .cr-link:hover .cr-core,
+  .cr-link:focus-visible .cr-core {
+    transform: none;
+  }
 }

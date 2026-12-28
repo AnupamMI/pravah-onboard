@@ -3,7 +3,10 @@ import { CheckpointInsights, ExpectationPanel } from "./Checkins";
 import { HrPods } from "./Pods";
 import { AlertTriangle, ArrowRight, BarChart3, Clock, Cpu, Grid3x3, ListChecks, MessageSquareText, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { HEALTH_FILTERS, parseHealthFilter } from "@/lib/agents/plain";
+import { X } from "lucide-react";
 import { latestInsight } from "@/lib/agents/view";
 import { whoNeedsAttention } from "@/lib/attention";
 import { useData } from "@/lib/client/data";
@@ -282,11 +285,40 @@ type RiskTab = (typeof RISK_TABS)[number];
  * the weekly pulse and the expectation check.
  */
 function Risks({ all, snap, me }: { all: JoinerSummary[]; snap: Snapshot; me: Employee }) {
-  const sorted = [...all].sort((a, b) => a.health.score - b.health.score);
+  // ?health=needs-help (from the AI Control Room's Risk node) shows only joiners who need help; "Clear" removes it.
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const filter = parseHealthFilter(params.get("health"));
+  const clearFilter = () => {
+    const next = new URLSearchParams(params.toString());
+    next.delete("health");
+    router.replace(`${pathname}?${next.toString()}#risks-and-onboarding-health`, { scroll: false });
+  };
+  const ranked = [...all].sort((a, b) => a.health.score - b.health.score);
+  const sorted = filter ? ranked.filter((s) => s.health.band === HEALTH_FILTERS[filter].band) : ranked;
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useRememberedTab<RiskTab>("pravah.hr.riskTab", RISK_TABS);
   const current = sorted.find((s) => s.joiner.id === sel) ?? sorted[0];
-  if (!current) return <Empty title="No joiners yet">Health appears here as soon as someone starts onboarding.</Empty>;
+  const chip = filter && (
+    <p className="mb-4 flex flex-wrap items-center gap-2 text-[14px]" role="status">
+      <span className="chip bg-accent-soft normal-case tracking-normal">
+        Showing: {HEALTH_FILTERS[filter].label} ({sorted.length} of {ranked.length})
+      </span>
+      <button type="button" className="btn btn-sm" onClick={clearFilter}>
+        <X className="h-4 w-4" aria-hidden /> Clear
+      </button>
+    </p>
+  );
+  if (!current)
+    return filter ? (
+      <>
+        {chip}
+        <Empty title="No one needs help right now">Every joiner is on track or only slightly behind.</Empty>
+      </>
+    ) : (
+      <Empty title="No joiners yet">Health appears here as soon as someone starts onboarding.</Empty>
+    );
   const first = current.joiner.name.split(" ")[0];
   const seeAll = () => {
     setTab("why");
@@ -296,6 +328,7 @@ function Risks({ all, snap, me }: { all: JoinerSummary[]; snap: Snapshot; me: Em
   };
   return (
     <div className="space-y-6">
+      {chip}
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:gap-8">
         <ul className="flex flex-col gap-2 lg:h-full" aria-label="Joiners by health, lowest first">
           {sorted.map((s) => {

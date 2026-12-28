@@ -20,8 +20,8 @@ export function useMedia(query: string, serverValue = false): boolean {
   );
 }
 
-export function ControlCore({ state, label, size }: { state: CoreState; label: string; size: number }) {
-  const reduced = useMedia("(prefers-reduced-motion: reduce)", true);
+export function ControlCore({ state, label, size, forceStatic = false }: { state: CoreState; label: string; size: number; forceStatic?: boolean }) {
+  const reduced = useMedia("(prefers-reduced-motion: reduce)", true) || forceStatic;
   const [failed, setFailed] = useState(false);
   const onFail = useCallback(() => setFailed(true), []);
   return (
