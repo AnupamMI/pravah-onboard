@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ChatResult, LlmProvider } from "@/lib/assistant/llm-types";
 import { buildSeed } from "@/data/seed";
 import { seedScenarioBank } from "@/data/scenarioSeed";
-import { attemptSet, CAST, pickSet, SCENARIO, scenarioChip, scenarioProblems, usableSets, validateScenarioReply, type ScenarioRow, type SetKey } from "@/lib/scenarios";
+import { attemptSet, CAST, pickSet, salvageScenarios, SCENARIO, scenarioChip, scenarioProblems, usableSets, validateScenarioReply, type ScenarioRow, type SetKey } from "@/lib/scenarios";
 import { trackLlm } from "@/lib/server/ai";
 import { flushAiAudit, withAudit } from "@/lib/server/audit";
 import { openMaterial, startQuiz, submitQuiz } from "@/lib/server/quiz";
@@ -291,5 +291,50 @@ describe("Scenario bank: daily provider limits", () => {
     expect(calls).toBe(1);
     expect(slept).toEqual([]);
     expect(res.reduce((n, r) => n + r.missing, 0)).toBe(res.length * 20);
+  });
+});
+
+describe("Scenario bank: written by the smaller model, first sets first", () => {
+  it("scenario:warm uses openai/gpt-oss-20b (never the live 120b); a SCENARIO_MODEL equal to the live model is refused", async () => {
+    const { scenarioLlm } = await import("@/lib/server/scenarios");
+    const env = { ...process.env };
+    try {
+      Object.assign(process.env, { LLM_PROVIDER: "groq", GROQ_API_KEY: "test-not-a-key", LLM_MODEL_SMALL: "openai/gpt-oss-120b" });
+      delete process.env.SCENARIO_MODEL;
+      delete process.env.LLM_MODEL;
+      const llm = scenarioLlm();
+      expect(llm.model).toBe("openai/gpt-oss-20b");
+      process.env.SCENARIO_MODEL = "openai/gpt-oss-120b";
+      expect(scenarioLlm().available).toBe(false);
+    } finally {
+      process.env = env;
+    }
+  });
+  it("maxSets: fills sets 1–2 completely, leaves 3–5 alone; ai_calls records the 20b model", async () => {
+    let calls = 0;
+    const inner: LlmProvider = { name: "groq", model: "openai/gpt-oss-20b", available: true, chat: async () => (calls++, { content: JSON.stringify({ scenarios: [1, 2, 3, 4, 5, 6].map((k) => good(k)) }), tool_calls: [], usage: { in: 1, out: 1 } }) };
+    const res = await warmScenarioBank(store, withAudit(trackLlm(inner, "quizzes", store), { feature: "scenario_gen" }), { maxSets: 2, sleep: async () => {} });
+    await flushAiAudit();
+    expect(res.every((r) => r.added === 8 && r.missing === 0)).toBe(true);
+    expect(new Set(bankRows().map((s) => s.set_no))).toEqual(new Set([1, 2]));
+    expect(bankRows().every((s) => s.model === "openai/gpt-oss-20b")).toBe(true);
+    const audit = (mem.ai_calls as unknown as { feature: string; model: string }[]).filter((r) => r.feature === "scenario_gen");
+    expect(audit).toHaveLength(calls);
+    expect(audit.every((r) => r.model === "openai/gpt-oss-20b")).toBe(true);
+  });
+});
+
+describe("Scenario bank: a partly broken reply", () => {
+  it("keeps the scenario objects that parse on their own; each still goes through the full checks", () => {
+    const ok1 = JSON.stringify(good(1));
+    const ok2 = JSON.stringify(good(2));
+    const broken = JSON.stringify(good(3)).replace("What should Tara do?", 'What should Tara do with the "main" branch?').replace('\\"main\\"', '"main"');
+    const raw = `{"scenarios":[${ok1},${broken.replace(/\\"/g, '"')},${ok2}]}`;
+    expect(() => JSON.parse(raw)).toThrow();
+    const s = salvageScenarios(raw)!;
+    expect(s.scenarios).toHaveLength(2);
+    const { valid } = validateScenarioReply(s, doc("doc_pii"), 1, "m", "2026-12-29T00:00:00Z");
+    expect(valid).toHaveLength(2);
+    expect(salvageScenarios("not json at all")).toBeNull();
   });
 });

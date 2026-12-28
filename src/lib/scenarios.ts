@@ -168,6 +168,7 @@ export function scenarioPrompt(doc: DocumentRow, n: number, avoid: string[]) {
         "and for EVERY option a one-line reason why it is right or wrong, citing the document. Wrong options must be plausible mistakes. " +
         `People: only these fictional first names: ${CAST.join(", ")}. Companies: only "our company" or these fictional ones: ${COMPANIES.join(", ")}. ` +
         "Never use real people, real companies, emails, phone numbers, web addresses or ID numbers. " +
+        "Even when the document lists an email or a number, never copy it: name the channel instead (\"the ethics line\", \"the IT helpdesk\", \"the Internal Committee\"). " +
         'Reply with JSON only: {"scenarios":[{"situation":"…","question":"…","options":[{"text":"…","correct":false,"why":"…"},{"text":"…","correct":true,"why":"…"},{"text":"…","correct":false,"why":"…"},{"text":"…","correct":false,"why":"…"}]}]}. ' +
         "Vary which option is correct.",
     },
@@ -254,9 +255,10 @@ export function moduleCounts(bank: ScenarioRow[], docIds: string[]): ModuleCount
 }
 
 /** Set ids with no scenarios yet, or fewer than PER_SET (what scenario:warm fills). */
-export function gaps(bank: ScenarioRow[], docId: string): { set_no: number; missing: number }[] {
+/** Sets 1..maxSets that aren't full yet (maxSets: fill the first sets completely before starting more). */
+export function gaps(bank: ScenarioRow[], docId: string, maxSets: number = SCENARIO.SETS_PER_MODULE): { set_no: number; missing: number }[] {
   const out: { set_no: number; missing: number }[] = [];
-  for (let set_no = 1; set_no <= SCENARIO.SETS_PER_MODULE; set_no++) {
+  for (let set_no = 1; set_no <= Math.min(maxSets, SCENARIO.SETS_PER_MODULE); set_no++) {
     const have = bank.filter((s) => s.doc_id === docId && s.set_no === set_no).length;
     if (have < SCENARIO.PER_SET) out.push({ set_no, missing: SCENARIO.PER_SET - have });
   }
@@ -264,3 +266,26 @@ export function gaps(bank: ScenarioRow[], docId: string): { set_no: number; miss
 }
 
 export const scenarioId = (docId: string, setNo: number, n: number) => `${docId}__s${setNo}_${n}`;
+
+/**
+ * A reply that isn't valid JSON as a whole (one scenario with an unescaped quote breaks it): keep every scenario
+ * object that parses on its own. Each one still goes through the same checks; the broken ones are simply lost.
+ */
+export function salvageScenarios(raw: string): { scenarios: unknown[] } | null {
+  const out: unknown[] = [];
+  const starts = [...raw.matchAll(/\{\s*"situation"\s*:/g)].map((m) => m.index);
+  starts.forEach((start, i) => {
+    const end = i + 1 < starts.length ? starts[i + 1] : raw.length;
+    const chunk = raw.slice(start, end);
+    // The object ends at one of its "]}" (end of options + close); try from the last one back.
+    for (let j = chunk.lastIndexOf("]}"); j > 0; j = chunk.lastIndexOf("]}", j - 1)) {
+      try {
+        out.push(JSON.parse(chunk.slice(0, j + 2)));
+        return;
+      } catch {
+        /* try a shorter one */
+      }
+    }
+  });
+  return out.length ? { scenarios: out } : null;
+}

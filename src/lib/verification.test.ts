@@ -255,8 +255,10 @@ describe("quiz questions only reference the source documents", () => {
     await openPosh();
     const q = await startQuiz({ actorId: "emp_sneha", taskId: POSH }, store, fake);
     expect(q.source).toBe("llm");
-    const served = attemptRow(q.attemptId).questions;
-    expect(served.every((x) => ["doc_posh", "doc_pii"].includes(x.source.doc_id))).toBe(true);
+    const all = attemptRow(q.attemptId).questions;
+    expect(all.filter((x) => x.kind === "scenario")).toHaveLength(2); // + 2 from the HR-approved scenario bank (scenarios.test.ts)
+    const served = all.filter((x) => x.kind !== "scenario");
+    expect(all.every((x) => ["doc_posh", "doc_pii"].includes(x.source.doc_id))).toBe(true);
     expect(served.every((x) => groundedIn(x, [doc("doc_posh"), doc("doc_pii")]))).toBe(true);
     expect(new Set(served.map((x) => x.source.doc_id)).size).toBe(2); // both documents covered
     expect(calls).toBe(2);
@@ -270,7 +272,7 @@ describe("quiz questions only reference the source documents", () => {
     await openPosh();
     const q = await startQuiz({ actorId: "emp_sneha", taskId: POSH }, store, junk);
     expect(q.source).toBe("bank");
-    expect(attemptRow(q.attemptId).questions.every((x) => x.id.includes("__b"))).toBe(true);
+    expect(attemptRow(q.attemptId).questions.filter((x) => x.kind !== "scenario").every((x) => x.id.includes("__b"))).toBe(true);
   });
 
   it("a citation of a whole list item (no bold label) is kept, shown as a short label, and still grounded", () => {

@@ -4,12 +4,14 @@ import "server-only";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { parseJsonObject } from "@/lib/agents/insight";
 import { llmReject } from "@/lib/llmReject";
-import { gaps, moduleCounts, SCENARIO, scenarioId, scenarioProblems, scenarioPrompt, validateScenarioReply, type ScenarioRow } from "@/lib/scenarios";
+import { gaps, moduleCounts, salvageScenarios, SCENARIO, scenarioId, scenarioProblems, scenarioPrompt, validateScenarioReply, type ScenarioRow } from "@/lib/scenarios";
 import type { DocumentRow, Employee, TemplateActivity } from "@/lib/types";
 import { isQuiz, materialDocs } from "@/lib/verification";
 import { seedApproved, SEED_APPROVER } from "@/data/scenarioSeed";
 import { ActionError, logEvent } from "./actions";
 import { getStore, type Store } from "./store";
+import { withAudit } from "./audit";
+import { getLlm, liveModel } from "./llm";
 
 /** The modules (documents) that have a knowledge check: every approved document a quiz activity links. */
 export async function quizModules(store: Store): Promise<DocumentRow[]> {
@@ -36,7 +38,7 @@ export interface ScenarioWarmResult {
 export async function warmScenarioBank(
   store: Store,
   llm: LlmProvider,
-  opts: { maxTries?: number; baseDelayMs?: number; sleep?: (ms: number) => Promise<void>; log?: (line: string) => void; now?: () => string } = {},
+  opts: { maxTries?: number; baseDelayMs?: number; sleep?: (ms: number) => Promise<void>; log?: (line: string) => void; now?: () => string; maxSets?: number } = {},
 ): Promise<ScenarioWarmResult[]> {
   const { maxTries = 5, baseDelayMs = 5000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => undefined, now = () => new Date().toISOString() } = opts;
   const out: ScenarioWarmResult[] = [];
@@ -46,7 +48,7 @@ export async function warmScenarioBank(
   for (const doc of await quizModules(store)) {
     const res: ScenarioWarmResult = { doc_id: doc.id, title: doc.title, added: 0, calls: 0, missing: 0, errors: [] };
     const bank = (await store.all<ScenarioRow>("scenario_bank")).filter((s) => s.doc_id === doc.id);
-    for (const gap of gaps(bank, doc.id)) {
+    for (const gap of gaps(bank, doc.id, opts.maxSets)) {
       let need = gap.missing;
       if (stopped) {
         res.missing += need;
@@ -78,7 +80,7 @@ export async function warmScenarioBank(
           }
         }
         if (!reply) break;
-        const { valid, problems } = validateScenarioReply(parseJsonObject(reply.content), doc, gap.set_no, llm.model, now());
+        const { valid, problems } = validateScenarioReply(parseJsonObject(reply.content) ?? salvageScenarios(reply.content ?? ""), doc, gap.set_no, llm.model, now());
         const keep = valid.slice(0, need);
         if (!keep.length) llmReject(reply, `${need - keep.length} scenario(s) failed the checks: ${[...new Set(problems)].slice(0, 3).join("; ")}`);
         const rows: ScenarioRow[] = [];
@@ -170,3 +172,18 @@ export async function reviewScenario(input: { actorId: string; id: string; actio
 }
 
 export { SEED_APPROVER };
+
+/**
+ * The model that writes the scenario bank: a separate, smaller model (Groq: openai/gpt-oss-20b, or SCENARIO_MODEL),
+ * so setup never spends the live app's main-model quota. Refused if it would be the live model itself. Tracked and
+ * audited like every call: ai_calls records this model, feature "scenario_gen".
+ */
+export const SCENARIO_MODEL_DEFAULT = "openai/gpt-oss-20b";
+export function scenarioLlm(): LlmProvider {
+  const provider = (process.env.LLM_PROVIDER ?? "groq").trim().toLowerCase();
+  const model = process.env.SCENARIO_MODEL?.trim() || (provider === "groq" ? SCENARIO_MODEL_DEFAULT : undefined);
+  const llm = withAudit(getLlm("quizzes", "small", model), { feature: "scenario_gen" });
+  if (llm.available && llm.model && llm.model === liveModel())
+    return { name: llm.name, model: null, available: false, reason: `Refusing to write the scenario bank with the live model (${llm.model}) — set SCENARIO_MODEL to a smaller one`, chat: () => Promise.reject(new Error("live model")) };
+  return llm;
+}

@@ -8,6 +8,8 @@
 //   npm run scenario:warm -- --no-seed-approve  leave new scenarios as drafts for HR to review on /hr/ai
 //   npm run scenario:warm -- --export           also write the bank to src/data/scenarioBank.json (in-memory store)
 //   npm run scenario:warm -- --skip-generate    no AI calls: only the seed approval / export
+//   npm run scenario:warm -- --sets 5           how many sets per module to fill (default 2: enough to rotate)
+// Model: openai/gpt-oss-20b on Groq (or SCENARIO_MODEL) — never the live app's main model, so its quota is left alone.
 import { readFileSync, writeFileSync } from "node:fs";
 
 for (const line of (() => { try { return readFileSync(".env.local", "utf8").split(/\r?\n/); } catch { return []; } })()) {
@@ -18,17 +20,20 @@ for (const line of (() => { try { return readFileSync(".env.local", "utf8").spli
 async function main() {
   const args = new Set(process.argv.slice(2));
   const { getStore } = await import("../src/lib/server/store");
-  const { getLlm } = await import("../src/lib/server/llm");
-  const { withAudit, flushAiAudit } = await import("../src/lib/server/audit");
-  const { warmScenarioBank, seedApproveDrafts, quizModules } = await import("../src/lib/server/scenarios");
+  const { flushAiAudit } = await import("../src/lib/server/audit");
+  const { warmScenarioBank, seedApproveDrafts, quizModules, scenarioLlm } = await import("../src/lib/server/scenarios");
   const { moduleCounts } = await import("../src/lib/scenarios");
   const store = getStore();
-  // Tracked like every live feature: counted in today's AI budget and written to the AI audit as "scenario_gen".
-  const llm = withAudit(getLlm("quizzes"), { feature: "scenario_gen" });
+  // Tracked like every live feature: counted in today's AI budget and written to the AI audit as "scenario_gen",
+  // with the model that wrote it (the smaller scenario model, not the live one).
+  const llm = scenarioLlm();
+  const argv = process.argv.slice(2);
+  const sets = Math.max(1, Math.min(5, Number(argv[argv.indexOf("--sets") + 1]) || 2));
+  console.log(`target: ${sets} complete set(s) per module`);
   console.log(`source: ${store.mode} · LLM: ${llm.available ? `${llm.name} (${llm.model})` : `offline — ${llm.reason}`}`);
   if (store.mode === "memory") console.log("Note: in-memory store — the bank lives only in this process. Set the Supabase env to warm the live database.");
 
-  const results = args.has("--skip-generate") ? [] : await warmScenarioBank(store, llm, { log: (l) => console.log(`  ${l}`) });
+  const results = args.has("--skip-generate") ? [] : await warmScenarioBank(store, llm, { maxSets: sets, log: (l) => console.log(`  ${l}`) });
   console.log("\nScenario bank:");
   for (const r of results) console.log(`  ${r.missing ? "✗" : "✓"} ${r.title.padEnd(32)} +${r.added} new · ${r.calls} AI call(s)${r.missing ? ` · ${r.missing} still missing (re-run to fill)` : ""}`);
 

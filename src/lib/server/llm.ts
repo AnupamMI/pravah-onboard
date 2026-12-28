@@ -28,12 +28,19 @@ export type ModelTier = "full" | "small";
  * The provider for one feature. Every call is counted for that feature and stops at the global daily budget
  * (AI_DAILY_CALL_LIMIT) — past it, callers fall back to rules with "AI offline — daily limit reached".
  */
-export function getLlm(feature: AiFeature = "assistant", tier: ModelTier = "full"): LlmProvider {
-  return trackLlm(rawLlm(tier), feature);
+export function getLlm(feature: AiFeature = "assistant", tier: ModelTier = "full", model?: string): LlmProvider {
+  return trackLlm(rawLlm(tier, model), feature);
+}
+
+/** The live app's main model for the configured provider (LLM_MODEL or the provider default). */
+export function liveModel(): string | null {
+  const name = (process.env.LLM_PROVIDER ?? "groq").trim().toLowerCase();
+  const cfg = CONFIG[name as keyof typeof CONFIG];
+  return cfg ? process.env.LLM_MODEL?.trim() || cfg.model : null;
 }
 
 /** The provider without usage tracking (scripts such as quiz:warm count nothing against the demo's budget). */
-export function rawLlm(tier: ModelTier = "full"): LlmProvider {
+export function rawLlm(tier: ModelTier = "full", modelOverride?: string): LlmProvider {
   const name = (process.env.LLM_PROVIDER ?? "groq").trim().toLowerCase();
   if (name === "none") return offline("none", "LLM_PROVIDER is set to none");
   if (name === "anthropic") return offline("anthropic", "The anthropic adapter isn't wired in this build — use groq or gemini");
@@ -41,7 +48,7 @@ export function rawLlm(tier: ModelTier = "full"): LlmProvider {
   const cfg = CONFIG[name as keyof typeof CONFIG];
   const key = process.env[cfg.keyEnv];
   if (!key) return offline(name, `${cfg.keyEnv} is not set`);
-  const model = (tier === "small" ? process.env.LLM_MODEL_SMALL?.trim() || cfg.small : process.env.LLM_MODEL?.trim()) || cfg.model;
+  const model = modelOverride?.trim() || (tier === "small" ? process.env.LLM_MODEL_SMALL?.trim() || cfg.small : process.env.LLM_MODEL?.trim()) || cfg.model;
   // Reasoning models spend output tokens on thinking; for JSON batch jobs keep that short so the reply isn't cut off.
   // (JSON is requested in the prompt and validated with zod — strict JSON mode rejects whole batches on one slip.)
   const reasoning = name === "groq" && /gpt-oss|qwen3/.test(model);

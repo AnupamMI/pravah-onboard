@@ -667,6 +667,122 @@
   "edited": false
  },
  {
+  "id": "doc_labour__s2_1",
+  "doc_id": "doc_labour",
+  "set_no": 2,
+  "situation": "Ishaan is interviewing a candidate for a sales role. The candidate asks if the company will match the Provident Fund contribution.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "The document states that you must never promise a statutory benefit without checking with Ananya Sharma.",
+    "text": "Tell the candidate that the company will match the PF contribution."
+   },
+   {
+    "why": "The document instructs to check with Ananya Sharma before promising any statutory benefit.",
+    "text": "Explain that you will confirm with HR and get back to the candidate."
+   },
+   {
+    "why": "The candidate is asking about the company's obligation, not how to calculate PF.",
+    "text": "Suggest the candidate to calculate the PF themselves."
+   },
+   {
+    "why": "PF applies to all employees earning up to ₹15,000 a month, regardless of role.",
+    "text": "Tell the candidate that PF is not applicable to sales roles."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:31.458+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_labour__s2_2",
+  "doc_id": "doc_labour",
+  "set_no": 2,
+  "situation": "Farhan is drafting a job offer for Maya at Bluepeak Logistics. He wants to include a line about the Provident Fund.",
+  "question": "What is the correct approach?",
+  "options": [
+   {
+    "why": "You must not promise a statutory benefit without checking with Ananya Sharma.",
+    "text": "Include a clause stating the company will match 12% PF."
+   },
+   {
+    "why": "The document instructs to check with Ananya Sharma before promising any statutory benefit.",
+    "text": "Add a note that the employee will be eligible for PF after confirming with HR."
+   },
+   {
+    "why": "The offer should reflect statutory benefits, but only after HR confirmation.",
+    "text": "Omit any mention of PF in the offer letter."
+   },
+   {
+    "why": "PF is mandatory for eligible employees; it cannot be optional.",
+    "text": "State that PF is optional for the employee."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:31.458+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_labour__s2_3",
+  "doc_id": "doc_labour",
+  "set_no": 2,
+  "situation": "Sameer is reviewing the employee handbook and sees a section on Gratuity. He wants to update the policy to include a 10% bonus for long-term employees.",
+  "question": "What should Sameer do?",
+  "options": [
+   {
+    "why": "The document does not mention bonuses; adding it without HR approval may violate policy.",
+    "text": "Add the 10% bonus to the Gratuity section."
+   },
+   {
+    "why": "The document states you must check with Ananya Sharma before altering statutory benefit information.",
+    "text": "Consult Ananya Sharma before making any changes to statutory benefit sections."
+   },
+   {
+    "why": "The bonus is a statutory benefit change and must be reflected in the handbook.",
+    "text": "Leave the handbook unchanged and inform employees of the bonus separately."
+   },
+   {
+    "why": "Finance does not have authority to change statutory benefit policies without HR input.",
+    "text": "Ask the finance team to draft the new policy."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:31.458+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_labour__s2_4",
+  "doc_id": "doc_labour",
+  "set_no": 2,
+  "situation": "Yusuf is preparing the weekly leave records for the office. He notices a discrepancy in the working hours logged for a team member.",
+  "question": "What is the appropriate action?",
+  "options": [
+   {
+    "why": "The document references the Shops & Establishments Act, which requires accurate working hour records.",
+    "text": "Ignore the discrepancy as it is minor."
+   },
+   {
+    "why": "Accurate records are required by the Shops & Establishments Act; you should correct them.",
+    "text": "Correct the hours and update the records yourself."
+   },
+   {
+    "why": "The act mandates correct records; you should correct them promptly.",
+    "text": "Ask the employee to explain the discrepancy before making changes."
+   },
+   {
+    "why": "The issue concerns working hours, not IT systems.",
+    "text": "Report the issue to the IT department for investigation."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:31.458+00:00",
+  "edited": false
+ },
+ {
   "id": "doc_learn_cs__s1_1",
   "doc_id": "doc_learn_cs",
   "set_no": 1,
@@ -722,6 +838,1804 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:42:53.542+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_cs__s1_3",
+  "doc_id": "doc_learn_cs",
+  "set_no": 1,
+  "situation": "Ishaan is in Week 2 of the learning path. His manager asks him to update the CRM with a new client’s contact details before the end of the day.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "The learning path specifies Week 1 for product training and the CS playbook; Week 2 focuses on CRM hygiene and the escalation matrix, not skipping training.",
+    "text": "Update the CRM immediately, even if it means skipping the demo certification."
+   },
+   {
+    "why": "Week 2 is dedicated to CRM hygiene, so Ishaan should prioritize that while still completing Week 1 tasks.",
+    "text": "Update the CRM as instructed, then complete the demo certification later in Week 1."
+   },
+   {
+    "why": "The escalation matrix applies to urgent issues, not routine CRM updates.",
+    "text": "Ask the client to provide the details later, as the escalation matrix requires P1 within 2 hours only for urgent issues."
+   },
+   {
+    "why": "Week 2 is the designated time for CRM hygiene, so postponing would violate the learning path.",
+    "text": "Postpone the CRM update until Week 3, when he will sit in on renewals and QBR calls."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:34.495+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_cs__s1_4",
+  "doc_id": "doc_learn_cs",
+  "set_no": 1,
+  "situation": "Leela is on Day 45 of her onboarding. A client emails her asking for a detailed report on their account performance.",
+  "question": "What should Leela do?",
+  "options": [
+   {
+    "why": "The learning path does not require immediate reporting; Leela should follow the escalation matrix if the request is urgent.",
+    "text": "Send the report immediately, even if it’s incomplete, to satisfy the client’s urgency."
+   },
+   {
+    "why": "Leela is already in the phase where she should own a small book of accounts (Day 35–60).",
+    "text": "Refer the client to her buddy who is still learning the QBR calls."
+   },
+   {
+    "why": "By Day 35–60, Leela should own her accounts and use the playbook to provide accurate information.",
+    "text": "Prepare the report using the CS playbook guidelines and send it by the end of the day."
+   },
+   {
+    "why": "The learning path expects her to handle such requests within the designated period, not to seek extensions.",
+    "text": "Ask her manager for a deadline extension before responding."
+   }
+  ],
+  "answer": 2,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:34.495+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_cs__s2_1",
+  "doc_id": "doc_learn_cs",
+  "set_no": 2,
+  "situation": "Ishaan is in Week 2 of the learning path. His manager asks him to update the CRM with a new contact for a client who just signed a renewal.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "The learning path emphasizes CRM hygiene but does not allow incomplete data; missing email could lead to errors.",
+    "text": "Update the CRM immediately, even if he is unsure of the contact’s email address."
+   },
+   {
+    "why": "Week 2 stresses CRM hygiene; ensuring accurate information aligns with the learning path.",
+    "text": "Verify the contact’s email with the client before updating the CRM."
+   },
+   {
+    "why": "The path expects him to take ownership of CRM updates during Week 2.",
+    "text": "Ask a senior teammate to add the contact for him."
+   },
+   {
+    "why": "Week 2 is specifically dedicated to CRM hygiene; delaying would violate the schedule.",
+    "text": "Wait until Week 3 to update the CRM, as he is still learning."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:37.281+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_cs__s2_2",
+  "doc_id": "doc_learn_cs",
+  "set_no": 2,
+  "situation": "Leela is on Day 45 of her onboarding. A client emails her asking for a detailed report on their account performance.",
+  "question": "What should Leela do?",
+  "options": [
+   {
+    "why": "The learning path requires owning a small book of accounts by Day 35–60, but accuracy is paramount.",
+    "text": "Send the report immediately, even if it’s incomplete."
+   },
+   {
+    "why": "Week 3–4 involves sitting in on renewals and QBR calls with a buddy, encouraging collaboration.",
+    "text": "Ask her buddy to review the report before sending it."
+   },
+   {
+    "why": "The path expects timely responses; a week delay is excessive.",
+    "text": "Tell the client she will get back to them in a week."
+   },
+   {
+    "why": "The learning path encourages independent handling of small accounts by Day 35–60.",
+    "text": "Forward the email to the manager for approval."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:37.281+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_cs__s2_3",
+  "doc_id": "doc_learn_cs",
+  "set_no": 2,
+  "situation": "Tara is in Week 1 of the learning path. Her manager asks her to prepare a demo for a potential client.",
+  "question": "What should Tara do?",
+  "options": [
+   {
+    "why": "Week 1 includes product training and demo certification; demos are part of the curriculum.",
+    "text": "Skip the demo and focus on reading the CS playbook."
+   },
+   {
+    "why": "Week 1 specifically covers product training and demo certification.",
+    "text": "Prepare the demo using the product training materials she has just completed."
+   },
+   {
+    "why": "The learning path expects her to complete the demo certification herself.",
+    "text": "Ask a senior teammate to do the demo for her."
+   },
+   {
+    "why": "The path requires hands-on demo preparation in Week 1.",
+    "text": "Send a generic email to the client instead of a demo."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:37.281+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_cs__s2_4",
+  "doc_id": "doc_learn_cs",
+  "set_no": 2,
+  "situation": "Sameer is on Day 60 of his onboarding. He has been assigned a small book of accounts and a client requests a QBR.",
+  "question": "What should Sameer do?",
+  "options": [
+   {
+    "why": "By Day 60, he should be ready to own accounts; delaying a QBR is not aligned with the path.",
+    "text": "Schedule the QBR for next month to give himself more time."
+   },
+   {
+    "why": "The path states that by Day 90 he should run a QBR on his own; Day 60 is an appropriate time to practice.",
+    "text": "Run the QBR on his own, following the guidelines from Week 3–4."
+   },
+   {
+    "why": "The learning path encourages independent ownership of accounts by Day 35–60.",
+    "text": "Ask his buddy to run the QBR for him."
+   },
+   {
+    "why": "The path requires a full QBR, not just a summary.",
+    "text": "Send a summary email instead of a full QBR."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:37.281+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_hr__s1_1",
+  "doc_id": "doc_learn_hr",
+  "set_no": 1,
+  "situation": "Omar is in Week 3–4 and is shadowing a hiring cycle. His buddy asks him to share the candidate’s résumé with a third-party vendor.",
+  "question": "What should Omar do?",
+  "options": [
+   {
+    "why": "The learning path does not authorize sharing employee data with external parties without proper clearance.",
+    "text": "Send the résumé via email to the vendor."
+   },
+   {
+    "why": "Shadowing a hiring cycle requires adherence to confidentiality; verifying the vendor’s policy aligns with the confidentiality sign-off in Week 1.",
+    "text": "Ask his buddy to confirm the vendor’s data-handling policy before sharing."
+   },
+   {
+    "why": "Deleting the résumé does not address the need to complete the hiring cycle as per the learning path.",
+    "text": "Delete the résumé to avoid any risk."
+   },
+   {
+    "why": "The learning path does not restrict sharing based on vendor company; it focuses on confidentiality.",
+    "text": "Share the résumé only if the vendor is from Bluepeak Logistics."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:48.802+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_hr__s1_2",
+  "doc_id": "doc_learn_hr",
+  "set_no": 1,
+  "situation": "Sameer has reached Day 50–88 and is leading a People-Ops improvement project. He wants to use a new software tool that stores employee data in the cloud.",
+  "question": "What should Sameer do?",
+  "options": [
+   {
+    "why": "The learning path emphasizes confidentiality; using a tool that may violate data-storage rules is risky.",
+    "text": "Install the tool without checking the company’s data-storage policy."
+   },
+   {
+    "why": "Week 1’s confidentiality sign-off and the overall learning path require that any tool handling employee data meets company standards.",
+    "text": "Verify that the cloud provider complies with the company’s confidentiality requirements before proceeding."
+   },
+   {
+    "why": "The project must adhere to confidentiality from the start; approval after completion is too late.",
+    "text": "Ask the manager to approve the tool after the project is complete."
+   },
+   {
+    "why": "The project involves employee data, so the tool must meet confidentiality standards regardless of data type.",
+    "text": "Use the tool only for non-confidential data."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:48.802+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_hr__s1_3",
+  "doc_id": "doc_learn_hr",
+  "set_no": 1,
+  "situation": "Nisha has reached Day 90 and is now handling an employee query queue independently. An employee asks for their PF contribution details.",
+  "question": "What should Nisha do?",
+  "options": [
+   {
+    "why": "The learning path requires handling queries independently but still within confidentiality protocols.",
+    "text": "Provide the details directly from the HRMS without verifying the employee’s identity."
+   },
+   {
+    "why": "By Day 90, Nisha must handle queries independently while ensuring confidentiality, which includes identity verification.",
+    "text": "Verify the employee’s identity using the company’s standard verification process, then provide the PF details."
+   },
+   {
+    "why": "The learning path expects real-time handling of the queue, not deferring to email.",
+    "text": "Ask the employee to email the request instead of handling it in the queue."
+   },
+   {
+    "why": "The learning path states that by Day 90, the employee should handle the queue independently.",
+    "text": "Refer the employee to the HR manager for the PF details."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:48.802+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_hr__s1_4",
+  "doc_id": "doc_learn_hr",
+  "set_no": 1,
+  "situation": "Yusuf is in Week 3–4 and is shadowing a hiring cycle. His buddy suggests he should share the candidate’s interview notes with a friend who is also in HR at a different company.",
+  "question": "What should Yusuf do?",
+  "options": [
+   {
+    "why": "The learning path’s confidentiality sign-off prohibits sharing employee data with external parties.",
+    "text": "Share the notes via a private chat to help his friend."
+   },
+   {
+    "why": "Week 1’s confidentiality sign-off requires that employee data remain confidential, so Yusuf must refuse to share.",
+    "text": "Explain that the notes are confidential and cannot be shared outside the company."
+   },
+   {
+    "why": "The learning path does not authorize sharing data with external individuals, even with an agreement.",
+    "text": "Ask his friend to sign a confidentiality agreement before receiving the notes."
+   },
+   {
+    "why": "Deleting the notes does not comply with the requirement to complete the hiring cycle as per the learning path.",
+    "text": "Delete the notes to avoid any risk of sharing."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:57:48.802+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_hr__s2_1",
+  "doc_id": "doc_learn_hr",
+  "set_no": 2,
+  "situation": "Tara is in Week 1 of the HR learning path. Her manager asks her to sign a confidentiality agreement for employee data before accessing the HRMS.",
+  "question": "What should Tara do?",
+  "options": [
+   {
+    "why": "The document requires a confidentiality sign-off for employee data, but Tara must first complete the HRMS and ATS training before signing.",
+    "text": "Sign the agreement immediately and log into the HRMS."
+   },
+   {
+    "why": "Week 1 specifies HRMS and ATS training followed by a confidentiality sign-off for employee data.",
+    "text": "Complete the HRMS and ATS training first, then sign the confidentiality agreement."
+   },
+   {
+    "why": "The agreement is part of the required Week 1 training; Tara should not delay signing.",
+    "text": "Ask her manager to provide a copy of the agreement for review."
+   },
+   {
+    "why": "The training schedule mandates the sign-off as part of Week 1, not a discretionary choice.",
+    "text": "Decline to sign until she has more experience in HR processes."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:58:30.402+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_hr__s2_2",
+  "doc_id": "doc_learn_hr",
+  "set_no": 2,
+  "situation": "Ishaan is in Week 2 and learning labour-law basics. He receives a request to explain PF and ESI to a new hire.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "The document only states that Week 2 covers labour-law basics; Ishaan should first complete the training before explaining.",
+    "text": "Explain PF and ESI immediately, citing the handbook."
+   },
+   {
+    "why": "Week 2 is about learning basics; Ishaan should ensure he fully understands before teaching.",
+    "text": "Ask his buddy to clarify the details before explaining to the new hire."
+   },
+   {
+    "why": "The document does not mention providing external links; the focus is on internal training.",
+    "text": "Send the new hire a link to the company intranet for PF and ESI information."
+   },
+   {
+    "why": "The learning path requires understanding labour-law basics in Week 2, not waiting for Week 3.",
+    "text": "Postpone the explanation until Week 3 when he will shadow a hiring cycle."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:58:30.402+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_hr__s2_3",
+  "doc_id": "doc_learn_hr",
+  "set_no": 2,
+  "situation": "Leela is in Week 3–4 and shadowing a hiring cycle. Her buddy asks her to share the candidate shortlist with a vendor via chat.",
+  "question": "What should Leela do?",
+  "options": [
+   {
+    "why": "The document does not authorize sharing candidate data outside the company; confidentiality must be maintained.",
+    "text": "Share the shortlist immediately to help the vendor."
+   },
+   {
+    "why": "The learning path emphasizes confidentiality; Leela should seek approval before disclosing data.",
+    "text": "Ask her manager for permission before sharing any candidate information."
+   },
+   {
+    "why": "She should not discard data; she should follow proper channels.",
+    "text": "Delete the shortlist to avoid potential breach."
+   },
+   {
+    "why": "Even names may be sensitive; the document requires a confidentiality sign-off before any sharing.",
+    "text": "Share only the candidate names, not details, to the vendor."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:58:30.402+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_hr__s2_4",
+  "doc_id": "doc_learn_hr",
+  "set_no": 2,
+  "situation": "Farhan has reached Day 50–88 and is leading a People-Ops improvement project. He wants to present preliminary findings to the senior HR team.",
+  "question": "What should Farhan do?",
+  "options": [
+   {
+    "why": "The document does not specify the communication method; a formal presentation is preferred.",
+    "text": "Send the findings via email to the senior HR team."
+   },
+   {
+    "why": "Day 50–88 requires running a People-Ops improvement project; presenting to senior HR aligns with the learning path.",
+    "text": "Schedule a meeting with the senior HR team to present the findings."
+   },
+   {
+    "why": "The document does not mention public posting; the project is internal to HR.",
+    "text": "Post the findings on the company intranet for all employees to see."
+   },
+   {
+    "why": "The learning path expects project completion and presentation during Day 50–88.",
+    "text": "Hold off until Day 90 before sharing any results."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:58:30.402+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_product__s1_1",
+  "doc_id": "doc_learn_product",
+  "set_no": 1,
+  "situation": "Ishaan has just finished Week 1 and is ready to start Week 2. His manager reminds him to shadow a discovery cycle with his buddy.",
+  "question": "What should Ishaan do next?",
+  "options": [
+   {
+    "why": "The document says the discovery cycle should be shadowed during Week 1–2, not scheduled for a later week.",
+    "text": "Ask his buddy to schedule the discovery cycle for the next week."
+   },
+   {
+    "why": "The learning path specifies shadowing a discovery cycle during Week 1–2.",
+    "text": "Begin shadowing the discovery cycle immediately, as it falls within Week 1–2."
+   },
+   {
+    "why": "Analytics and Jira access are covered in Week 1, not a replacement for the discovery cycle.",
+    "text": "Skip the discovery cycle and focus on analytics and Jira access instead."
+   },
+   {
+    "why": "The learning path does not require changing buddies; the schedule is fixed for Week 1–2.",
+    "text": "Ask for a different buddy to shadow the discovery cycle."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:58:52.696+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_product__s1_2",
+  "doc_id": "doc_learn_product",
+  "set_no": 1,
+  "situation": "Leela has completed the discovery cycle and is now in Week 2. She needs to decide how to proceed with customer interviews.",
+  "question": "Which action aligns with the learning path?",
+  "options": [
+   {
+    "why": "The document states to sit in on at least three customer interviews during Week 2–3.",
+    "text": "Schedule and attend at least three customer interviews during Week 2–3."
+   },
+   {
+    "why": "Writing a PRD is scheduled for Day 35–50, after the interview period.",
+    "text": "Write a PRD for a small feature before attending interviews."
+   },
+   {
+    "why": "The learning path requires customer interviews in Week 2–3, not a different discovery cycle.",
+    "text": "Ask her manager to assign her a different discovery cycle instead of interviews."
+   },
+   {
+    "why": "Analytics and Jira access are covered in Week 1, not a replacement for interviews.",
+    "text": "Skip the interviews and focus on analytics and Jira access."
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:58:52.696+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_product__s1_3",
+  "doc_id": "doc_learn_product",
+  "set_no": 1,
+  "situation": "Nisha has finished the customer interviews and is now in Day 35. She is preparing to write a PRD.",
+  "question": "What is the correct next step?",
+  "options": [
+   {
+    "why": "The learning path specifies writing and presenting a PRD for a small feature between Day 35–50.",
+    "text": "Draft and present a PRD for a small feature by Day 50."
+   },
+   {
+    "why": "Owning a roadmap item is scheduled by Day 90, after the PRD.",
+    "text": "Start working on owning a roadmap item end-to-end immediately."
+   },
+   {
+    "why": "Analytics training is part of Week 1, not a prerequisite for the PRD.",
+    "text": "Request additional analytics training before writing the PRD."
+   },
+   {
+    "why": "The PRD must be completed by Day 50 according to the learning path.",
+    "text": "Ask her manager to postpone the PRD until after Day 90."
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:58:52.696+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_product__s1_4",
+  "doc_id": "doc_learn_product",
+  "set_no": 1,
+  "situation": "Omar has written and presented his PRD on Day 45. He now needs to plan his next milestone.",
+  "question": "Which milestone should Omar focus on next?",
+  "options": [
+   {
+    "why": "The learning path states that by Day 90, the employee should own one roadmap item end-to-end.",
+    "text": "Own one roadmap item end-to-end by Day 90."
+   },
+   {
+    "why": "The discovery cycle is part of Week 1–2, not the next step after the PRD.",
+    "text": "Begin a new discovery cycle immediately."
+   },
+   {
+    "why": "Customer interviews were required in Week 2–3, not after the PRD.",
+    "text": "Schedule additional customer interviews to refine the PRD."
+   },
+   {
+    "why": "The learning path does not mention promotions; the next milestone is owning a roadmap item.",
+    "text": "Request a promotion before completing the roadmap item."
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:58:52.696+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_product__s2_1",
+  "doc_id": "doc_learn_product",
+  "set_no": 2,
+  "situation": "Tara is in Week 1 and has just finished the roadmap & metrics walkthrough with her manager. Her manager asks her to start the discovery cycle immediately.",
+  "question": "What should Tara do?",
+  "options": [
+   {
+    "why": "The document specifies that the discovery cycle starts in Week 1–2, after the roadmap & metrics walkthrough.",
+    "text": "Begin the discovery cycle right away."
+   },
+   {
+    "why": "The document outlines a clear sequence: Week 1 for walkthrough, then Week 1–2 for discovery cycle.",
+    "text": "Ask her manager to clarify the timeline before starting."
+   },
+   {
+    "why": "Customer interviews are scheduled for Week 2–3, not before the discovery cycle.",
+    "text": "Skip the discovery cycle and start customer interviews instead."
+   },
+   {
+    "why": "Analytics access is part of Week 1, not a separate activity after the walkthrough.",
+    "text": "Take a break and review the analytics data again."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:59:06.469+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_product__s2_2",
+  "doc_id": "doc_learn_product",
+  "set_no": 2,
+  "situation": "Ishaan has completed the discovery cycle with his buddy and is now in Week 2. He wants to start writing a PRD immediately.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "The document states the PRD should be written and presented between Day 35–50, after customer interviews.",
+    "text": "Write the PRD now, as he has all the information."
+   },
+   {
+    "why": "Week 2–3 requires customer interviews and sharing insights before the PRD.",
+    "text": "Sit in on at least three customer interviews before writing the PRD."
+   },
+   {
+    "why": "The learning path has fixed milestones; no acceleration is mentioned.",
+    "text": "Ask his manager to accelerate the timeline."
+   },
+   {
+    "why": "Owning a roadmap item is scheduled by Day 90, not after the discovery cycle.",
+    "text": "Start working on the roadmap item immediately."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:59:06.469+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_product__s2_3",
+  "doc_id": "doc_learn_product",
+  "set_no": 2,
+  "situation": "Leela has finished the discovery cycle and is now in Week 2. She has not yet sat in on any customer interviews.",
+  "question": "What should Leela do?",
+  "options": [
+   {
+    "why": "Week 2–3 requires sitting in on at least three customer interviews.",
+    "text": "Schedule and attend at least three customer interviews."
+   },
+   {
+    "why": "The PRD is due between Day 35–50, after customer interviews.",
+    "text": "Begin drafting the PRD based on the discovery cycle."
+   },
+   {
+    "why": "Analytics access is part of Week 1, not a separate task in Week 2.",
+    "text": "Review the analytics data again."
+   },
+   {
+    "why": "Owning a roadmap item is scheduled by Day 90, not immediately after discovery.",
+    "text": "Ask her manager to assign a roadmap item."
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:59:06.469+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_product__s2_4",
+  "doc_id": "doc_learn_product",
+  "set_no": 2,
+  "situation": "Nisha has finished the customer interviews and is now in Day 35. She is preparing to write a PRD.",
+  "question": "What should Nisha do?",
+  "options": [
+   {
+    "why": "The document states to write and present a PRD for a small feature between Day 35–50.",
+    "text": "Write and present the PRD by Day 50."
+   },
+   {
+    "why": "Owning a roadmap item is scheduled by Day 90.",
+    "text": "Start working on the roadmap item now."
+   },
+   {
+    "why": "The document requires sharing top insights, but not sending them for approval before the PRD.",
+    "text": "Send the interview insights to her manager for approval."
+   },
+   {
+    "why": "Analytics access was part of Week 1, not a task at Day 35.",
+    "text": "Take a break and review the analytics data."
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:59:06.469+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_tech__s1_1",
+  "doc_id": "doc_learn_tech",
+  "set_no": 1,
+  "situation": "Ishaan has finished the dev environment setup and is ready to ship a starter PR. He wonders if he should ask for a review before pushing.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "The learning path states that code-review norms require two approvals, so a review is mandatory.",
+    "text": "Push the PR immediately without asking for a review."
+   },
+   {
+    "why": "The path specifies that code-review norms include two approvals, so seeking a review aligns with the requirement.",
+    "text": "Ask a teammate for a quick review and then push the PR."
+   },
+   {
+    "why": "The path encourages shipping a starter PR in Week 1, not delaying it.",
+    "text": "Wait until the end of Week 2 to start any PRs."
+   },
+   {
+    "why": "The path requires peer approvals, not managerial approval for starter PRs.",
+    "text": "Send the PR to the manager for approval instead of a peer."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:59:19.03+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_tech__s1_2",
+  "doc_id": "doc_learn_tech",
+  "set_no": 1,
+  "situation": "Sameer is in Week 1 and has set up the dev environment but has not yet shipped a starter PR. He asks his buddy if he can skip the PR to focus on learning the codebase.",
+  "question": "What should Sameer do?",
+  "options": [
+   {
+    "why": "The path mandates shipping a starter PR in Week 1.",
+    "text": "Skip the starter PR and dive deeper into the codebase."
+   },
+   {
+    "why": "The path requires a starter PR in Week 1 after setting up the environment.",
+    "text": "Ship a starter PR as soon as the environment is ready, then continue learning."
+   },
+   {
+    "why": "The path encourages early PRs, not postponement.",
+    "text": "Ask the manager to postpone the PR until Week 2."
+   },
+   {
+    "why": "The path places the walkthrough after Week 2, not before the starter PR.",
+    "text": "Wait until the architecture walkthrough before shipping any PR."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T18:59:19.03+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_tech__s1_3",
+  "doc_id": "doc_learn_tech",
+  "set_no": 1,
+  "situation": "Omar is approaching Day 90 and has completed all prior milestones. He is unsure when he should join the on-call rotation.",
+  "question": "When should Omar join the on-call rotation?",
+  "options": [
+   {
+    "why": "The path states on-call rotation starts by Day 90, not immediately after the feature.",
+    "text": "Immediately, as soon as he finishes the small feature."
+   },
+   {
+    "why": "The schedule is tied to Day 90, not a calendar month.",
+    "text": "On the first day of the next month, regardless of Day 90."
+   },
+   {
+    "why": "The document specifies that by Day 90, one should be on the on-call rotation.",
+    "text": "On Day 90, after all previous milestones are complete."
+   },
+   {
+    "why": "The path does not mention an invitation process for on-call.",
+    "text": "Only after receiving a formal invitation from the Internal Committee."
+   }
+  ],
+  "answer": 2,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:10:00.345+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_tech__s1_4",
+  "doc_id": "doc_learn_tech",
+  "set_no": 1,
+  "situation": "Aditi is approaching Day 90 and has completed all prior milestones. She wonders whether she can join the on-call rotation immediately.",
+  "question": "What should Aditi do?",
+  "options": [
+   {
+    "why": "The learning path states that by Day 90 the employee should be on the on-call rotation.",
+    "text": "Join the on-call rotation right away, as she has met all prerequisites."
+   },
+   {
+    "why": "The document does not mention alternative schedules; the rotation is required by Day 90.",
+    "text": "Ask for a different rotation schedule to avoid night shifts."
+   },
+   {
+    "why": "The path implies readiness, not waiting for an invitation.",
+    "text": "Wait for a formal invitation from the on-call coordinator."
+   },
+   {
+    "why": "The ethics line is unrelated to on-call rotation; the document provides clear guidance.",
+    "text": "Submit a request to the ethics line for clarification."
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:10:12.625+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_tech__s2_1",
+  "doc_id": "doc_learn_tech",
+  "set_no": 2,
+  "situation": "Ishaan has finished the dev environment setup and is ready to ship a starter PR. He wonders if he should ask for a code review before submitting.",
+  "question": "What is the correct action for Ishaan?",
+  "options": [
+   {
+    "why": "The learning path requires code-review norms of two approvals; skipping review violates the document.",
+    "text": "Submit the PR without a review to meet the deadline."
+   },
+   {
+    "why": "Week 1–2 code-review norms mandate two approvals for PRs, as stated in the document.",
+    "text": "Request a code review from two teammates before submitting the PR."
+   },
+   {
+    "why": "Informal feedback is not part of the formal code-review process outlined in the document.",
+    "text": "Post the PR in the chat for informal feedback."
+   },
+   {
+    "why": "Week 1 tasks include shipping a starter PR; delaying it is contrary to the learning path.",
+    "text": "Wait until Week 2 to start the PR."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:00:03.212+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_tech__s2_2",
+  "doc_id": "doc_learn_tech",
+  "set_no": 2,
+  "situation": "Sameer is in Week 1 and has set up the dev environment but has not yet shipped a starter PR. He is unsure if he should start the architecture walkthrough now.",
+  "question": "What should Sameer do?",
+  "options": [
+   {
+    "why": "The walkthrough is scheduled for Week 2–3, not Week 1.",
+    "text": "Begin the architecture walkthrough immediately."
+   },
+   {
+    "why": "Week 1 tasks require shipping a starter PR before progressing to the next phase.",
+    "text": "Ship a starter PR first, then move to the walkthrough."
+   },
+   {
+    "why": "Early walkthrough is not part of the defined schedule in the document.",
+    "text": "Ask for a mentor to guide him through the walkthrough early."
+   },
+   {
+    "why": "The walkthrough is a required step before owning a feature, per the learning path.",
+    "text": "Skip the walkthrough and focus on the feature in Week 4."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:00:03.212+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_tech__s2_3",
+  "doc_id": "doc_learn_tech",
+  "set_no": 2,
+  "situation": "Nisha has completed the architecture walkthrough with her buddy and has finished on-call shadowing for one shift. She is now in Week 4.",
+  "question": "What is Nisha’s next responsibility?",
+  "options": [
+   {
+    "why": "On-call rotation begins by Day 90, not Week 4.",
+    "text": "Start the on-call rotation immediately."
+   },
+   {
+    "why": "Week 4 explicitly states owning a small feature end-to-end.",
+    "text": "Own a small feature end-to-end as scheduled for Week 4."
+   },
+   {
+    "why": "Documentation is part of the feature ownership but not the sole next step; the learning path prioritizes owning the feature first.",
+    "text": "Begin writing documentation for the new feature."
+   },
+   {
+    "why": "Code-review norms apply to PRs, not to the feature ownership step outlined for Week 4.",
+    "text": "Request a second code review for the feature."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:00:03.212+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_tech__s2_4",
+  "doc_id": "doc_learn_tech",
+  "set_no": 2,
+  "situation": "Omar is approaching Day 90 and has completed all prior milestones. He is unsure when he should join the on-call rotation.",
+  "question": "When should Omar start the on-call rotation?",
+  "options": [
+   {
+    "why": "The document states the on-call rotation begins by Day 90, not immediately after Week 4.",
+    "text": "Immediately after Week 4."
+   },
+   {
+    "why": "The learning path specifies that by Day 90, the employee should be on the on-call rotation.",
+    "text": "On Day 90 of his onboarding."
+   },
+   {
+    "why": "The walkthrough occurs in Week 2–3, which is earlier than Day 90.",
+    "text": "After completing the architecture walkthrough."
+   },
+   {
+    "why": "Owning a feature is scheduled for Week 4, which precedes the Day 90 requirement.",
+    "text": "Once he owns a feature end-to-end."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:00:03.212+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_leave__s1_1",
+  "doc_id": "doc_leave",
+  "set_no": 1,
+  "situation": "Ishaan is in his second month of employment. He wants to take 5 days of earned leave next week.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "Earned leave can be taken after the first month and requires manager approval per the policy.",
+    "text": "Apply for the leave on HRMS and wait for manager approval."
+   },
+   {
+    "why": "Earned leave requires manager approval even during probation.",
+    "text": "Take the leave without applying because he is only in his second month."
+   },
+   {
+    "why": "The policy states leave must be applied on HRMS and approved by the manager, not the People Partner.",
+    "text": "Ask his People Partner to approve the leave directly."
+   },
+   {
+    "why": "Casual leave is separate; the policy does not allow substituting earned leave with casual leave.",
+    "text": "Use casual leave instead of earned leave."
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:00:27.142+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_leave__s1_2",
+  "doc_id": "doc_leave",
+  "set_no": 1,
+  "situation": "Sameer is in his first month and has unused earned leave. He wants to carry it forward after probation.",
+  "question": "What does the policy say about unused earned leave?",
+  "options": [
+   {
+    "why": "The policy states unused leave carries forward during probation.",
+    "text": "Unused earned leave carries forward after probation."
+   },
+   {
+    "why": "The policy does not mention forfeiture; it says unused leave carries forward.",
+    "text": "Unused earned leave is forfeited after probation."
+   },
+   {
+    "why": "The policy allows unused leave to carry forward, not mandatory usage.",
+    "text": "He must use all earned leave before probation ends."
+   },
+   {
+    "why": "The policy does not allow conversion between leave types.",
+    "text": "He can convert earned leave to casual leave after probation."
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:00:27.142+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_leave__s1_3",
+  "doc_id": "doc_leave",
+  "set_no": 1,
+  "situation": "Leela is in her fourth month of employment. She has 6 earned leave days left and wants to take them next week.",
+  "question": "What should Leela do to take her leave?",
+  "options": [
+   {
+    "why": "The policy states leave must be applied on HRMS at least 3 working days ahead and approved by the manager.",
+    "text": "Apply for leave on HRMS and wait for her manager’s approval."
+   },
+   {
+    "why": "Leave approval is not handled by IT; it must go through HRMS and the manager.",
+    "text": "Send an email to the IT helpdesk asking for leave approval."
+   },
+   {
+    "why": "The policy says leave is approved by the manager, not the People Partner.",
+    "text": "Ask her People Partner, Meera Joshi, to approve the leave directly."
+   },
+   {
+    "why": "Earned leave still requires application and manager approval.",
+    "text": "Take the leave without any application because she has earned leave."
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:04:35.392+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_leave__s1_4",
+  "doc_id": "doc_leave",
+  "set_no": 1,
+  "situation": "Nisha is in her second month and has 3 earned leave days unused. She wants to carry them forward after her probation ends.",
+  "question": "Can Nisha carry her unused earned leave forward?",
+  "options": [
+   {
+    "why": "The policy states unused earned leave carries forward only during probation, not after.",
+    "text": "Yes, because unused earned leave carries forward after probation."
+   },
+   {
+    "why": "The policy specifies that unused leave carries forward only during the first 90 days.",
+    "text": "No, because earned leave cannot be carried forward after probation."
+   },
+   {
+    "why": "Carry forward is automatic during probation, not after.",
+    "text": "Yes, but only if her manager approves."
+   },
+   {
+    "why": "Leave extension is not mentioned; carry forward is automatic during probation.",
+    "text": "She must apply for a leave extension to keep the days."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:04:35.392+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_leave__s2_1",
+  "doc_id": "doc_leave",
+  "set_no": 2,
+  "situation": "Sameer is in his first month and has 5 unused earned leave days. He wants to carry them forward after probation.",
+  "question": "What does the policy say about carrying forward earned leave?",
+  "options": [
+   {
+    "why": "The policy states unused earned leave during probation can be carried forward.",
+    "text": "Earned leave can be carried forward after probation with manager approval."
+   },
+   {
+    "why": "The policy explicitly allows carry-forward during probation.",
+    "text": "Earned leave cannot be carried forward under any circumstances."
+   },
+   {
+    "why": "The policy allows carry-forward, not mandatory use within 90 days.",
+    "text": "Earned leave must be taken within the first 90 days."
+   },
+   {
+    "why": "The policy does not mention a written request; it only requires manager approval.",
+    "text": "Earned leave can only be carried forward if the employee requests it in writing."
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:00:50.783+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_leave__s2_2",
+  "doc_id": "doc_leave",
+  "set_no": 2,
+  "situation": "Yusuf has a public holiday scheduled on a day he normally works. He wants to know if he can take a day off instead.",
+  "question": "What does the policy allow Yusuf to do?",
+  "options": [
+   {
+    "why": "The policy lists 10 fixed holidays and 2 optional holidays; it does not allow swapping a fixed holiday for an optional one.",
+    "text": "He can take an optional holiday from the published list instead of the public holiday."
+   },
+   {
+    "why": "The policy does not state that employees must work on public holidays.",
+    "text": "He must work on the public holiday and cannot take a day off."
+   },
+   {
+    "why": "The policy allows 10 fixed holidays and 2 optional holidays; he can use an optional holiday on a different day.",
+    "text": "He can take the public holiday off and use an optional holiday for another day."
+   },
+   {
+    "why": "The policy does not permit additional days off beyond the fixed and optional holidays.",
+    "text": "He can take the public holiday off and also take an extra day off without using optional holidays."
+   }
+  ],
+  "answer": 2,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:00:50.783+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_leave__s2_3",
+  "doc_id": "doc_leave",
+  "set_no": 2,
+  "situation": "Tara is in her third month of employment. She has 4 earned leave days left and plans to take them next week.",
+  "question": "What should Tara do to ensure her leave is approved?",
+  "options": [
+   {
+    "why": "The policy requires applying on HRMS, not via text.",
+    "text": "Send a text message to her manager asking for approval."
+   },
+   {
+    "why": "The policy states leave must be applied on HRMS at least 3 working days ahead and approved by the manager.",
+    "text": "Apply for the leave on HRMS at least 3 working days ahead and wait for manager approval."
+   },
+   {
+    "why": "Even though earned leave is available, the policy requires manager approval.",
+    "text": "Take the leave without notifying anyone, as earned leave is available after the first month."
+   },
+   {
+    "why": "The policy specifies manager approval, not People Partner approval for leave.",
+    "text": "Ask her People Partner, Meera Joshi, to approve the leave directly."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:01:04.128+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_leave__s2_4",
+  "doc_id": "doc_leave",
+  "set_no": 2,
+  "situation": "Ishaan is in his first month and has 2 earned leave days unused. He wants to carry them forward after probation.",
+  "question": "What is the correct action for Ishaan regarding his unused earned leave?",
+  "options": [
+   {
+    "why": "The policy says unused leave carries forward, but it must be taken with manager approval during probation.",
+    "text": "He can carry them forward automatically, no action needed."
+   },
+   {
+    "why": "During probation earned leave can be taken with manager approval; unused leave carries forward.",
+    "text": "He should apply for the leave now and then carry them forward after probation."
+   },
+   {
+    "why": "The policy does not mention converting earned leave into casual leave.",
+    "text": "He must convert them into casual leave before probation ends."
+   },
+   {
+    "why": "Carry-forward is automatic; no manager approval is required for the carry-forward itself.",
+    "text": "He should ask Meera Joshi to approve the carry-forward directly."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:01:04.128+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_pii__s1_1",
+  "doc_id": "doc_pii",
+  "set_no": 1,
+  "situation": "Ishaan is in his first week. He receives a text from a client asking for the client's PAN number.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "The document states PII must never be shared outside approved channels.",
+    "text": "Send the PAN number via the text message."
+   },
+   {
+    "why": "PII must be shared only through company Drive with named access, per the document.",
+    "text": "Ask the client to provide the PAN number through the company Drive."
+   },
+   {
+    "why": "While refusing is acceptable, the document requires sharing via approved channels, not refusing outright.",
+    "text": "Reply that he cannot share the PAN number and suggest the client contact the client support team."
+   },
+   {
+    "why": "The document requires reporting a suspected data leak, not ignoring it.",
+    "text": "Delete the text and ignore the request."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:01:14.681+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_pii__s1_2",
+  "doc_id": "doc_pii",
+  "set_no": 1,
+  "situation": "Leela is working on a spreadsheet with employee emails. She wants to copy the sheet to her personal laptop for backup.",
+  "question": "What should Leela do?",
+  "options": [
+   {
+    "why": "PII must never be pasted into personal tools, per the document.",
+    "text": "Copy the spreadsheet to her personal laptop."
+   },
+   {
+    "why": "PII can only be shared through company Drive with named access, as stated.",
+    "text": "Upload the spreadsheet to the company Drive and share it with her manager only."
+   },
+   {
+    "why": "The document prohibits sharing PII via public AI tools or chat outside approved channels.",
+    "text": "Send the spreadsheet via a public chat app to her manager."
+   },
+   {
+    "why": "Backing up PII outside approved channels violates the document.",
+    "text": "Delete the spreadsheet after backing up the data elsewhere."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:01:14.681+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_pii__s1_3",
+  "doc_id": "doc_pii",
+  "set_no": 1,
+  "situation": "Tara is in her second week. Her manager asks her to send a joiner's salary sheet to a vendor over chat.",
+  "question": "What should Tara do?",
+  "options": [
+   {
+    "why": "The document states PII must not be pasted into personal tools or chat outside approved channels.",
+    "text": "Send the sheet via the chat app as requested."
+   },
+   {
+    "why": "The document requires sharing files only through company Drive with named access.",
+    "text": "Ask her manager to use the company Drive and share the file with named access."
+   },
+   {
+    "why": "Using personal email is a personal tool, violating the PII handling rule.",
+    "text": "Email the sheet to the vendor using her personal email address."
+   },
+   {
+    "why": "The sheet contains PII; deleting it does not resolve the need to share it securely.",
+    "text": "Delete the sheet and ask for a new one without PII."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:01:24.519+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_pii__s1_4",
+  "doc_id": "doc_pii",
+  "set_no": 1,
+  "situation": "Nisha is in her third week. She receives an email from a vendor asking for the employee bank details for a new hire.",
+  "question": "What should Nisha do?",
+  "options": [
+   {
+    "why": "The document states never to paste PII into personal tools or public AI tools; email is a public channel.",
+    "text": "Reply with the bank details directly in the email."
+   },
+   {
+    "why": "The document requires sharing files only through company Drive with named access, not via public channels.",
+    "text": "Send the bank details via the company Drive with named access to the vendor’s account."
+   },
+   {
+    "why": "While secure, the document specifically mandates using company Drive; a vendor portal is not mentioned.",
+    "text": "Ask the vendor to provide a secure portal link and then upload the details there."
+   },
+   {
+    "why": "The request is legitimate; ignoring it violates the company’s data handling policy.",
+    "text": "Delete the email and ignore the request."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:01:34.817+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_pii__s2_1",
+  "doc_id": "doc_pii",
+  "set_no": 2,
+  "situation": "Leela is in her second week. She receives a request from a vendor to share a list of employee phone numbers for a marketing survey.",
+  "question": "What should Leela do?",
+  "options": [
+   {
+    "why": "The document states PII must not be shared outside approved channels; email is not an approved channel.",
+    "text": "Send the list via the vendor’s email address."
+   },
+   {
+    "why": "The document requires sharing files only through company Drive with named access.",
+    "text": "Ask the vendor to use the company Drive and grant them named access to a new folder containing the list."
+   },
+   {
+    "why": "The vendor’s request is legitimate; ignoring it may delay business processes.",
+    "text": "Delete the request and ignore it."
+   },
+   {
+    "why": "Posting PII on the intranet is not an approved channel and violates the policy.",
+    "text": "Post the list on the company intranet for the vendor to download."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:01:45.978+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_pii__s2_2",
+  "doc_id": "doc_pii",
+  "set_no": 2,
+  "situation": "Ishaan is in his first week. He is asked by a client to provide the client’s email address for a billing update.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "The policy says never paste PII into chat outside approved channels.",
+    "text": "Reply with the email address directly in the client’s chat."
+   },
+   {
+    "why": "Using an approved channel to share PII complies with the policy.",
+    "text": "Send the email address via the company’s secure messaging system with the client’s permission."
+   },
+   {
+    "why": "Personal accounts are not approved for PII handling.",
+    "text": "Ask the client to provide the email address in a separate email to Ishaan’s personal account."
+   },
+   {
+    "why": "The policy does not forbid sharing PII if done through approved channels.",
+    "text": "Tell the client that the request is not allowed and refuse to comply."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:01:45.978+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_pii__s2_3",
+  "doc_id": "doc_pii",
+  "set_no": 2,
+  "situation": "Maya is in her third week. She receives a text from a vendor asking for the bank account details of a new employee.",
+  "question": "What should Maya do?",
+  "options": [
+   {
+    "why": "PII must not be shared in personal tools or chat outside approved channels.",
+    "text": "Send the bank details via a text message to the vendor."
+   },
+   {
+    "why": "The policy requires sharing files only through company Drive with named access.",
+    "text": "Provide the bank details through the company Drive with named access to the vendor’s account."
+   },
+   {
+    "why": "The policy does not mention a secure form; the correct action is to use Drive.",
+    "text": "Ask the vendor to provide a secure form to submit the request."
+   },
+   {
+    "why": "The request is legitimate; reporting is unnecessary unless a leak is suspected.",
+    "text": "Delete the request and report it to HR."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:01:45.978+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_pii__s2_4",
+  "doc_id": "doc_pii",
+  "set_no": 2,
+  "situation": "Farhan is in his second week. He finds a spreadsheet with employee PAN numbers on a shared drive and wants to copy it to his personal laptop.",
+  "question": "What should Farhan do?",
+  "options": [
+   {
+    "why": "The policy prohibits copying PII to personal devices.",
+    "text": "Copy the spreadsheet to his laptop for offline review."
+   },
+   {
+    "why": "Reviewing PII within approved channels complies with the policy.",
+    "text": "Open the spreadsheet in the company’s approved browser and review it without copying."
+   },
+   {
+    "why": "Email is not an approved channel for PII.",
+    "text": "Share the spreadsheet with a colleague via email."
+   },
+   {
+    "why": "The spreadsheet is legitimate; deletion is unnecessary.",
+    "text": "Delete the spreadsheet from the shared drive."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:01:45.978+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_posh__s1_1",
+  "doc_id": "doc_posh",
+  "set_no": 1,
+  "situation": "Tara is in her first week. Her manager asks her to skip the mandatory training and focus on a project deadline.",
+  "question": "What should Tara do?",
+  "options": [
+   {
+    "why": "The document states training is mandatory and must be completed within the first week.",
+    "text": "Agree to skip the training to meet the deadline."
+   },
+   {
+    "why": "Training must be completed within the first week (by Day 7) as per the document.",
+    "text": "Explain the deadline and ask for an extension, but still complete the training by Day 7."
+   },
+   {
+    "why": "The document requires training within the first week, not next week.",
+    "text": "Ask her manager to reschedule the training for next week."
+   },
+   {
+    "why": "The request to skip training conflicts with the mandatory requirement in the document.",
+    "text": "Ignore the request and complete the training on her own time."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:02:07.21+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_posh__s1_2",
+  "doc_id": "doc_posh",
+  "set_no": 1,
+  "situation": "Leela is in her first week at our company. Her manager asks her to skip the mandatory POSH training and focus on a project deadline.",
+  "question": "What should Leela do?",
+  "options": [
+   {
+    "why": "The document states training is mandatory and must be completed within the first week.",
+    "text": "Skip the training as her manager said it’s not urgent."
+   },
+   {
+    "why": "The document requires completion by Day 7, not later.",
+    "text": "Ask her manager to reschedule the training for a later date."
+   },
+   {
+    "why": "The document mandates training within the first week, about 60 minutes.",
+    "text": "Complete the training on the learning portal before the deadline."
+   },
+   {
+    "why": "The policy does not require immediate reporting for a manager’s suggestion; first comply with training.",
+    "text": "Report the manager to HR for ignoring policy."
+   }
+  ],
+  "answer": 2,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:07:11.06+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_posh__s1_3",
+  "doc_id": "doc_posh",
+  "set_no": 1,
+  "situation": "Ishaan hears that a colleague was dismissed after filing a POSH complaint. He wonders if he should file a complaint about a minor incident.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "The document does not require filing for every minor incident; it must be a genuine complaint.",
+    "text": "File a complaint immediately, even if the incident is minor."
+   },
+   {
+    "why": "The policy does not say minor incidents can be ignored; they may still be harassment.",
+    "text": "Ignore the incident because it was minor."
+   },
+   {
+    "why": "The document lists Meera Joshi or any IC member as a point of contact for questions.",
+    "text": "Consult Meera Joshi or an IC member before deciding to file."
+   },
+   {
+    "why": "The policy does not allow third-party filing; the complainant must do it.",
+    "text": "Ask a coworker to file the complaint on his behalf."
+   }
+  ],
+  "answer": 2,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:07:11.06+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_posh__s1_4",
+  "doc_id": "doc_posh",
+  "set_no": 1,
+  "situation": "Omar receives an email from a vendor asking for a copy of the company’s POSH training schedule. He is unsure if he can share it.",
+  "question": "What should Omar do?",
+  "options": [
+   {
+    "why": "The document does not provide permission to share internal policy details externally.",
+    "text": "Send the schedule to the vendor via email."
+   },
+   {
+    "why": "The policy does not address vendor requests; sharing is not authorized.",
+    "text": "Ask the vendor to clarify why they need the schedule."
+   },
+   {
+    "why": "The document mentions the ethics line as a contact for policy queries.",
+    "text": "Refer the vendor to the ethics line for policy questions."
+   },
+   {
+    "why": "The policy does not require deletion; proper channel is to refer to the ethics line.",
+    "text": "Delete the email without responding."
+   }
+  ],
+  "answer": 2,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:07:11.06+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_posh__s2_1",
+  "doc_id": "doc_posh",
+  "set_no": 2,
+  "situation": "Ishaan has just joined our company. His supervisor tells him to ignore the mandatory POSH training and focus on his project tasks.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "The document states training is mandatory and must be completed within the first week.",
+    "text": "Follow the supervisor’s instruction and skip the training."
+   },
+   {
+    "why": "The policy requires mandatory training within the first week; Ishaan should comply and seek clarification.",
+    "text": "Ask the supervisor to clarify the policy and then complete the training on time."
+   },
+   {
+    "why": "The policy specifies completion by Day 7; delaying violates the requirement.",
+    "text": "Delay the training until after the first week to finish the project."
+   },
+   {
+    "why": "The supervisor’s instruction is not a harassment complaint; Ishaan should first comply with the policy.",
+    "text": "Report the supervisor to HR immediately."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:05:37.334+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_posh__s2_2",
+  "doc_id": "doc_posh",
+  "set_no": 2,
+  "situation": "Sameer hears a rumor that a colleague was dismissed for a POSH complaint. He wants to know if the rumor is true.",
+  "question": "What should Sameer do?",
+  "options": [
+   {
+    "why": "The policy protects confidentiality; asking is inappropriate.",
+    "text": "Ask the colleague directly about their dismissal."
+   },
+   {
+    "why": "The policy does not provide a public record; rumors are not verified.",
+    "text": "Check the company’s public announcements for confirmation."
+   },
+   {
+    "why": "The policy allows raising concerns about potential misconduct to the IC.",
+    "text": "Report the rumor to the IC to investigate."
+   },
+   {
+    "why": "While ignoring is safe, it does not address potential misinformation.",
+    "text": "Ignore the rumor and focus on work."
+   }
+  ],
+  "answer": 2,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:05:37.334+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_posh__s2_3",
+  "doc_id": "doc_posh",
+  "set_no": 2,
+  "situation": "Nisha is in her second week. Her colleague asks her to share the link to the POSH training on the learning portal.",
+  "question": "What should Nisha do?",
+  "options": [
+   {
+    "why": "The document states training is mandatory for all employees; sharing the link does not address the colleague’s request to skip training.",
+    "text": "Send the link to her colleague."
+   },
+   {
+    "why": "The document requires mandatory training within the first week; Nisha should reinforce this requirement.",
+    "text": "Explain that the training is mandatory and encourage her to complete it by Day 7."
+   },
+   {
+    "why": "The document does not mention IT helpdesk for training access; the correct action is to remind about mandatory completion.",
+    "text": "Ask her colleague to contact the IT helpdesk for the link."
+   },
+   {
+    "why": "The training must be completed within the first week, not postponed.",
+    "text": "Tell her to wait until the next training session."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:07:22.909+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_posh__s2_4",
+  "doc_id": "doc_posh",
+  "set_no": 2,
+  "situation": "Leela is in her first week. Her manager asks her to skip the POSH training because she has a tight deadline.",
+  "question": "What should Leela do?",
+  "options": [
+   {
+    "why": "The document mandates training within the first week; skipping is a violation.",
+    "text": "Skip the training to meet the deadline."
+   },
+   {
+    "why": "The document requires mandatory completion within the first week.",
+    "text": "Explain that the training is mandatory and must be completed by Day 7."
+   },
+   {
+    "why": "While reasonable, the document specifically requires training completion, not deadline changes.",
+    "text": "Ask her manager to reschedule the deadline."
+   },
+   {
+    "why": "The policy is already known; the correct action is to insist on completion.",
+    "text": "Send her manager a copy of the training policy."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:07:22.909+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_support__s1_1",
+  "doc_id": "doc_support",
+  "set_no": 1,
+  "situation": "Ishaan needs to update his parking space. He looks for the right contact.",
+  "question": "Who should Ishaan contact?",
+  "options": [
+   {
+    "why": "Facilities is listed for seat, ID card, parking.",
+    "text": "Facilities"
+   },
+   {
+    "why": "Payroll handles salary, not parking.",
+    "text": "Payroll team"
+   },
+   {
+    "why": "Meera handles leave and onboarding, not parking.",
+    "text": "Meera Joshi"
+   },
+   {
+    "why": "Internal Committee handles POSH concerns.",
+    "text": "Internal Committee"
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:05:59.325+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_support__s1_2",
+  "doc_id": "doc_support",
+  "set_no": 1,
+  "situation": "Leela is new and needs a parking space. She asks her buddy for help.",
+  "question": "Who should Leela contact to get a parking space?",
+  "options": [
+   {
+    "why": "IT Helpdesk handles laptops, access, and passwords, not parking.",
+    "text": "IT Helpdesk"
+   },
+   {
+    "why": "The directory lists Facilities for seat, ID card, and parking.",
+    "text": "Facilities"
+   },
+   {
+    "why": "Payroll team deals with salary and tax declarations.",
+    "text": "Payroll team"
+   },
+   {
+    "why": "Internal Committee handles POSH concerns.",
+    "text": "Internal Committee"
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:06:06.446+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_support__s1_3",
+  "doc_id": "doc_support",
+  "set_no": 1,
+  "situation": "Omar wants to reset his work email password. He looks at the directory.",
+  "question": "Which contact should Omar use to reset his password?",
+  "options": [
+   {
+    "why": "Payroll team handles salary matters, not passwords.",
+    "text": "Payroll team"
+   },
+   {
+    "why": "IT Helpdesk is responsible for laptops, access, and passwords.",
+    "text": "IT Helpdesk"
+   },
+   {
+    "why": "Facilities manages parking and ID cards, not passwords.",
+    "text": "Facilities"
+   },
+   {
+    "why": "Buddy or manager is for anything else, not password resets.",
+    "text": "Your buddy or manager"
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:06:06.446+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_support__s1_4",
+  "doc_id": "doc_support",
+  "set_no": 1,
+  "situation": "Nisha has a question about her leave balance. She checks the directory.",
+  "question": "Who should Nisha contact for leave policy questions?",
+  "options": [
+   {
+    "why": "Internal Committee handles POSH concerns.",
+    "text": "Internal Committee"
+   },
+   {
+    "why": "Meera is listed for leave, policies, onboarding questions.",
+    "text": "Meera Joshi, People Partner"
+   },
+   {
+    "why": "IT Helpdesk handles technical issues, not leave.",
+    "text": "IT Helpdesk"
+   },
+   {
+    "why": "Payroll team deals with salary, not leave.",
+    "text": "Payroll team"
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:06:06.446+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_support__s2_1",
+  "doc_id": "doc_support",
+  "set_no": 2,
+  "situation": "Tara is in her first week and her laptop keeps freezing. She looks at the employee support directory for help.",
+  "question": "Who should Tara contact to resolve her laptop issue?",
+  "options": [
+   {
+    "why": "Payroll handles salary and tax, not technical issues.",
+    "text": "Payroll team"
+   },
+   {
+    "why": "The directory lists IT Helpdesk for laptop, access, and passwords.",
+    "text": "IT Helpdesk"
+   },
+   {
+    "why": "Facilities manages seats, ID cards, and parking, not laptops.",
+    "text": "Facilities"
+   },
+   {
+    "why": "The directory suggests using the buddy only for anything else, not for technical support.",
+    "text": "Her buddy"
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:06:16.817+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_support__s2_2",
+  "doc_id": "doc_support",
+  "set_no": 2,
+  "situation": "Ishaan wants to change his work email password but is unsure where to go. He consults the directory.",
+  "question": "Which contact should Ishaan use to reset his email password?",
+  "options": [
+   {
+    "why": "The directory lists IT Helpdesk for passwords.",
+    "text": "IT Helpdesk"
+   },
+   {
+    "why": "Payroll deals with salary, not passwords.",
+    "text": "Payroll team"
+   },
+   {
+    "why": "Internal Committee handles POSH concerns.",
+    "text": "Internal Committee"
+   },
+   {
+    "why": "Facilities manages parking, not passwords.",
+    "text": "Facilities"
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:06:16.817+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_support__s2_3",
+  "doc_id": "doc_support",
+  "set_no": 2,
+  "situation": "Leela has just joined and needs a parking space. She asks her manager for guidance.",
+  "question": "Who can Leela contact to arrange parking?",
+  "options": [
+   {
+    "why": "Facilities is listed for seat, ID card, and parking.",
+    "text": "Facilities"
+   },
+   {
+    "why": "Payroll handles salary, not parking.",
+    "text": "Payroll team"
+   },
+   {
+    "why": "IT Helpdesk handles laptops, not parking.",
+    "text": "IT Helpdesk"
+   },
+   {
+    "why": "The directory says the buddy is for anything else, but parking is specifically listed under Facilities.",
+    "text": "Her buddy"
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:06:16.817+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_support__s2_4",
+  "doc_id": "doc_support",
+  "set_no": 2,
+  "situation": "Omar has a POSH concern and wants to report it. He checks the directory for the right channel.",
+  "question": "Which contact should Omar use to report his POSH concern?",
+  "options": [
+   {
+    "why": "The directory lists Internal Committee for POSH concerns.",
+    "text": "Internal Committee"
+   },
+   {
+    "why": "Payroll deals with salary, not POSH.",
+    "text": "Payroll team"
+   },
+   {
+    "why": "Facilities manages parking, not POSH.",
+    "text": "Facilities"
+   },
+   {
+    "why": "IT Helpdesk handles technical issues, not POSH.",
+    "text": "IT Helpdesk"
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-20b",
+  "created_at": "2026-12-28T19:06:16.817+00:00",
   "edited": false
  }
 ]
