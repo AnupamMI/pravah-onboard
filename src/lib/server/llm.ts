@@ -415,7 +415,10 @@ export function setupLlm(opts: { audit?: AuditFeature; store?: Store; now?: () =
       const skip = skipReason(spec, days.get(model), new Date(now()), { live: false, setupModel: model });
       if (skip) {
         const until = days.get(model)?.limitedUntil;
-        throw Object.assign(new Error(`${spec.label}: ${skip}`), { status: 429, retryAfter: until ? Math.max(1, Math.round((Date.parse(until) - now()) / 1000)) : 24 * 3600 });
+        // Wait for the 429's reset if there is one; a used-up day frees at the next UTC day (our counts are per UTC day).
+        const pending = until && Date.parse(until) > now() ? Date.parse(until) : null;
+        const nextDay = Date.parse(`${realDay(new Date(now() + 86_400_000))}T00:00:00Z`);
+        throw Object.assign(new Error(`${spec.label}: ${skip}`), { status: 429, retryAfter: Math.max(1, Math.round(((pending ?? nextDay) - now()) / 1000)) });
       }
       const slot = await acquire(model, estimate(messages, tools, o?.maxTokens), SETUP_PACE_MAX_MS, now);
       const t0 = now();

@@ -229,6 +229,12 @@ describe("Setup model kept apart, closed at its deadline", () => {
     expect(setupLlm({ store, now, make: f.make }).available).toBe(false);
     for (const file of ["scripts/scenario-warm.ts", "scripts/quiz-warm.ts", "scripts/chips-warm.ts"]) expect(readFileSync(file, "utf8")).toMatch(/stopAtDeadline\(/);
   });
+  it("a used-up setup day says to retry at the next UTC day, not in 24 hours", async () => {
+    await used(QWEN, 100, true);
+    t = Date.parse("2026-12-29T23:50:00Z");
+    const s = setupLlm({ store, now, make: fakes({ [QWEN]: [text("x")] }).make });
+    await expect(s.chat([{ role: "user", content: "x" }], [])).rejects.toMatchObject({ status: 429, retryAfter: 600 });
+  });
   it("setup scripts never use a live model", () => {
     for (const file of ["scripts/scenario-warm.ts", "scripts/quiz-warm.ts", "scripts/chips-warm.ts"]) {
       const src = readFileSync(file, "utf8");
