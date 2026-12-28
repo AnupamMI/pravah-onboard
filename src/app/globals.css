@@ -533,19 +533,21 @@ h1,
   --cr-hover-bg: var(--raised);
   --cr-core-a: var(--accent);
   --cr-core-b: var(--accent);
-  --cr-core-c: var(--ink);
-  --cr-core-opacity: 0.55;
+  --cr-core-c: var(--accent-text);
+  --cr-core-opacity: 0.45;
   --cr-core-fill: var(--raised);
-  /* Light core: no dense surface, a few thin teal lines, a soft teal inner core, a sparse particle halo. */
-  --cr-core-mesh-opacity: 0;
+  /* Light core: the original organic blob (flowing displaced surface, wire shell, dot sphere), in teal. */
+  --cr-core-mesh-opacity: 1;
   --cr-core-wire: var(--accent);
-  --cr-core-wire-opacity: 0.6;
-  --cr-core-wire-detail: 3;
+  --cr-core-wire-opacity: 0.22;
+  --cr-core-wire-detail: 24;
   --cr-core-glow: var(--accent);
-  --cr-core-glow-opacity: 0.32;
+  --cr-core-glow-opacity: 0.12;
   --cr-core-halo: var(--accent);
-  --cr-core-halo-opacity: 0.8;
-  --cr-core-halo-kind: sparse;
+  --cr-core-halo-opacity: 0.4;
+  --cr-core-halo-kind: sphere;
+  /* Lines between the core and the cards: ink (light) / light grey (dark). Never red. */
+  --cr-wire-line: var(--ink);
   /* Status LEDs on the agent cards: ran (teal), on demand / never ran (grey), urgent (red). */
   --cr-led-ok: var(--accent);
   --cr-led-off: color-mix(in srgb, var(--fg-2) 40%, var(--raised));
@@ -584,6 +586,7 @@ h1,
   --cr-core-halo-kind: sphere;
   --cr-led-ok: var(--accent-text);
   --cr-led-off: #57534a;
+  --cr-wire-line: #a9a59b;
   --cr-port: #161513;
 }
 /* Urgent items waiting: a red ring around the core that pulses gently (static with reduced motion). */
@@ -688,5 +691,72 @@ h1,
 @media (prefers-reduced-motion: reduce) {
   .cr-travel {
     display: none;
+  }
+}
+
+/* The AI team lives inside the core: the core is a button (open / close the team). */
+.cr-core-btn {
+  cursor: pointer;
+}
+.cr-core-btn:disabled {
+  cursor: default;
+}
+.cr-core-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.cr-core-inner {
+  transition: transform 160ms ease;
+}
+.cr-core-btn:not(:disabled):hover .cr-core-inner {
+  transform: scale(1.04);
+}
+/* One card highlighted at a time: it lifts, the others dim a little. */
+[data-look] .cr-node {
+  transition: transform 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+[data-look="lifted"] .cr-node {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--cr-node-shadow-hover);
+}
+[data-look="dimmed"] .cr-node {
+  opacity: 0.6;
+}
+/* Reduced motion: no droplets — the whole team fades in / out in place. */
+.cr-team-fade {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 220ms ease, visibility 0s linear 220ms;
+}
+.cr-team-fade[data-shown] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 220ms ease;
+}
+/* Phone list: the rows arrive one after another. */
+.cr-row {
+  animation: cr-row-in 260ms ease both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+@keyframes cr-row-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-core-inner,
+  [data-look] .cr-node {
+    transition: none;
+  }
+  .cr-core-btn:not(:disabled):hover .cr-core-inner,
+  [data-look="lifted"] .cr-node {
+    transform: none;
+  }
+  .cr-row {
+    animation: cr-row-fade 200ms ease both;
+    animation-delay: 0ms;
+  }
+  @keyframes cr-row-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 }

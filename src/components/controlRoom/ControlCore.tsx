@@ -20,15 +20,17 @@ export function useMedia(query: string, serverValue = false): boolean {
   );
 }
 
-export function ControlCore({ state, label, size, forceStatic = false }: { state: CoreState; label: string; size: number; forceStatic?: boolean }) {
+/** `decorative`: the core sits inside a button that has its own label (the AI-team toggle), so no img role here. */
+export function ControlCore({ state, label, size, forceStatic = false, decorative = false, ripple = 0, calm = false }: { state: CoreState; label: string; size: number; forceStatic?: boolean; decorative?: boolean; ripple?: number; calm?: boolean }) {
   const reduced = useMedia("(prefers-reduced-motion: reduce)", true) || forceStatic;
   const [failed, setFailed] = useState(false);
   const onFail = useCallback(() => setFailed(true), []);
+  const a11y = decorative ? { "aria-hidden": true as const } : { role: "img", "aria-label": `AI core (the Coordinator): ${label}` };
   return (
-    <div role="img" aria-label={`AI core (the Coordinator): ${label}`} style={{ width: size, height: size }} className="relative shrink-0" data-core={reduced || failed ? "static" : "3d"}>
-      {reduced || failed ? <CoreStatic state={state} /> : <CoreBlob state={state} className="h-full w-full" onFail={onFail} />}
+    <span {...a11y} style={{ width: size, height: size }} className="relative block shrink-0" data-core={reduced || failed ? "static" : "3d"}>
+      {reduced || failed ? <CoreStatic state={state} /> : <CoreBlob state={state} className="h-full w-full" onFail={onFail} ripple={ripple} calm={calm} />}
       {!(reduced || failed) && state === "attention" && <span className="cr-ring" aria-hidden data-urgent-ring />}
-    </div>
+    </span>
   );
 }
 

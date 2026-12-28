@@ -160,12 +160,22 @@ const MOTION: Record<CoreState, { amp: number; speed: number; pulse: number }> =
   working: { amp: 0.34, speed: 1.1, pulse: 1 },
 };
 
-export default function CoreBlob({ state, className, onFail }: { state: CoreState; className?: string; onFail?: () => void }) {
+/**
+ * `ripple`: change it to make the core squash and ripple once (a short spike of the surface's displacement — when the
+ * team leaves or comes back). `calm`: the team is out, so the core moves a little less.
+ */
+export default function CoreBlob({ state, className, onFail, ripple = 0, calm = false }: { state: CoreState; className?: string; onFail?: () => void; ripple?: number; calm?: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef(state);
+  const calmRef = useRef(calm);
+  const rippleAt = useRef(-1e9);
   useEffect(() => {
     stateRef.current = state;
-  }, [state]);
+    calmRef.current = calm;
+  }, [state, calm]);
+  useEffect(() => {
+    if (ripple) rippleAt.current = performance.now();
+  }, [ripple]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -284,10 +294,15 @@ export default function CoreBlob({ state, className, onFail }: { state: CoreStat
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
       reshape();
-      const m = MOTION[stateRef.current];
+      const m0 = MOTION[stateRef.current];
+      const quiet = calmRef.current ? 0.75 : 1;
+      // Ripple: a ~350 ms spike of the displacement, then back to the state's own motion.
+      const since = now - rippleAt.current;
+      const spike = since >= 0 && since < 350 ? Math.sin((Math.PI * since) / 350) : 0;
+      const m = { amp: m0.amp * quiet + spike * 0.32, speed: m0.speed * quiet + spike * 1.2, pulse: Math.max(m0.pulse, spike) };
       t += dt * m.speed;
       const k = 1 - Math.pow(0.02, dt); // ease towards the state's targets
-      uniforms.uAmp.value += (m.amp - uniforms.uAmp.value) * k;
+      uniforms.uAmp.value += (m.amp - uniforms.uAmp.value) * (spike ? Math.min(1, k * 6) : k);
       uniforms.uPulse.value += (m.pulse - uniforms.uPulse.value) * k;
       uniforms.uTime.value = t;
       wireUniforms.uAmp.value = uniforms.uAmp.value * 1.2;

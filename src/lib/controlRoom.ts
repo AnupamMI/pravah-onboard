@@ -4,6 +4,7 @@
 import { summariseCalls, type AiCallRow } from "./aiAudit";
 import { bandsFor, plainStepsTagged, queueGroups, QUEUE_FILTERS, type PlainStep } from "./agents/plain";
 import { content, latestInsight, runsFor, scopeIds, type RunView } from "./agents/view";
+import type { TeamKey } from "./teamLayout";
 import type { Employee, Snapshot } from "./types";
 
 export type CoreState = "idle" | "working" | "attention";
@@ -52,12 +53,17 @@ export interface AgentNode {
 
 export type RunMode = "ai" | "fallback" | "rules";
 
+/** A card in the open AI team: the Coordinator (key "core") or one of the five agents — same shape and design. */
+export type TeamCard = Omit<AgentNode, "key"> & { key: TeamKey };
+
 export interface ControlRoom {
   core: { state: CoreState; label: string; detail: NodeDetail };
   run: { run: RunView; at: string; steps: string[]; mode: RunMode; running: boolean } | null;
   waiting: { urgent: number; canWait: number; total: number; byAgent: Record<string, number> };
   calls: { count: number; cacheHits: number; p50: number | null; fallbacks: number; rejects: number; spark: number[]; day: string };
   agents: AgentNode[];
+  /** The six cards of the open team: the Coordinator first, then the five agents. */
+  team: TeamCard[];
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -289,8 +295,26 @@ export function buildControlRoom(snap: Snapshot, me: Employee, calls: AiCallRow[
     aiNote: null,
   };
 
+  const mode = run ? runMode(run) : null;
+  const coordinator: TeamCard = {
+    key: "core",
+    label: "Coordinator",
+    role: "Runs the team and its guardrails",
+    lastAt: run ? (run.end?.created_at ?? run.start.created_at) : null,
+    status: !run ? "idle" : mode === "fallback" ? "fallback" : "ran",
+    value: run ? `${plural(q.total, "suggestion")} waiting for a person (${q.urgent} urgent)` : null,
+    waiting: 0, // the agents own the suggestions; the Coordinator only collects them (no double counting)
+    urgent: run ? q.urgent : 0,
+    alert: !!run && q.urgent > 0,
+    hero: run ? q.total : null,
+    unit: "waiting for a person",
+    breakdown: run ? `${q.urgent} urgent · ${q.canWait} can wait` : null,
+    detail: coreDetail,
+  };
+
   const s = summariseCalls(calls, day);
   return {
+    team: [coordinator, ...agents],
     core: { state, label, detail: coreDetail },
     run: run ? { run, at: run.end?.created_at ?? run.start.created_at, steps: steps.map((x) => x.text), mode: runMode(run), running: run.running } : null,
     waiting: { urgent: q.urgent, canWait: q.canWait, total: q.total, byAgent },

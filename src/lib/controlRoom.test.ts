@@ -7,7 +7,7 @@ import type { AiCallRow } from "@/lib/aiAudit";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { buildControlRoom, GUARDRAILS, hourlySpark, NODE_FILTER, nodeHref } from "@/lib/controlRoom";
 import { CLOSE_DELAY, createPopoverGroup, OPEN_DELAY } from "@/lib/client/popoverGroup";
-import { overlap, placePopover } from "@/lib/popoverPlace";
+import { BODY_H, cardLook, cardPhase, CORE_PX, corePhase, countUp, dropletAt, initialTeamOpen, OPEN_MS, OPEN_SCALE, STAGE_H, TEAM_ORDER, teamLayout } from "@/lib/teamLayout";
 import { slug } from "@/components/ui";
 import { runAgents } from "@/lib/server/agents";
 import { freshMemory, loadSnapshot, memoryStore, type Store } from "@/lib/server/store";
@@ -147,7 +147,7 @@ describe("AI Control Room follows the theme", () => {
     expect(light).toMatch(/--cr-bg: var\(--surface\)/);
     expect(light).toMatch(/--cr-line-2: var\(--connector\)/);
     expect(light).toMatch(/--cr-core-a: var\(--accent\)/);
-    expect(light).toMatch(/--cr-core-c: var\(--ink\)/);
+    expect(light).toMatch(/--cr-core-c: var\(--accent-text\)/); // teal only in light
     expect(light).toMatch(/--cr-node-border: 2px solid var\(--edge\)/);
     expect(css).toMatch(/\[data-theme="dark"\] \.cr-panel \{[^}]*--cr-bg: #161513/);
   });
@@ -251,12 +251,14 @@ describe("AI Control Room: popovers and links (B)", () => {
     expect(ui).toContain('next.delete("health")');
   });
 
-  it("nodes are links with a popover described for screen readers; Esc closes; a first tap on a phone only opens it", () => {
+  it("cards are links described by their explanation (for screen readers); Esc closes; a first tap on a phone only explains", () => {
     const ui = readFileSync("src/components/controlRoom/ControlRoom.tsx", "utf8");
-    expect(ui).toContain("aria-describedby={popId}");
-    expect(ui).toContain("ctx.group.focus(id)");
-    expect(ui).toMatch(/e\.key === "Escape"/);
-    expect(ui).toMatch(/pointer\.current === "touch" && !wasOpen\.current/);
+    expect(ui).toContain("aria-describedby={describedBy}");
+    expect(ui).toContain('describedBy={`cr-detail-${c.key}`}');
+    expect(ui).toContain('id={`cr-detail-${c.key}`}');
+    expect(ui).toContain("onFocus={() => group.focus(k)}");
+    expect(ui).toMatch(/e\.key === "Escape" && team\.open/);
+    expect(ui).toMatch(/pointer\.current === "touch" && !wasOn\.current/);
     const css = readFileSync("src/app/globals.css", "utf8");
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.cr-link/);
   });
@@ -360,37 +362,6 @@ describe("Popovers: only one open at a time (popoverGroup)", () => {
   });
 });
 
-describe("Popovers never cover another card, the core or its label (popoverPlace)", () => {
-  // The wide stage at its narrowest (1024 px viewport): cards 236 x 150, core 280 in the middle, label under it.
-  const W = 972;
-  const card = (cx: number, cy: number) => ({ x: cx - 118, y: cy - 75, w: 236, h: 150 });
-  const cards = { risk: card(W * 0.15, 100), journey: card(W * 0.15, 620), nudge: card(W * 0.85, 100), insight: card(W * 0.85, 620), triage: card(W * 0.5, 620) };
-  const blob = { x: W / 2 - 140, y: 150, w: 280, h: 280 };
-  const label = { x: W / 2 - 90, y: 434, w: 180, h: 40 };
-  const size = { w: 300, h: 330 };
-  const bounds = { x: 8, w: W - 16 };
-  for (const key of Object.keys(cards) as (keyof typeof cards)[]) {
-    it(`${key}: the chosen spot covers nothing it must not, and stays inside the panel's width`, () => {
-      const others = Object.entries(cards).filter(([k]) => k !== key).map(([, r]) => r);
-      const { rect } = placePopover(key, cards[key], size, [...others, blob, label], bounds);
-      for (const r of [...others, blob, label]) expect(overlap(rect, r)).toBe(0);
-      expect(rect.x).toBeGreaterThanOrEqual(bounds.x);
-      expect(rect.x + rect.w).toBeLessThanOrEqual(bounds.x + bounds.w);
-    });
-  }
-  it("side nodes open toward the centre when there is room, and flip when there isn't", () => {
-    const wide = { x: 0, y: 0, w: 2000, h: 720 };
-    const far = { x: 900, y: 150, w: 280, h: 280 };
-    expect(placePopover("risk", { x: 100, y: 25, w: 236, h: 150 }, size, [far], { x: 0, w: wide.w }).spot).toBe("right-top");
-    expect(placePopover("risk", cards.risk, size, [blob, label, cards.journey], bounds).spot).not.toMatch(/^right/);
-    expect(placePopover("triage", cards.triage, size, [label, blob, cards.journey, cards.insight], bounds).spot).toBe("below-center"); // upward would cover the label
-  });
-  it("the core's popover avoids every card", () => {
-    const { rect } = placePopover("core", label, size, Object.values(cards), bounds);
-    for (const r of Object.values(cards)) expect(overlap(rect, r)).toBe(0);
-  });
-});
-
 describe("Agent cards (Nothing-style face) from the same real numbers", () => {
   it("hero number, label and breakdown match the node's value; LED/alert red only for urgent items", async () => {
     await runAgents({ trigger: "manual", actorId: "emp_meera" }, store, OFFLINE);
@@ -416,24 +387,24 @@ describe("AI Control Room visual polish", () => {
   const ui = readFileSync("src/components/controlRoom/ControlRoom.tsx", "utf8");
   const blob = readFileSync("src/components/controlRoom/CoreBlob.tsx", "utf8");
   const svg = readFileSync("src/components/controlRoom/ControlCore.tsx", "utf8");
-  it("light core: no dense surface, a few teal lines, a soft teal inner core, a sparse halo; dark keeps its look + the inner core", () => {
+  it("the core is the original organic blob in both themes (flowing surface, wire shell, dot sphere): teal in light, light wire in dark", () => {
     const light = css.slice(css.indexOf(".cr-panel {"), css.indexOf('[data-theme="dark"] .cr-panel'));
     const dark = css.slice(css.indexOf('[data-theme="dark"] .cr-panel'));
-    expect(light).toMatch(/--cr-core-mesh-opacity: 0;/);
+    expect(light).toMatch(/--cr-core-mesh-opacity: 1;/);
     expect(light).toMatch(/--cr-core-wire: var\(--accent\)/);
-    expect(Number(light.match(/--cr-core-wire-detail: (\d+)/)![1])).toBeLessThan(Number(dark.match(/--cr-core-wire-detail: (\d+)/)![1]));
+    expect(light.match(/--cr-core-wire-detail: (\d+)/)![1]).toBe(dark.match(/--cr-core-wire-detail: (\d+)/)![1]);
     expect(light).toMatch(/--cr-core-glow: var\(--accent\)/);
-    expect(light).toMatch(/--cr-core-halo-kind: sparse/);
+    expect(light).toMatch(/--cr-core-halo-kind: sphere/);
+    expect(dark).toMatch(/--cr-core-halo-kind: sphere/);
     expect(dark).toMatch(/--cr-core-mesh-opacity: 1;/);
     expect(dark).toMatch(/--cr-core-glow-opacity: 0\.\d+/);
     for (const v of ["--cr-core-wire", "--cr-core-glow", "--cr-core-halo", "--cr-core-wire-detail", "--cr-core-mesh-opacity"]) expect(blob).toContain(`"${v}"`);
     for (const v of ["--cr-core-wire", "--cr-core-glow", "--cr-core-halo"]) expect(svg).toContain(`var(${v})`); // the reduced-motion drawing matches
   });
-  it("the Helpdesk line starts under the core's label; ports on every line; travelling dots only while a run is real, never with reduced motion", () => {
-    expect(ui).toMatch(/geo\.label\.y \+ geo\.label\.h \+ 8/);
-    expect(ui).toMatch(/<circle cx=\{x1\} cy=\{y1\} r=\{4\}/);
-    expect(ui).toMatch(/<circle cx=\{x2\} cy=\{y2\} r=\{4\}/);
-    expect(ui).toMatch(/!reduced &&\s*phases\[a\.key\]/);
+  it("ports at both ends of every line; travelling dots only while a run is real, never with reduced motion", () => {
+    expect(ui).toMatch(/<circle cx=\{ln\.from\.x\} cy=\{ln\.from\.y\} r=\{4\}/);
+    expect(ui).toMatch(/<circle cx=\{ln\.to\.x\} cy=\{ln\.to\.y\} r=\{4\}/);
+    expect(ui).toMatch(/!reduced &&\s*k !== "core" &&\s*phases\[k\]/);
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.cr-travel \{\s*display: none/);
   });
   it("the 3D core never takes a negative time step (a negative step made the easing run away into a filled square)", () => {
@@ -460,5 +431,169 @@ describe("Loading states keep the final layout (C)", () => {
     expect(audit).toContain("<ControlRoomSkeleton />");
     const cr = readFileSync("src/components/controlRoom/ControlRoom.tsx", "utf8");
     expect(cr).toMatch(/export function ControlRoomSkeleton[\s\S]*<CorePanel[\s\S]*?err={null} skeleton \/>/);
+  });
+});
+
+describe("The AI team lives inside the core (open / close)", () => {
+  const ui = readFileSync("src/components/controlRoom/ControlRoom.tsx", "utf8");
+  const css = readFileSync("src/app/globals.css", "utf8");
+  const WIDTHS = [760, 1033, 1193, 1233]; // stage widths at 1024 / 1280 / 1440 / 1920 px windows
+
+  it("open / closed: ?team=open wins, then this session's choice, else closed; blocked storage → closed", () => {
+    expect(initialTeamOpen("?team=open", () => null)).toBe(true);
+    expect(initialTeamOpen("?as=emp_meera&team=open", () => "0")).toBe(true);
+    expect(initialTeamOpen("?team=closed", () => "1")).toBe(false);
+    expect(initialTeamOpen("", () => "1")).toBe(true);
+    expect(initialTeamOpen("", () => "0")).toBe(false);
+    expect(initialTeamOpen("", () => null)).toBe(false);
+    expect(
+      initialTeamOpen("", () => {
+        throw new Error("SecurityError");
+      }),
+    ).toBe(false);
+    // Remembered with sessionStorage inside try/catch; the core is a real button with aria-expanded and a clear label.
+    expect(ui).toMatch(/try \{\s*window\.sessionStorage\.setItem\(TEAM_STORAGE_KEY/);
+    expect(ui).toContain("aria-expanded={open}");
+    expect(ui).toContain("`Open the AI team (${room.team.length} agents)`");
+    expect(ui).toContain('"Close the AI team"');
+  });
+
+  it("Esc closes the team (and puts focus back on the core)", () => {
+    expect(ui).toMatch(/e\.key === "Escape" && team\.open\) \{\s*e\.stopPropagation\(\);\s*team\.set\(false\);\s*coreBtn\.current\?\.focus\(\)/);
+  });
+
+  it("the team: the Coordinator plus the five agents, each with its explanation and destination — no double counting", async () => {
+    await runAgents({ trigger: "manual", actorId: "emp_meera" }, store, OFFLINE);
+    const snap = await loadSnapshot(store);
+    const room = buildControlRoom(snap, hr(snap), [], NOW);
+    expect(room.team.map((c) => c.key)).toEqual(["core", "risk", "journey", "nudge", "insight", "triage"]);
+    expect(new Set(room.team.map((c) => c.key))).toEqual(new Set(TEAM_ORDER));
+    expect(room.team.map((c) => c.label)).toEqual(["Coordinator", "Risk", "Journey", "Follow-up", "Analyst", "Helpdesk"]);
+    const coord = room.team[0];
+    expect(coord).toMatchObject({ hero: room.waiting.total, urgent: room.waiting.urgent, waiting: 0, unit: "waiting for a person", breakdown: `${room.waiting.urgent} urgent · ${room.waiting.canWait} can wait` });
+    expect(coord.detail).toBe(room.core.detail);
+    // Strip content per card: what it does, the last run (looked at / found / added), AI or rules, the Open button.
+    for (const c of room.team) {
+      expect(c.detail.does.length).toBeGreaterThan(10);
+      expect(c.detail.cta).toMatch(/^Open /);
+      expect(c.detail.href).toBeTruthy();
+      expect(c.detail.mode).toBeTruthy();
+    }
+    for (const c of room.team.slice(1)) expect(c).toBe(room.agents.find((a) => a.key === c.key));
+    for (const part of ["d.lookedAt", "d.found", "d.added", "d.mode", "d.aiCalls", "{d.cta}"]) expect(ui).toContain(part);
+    expect(ui).toContain('"Hover an agent to see what it did"');
+  });
+
+  it("only one card is highlighted at a time: it lifts, every other card dims", () => {
+    for (const k of TEAM_ORDER) {
+      const looks = TEAM_ORDER.map((x) => cardLook(k, x));
+      expect(looks.filter((l) => l === "lifted")).toHaveLength(1);
+      expect(looks.filter((l) => l === "dimmed")).toHaveLength(5);
+    }
+    expect(TEAM_ORDER.map((x) => cardLook(null, x))).toEqual(new Array(6).fill("normal"));
+    const g = createPopoverGroup({ set: () => 0, clear: () => {} });
+    for (const k of TEAM_ORDER) {
+      g.focus(k);
+      expect(g.open).toBe(k);
+    }
+  });
+
+  it("every card has a line from the core's edge to its own port; 3 left, 3 right, evenly spaced; nothing overlaps", () => {
+    for (const w of WIDTHS) {
+      const L = teamLayout(w);
+      const left = TEAM_ORDER.filter((k) => L.cards[k].c.x < w / 2);
+      const right = TEAM_ORDER.filter((k) => L.cards[k].c.x > w / 2);
+      expect([left.length, right.length]).toEqual([3, 3]);
+      const ys = left.map((k) => L.cards[k].c.y);
+      expect(ys[1] - ys[0]).toBe(ys[2] - ys[1]);
+      expect(right.map((k) => L.cards[k].c.y)).toEqual(ys);
+      expect(L.cards.risk.x).toBeCloseTo(w - (L.cards.insight.x + L.cards.insight.w)); // mirrored margins
+      expect(L.core.scale).toBeLessThanOrEqual(OPEN_SCALE);
+      expect(L.core.scale).toBeGreaterThanOrEqual(0.5);
+      const R = (CORE_PX / 2) * 0.94 * L.core.scale; // the open core's visible radius
+      for (const k of TEAM_ORDER) {
+        const b = L.cards[k];
+        const ln = L.lines[k];
+        expect(b.x).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.w).toBeLessThanOrEqual(w);
+        expect(b.y).toBeGreaterThanOrEqual(0);
+        expect(b.y + b.h).toBeLessThanOrEqual(STAGE_H);
+        expect(ln.to).toEqual(b.port); // ends at this card's port…
+        expect([b.x, b.x + b.w]).toContain(b.port.x); // …which is on the card's edge, facing the core
+        expect(Math.abs(b.port.x - w / 2)).toBeLessThan(Math.abs(b.c.x - w / 2));
+        expect(Math.hypot(ln.from.x - L.core.open.x, ln.from.y - L.core.open.y)).toBeCloseTo(L.core.edge); // starts at the core's edge
+        expect(ln.len).toBeGreaterThan(20);
+        // No card under the core.
+        const nx = Math.max(b.x, Math.min(L.core.open.x, b.x + b.w));
+        const ny = Math.max(b.y, Math.min(L.core.open.y, b.y + b.h));
+        expect(Math.hypot(nx - L.core.open.x, ny - L.core.open.y)).toBeGreaterThan(R + 12);
+        for (const o of TEAM_ORDER.filter((x) => x !== k)) {
+          const c = L.cards[o];
+          expect(b.x < c.x + c.w && c.x < b.x + b.w && b.y < c.y + c.h && c.y < b.y + b.h).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("one timeline: ripple, staggered droplets on curves, cards grow, numbers count up from 00, core settles smaller (~1.2–1.4 s)", () => {
+    expect(OPEN_MS).toBeGreaterThanOrEqual(1150);
+    expect(OPEN_MS).toBeLessThanOrEqual(1450);
+    const L = teamLayout(1193);
+    TEAM_ORDER.forEach((_, i) => {
+      expect(cardPhase(0, i)).toEqual({ drop: 0, card: 0, count: 0 });
+      expect(cardPhase(OPEN_MS, i)).toEqual({ drop: 1, card: 1, count: 1 });
+    });
+    // Staggered ~60 ms: at any moment a later droplet is never ahead of an earlier one.
+    for (let t = 0; t <= OPEN_MS; t += 20) for (let i = 1; i < 6; i++) expect(cardPhase(t, i).drop).toBeLessThanOrEqual(cardPhase(t, i - 1).drop);
+    expect(cardPhase(300, 0).drop).toBeGreaterThan(0);
+    expect(cardPhase(300, 5).drop).toBe(0);
+    expect(corePhase(150, L).sx).toBeGreaterThan(1); // squash
+    expect(corePhase(0, L)).toMatchObject({ scale: 1, sx: 1, sy: 1, at: L.core.closed });
+    expect(corePhase(OPEN_MS, L)).toMatchObject({ scale: OPEN_SCALE, sx: 1, sy: 1, at: L.core.open }); // roomy stage: the full open size
+    const from = { x: 0, y: 0 };
+    const to = { x: 100, y: 50 };
+    expect(dropletAt(0, from, to)).toEqual(from);
+    expect(dropletAt(1, from, to)).toEqual(to);
+    expect(dropletAt(0.5, from, to).y).toBeLessThan(25); // curved, not straight
+    for (let t = 0; t <= 1; t += 0.1) expect(countUp(9, t)).toBeLessThanOrEqual(9);
+    expect(countUp(9, 0)).toBe(0);
+    expect(countUp(9, 1)).toBe(9);
+    expect(ui).toContain("import { animate } from \"motion\""); // one animation library
+    const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+    expect(pkg.dependencies.motion).toBeTruthy();
+    expect(pkg.dependencies.gsap).toBeUndefined();
+    expect(pkg.dependencies["framer-motion"]).toBeUndefined();
+  });
+
+  it("reduced motion: no droplets, no count-up, no ripple — the team fades in place; no WebGL → the static core", () => {
+    expect(ui).toMatch(/if \(reduced\) \{[^}]*pRef\.current = to;\s*setP\(to\);\s*return;/);
+    expect(ui).toMatch(/\{!reduced &&\s*TEAM_ORDER\.map/); // droplets
+    expect(ui).toContain("count={reduced ? 1 : ph.count}");
+    expect(ui).toContain('reduced ? "cr-team-fade" : ""');
+    expect(css).toMatch(/\.cr-team-fade\[data-shown\] \{/);
+    expect(readFileSync("src/components/controlRoom/ControlCore.tsx", "utf8")).toMatch(/reduced \|\| failed \? <CoreStatic/);
+  });
+
+  it("red only for urgent: the core's ring, a card's status light, and the 'N urgent waiting' text — lines and numbers stay ink", () => {
+    expect(ui).toContain('style={{ stroke: "var(--cr-wire-line)" }}');
+    expect(ui).not.toMatch(/heroRed|a\.alert \? "var\(--cr-red\)"/);
+    const reds = ui.slice(ui.indexOf("// ------------------------------------------------------------------ the core panel"), ui.indexOf("// ------------------------------------------------------------------ panels")).match(/--cr-red/g) ?? [];
+    expect(reds).toHaveLength(4); // header status dot, error line, the closed readout, the phone header
+    expect(css).toMatch(/\[data-theme="dark"\] \.cr-panel \{[^}]*--cr-wire-line: #a9a59b/);
+  });
+
+  it("no layout shift: the panel is the same height open and closed (desktop and phone); the team is inert when closed", () => {
+    expect(BODY_H).toBe(STAGE_H + 150);
+    expect(ui).toContain("style={{ height: STAGE_H }}");
+    expect(ui).toContain("style={{ height: STRIP_H }}");
+    expect(ui).toContain("style={{ minHeight: NARROW_H }}");
+    expect(ui).toContain("inert={!open}");
+  });
+
+  it("the core ripples when the team leaves and when it comes back, and is calmer while the team is out", () => {
+    const blob = readFileSync("src/components/controlRoom/CoreBlob.tsx", "utf8");
+    expect(blob).toMatch(/const spike = since >= 0 && since < 350/);
+    expect(blob).toMatch(/calmRef\.current \? 0\.75 : 1/);
+    expect(ui).toContain("ripple={ripple} calm={open}");
   });
 });
