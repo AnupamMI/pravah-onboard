@@ -4,7 +4,7 @@ import { NotAllowed } from "@/components/NotAllowed";
 import { getStore } from "@/lib/server/store";
 import type { Employee } from "@/lib/types";
 
-export const metadata = { title: "AI audit" };
+export const metadata = { title: "AI Control Room" };
 export const dynamic = "force-dynamic";
 
 // HR only. Identity is the demo's ?as= switcher (no login). src/proxy.ts answers anyone else with HTTP 403 and the

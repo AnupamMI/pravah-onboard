@@ -1,7 +1,9 @@
 "use client";
-// HR › AI audit (/hr/ai): today's tiles, AI usage by feature, recent calls (filterable) and agent run traces.
+// HR › AI Control Room (/hr/ai): the AI core and agents (controlRoom/), then — collapsed — "Every AI call": today's
+// tiles, AI usage by feature, recent calls (filterable) and agent run traces.
 // Server: GET /api/ai-audit (HR only). What is logged and how: src/lib/server/audit.ts.
 import { Activity, ArrowLeft, ListTree, ScrollText, ShieldCheck } from "lucide-react";
+import { ControlRoom } from "./controlRoom/ControlRoom";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AUDIT_FEATURE_LABEL, AUDIT_FEATURES, AUDIT_OUTCOMES, AUDIT_ROLES, type AiCallRow, type AuditOutcome, type AuditSummary, type RunTrace } from "@/lib/aiAudit";
@@ -52,10 +54,7 @@ function AuditView({ snap, me }: { snap: Snapshot; me: Employee }) {
       <Link href={`/hr?as=${me.id}`} className="btn btn-sm w-fit">
         <ArrowLeft className="h-4 w-4" aria-hidden /> Onboarding overview
       </Link>
-      <PageHeader eyebrow="HR · AI audit" title="AI audit" highlight="audit" subtitle="Every AI call, what it cost, and what the checks did with the reply. Rules decide the numbers; the AI only words them." />
-
-      {/* AI Control Room: reserved for the next section (goes here, above the audit). */}
-      <div id="ai-control-room" data-slot="ai-control-room" />
+      <PageHeader eyebrow="HR · AI" title="AI Control Room" highlight="Control Room" subtitle="The AI core and its five agents, live — every number from the agent runs, the approval queue and the AI log. Rules decide the numbers; the AI only words them." />
 
       {!data ? (
         err ? (
@@ -67,13 +66,44 @@ function AuditView({ snap, me }: { snap: Snapshot; me: Employee }) {
         )
       ) : (
         <>
+          <div id="ai-control-room">
+            <ControlRoom snap={snap} me={me} calls={data.calls} />
+          </div>
+          <EveryCall data={data} snap={snap} me={me} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The full audit, collapsed: today's tiles, usage by feature, every call, and each run's trace. */
+function EveryCall({ data, snap, me }: { data: Audit; snap: Snapshot; me: Employee }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <section className="card flex flex-wrap items-center gap-3" id="every-ai-call" aria-label="Every AI call" data-section>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border-2 border-edge bg-accent-soft text-accent-text" aria-hidden>
+          <ScrollText className="h-5 w-5" strokeWidth={2.2} />
+        </span>
+        <div className="min-w-[min(100%_-_3.25rem,15rem)] flex-1">
+          <h2 className="text-[22px] leading-[28px] font-bold sm:text-[26px] sm:leading-[32px]">Every AI call</h2>
+          <p className="meta mt-0.5">
+            The full log: {data.calls.length} calls kept · budget, cache, rejects, fallbacks, masked previews and each run&apos;s trace
+          </p>
+        </div>
+        <button type="button" className="btn btn-sm ml-auto" aria-expanded={open} aria-controls="every-ai-call-body" onClick={() => setOpen((o) => !o)}>
+          {open ? "Hide" : "Show"} the log {open ? "▴" : "▾"}
+        </button>
+      </section>
+      {open && (
+        <div id="every-ai-call-body" className="space-y-8">
           <TodayTiles data={data} />
           <AiUsageCard snap={snap} me={me} />
           <CallsTable calls={data.calls} />
           <RunTraces runs={data.runs} />
-        </>
+        </div>
       )}
-    </div>
+    </>
   );
 }
 

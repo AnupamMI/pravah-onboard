@@ -33,7 +33,7 @@ const headerH = () => parseFloat(getComputedStyle(document.documentElement).getP
  * changes and scroll. Click → smooth scroll (scroll-margin-top clears the header), focus moves to the
  * section heading, the hash is pushed without a jump, back / forward scroll to the section.
  */
-/** links: other pages, listed under this page's sections (e.g. HR › "AI audit"). */
+/** links: other pages, listed under this page's sections (e.g. HR › "AI Control Room"). */
 export function SectionNav({ version, links = [] }: { version: string; links?: { href: string; label: string }[] }) {
   const [items, setItems] = useState<Item[]>([]);
   const [active, setActive] = useState<string | null>(null);

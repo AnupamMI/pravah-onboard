@@ -141,10 +141,10 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Section title="Time slider" subtitle="Demo control — move the date and watch every number recompute" icon={Clock} info="time_slider">
           <TimeSlider snap={snap} me={me} />
         </Section>
-        <Section title="AI audit" subtitle="AI usage, every LLM call, rejected replies, fallbacks and agent run traces" icon={Cpu} info="ai_audit">
-          <p className="mb-4 text-fg-2">Calls today against the budget, the cache hit rate and the per-feature usage moved to their own page, with every call and each agent run step by step.</p>
+        <Section title="AI Control Room" subtitle="The AI core and its agents, what's waiting for a person, AI calls today and every call in the log" icon={Cpu} info="ai_audit">
+          <p className="mb-4 text-fg-2">See what each agent last did, whether it used the AI or fell back to the rules, the guardrails, and the full AI audit log.</p>
           <Link href={`/hr/ai?as=${me.id}`} className="btn-primary w-fit">
-            Open the AI audit <ArrowRight className="h-4 w-4" aria-hidden />
+            Open the AI Control Room <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </Section>
       </div>

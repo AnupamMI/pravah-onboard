@@ -512,3 +512,34 @@ h1,
 @media (prefers-reduced-motion: reduce) {
   .ai-orb-working::after { animation: none; }
 }
+
+/* HR › AI Control Room: a dark "see the internals" panel, the same in both themes. Monochrome, hairlines,
+   mono numerals, one red for "needs attention". Text contrast on --cr-bg: fg 16:1, fg-3 8:1, red 5.6:1. */
+.cr-panel {
+  --cr-bg: #161513;
+  --cr-fg: #f3efe6;
+  --cr-fg-3: #b3ada1;
+  --cr-line: #2e2c27;
+  --cr-line-2: #57534a;
+  --cr-dot: #2a2824;
+  --cr-red: #d27a70;
+  background: var(--cr-bg);
+  color: var(--cr-fg);
+}
+.cr-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cr-fg-3, var(--fg-2));
+}
+.cr-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.cr-mono {
+  font-family: var(--font-mono);
+}

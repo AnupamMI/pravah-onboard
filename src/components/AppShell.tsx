@@ -80,7 +80,7 @@ export function AppShell({ me, children, plain = false }: { me: Employee | null;
           children
         ) : (
           <div className="xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6">
-            <SectionNav version={pageKey} links={pathname === "/hr" && me?.role === "hr" ? [{ href: `/hr/ai?as=${me.id}`, label: "AI audit" }] : []} />
+            <SectionNav version={pageKey} links={pathname === "/hr" && me?.role === "hr" ? [{ href: `/hr/ai?as=${me.id}`, label: "AI Control Room" }] : []} />
             <RevealOnScroll selector="main [data-section]" version={pageKey} />
             <div className="min-w-0">{children}</div>
           </div>

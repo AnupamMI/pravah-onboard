@@ -239,19 +239,26 @@ export function AgentBoard({ snap, me, className = "" }: { snap: Snapshot; me: E
             How the agents got here {how ? "▴" : "▾"}
           </button>
           <Collapse open={how}>
-            <ol className="mt-3 space-y-1.5 border-l-2 border-line pl-4 text-[14px] leading-5" aria-label="How the agents got here">
-              {steps.map((s, i) => (
-                <li key={i} className="relative">
-                  <span className="absolute top-1.5 -left-[21px] h-2 w-2 rounded-full border-[1.5px] border-edge bg-surface" aria-hidden />
-                  {s}
-                </li>
-              ))}
-            </ol>
+            <PlainSteps steps={steps} className="mt-3" />
           </Collapse>
         </div>
       )}
       <p className="meta mt-3">The AI only suggests. Nothing is sent and no plan changes until a person approves it.</p>
     </Section>
+  );
+}
+
+/** "How the agents got here": the run's steps in plain sentences (src/lib/agents/plain.ts). Also on /hr/ai. */
+export function PlainSteps({ steps, className = "" }: { steps: string[]; className?: string }) {
+  return (
+    <ol className={`space-y-1.5 border-l-2 border-line pl-4 text-[14px] leading-5 ${className}`} aria-label="How the agents got here">
+      {steps.map((s, i) => (
+        <li key={i} className="relative">
+          <span className="absolute top-1.5 -left-[21px] h-2 w-2 rounded-full border-[1.5px] border-edge bg-surface" aria-hidden />
+          {s}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -569,7 +576,7 @@ export function QueueBadge({ snap, me }: { snap: Snapshot; me: Employee }) {
   if (me.role !== "hr" && me.role !== "manager") return null;
   return (
     <Tip content={<TipBody title="Approval queue" lines={[`${n} agent proposal${n === 1 ? "" : "s"} waiting for your decision.`, "Nothing is sent until you approve."]} />}>
-      <a href="#approvals" className={`chip ${n ? "bg-warn-soft" : "bg-neutral-soft"} hover:brightness-95`} aria-label={`Approval queue: ${n} waiting`}>
+      <a href="#approvals" className={`chip ${n ? "bg-warn-soft" : "bg-neutral-soft"} hover:brightness-95`} aria-label={`${n} to approve — approval queue`}>
         <Inbox className="h-3 w-3" aria-hidden />
         <span className="num">{n}</span>
         <span className="hidden sm:inline">to approve</span>
