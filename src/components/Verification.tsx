@@ -340,8 +340,9 @@ export function QuizDialog({ task, me, onClose }: { task: Task; me: Employee; on
             <span className="meta num">{answers.filter((a) => a !== null).length} / {quiz.questions.length} answered</span>
           </div>
           <p className="meta">
-            Attempt {quiz.attemptNo} · pass {quiz.passMarkPct}% · at 0:00 your answers so far are submitted · {quiz.source === "llm" ? "document questions written by the AI from the documents, each checked against a quote" : "document questions from the pre-written bank (AI offline)"}
-            {quiz.questions.some((q) => q.kind === "scenario") ? " · scenarios from a bank HR reviews (never written during your check)" : ""}
+            Attempt {quiz.attemptNo} · pass {Math.ceil((quiz.passMarkPct * quiz.questions.length) / 100)} of {quiz.questions.length} · {Math.round(quiz.timeLimitS / 60)} min. Questions come from your documents
+            {quiz.questions.some((q) => q.kind === "scenario") ? "; scenarios are from a bank HR reviews." : "."}
+            {quiz.source === "bank" ? " (AI offline: pre-written questions.)" : ""}
           </p>
           <ol className="space-y-4">
             {quiz.questions.map((q, i) => (

@@ -5,11 +5,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ChatResult, LlmProvider } from "@/lib/assistant/llm-types";
 import { buildSeed } from "@/data/seed";
 import { seedScenarioBank } from "@/data/scenarioSeed";
-import { attemptSet, CAST, pickSet, salvageScenarios, SCENARIO, scenarioChip, scenarioProblems, usableSets, validateScenarioReply, type ScenarioRow, type SetKey } from "@/lib/scenarios";
+import { attemptSet, CAST, castNames, gaps, parseReview, pickPair, pickSet, piiRiskInCorrect, salvageScenarios, SCENARIO, scenarioChip, scenarioProblems, showable, usableSets, validateScenarioReply, type ScenarioRow, type SetKey } from "@/lib/scenarios";
 import { trackLlm } from "@/lib/server/ai";
 import { flushAiAudit, withAudit } from "@/lib/server/audit";
 import { openMaterial, startQuiz, submitQuiz } from "@/lib/server/quiz";
-import { quizModules, reviewScenario, scenarioBankForHr, seedApproveDrafts, warmScenarioBank } from "@/lib/server/scenarios";
+import { quizModules, reviewScenario, reviewScenarioBank, scenarioBankForHr, seedApproveDrafts, warmScenarioBank } from "@/lib/server/scenarios";
 import { freshMemory, memoryStore, type Store } from "@/lib/server/store";
 import type { DocumentRow, QuizQuestion } from "@/lib/types";
 import { VERIFY } from "@/lib/verification";
@@ -236,13 +236,13 @@ describe("Scenario bank: warming (AI once, validated, retried, idempotent, audit
     expect(rows.length).toBe(inner.calls);
     expect(rows.every((r) => r.actor_role === "system" && r.prompt_version === "scenario_gen@1")).toBe(true);
   });
-  it("demo setup: unreviewed drafts are approved as a SEED approval by Meera; db:reset re-applies it; the in-memory bank is seed-approved", async () => {
-    setBank(bankFor(["doc_pii"], "draft"));
+  it("demo setup: drafts the AI reviewer passed are approved as a SEED approval by Meera; db:reset re-applies it; the in-memory bank is seed-approved", async () => {
+    setBank(bankFor(["doc_pii"], "draft").map((r) => ({ ...r, ai_review: "pass" as const })));
     const n = await seedApproveDrafts(store, "2026-12-28T10:00:00Z");
     expect(n).toBe(20);
     expect(bankRows().every((s) => s.status === "approved" && s.review_source === "seed" && s.reviewed_by === "emp_meera" && s.reviewed_at === "2026-12-28T10:00:00Z")).toBe(true);
-    expect(readFileSync("supabase/seed.sql", "utf8")).toMatch(/update scenario_bank set status = 'approved', review_source = 'seed', reviewed_by = 'emp_meera', reviewed_at = now\(\);/);
-    for (const r of seedScenarioBank("2026-12-28T00:00:00Z")) expect(r).toMatchObject({ status: "approved", review_source: "seed", reviewed_by: "emp_meera" });
+    expect(readFileSync("supabase/seed.sql", "utf8")).toMatch(/update scenario_bank set status = 'approved', review_source = 'seed', reviewed_by = 'emp_meera', reviewed_at = now\(\) where ai_review is distinct from 'fail';/);
+    for (const r of seedScenarioBank("2026-12-28T00:00:00Z").filter((x) => x.ai_review !== "fail")) expect(r).toMatchObject({ status: "approved", review_source: "seed", reviewed_by: "emp_meera" });
     const schema = readFileSync("supabase/schema.sql", "utf8");
     expect(schema).toMatch(/create table if not exists scenario_bank/); // kept across db:reset
     expect(schema).toMatch(/array\['quiz_attempts', 'quiz_cache', 'scenario_bank'/); // RLS, no anon access (holds answers)
@@ -336,5 +336,106 @@ describe("Scenario bank: a partly broken reply", () => {
     const { valid } = validateScenarioReply(s, doc("doc_pii"), 1, "m", "2026-12-29T00:00:00Z");
     expect(valid).toHaveLength(2);
     expect(salvageScenarios("not json at all")).toBeNull();
+  });
+});
+
+describe("Scenario bank: AI reviewer gate (failed → draft, never shown to joiners)", () => {
+  const verdict = (o: Partial<Record<"logical" | "one_correct" | "safe" | "unique", boolean>>, reason = "Looks fine.") => JSON.stringify({ logical: true, one_correct: true, safe: true, unique: true, reason, ...o });
+  const reviewer = (failIds: Set<string>, reasons: Record<string, string> = {}): LlmProvider => ({
+    name: "groq",
+    model: "openai/gpt-oss-20b",
+    available: true,
+    chat: async (messages): Promise<ChatResult> => {
+      const text = String(messages[1].content);
+      const hit = [...failIds].find((id) => text.includes(`${id.split("__")[0]} set ${id.split("_s")[1].split("_")[0]} q${id.split("_").at(-1)}:`));
+      return { content: hit ? verdict({ logical: false }, reasons[hit] ?? "The client asks for their own email address.") : verdict({}), tool_calls: [], usage: { in: 50, out: 20 } };
+    },
+  });
+
+  it("parseReview: pass only when all four checks hold; one line why", () => {
+    expect(parseReview(JSON.parse(verdict({})))).toEqual({ verdict: "pass", reason: "Looks fine." });
+    expect(parseReview(JSON.parse(verdict({ safe: false }, "Correct answer shares phone numbers with a vendor.")))).toEqual({ verdict: "fail", reason: "unsafe correct answer (PII / personal accounts): Correct answer shares phone numbers with a vendor." });
+    expect(parseReview({ logical: "yes" })).toBeNull();
+  });
+
+  it("rules guard: a correct option that shares PII with a vendor or uses a personal account fails without a model call", () => {
+    const s = (text: string) => ({ options: [{ text, why: "x" }, { text: "b", why: "x" }, { text: "c", why: "x" }, { text: "d", why: "x" }], answer: 0 });
+    expect(piiRiskInCorrect(s("Share the joiners' phone numbers with the vendor only for the marketing campaign"))).toMatch(/^rules:/);
+    expect(piiRiskInCorrect(s("Send the file from her personal email so it arrives faster"))).toMatch(/^rules:/);
+    expect(piiRiskInCorrect(s("Decline to share the phone numbers with the vendor and tell the manager"))).toBeNull();
+    expect(piiRiskInCorrect(s("Report it to the Internal Committee"))).toBeNull();
+  });
+
+  it("a failed scenario goes back to draft with the reason; it is never used in an attempt and never re-approved by the seed", async () => {
+    setBank(bankFor(["doc_posh", "doc_pii"]));
+    const bad = "doc_pii__s1_1";
+    const res = await reviewScenarioBank(store, reviewer(new Set([bad])), { sleep: async () => undefined });
+    expect(res.failed.map((f) => f.id)).toEqual([bad]);
+    expect(res.reviewed).toBe(40);
+    const row = bankRows().find((r) => r.id === bad)!;
+    expect(row).toMatchObject({ status: "draft", review_source: null, reviewed_by: null, ai_review: "fail", ai_review_model: "openai/gpt-oss-20b" });
+    expect(row.ai_review_reason).toBe("not logical: The client asks for their own email address.");
+    expect(bankRows().filter((r) => r.id !== bad).every((r) => r.ai_review === "pass" && r.status === "approved")).toBe(true);
+    expect(await seedApproveDrafts(store)).toBe(0); // failed drafts stay drafts
+    // Even if a row somehow stays "approved" with a fail verdict, joiners never see it.
+    expect(showable({ status: "approved", ai_review: "fail" })).toBe(false);
+    // Attempts: 10 tries never include the failed scenario.
+    await readAll();
+    for (let i = 0; i < 10; i++) {
+      const q = await startQuiz({ actorId: "emp_sneha", taskId: POSH }, store, OFFLINE);
+      expect(attemptRow(q.attemptId).questions.some((x) => x.id === bad)).toBe(false);
+      await submitQuiz({ actorId: "emp_sneha", attemptId: q.attemptId, answers: wrongAll(attemptRow(q.attemptId).questions) }, store);
+    }
+    // Idempotent: a second pass reviews nothing new.
+    expect((await reviewScenarioBank(store, reviewer(new Set()))).reviewed).toBe(0);
+  });
+
+  it("HR sees the reason; a gap opens so scenario:warm writes a replacement; a person's own approval is kept", async () => {
+    const rows = bankFor(["doc_posh", "doc_pii"]);
+    rows.find((r) => r.id === "doc_posh__s2_3")!.review_source = "person";
+    setBank(rows);
+    await reviewScenarioBank(store, reviewer(new Set(["doc_pii__s1_2", "doc_posh__s2_3"])), { sleep: async () => undefined });
+    const hr = await scenarioBankForHr("emp_meera", store);
+    const shown = hr.scenarios.find((s) => s.id === "doc_pii__s1_2")!;
+    expect(shown.ai_review).toBe("fail");
+    expect(shown.ai_review_reason).toMatch(/^not logical/);
+    expect(gaps(bankRows(), "doc_pii", 2)).toEqual([{ set_no: 1, missing: 1 }]);
+    const person = bankRows().find((r) => r.id === "doc_posh__s2_3")!;
+    expect(person.status).toBe("approved"); // HR decided; the reason is still shown
+    expect(person.ai_review).toBe("fail");
+    expect(readFileSync("src/components/ScenarioBank.tsx", "utf8")).toContain("What to fix:");
+  });
+
+  it("the exported bank keeps failed rows as drafts (in-memory seed), like db:reset", () => {
+    const rows = seedScenarioBank("2026-12-29T00:00:00Z");
+    for (const r of rows) expect(r.status).toBe(r.ai_review === "fail" ? "draft" : "approved");
+    expect(readFileSync("supabase/seed.sql", "utf8")).toMatch(/where ai_review is distinct from 'fail'/);
+  });
+
+  it("two scenarios in one attempt never share a fictional name when another pair exists", () => {
+    const sc = (name: string, other: string) => ({ situation: `${name} asks ${other} for a file.`, question: `What should ${name} do?`, options: [{ text: "a", why: "" }] });
+    const pair = pickPair([sc("Tara", "Omar"), sc("Tara", "Leela"), sc("Ishaan", "Maya")]);
+    const names = pair.map((p) => castNames(`${p.situation} ${p.question}`));
+    expect(names[0].some((n) => names[1].includes(n))).toBe(false);
+    expect(castNames("Tara and Omar")).toEqual(["Tara", "Omar"]);
+  });
+
+  it("quiz intro is short: attempt, pass N of M, minutes, where questions come from", () => {
+    const src = readFileSync("src/components/Verification.tsx", "utf8");
+    expect(src).toContain("Questions come from your documents");
+    expect(src).toContain('"; scenarios are from a bank HR reviews."');
+  });
+});
+
+describe("Scenario reviewer: rules guard without the model", () => {
+  it("with the provider offline, a correct answer that shares PII with a vendor still fails (and goes to draft); the rest stay unreviewed", async () => {
+    const rows = bankFor(["doc_pii"]);
+    rows[0].options[rows[0].answer] = { text: "Ask the vendor to use the company Drive and grant them named access to a folder with the phone list", why: "x" };
+    setBank(rows);
+    const off: LlmProvider = { name: "groq", model: "m", available: false, reason: "limit", chat: () => Promise.reject(new Error("off")) };
+    const res = await reviewScenarioBank(store, off);
+    expect(res.failed.map((f) => f.id)).toEqual([rows[0].id]);
+    expect(res.pending).toBe(19);
+    expect(bankRows().find((r) => r.id === rows[0].id)).toMatchObject({ status: "draft", ai_review: "fail", ai_review_model: "rules" });
   });
 });

@@ -164,7 +164,7 @@ function ModuleRow({ m, rows, open, onToggle, me, onChanged }: { m: Bank["module
 }
 
 function reviewLine(s: Row): string {
-  if (s.status === "draft") return "Written by the AI · waiting for HR";
+  if (s.status === "draft") return s.ai_review === "fail" ? "Failed the AI review · not shown to joiners · fix it or reject it" : "Written by the AI · waiting for HR";
   const who = s.reviewed_by_name ?? "HR";
   const when = s.reviewed_at ? formatDate(s.reviewed_at.slice(0, 10)) : "";
   if (s.review_source === "seed") return `Approved at demo setup (seed approval as ${who})${when ? ` · ${when}` : ""}`;
@@ -194,8 +194,18 @@ function ScenarioCard({ s, me, onChanged }: { s: Row; me: Employee; onChanged: (
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className={`chip normal-case tracking-normal ${STATUS[s.status].cls}`}>{STATUS[s.status].label}</span>
         {s.edited && <span className="chip bg-accent-soft normal-case tracking-normal">Edited by a person{s.edited_by_name ? ` (${s.edited_by_name})` : ""}</span>}
+        {s.ai_review && (
+          <span className={`chip normal-case tracking-normal ${s.ai_review === "fail" ? "bg-bad-soft" : "bg-neutral-soft"}`} title={s.ai_review_model ? `Checked by ${s.ai_review_model}` : undefined}>
+            AI review: {s.ai_review === "fail" ? "failed" : "passed"}
+          </span>
+        )}
         <span className="meta">{reviewLine(s)}</span>
       </div>
+      {s.ai_review === "fail" && s.ai_review_reason && (
+        <p className="mb-2 rounded-[8px] border-l-4 border-edge bg-bad-soft px-2.5 py-1.5 text-[14px]" style={{ borderLeftColor: "var(--bad)" }}>
+          <b className="font-semibold">What to fix:</b> {s.ai_review_reason.replace(/^rules: /, "")}
+        </p>
+      )}
       {editing ? (
         <EditForm s={s} busy={busy !== null} onCancel={() => setEditing(false)} onSave={(e) => act("edit", e)} />
       ) : (

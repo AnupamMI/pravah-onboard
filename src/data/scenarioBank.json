@@ -26,7 +26,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:37:31.492+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Scenario is consistent, only option B follows the conduct policy and is uniquely correct.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s1_2",
@@ -55,7 +58,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:37:31.492+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Scenario and answer align with conduct policy; only option B correctly follows the rule.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s1_3",
@@ -84,7 +90,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:37:31.492+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Scenario is coherent, only option B aligns with conduct policy and is the sole defensible choice.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s1_4",
@@ -113,7 +122,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:37:31.492+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Only option B correctly follows confidentiality rules and avoids data sharing.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s2_1",
@@ -142,7 +154,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:48:43.085+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Only refusing and notifying HR follows the conduct code and protects confidential data.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s2_2",
@@ -171,7 +186,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:48:48.572+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Gift below ₹5,000 threshold, no conflict; only A is correct.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s2_3",
@@ -200,7 +218,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:48:48.572+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Scenario is consistent, only option B follows the conduct policy and is the sole correct choice.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s2_4",
@@ -229,7 +250,10 @@
   "answer": 2,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:48:48.572+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Only option C follows confidentiality rule and is the sole defensible choice.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s3_1",
@@ -258,7 +282,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:38:07.903+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "fail",
+  "ai_review_reason": "another option is also defensible: Policy allows gifts under ₹5,000, so A could also be defensible; B is not uniquely correct.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s3_2",
@@ -287,7 +314,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:49:19.37+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Scenario is logical, only option B follows conduct and protects confidentiality.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s3_3",
@@ -316,7 +346,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:49:35+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Scenario and options align with policy; only option B follows the gift declaration rule.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s4_1",
@@ -345,7 +378,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:38:40.213+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Scenario and options align with policy; only B correctly follows the declaration rule.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s4_2",
@@ -374,7 +410,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:49:48.019+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Only refusing to share preserves confidentiality per code.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s4_3",
@@ -403,7 +442,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:49:48.019+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Only option B follows the conduct policy and is the sole correct choice.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s4_4",
@@ -432,7 +474,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:49:48.019+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Scenario is consistent, only option B follows the conduct policy and is the sole correct choice.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s5_1",
@@ -461,7 +506,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:50:04.726+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "fail",
+  "ai_review_reason": "correct answer doesn't follow the document: No option correctly follows the policy; gifts under ₹5,000 need not be logged, so none is definitively correct.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s5_2",
@@ -490,7 +538,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:50:04.726+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Only refusing to share confidential info is correct and safe.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s5_3",
@@ -519,7 +570,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T15:04:33.507+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Scenario is consistent, only option B follows the conduct code and is the sole defensible choice.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_conduct__s5_4",
@@ -548,7 +602,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T15:04:33.507+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Scenario is consistent, only option B follows the policy and is the sole defensible choice.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_labour__s1_1",
@@ -577,7 +634,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T15:19:05.616+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "All criteria satisfied; B is the only correct, safe, unique answer.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_labour__s1_2",
@@ -606,7 +666,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T15:19:05.616+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Only confirming with HR is correct and safe.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_labour__s1_3",
@@ -635,7 +698,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T15:19:05.616+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_labour__s1_4",
@@ -664,7 +730,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T15:19:05.616+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_labour__s2_1",
@@ -693,7 +762,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:31.458+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_labour__s2_2",
@@ -722,7 +794,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:31.458+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_labour__s2_3",
@@ -751,7 +826,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:31.458+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_labour__s2_4",
@@ -780,7 +858,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:31.458+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_cs__s1_1",
@@ -809,7 +890,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:42:42.622+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_cs__s1_2",
@@ -838,7 +922,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:42:53.542+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_cs__s1_3",
@@ -867,7 +954,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:34.495+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_cs__s1_4",
@@ -896,7 +986,10 @@
   "answer": 2,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:34.495+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_cs__s2_1",
@@ -925,7 +1018,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:37.281+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_cs__s2_2",
@@ -954,7 +1050,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:37.281+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_cs__s2_3",
@@ -983,7 +1082,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:37.281+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_cs__s2_4",
@@ -1012,7 +1114,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:37.281+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_hr__s1_1",
@@ -1041,7 +1146,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:48.802+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "fail",
+  "ai_review_reason": "rules: the correct answer shares data with an outsider or uses a personal account (“Ask his buddy to confirm the vendor’s data-handling policy before sharing.”)",
+  "ai_review_model": "rules"
  },
  {
   "id": "doc_learn_hr__s1_2",
@@ -1070,7 +1178,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:48.802+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_hr__s1_3",
@@ -1099,7 +1210,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:48.802+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_hr__s1_4",
@@ -1128,7 +1242,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:48.802+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_hr__s2_1",
@@ -1157,7 +1274,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:30.402+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_hr__s2_2",
@@ -1186,7 +1306,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:30.402+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_hr__s2_3",
@@ -1215,7 +1338,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:30.402+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_hr__s2_4",
@@ -1244,7 +1370,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:30.402+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_product__s1_1",
@@ -1273,7 +1402,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:52.696+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_product__s1_2",
@@ -1302,7 +1434,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:52.696+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_product__s1_3",
@@ -1331,7 +1466,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:52.696+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_product__s1_4",
@@ -1360,7 +1498,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:52.696+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_product__s2_1",
@@ -1389,7 +1530,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:59:06.469+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_product__s2_2",
@@ -1418,7 +1562,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:59:06.469+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_product__s2_3",
@@ -1447,7 +1594,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:59:06.469+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_product__s2_4",
@@ -1476,7 +1626,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:59:06.469+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_tech__s1_1",
@@ -1505,7 +1658,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:59:19.03+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_tech__s1_2",
@@ -1534,7 +1690,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:59:19.03+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_tech__s1_3",
@@ -1563,7 +1722,10 @@
   "answer": 2,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:10:00.345+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_tech__s1_4",
@@ -1592,7 +1754,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:10:12.625+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_tech__s2_1",
@@ -1621,7 +1786,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:03.212+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_tech__s2_2",
@@ -1650,7 +1818,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:03.212+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_tech__s2_3",
@@ -1679,7 +1850,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:03.212+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_learn_tech__s2_4",
@@ -1708,7 +1882,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:03.212+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_leave__s1_1",
@@ -1737,7 +1914,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:27.142+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_leave__s1_2",
@@ -1766,7 +1946,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:27.142+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_leave__s1_3",
@@ -1795,7 +1978,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:04:35.392+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_leave__s1_4",
@@ -1824,7 +2010,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:04:35.392+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_leave__s2_1",
@@ -1853,7 +2042,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:50.783+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_leave__s2_2",
@@ -1882,7 +2074,10 @@
   "answer": 2,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:50.783+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_leave__s2_3",
@@ -1911,7 +2106,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:04.128+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_leave__s2_4",
@@ -1940,7 +2138,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:04.128+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_pii__s1_1",
@@ -1969,7 +2170,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:14.681+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_pii__s1_2",
@@ -1998,7 +2202,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:14.681+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_pii__s1_3",
@@ -2027,7 +2234,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:24.519+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_pii__s1_4",
@@ -2056,7 +2266,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:34.817+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "fail",
+  "ai_review_reason": "rules: the correct answer shares data with an outsider or uses a personal account (“Send the bank details via the company Drive with named access to the vendor’s ac”)",
+  "ai_review_model": "rules"
  },
  {
   "id": "doc_pii__s2_1",
@@ -2085,7 +2298,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:45.978+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": "fail",
+  "ai_review_reason": "rules: the correct answer shares data with an outsider or uses a personal account (“Ask the vendor to use the company Drive and grant them named access to a new fol”)",
+  "ai_review_model": "rules"
  },
  {
   "id": "doc_pii__s2_2",
@@ -2114,7 +2330,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:45.978+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_pii__s2_3",
@@ -2143,7 +2362,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:45.978+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_pii__s2_4",
@@ -2172,7 +2394,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:45.978+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_posh__s1_1",
@@ -2201,7 +2426,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:02:07.21+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_posh__s1_2",
@@ -2230,7 +2458,10 @@
   "answer": 2,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:07:11.06+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_posh__s1_3",
@@ -2259,7 +2490,10 @@
   "answer": 2,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:07:11.06+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_posh__s1_4",
@@ -2288,7 +2522,10 @@
   "answer": 2,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:07:11.06+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_posh__s2_1",
@@ -2317,7 +2554,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:05:37.334+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_posh__s2_2",
@@ -2346,7 +2586,10 @@
   "answer": 2,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:05:37.334+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_posh__s2_3",
@@ -2375,7 +2618,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:07:22.909+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_posh__s2_4",
@@ -2404,7 +2650,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:07:22.909+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_support__s1_1",
@@ -2433,7 +2682,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:05:59.325+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_support__s1_2",
@@ -2462,7 +2714,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:06.446+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_support__s1_3",
@@ -2491,7 +2746,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:06.446+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_support__s1_4",
@@ -2520,7 +2778,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:06.446+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_support__s2_1",
@@ -2549,7 +2810,10 @@
   "answer": 1,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:16.817+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_support__s2_2",
@@ -2578,7 +2842,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:16.817+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_support__s2_3",
@@ -2607,7 +2874,10 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:16.817+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  },
  {
   "id": "doc_support__s2_4",
@@ -2636,6 +2906,9 @@
   "answer": 0,
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:16.817+00:00",
-  "edited": false
+  "edited": false,
+  "ai_review": null,
+  "ai_review_reason": null,
+  "ai_review_model": null
  }
 ]

@@ -9,6 +9,11 @@
 //   npm run scenario:warm -- --export           also write the bank to src/data/scenarioBank.json (in-memory store)
 //   npm run scenario:warm -- --skip-generate    no AI calls: only the seed approval / export
 //   npm run scenario:warm -- --sets 5           how many sets per module to fill (default 2: enough to rotate)
+//   npm run scenario:warm -- --force-review     re-run the AI reviewer over every scenario (default: unreviewed only)
+//   npm run scenario:warm -- --wait             wait out the provider's limit (up to 20 min each time) instead of stopping
+//   npm run scenario:warm -- --no-review        skip the reviewer pass (new drafts then stay drafts: only passed ones are seed-approved)
+// Reviewer pass: a second call per scenario checks it is logical, has exactly one clearly correct option that follows
+// the document, shares no PII with outsiders, and has no other defensible option. Failed → draft with the reason.
 // Model: openai/gpt-oss-20b on Groq (or SCENARIO_MODEL) — never the live app's main model, so its quota is left alone.
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -21,7 +26,7 @@ async function main() {
   const args = new Set(process.argv.slice(2));
   const { getStore } = await import("../src/lib/server/store");
   const { flushAiAudit } = await import("../src/lib/server/audit");
-  const { warmScenarioBank, seedApproveDrafts, quizModules, scenarioLlm } = await import("../src/lib/server/scenarios");
+  const { warmScenarioBank, seedApproveDrafts, quizModules, scenarioLlm, reviewScenarioBank } = await import("../src/lib/server/scenarios");
   const { moduleCounts } = await import("../src/lib/scenarios");
   const store = getStore();
   // Tracked like every live feature: counted in today's AI budget and written to the AI audit as "scenario_gen",
@@ -33,9 +38,31 @@ async function main() {
   console.log(`source: ${store.mode} · LLM: ${llm.available ? `${llm.name} (${llm.model})` : `offline — ${llm.reason}`}`);
   if (store.mode === "memory") console.log("Note: in-memory store — the bank lives only in this process. Set the Supabase env to warm the live database.");
 
-  const results = args.has("--skip-generate") ? [] : await warmScenarioBank(store, llm, { maxSets: sets, log: (l) => console.log(`  ${l}`) });
+  const review = !args.has("--no-review") && !args.has("--skip-generate");
+  const failed: { id: string; reason: string }[] = [];
+  let reviewCalls = 0;
+  const runReview = async (force: boolean) => {
+    const r = await reviewScenarioBank(store, llm, { force, maxWaitMs: args.has("--wait") ? 20 * 60_000 : 0, log: (l) => console.log(`  ${l}`) });
+    failed.push(...r.failed);
+    reviewCalls += r.calls;
+    console.log(`Review: ${r.reviewed} reviewed · ${r.passed} passed · ${r.failed.length} failed${r.pending ? ` · ${r.pending} not reviewed yet (re-run)` : ""}`);
+    return r;
+  };
+  if (review) await runReview(args.has("--force-review"));
+  // Generate replacements for failed / missing slots, review them, repeat (bounded) until every target set is full.
+  let results: Awaited<ReturnType<typeof warmScenarioBank>> = [];
+  for (let round = 1; round <= 3 && !args.has("--skip-generate"); round++) {
+    results = await warmScenarioBank(store, llm, { maxSets: sets, log: (l) => console.log(`  ${l}`) });
+    const added = results.reduce((s, r) => s + r.added, 0);
+    if (review && added) await runReview(false);
+    if (!added) break; // nothing missing (or the provider's limit hit): done
+  }
   console.log("\nScenario bank:");
   for (const r of results) console.log(`  ${r.missing ? "✗" : "✓"} ${r.title.padEnd(32)} +${r.added} new · ${r.calls} AI call(s)${r.missing ? ` · ${r.missing} still missing (re-run to fill)` : ""}`);
+  if (review) {
+    console.log(`\nReviewer: ${failed.length} failed this run · ${reviewCalls} review call(s)`);
+    for (const f of failed) console.log(`  ✗ ${f.id}: ${f.reason}`);
+  }
 
   if (!args.has("--no-seed-approve")) {
     const n = await seedApproveDrafts(store);
@@ -43,13 +70,17 @@ async function main() {
   }
   const bank = await store.all<import("../src/lib/scenarios").ScenarioRow>("scenario_bank");
   const mods = await quizModules(store);
-  for (const c of moduleCounts(bank, mods.map((m) => m.id))) console.log(`  ${c.doc_id.padEnd(20)} ${c.approved} approved · ${c.draft} draft · ${c.rejected} rejected`);
+  const { usableSets, showable } = await import("../src/lib/scenarios");
+  for (const c of moduleCounts(bank, mods.map((m) => m.id))) {
+    const complete = usableSets(bank, [c.doc_id]).filter((k) => bank.filter((s) => s.doc_id === k.doc_id && s.set_no === k.set_no && showable(s)).length >= 4).length;
+    console.log(`  ${c.doc_id.padEnd(20)} ${c.approved} approved · ${c.draft} draft · ${c.rejected} rejected · ${complete} complete approved set(s)`);
+  }
 
   if (args.has("--export")) {
     const rows = bank
       .filter((s) => s.status !== "rejected")
       .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))
-      .map(({ id, doc_id, set_no, situation, question, options, answer, model, created_at, edited }) => ({ id, doc_id, set_no, situation, question, options, answer, model, created_at, edited }));
+      .map(({ id, doc_id, set_no, situation, question, options, answer, model, created_at, edited, ai_review, ai_review_reason, ai_review_model }) => ({ id, doc_id, set_no, situation, question, options, answer, model, created_at, edited, ai_review: ai_review ?? null, ai_review_reason: ai_review_reason ?? null, ai_review_model: ai_review_model ?? null }));
     writeFileSync("src/data/scenarioBank.json", JSON.stringify(rows, null, 1) + "\n");
     console.log(`\nExported ${rows.length} scenarios to src/data/scenarioBank.json`);
   }

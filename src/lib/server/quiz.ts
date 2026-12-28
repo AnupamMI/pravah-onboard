@@ -3,7 +3,7 @@
 import "server-only";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { bankFor, generateQuestions, grade, pickQuestions, publicQuestions, rng } from "@/lib/quiz";
-import { attemptSet, pickSet, SCENARIO, scenarioQuestion, usableSets } from "@/lib/scenarios";
+import { attemptSet, pickPair, pickSet, scenarioQuestion, usableSets } from "@/lib/scenarios";
 import { simStamp } from "@/lib/timeline";
 import { isManagerOf } from "@/lib/permissions";
 import { llmPrompts, talkCacheKey, templatePrompts } from "@/lib/talk";
@@ -198,8 +198,7 @@ export async function startQuiz(input: { actorId: string; taskId: string }, stor
   const last = previous.filter((a) => a.submitted_at).sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at)))[0];
   const set = pickSet(usableSets(bank, docIds), last ? { set: attemptSet(last.questions), passed: last.passed } : null, `${actor.id}|${task.id}`);
   const scenarios = set
-    ? shuffled(bank.filter((s) => s.doc_id === set.doc_id && s.set_no === set.set_no), r)
-        .slice(0, SCENARIO.PER_ATTEMPT)
+    ? pickPair(shuffled(bank.filter((s) => s.doc_id === set.doc_id && s.set_no === set.set_no), r)) // no name in both
         .map((s) => scenarioQuestion(s, shuffled([0, 1, 2, 3], r)))
     : [];
   // Recall questions come in random order from the pool; options are shuffled too (the answer index follows its option).
