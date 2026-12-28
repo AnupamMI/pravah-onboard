@@ -34,18 +34,29 @@ export const OFFICE = {
   metro: "Cyber City (Rapid Metro), 3 min walk",
 } as const;
 
+export type TravelMode = "transit" | "driving" | "walking";
+type Range = [number, number];
+
 export interface Area {
   id: string;
   name: string;
   /** Google Maps search text for the area. */
   mapsQuery: string;
   nearestMetro: string;
-  /** Typical weekday-morning minutes to the office. null = no direct metro route worth taking. */
-  commute: { metro: number | null; cab: number };
+  /** Road distance to the office, km (approximate). */
+  distanceKm: number;
+  /** Typical weekday-morning minutes to the office. Under SHORT_HOP_KM: walk + auto, never metro (a station change
+   *  takes longer than the trip). metro = null where the metro doesn't actually help. */
+  commute: { walk: Range | null; auto: Range; metro: Range | null };
+  /** How "Directions to office" opens: walking for very short hops, driving for short-to-medium, transit where metro helps. */
+  mode: TravelMode;
   /** Typical monthly rent ranges, ₹ (late 2026; verify before booking). */
-  rent: { pg: [number, number]; sharedFlat: [number, number] };
+  rent: { pg: Range; sharedFlat: Range };
   note: string;
 }
+
+/** Below this, a metro ride isn't worth it: show walk / auto. */
+export const SHORT_HOP_KM = 3;
 
 export const GUIDE_LABEL = "Guide — verify before booking";
 export const GUIDE_SOURCE = "Relocation & stay guide (curated by HR, Dec 2026)";
@@ -58,7 +69,9 @@ export const AREAS: Area[] = [
     name: "DLF Phase 3 (U & V blocks)",
     mapsQuery: "DLF Phase 3, Gurugram",
     nearestMetro: "Moulsari Avenue (Rapid Metro)",
-    commute: { metro: 12, cab: 10 },
+    distanceKm: 1.9,
+    commute: { walk: [20, 25], auto: [7, 10], metro: null },
+    mode: "walking",
     rent: { pg: [10000, 18000], sharedFlat: [12000, 20000] },
     note: "Walkable to Cyber City; busy, lots of PGs and food options.",
   },
@@ -67,43 +80,53 @@ export const AREAS: Area[] = [
     name: "Sikanderpur",
     mapsQuery: "Sikanderpur, Gurugram",
     nearestMetro: "Sikanderpur (Yellow Line + Rapid Metro)",
-    commute: { metro: 10, cab: 12 },
+    distanceKm: 2.6,
+    commute: { walk: [30, 35], auto: [8, 12], metro: null },
+    mode: "driving",
     rent: { pg: [9000, 16000], sharedFlat: [10000, 18000] },
-    note: "Interchange station — easy for weekend trips into Delhi.",
+    note: "Interchange station — easy for weekend trips into Delhi; to the office an auto is quicker than the metro.",
   },
   {
     id: "mg_road",
     name: "MG Road",
     mapsQuery: "MG Road, Gurugram",
     nearestMetro: "MG Road (Yellow Line)",
-    commute: { metro: 20, cab: 20 },
+    distanceKm: 4.5,
+    commute: { walk: null, auto: [15, 20], metro: [20, 25] },
+    mode: "transit",
     rent: { pg: [10000, 18000], sharedFlat: [12000, 22000] },
-    note: "Malls and restaurants nearby; one change at Sikanderpur by metro.",
+    note: "Malls and restaurants nearby; by metro, change to the Rapid Metro at Sikanderpur.",
   },
   {
     id: "sushant_lok_1",
     name: "Sushant Lok 1",
     mapsQuery: "Sushant Lok 1, Gurugram",
     nearestMetro: "IFFCO Chowk (Yellow Line)",
-    commute: { metro: 25, cab: 18 },
+    distanceKm: 4,
+    commute: { walk: null, auto: [12, 18], metro: null },
+    mode: "driving",
     rent: { pg: [9000, 15000], sharedFlat: [10000, 18000] },
-    note: "Quieter residential blocks; a short auto ride to the metro.",
+    note: "Quieter residential blocks; an auto or cab is quicker than the metro (it needs a change at Sikanderpur).",
   },
   {
     id: "sector_56",
     name: "Sector 56 (Golf Course Road)",
     mapsQuery: "Sector 56, Gurugram",
     nearestMetro: "Sector 55–56 (Rapid Metro)",
-    commute: { metro: 30, cab: 25 },
+    distanceKm: 8,
+    commute: { walk: null, auto: [20, 30], metro: [25, 30] },
+    mode: "transit",
     rent: { pg: [10000, 17000], sharedFlat: [12000, 20000] },
-    note: "Rapid Metro runs straight to Cyber City; greener, more spread out.",
+    note: "Rapid Metro runs straight to Cyber City — no change, steady in traffic; greener, more spread out.",
   },
   {
     id: "sohna_road",
     name: "Sohna Road (Sectors 48–49)",
     mapsQuery: "Sohna Road, Sector 49, Gurugram",
     nearestMetro: "No metro nearby — Sector 55–56 by cab",
-    commute: { metro: null, cab: 35 },
+    distanceKm: 10,
+    commute: { walk: null, auto: [30, 40], metro: null },
+    mode: "driving",
     rent: { pg: [8000, 14000], sharedFlat: [9000, 16000] },
     note: "Lower rents, but plan on a cab or office shuttle; traffic varies a lot.",
   },
@@ -112,11 +135,20 @@ export const AREAS: Area[] = [
 export const areaById = (id: string) => AREAS.find((a) => a.id === id) ?? null;
 export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 export const rentText = ([a, b]: [number, number]) => `${rupees(a)}–${rupees(b)}`;
-export const commuteText = (a: Pick<Area, "commute">) => `${a.commute.metro === null ? "no direct metro" : `${a.commute.metro} min by metro`} · ${a.commute.cab} min by cab`;
+export const minText = ([a, b]: Range) => `${a}–${b} min`;
+const kmText = (km: number) => `~${km} km`;
+/** e.g. "~1.9 km · walk 20–25 min · auto/cab 7–10 min" or "~8 km · metro 25–30 min · auto/cab 20–30 min". */
+export function commuteText(a: Pick<Area, "commute" | "distanceKm">): string {
+  const parts = [kmText(a.distanceKm)];
+  if (a.commute.walk) parts.push(`walk ${minText(a.commute.walk)}`);
+  if (a.commute.metro) parts.push(`metro ${minText(a.commute.metro)}`);
+  parts.push(`auto/cab ${minText(a.commute.auto)}`);
+  return parts.join(" · ");
+}
+const metroCell = (a: Area) => (a.commute.metro ? minText(a.commute.metro) : a.distanceKm < SHORT_HOP_KM ? "Not needed — walk or auto" : "No direct metro");
 
 // ------------------------------------------------------------------ Google Maps links (Maps URLs — no API key)
 const MAPS = "https://www.google.com/maps";
-export type TravelMode = "transit" | "driving" | "walking";
 export function mapsDirections(origin: string, destination: string, mode: TravelMode = "transit"): string {
   const q = new URLSearchParams({ api: "1", origin, destination, travelmode: mode });
   return `${MAPS}/dir/?${q.toString()}`;
@@ -134,8 +166,10 @@ export function compareAreas(ids: string[]) {
   return {
     areas: picked,
     rows: [
-      { label: "Metro to office", values: picked.map((a) => (a.commute.metro === null ? "No direct metro" : `${a.commute.metro} min`)) },
-      { label: "Cab to office", values: picked.map((a) => `${a.commute.cab} min`) },
+      { label: "Distance", values: picked.map((a) => kmText(a.distanceKm)) },
+      { label: "Walk", values: picked.map((a) => (a.commute.walk ? minText(a.commute.walk) : "Too far")) },
+      { label: "Auto / cab", values: picked.map((a) => minText(a.commute.auto)) },
+      { label: "Metro to office", values: picked.map(metroCell) },
       { label: "Nearest metro", values: picked.map((a) => a.nearestMetro) },
       { label: "PG (per month)", values: picked.map((a) => rentText(a.rent.pg)) },
       { label: "Shared flat, 1 room", values: picked.map((a) => rentText(a.rent.sharedFlat)) },
@@ -152,7 +186,7 @@ export function guideMarkdown(): string {
     ``,
     `- **Office:** DLF Cyber City, Gurugram. Nearest metro: ${OFFICE.metro}.`,
     ...AREAS.map((a) => `- **${a.name}:** ${commuteText(a)}; nearest metro ${a.nearestMetro}; PG ${rentText(a.rent.pg)}/month, shared flat room ${rentText(a.rent.sharedFlat)}/month. ${a.note}`),
-    `- **Where to stay near the office:** DLF Phase 3 and Sikanderpur are closest (about 10–12 minutes to the office); MG Road and Sector 56 are a short metro ride; Sohna Road has the lowest rents, but plan on a cab. Stay in a PG or a shared flat near a metro station for your first weeks.`,
+    `- **Where to stay near the office:** DLF Phase 3 and Sikanderpur are closest (under 3 km — a 20–35 minute walk or a 7–12 minute auto ride); Sector 56 has a direct Rapid Metro, and MG Road is a metro ride with one change; Sushant Lok 1 and Sohna Road are best by auto or cab, and Sohna Road has the lowest rents. Stay in a PG or a shared flat near a metro station for your first weeks.`,
     `- **Day 1:** arrive by 09:30; take the Rapid Metro to Cyber City, or a cab to DLF Cyber City. Your buddy can meet you at reception.`,
     `- **Questions:** your buddy or your People Partner, Meera Joshi.`,
   ].join("\n");

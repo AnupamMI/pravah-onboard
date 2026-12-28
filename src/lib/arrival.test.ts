@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { answerOffline } from "@/lib/assistant/offline";
-import { AREAS, ARRIVAL, arrivalPatterns, arrivalSignal, compareAreas, dayOneDirections, isLate, mapsDirections, mapsSearch, needsKit, OFFICE, relocationProblem, type ArrivalCheckin, type RelocationAnswer } from "@/lib/arrival";
+import { AREAS, ARRIVAL, commuteText, SHORT_HOP_KM, arrivalPatterns, arrivalSignal, compareAreas, dayOneDirections, isLate, mapsDirections, mapsSearch, needsKit, OFFICE, relocationProblem, type ArrivalCheckin, type RelocationAnswer } from "@/lib/arrival";
 import { simulatedCheckins } from "@/data/arrivalSeed";
 import { addDays } from "@/lib/dates";
 import { progress } from "@/lib/rules";
@@ -64,7 +64,7 @@ describe("Relocation kit", () => {
     expect(day1.searchParams.get("travelmode")).toBe("driving");
     const cmp = compareAreas(["sikanderpur", "sohna_road", "nope", "mg_road", "dlf_phase_3"]);
     expect(cmp.areas.map((a) => a.id)).toEqual(["sikanderpur", "sohna_road", "mg_road"]);
-    expect(cmp.rows.find((r) => r.label === "Metro to office")!.values[1]).toBe("No direct metro");
+    expect(cmp.rows.find((r) => r.label === "Metro to office")!.values).toEqual(["Not needed — walk or auto", "No direct metro", "20–25 min"]);
     expect(AREAS.length).toBeGreaterThanOrEqual(5);
     expect(AREAS.length).toBeLessThanOrEqual(6);
   });
@@ -186,5 +186,38 @@ describe("Arrival support (weeks 1–4, SIMULATED check-ins)", () => {
     const snap = await loadSnapshot(store);
     const p = (id: string) => progress(snap.tasks.filter((t) => t.employee_id === id));
     expect([p("emp_aarav"), p("emp_priya"), p("emp_rohan"), p("emp_sneha"), p("emp_kabir")]).toEqual([75, 45, 90, 35, 60]);
+  });
+});
+
+describe("Relocation kit: commute times fit the distance", () => {
+  it("areas under 3 km show walk + auto/cab, never a metro time, and open walking/driving directions", () => {
+    const short = AREAS.filter((a) => a.distanceKm < SHORT_HOP_KM);
+    expect(short.map((a) => a.id)).toEqual(expect.arrayContaining(["dlf_phase_3", "sikanderpur"]));
+    for (const a of short) {
+      expect(a.commute.metro).toBeNull();
+      expect(a.commute.walk).not.toBeNull();
+      expect(commuteText(a)).toMatch(/walk \d+–\d+ min · auto\/cab \d+–\d+ min/);
+      expect(commuteText(a)).not.toMatch(/metro/i);
+      expect(a.mode).not.toBe("transit");
+    }
+    const dlf = AREAS.find((a) => a.id === "dlf_phase_3")!;
+    expect(commuteText(dlf)).toBe("~1.9 km · walk 20–25 min · auto/cab 7–10 min");
+    expect(dlf.mode).toBe("walking");
+  });
+  it("every time is plausible for its distance; transit only where a metro time is given", () => {
+    for (const a of AREAS) {
+      const [lo, hi] = a.commute.auto;
+      expect(lo).toBeLessThanOrEqual(hi);
+      expect(lo).toBeGreaterThanOrEqual(a.distanceKm * 2); // ≤ 30 km/h in morning traffic
+      expect(hi).toBeLessThanOrEqual(a.distanceKm * 5 + 10); // not slower than a crawl
+      if (a.commute.walk) expect(a.commute.walk[0]).toBeGreaterThanOrEqual(a.distanceKm * 10); // ≤ 6 km/h on foot
+      if (a.commute.metro) expect(a.distanceKm).toBeGreaterThanOrEqual(SHORT_HOP_KM);
+      if (a.mode === "transit") expect(a.commute.metro).not.toBeNull();
+    }
+  });
+  it("the joiner view has no developer text — the key is only in the README", () => {
+    expect(CURATED_NOTE).toBe("Typical figures from HR — live commute times aren't switched on.");
+    expect(readFileSync("src/components/Arrival.tsx", "utf8")).not.toMatch(/GOOGLE_MAPS_API_KEY/);
+    expect(readFileSync("src/lib/server/maps.ts", "utf8")).not.toMatch(/note: [^\n]*GOOGLE_MAPS_API_KEY/);
   });
 });

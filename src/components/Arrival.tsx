@@ -3,7 +3,7 @@
 // Day-1 directions, their own SIMULATED check-ins) and HR's department patterns (thresholded). Managers see only
 // "Arrival help suggested" (ArrivalHelpChip) — never check-in times.
 import { Building2, ExternalLink, Home, MapPin, Train } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { AREAS, ARRIVAL, areaById, commuteText, compareAreas, dayOneDirections, mapsDirections, mapsSearch, OFFICE, rentText, type Area, type RelocationAnswer } from "@/lib/arrival";
 import { ARRIVAL_HELP_LABEL } from "@/lib/agents/arrival";
 import { useData } from "@/lib/client/data";
@@ -12,6 +12,10 @@ import type { Employee, Snapshot } from "@/lib/types";
 import { Section } from "./ui";
 
 type LiveArea = { id: string; metroMin: number | null; cabMin: number | null; nearestMetro: string | null };
+const MODE_WORD = { walking: "walking", driving: "by car", transit: "by metro" } as const;
+/** Live Maps minutes, shown the same way as the guide: walk for short hops, metro only where it helps. */
+const liveCommute = (a: Area, l: LiveArea) =>
+  [`~${a.distanceKm} km`, a.commute.walk && `walk ${a.commute.walk[0]}–${a.commute.walk[1]} min`, a.commute.metro && l.metroMin !== null && `metro ${l.metroMin} min`, `auto/cab ${l.cabMin ?? "—"} min`].filter(Boolean).join(" · ");
 type Source = { mode: "curated"; note: string } | { mode: "live"; note: string; attribution: string; areas: LiveArea[] };
 type Kit = { answer: RelocationAnswer | null; kit: boolean; label: string; note: string; guide: string; source: Source | null };
 type Mine = { label: string; checkins: { day: string; check_in: string }[] };
@@ -162,7 +166,12 @@ function KitBody({ kit, me, onEdit }: { kit: Kit; me: Employee; onEdit: () => vo
               </div>
               <p className="text-[14px]">
                 <Train className="mr-1 inline h-4 w-4" aria-hidden />
-                {l ? `${l.metroMin === null ? "no transit route" : `${l.metroMin} min by transit`} · ${l.cabMin ?? "—"} min by car` : commuteText(a)}
+                {(l ? liveCommute(a, l) : commuteText(a)).split(" · ").map((part, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && " · "}
+                    <span className="whitespace-nowrap">{part}</span>
+                  </Fragment>
+                ))}
               </p>
               <p className="meta">Nearest metro: {l?.nearestMetro ?? a.nearestMetro}</p>
               <p className="text-[14px]">
@@ -170,11 +179,11 @@ function KitBody({ kit, me, onEdit }: { kit: Kit; me: Employee; onEdit: () => vo
               </p>
               <p className="meta">{a.note}</p>
               <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                <a className="btn btn-sm" href={mapsDirections(a.mapsQuery, OFFICE.mapsQuery, "transit")} target="_blank" rel="noreferrer">
+                <a className="btn btn-sm" href={mapsDirections(a.mapsQuery, OFFICE.mapsQuery, a.mode)} target="_blank" rel="noreferrer" aria-label={`Directions from ${a.name} to the office (${MODE_WORD[a.mode]}, Google Maps)`}>
                   <MapPin className="h-4 w-4" aria-hidden /> Directions to office
                 </a>
-                <a className="btn btn-sm" href={mapsSearch(a.mapsQuery)} target="_blank" rel="noreferrer" aria-label={`Open ${a.name} in Google Maps`}>
-                  <ExternalLink className="h-4 w-4" aria-hidden /> Open in Google Maps
+                <a className="link self-center text-[14px] underline underline-offset-2" href={mapsSearch(a.mapsQuery)} target="_blank" rel="noreferrer" aria-label={`View ${a.name} on Google Maps`}>
+                  View area
                 </a>
               </div>
             </li>
@@ -230,12 +239,14 @@ function KitBody({ kit, me, onEdit }: { kit: Kit; me: Employee; onEdit: () => vo
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a className="btn btn-sm btn-primary" href={dayOneDirections(from, "transit")} target="_blank" rel="noreferrer">
+          <a className="btn btn-sm btn-primary" href={dayOneDirections(from, from?.mode ?? "transit")} target="_blank" rel="noreferrer">
             <MapPin className="h-4 w-4" aria-hidden /> Day-1 directions{from ? ` from ${from.name.split(" (")[0]}` : ""}
           </a>
-          <a className="btn btn-sm" href={dayOneDirections(from, "driving")} target="_blank" rel="noreferrer">
-            By cab
-          </a>
+          {from?.mode !== "driving" && (
+            <a className="link self-center text-[14px] underline underline-offset-2" href={dayOneDirections(from, "driving")} target="_blank" rel="noreferrer">
+              By cab
+            </a>
+          )}
         </div>
       </div>
       {live && <p className="meta">Commute times and stations: {live.attribution}.</p>}

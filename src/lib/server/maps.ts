@@ -20,7 +20,7 @@ export type GuideSource =
   | { mode: "curated"; note: string }
   | { mode: "live"; note: string; attribution: "Google Maps"; areas: LiveArea[]; fetched_at: string };
 
-export const CURATED_NOTE = "Curated guide — live Google Maps data is off on this server (no GOOGLE_MAPS_API_KEY), so commute times and stations are HR's typical figures.";
+export const CURATED_NOTE = "Typical figures from HR — live commute times aren't switched on.";
 const TTL_MS = 60 * 60 * 1000;
 let cache: { at: number; value: GuideSource } | null = null;
 export const clearMapsCacheForTests = () => (cache = null);
@@ -83,6 +83,7 @@ export async function guideSource(opts: { fetch?: Fetch; now?: Date } = {}): Pro
     return value;
   } catch (e) {
     console.error("maps:", mask((e as Error).message, key));
-    return { mode: "curated", note: `Curated guide — live Google Maps data is unavailable right now (${mask((e as Error).message, key)}).` };
+    console.error("maps:", mask((e as Error).message, key));
+    return { mode: "curated", note: "Typical figures from HR — live commute times aren't available right now." };
   }
 }
