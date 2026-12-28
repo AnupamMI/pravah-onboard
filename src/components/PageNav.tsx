@@ -342,7 +342,7 @@ const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string
     { target: "waiting-for-your-confirmation", title: "Confirm what happened", text: "When a joiner marks a meeting done, you confirm it so it counts as Verified." },
   ],
   hr: [
-    { target: "approval-queue", title: "Decide on proposals", text: "Escalations and plan changes from the agents. Approve, edit or dismiss — messages are SIMULATED." },
+    { target: "approval-queue", title: "Decide on proposals", text: "Suggestions from the AI, most urgent first. Each card says what approving does; you get 10 s to undo. Messages are a demo — not really sent." },
     { target: "risks-and-onboarding-health", title: "Who's at risk, and why", text: "Everyone ranked by health, lowest first. Pick a person to see the signals behind the score." },
     { target: "anonymous-questions", title: "Anonymous questions", text: "What the documents couldn't answer. Your reply joins the public FAQ; recurring questions point to document gaps." },
     { target: "time-slider", title: "Move through time", text: "Demo control: change the simulated date and watch every number recompute." },

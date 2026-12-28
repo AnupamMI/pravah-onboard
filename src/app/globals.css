@@ -481,3 +481,34 @@ h1,
     transform: none !important;
   }
 }
+
+/* AI status orb (agent panel): flat, no glow. Idle grey · working: spinning dashed ring · done: teal with a check. */
+.ai-orb {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: 2px solid var(--edge);
+  background: var(--neutral-soft);
+  color: var(--accent-fg);
+  flex-shrink: 0;
+}
+.ai-orb-done {
+  background: var(--accent);
+}
+.ai-orb-working {
+  background: var(--accent-soft);
+}
+.ai-orb-working::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  border: 2px dashed var(--accent);
+  animation: spin 1.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb-working::after { animation: none; }
+}

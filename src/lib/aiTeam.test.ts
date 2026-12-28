@@ -1,0 +1,186 @@
+// The AI layer for non-technical users: undo window, scoped counts, plain wording, button labels.
+import { beforeEach, describe, expect, it } from "vitest";
+import { approveEffect, approveLabel, foundLines, JARGON, newInRun, plainSteps, queueGroups } from "@/lib/agents/plain";
+import { queueFor, runsFor } from "@/lib/agents/view";
+import type { LlmProvider } from "@/lib/assistant/llm-types";
+import { deferAction, UNDO_MS, type Clock } from "@/lib/client/deferred";
+import { runAgents } from "@/lib/server/agents";
+import { approveNudge } from "@/lib/server/approvals";
+import { freshMemory, loadSnapshot, memoryStore, type Store } from "@/lib/server/store";
+import type { Employee, Nudge, Snapshot } from "@/lib/types";
+
+const OFFLINE: LlmProvider = { name: "none", model: null, available: false, reason: "LLM_PROVIDER=none", chat: () => Promise.reject(new Error("offline")) };
+
+/** A clock the test moves by hand. */
+function fakeClock() {
+  let t = 0;
+  let timers: { at: number; fn: () => void; id: number }[] = [];
+  let seq = 0;
+  const clock: Clock = {
+    now: () => t,
+    setTimeout: (fn, ms) => (timers.push({ at: t + ms, fn, id: ++seq }), seq),
+    clearTimeout: (id) => (timers = timers.filter((x) => x.id !== id)),
+  };
+  const advance = async (ms: number) => {
+    t += ms;
+    for (const x of timers.filter((x) => x.at <= t)) {
+      timers = timers.filter((y) => y !== x);
+      x.fn();
+    }
+    for (let i = 0; i < 20; i++) await Promise.resolve(); // let the write settle
+  };
+  return { clock, advance };
+}
+
+let mem: ReturnType<typeof freshMemory>;
+let store: Store;
+let snap: Snapshot;
+const who = (id: string) => snap.employees.find((e) => e.id === id) as Employee;
+
+beforeEach(async () => {
+  mem = freshMemory();
+  store = memoryStore(mem);
+  await runAgents({ trigger: "manual", actorId: "emp_meera" }, store, OFFLINE);
+  snap = await loadSnapshot(store);
+});
+
+describe("approve with a 10-second undo", () => {
+  const status = (id: string) => (mem.nudges as unknown as Nudge[]).find((n) => n.id === id)!.status;
+
+  it("writes nothing before the window ends, then writes once", async () => {
+    const n = queueFor(snap, who("emp_meera")).find((x) => x.kind !== "plan_change")!;
+    const { clock, advance } = fakeClock();
+    let writes = 0;
+    const d = deferAction(() => (writes++, approveNudge({ actorId: "emp_meera", nudgeId: n.id }, store)), { clock });
+    expect(UNDO_MS).toBe(10_000);
+    expect(d.until).toBe(10_000);
+    await advance(9_999);
+    expect(writes).toBe(0);
+    expect(status(n.id)).toBe("proposed");
+    expect(d.state()).toBe("pending");
+    await advance(1);
+    expect(writes).toBe(1);
+    expect(status(n.id)).toBe("sent");
+    expect(d.state()).toBe("done");
+    expect(d.cancel()).toBe(false); // too late to undo
+    await advance(60_000);
+    expect(writes).toBe(1);
+  });
+
+  it("Undo inside the window means nothing is ever written", async () => {
+    const n = queueFor(snap, who("emp_meera"))[0];
+    const { clock, advance } = fakeClock();
+    let writes = 0;
+    const d = deferAction(() => (writes++, approveNudge({ actorId: "emp_meera", nudgeId: n.id }, store)), { clock });
+    await advance(5_000);
+    expect(d.cancel()).toBe(true);
+    await advance(60_000);
+    expect(writes).toBe(0);
+    expect(status(n.id)).toBe("proposed");
+    expect(d.state()).toBe("cancelled");
+  });
+
+  it("keeps the 409: a second approval after the window fails like before", async () => {
+    const n = queueFor(snap, who("emp_meera")).find((x) => x.kind !== "plan_change")!;
+    const { clock, advance } = fakeClock();
+    const errors: unknown[] = [];
+    deferAction(() => approveNudge({ actorId: "emp_meera", nudgeId: n.id }, store), { clock });
+    deferAction(() => approveNudge({ actorId: "emp_meera", nudgeId: n.id }, store), { clock, onError: (e) => errors.push(e) });
+    await advance(UNDO_MS);
+    expect(status(n.id)).toBe("sent");
+    expect(errors).toHaveLength(1);
+    expect((errors[0] as { status?: number }).status).toBe(409);
+  });
+});
+
+describe("scoped, consistent counts", () => {
+  it("a manager's board, queue and run counts only cover their own joiners and agree with each other", () => {
+    for (const id of ["emp_ananya", "emp_rahul", "emp_neha", "emp_meera"]) {
+      const me = who(id);
+      if (!me) continue;
+      const queue = queueFor(snap, me);
+      const mine = new Set(me.role === "hr" ? snap.employees.filter((e) => e.role === "joiner").map((e) => e.id) : snap.employees.filter((e) => e.role === "joiner" && e.manager_id === me.id).map((e) => e.id));
+      const lines = foundLines(snap, me);
+      const shown = lines.flatMap((l) => (l.kind === "joiner" ? [l.joiner.id] : l.joiners.map((j) => j.id)));
+      expect(new Set(shown)).toEqual(mine);
+      expect(lines.reduce((s, l) => s + l.suggestions, 0)).toBe(queue.length);
+      const q = queueGroups(snap, me);
+      expect(q.total).toBe(queue.length);
+      expect(q.urgent + q.canWait).toBe(q.total);
+      expect(q.groups.every((g) => mine.has(g.joiner.id))).toBe(true);
+      const run = runsFor(snap, me)[0];
+      if (run) expect(newInRun(snap, me, run)).toBeLessThanOrEqual(queue.length);
+    }
+    // The manager sees fewer than HR (the old "8 · 12 new" mixed a scoped count with everyone's).
+    const hr = who("emp_meera");
+    const ananya = who("emp_ananya");
+    expect(newInRun(snap, ananya, runsFor(snap, ananya)[0])).toBeLessThan(newInRun(snap, hr, runsFor(snap, hr)[0]));
+  });
+
+  it("urgent first: the queue header splits urgent vs can wait, and the board lists who needs help first", () => {
+    const hr = who("emp_meera");
+    const q = queueGroups(snap, hr);
+    expect(q.urgent).toBeGreaterThan(0);
+    expect(q.groups[0].joiner.id).toBe("emp_sneha");
+    const lines = foundLines(snap, hr);
+    expect(lines[0]).toMatchObject({ kind: "joiner", band: "needs_support" });
+    expect(lines[0].text).toMatch(/^Sneha needs help · \d+ suggestions?$/);
+    const ok = lines.find((l) => l.kind === "on_track")!;
+    expect(ok.text).toMatch(/on track ✓/);
+    expect(lines.at(-1)).toBe(ok);
+  });
+
+  it("a re-run with no changes says so plainly", async () => {
+    await runAgents({ trigger: "manual", actorId: "emp_meera" }, store, OFFLINE);
+    const again = await loadSnapshot(store);
+    const me = again.employees.find((e) => e.id === "emp_meera")!;
+    const steps = plainSteps(runsFor(again, me)[0], again, me);
+    expect(steps).toContain("No new feedback since last time");
+    expect(steps.at(-1)).toBe("Nothing new for you to decide");
+    for (const s of steps) expect(s, s).not.toMatch(JARGON);
+  });
+
+  it("'How the agents got here' is plain: no jargon, starts with who was checked, mentions Sneha's health", () => {
+    for (const id of ["emp_meera", "emp_ananya"]) {
+      const me = who(id);
+      const steps = plainSteps(runsFor(snap, me)[0], snap, me);
+      expect(steps.length).toBeGreaterThan(1);
+      expect(steps[0]).toMatch(/^Looked at \d+ joiners?/);
+      for (const s of steps) expect(s, s).not.toMatch(JARGON);
+      for (const s of steps) expect(s, s).not.toMatch(/\bLLM\b|run_|recompute|band/i);
+    }
+    const hrSteps = plainSteps(runsFor(snap, who("emp_meera"))[0], snap, who("emp_meera"));
+    expect(hrSteps.some((s) => /^Sneha's health is 20 \(needs help\)$/.test(s))).toBe(true);
+    expect(hrSteps.some((s) => /^Read \d+ pieces of feedback and found \d+ recurring themes?$/.test(s))).toBe(true);
+  });
+});
+
+describe("approve buttons say what they do", () => {
+  const base = (over: Partial<Nudge>): Nudge => ({ id: "x", employee_id: "emp_sneha", task_id: null, agent: "nudge", kind: "reminder", recipient_role: "joiner", recipient_id: "emp_sneha", reason: "overdue:x", summary: "", draft_text: "", draft_source: "template", signals: { items: [], trigger: "" }, proposed_changes: null, status: "proposed", run_id: null, decided_by: null, decided_at: null, decided_on: null, dismiss_reason: null, created_at: "", updated_at: "", ...over });
+
+  it("maps every proposal type to its action", () => {
+    expect(approveLabel(base({}), snap)).toBe("Send email to Sneha");
+    expect(approveLabel(base({ kind: "escalation", recipient_role: "hr", recipient_id: "emp_meera" }), snap)).toBe("Send email to Meera");
+    expect(approveLabel(base({ recipient_role: "it", recipient_id: null }), snap)).toBe("Send email to IT");
+    expect(approveLabel(base({ reason: "expectations_gap", recipient_role: "manager", recipient_id: "emp_ananya" }), snap)).toBe("Book 1:1");
+    const add = { op: "add" as const, task: { id: "t", title: "Buddy check-in (30 min)", phase: "post" as const, owner_role: "buddy" as const, owner_id: "emp_pooja", mandatory: false, tags: [], start_date: "2026-12-23", due_date: "2026-12-26" }, why: "" };
+    const move = { op: "reschedule" as const, task_id: "f", title: "Functional Business Overview", from: { start_date: "2026-12-20", due_date: "2026-12-25" }, to: { start_date: "2026-12-27", due_date: "2027-01-02" }, why: "" };
+    expect(approveLabel(base({ kind: "plan_change", proposed_changes: [add, move] }), snap)).toBe("Add to Sneha's plan");
+    expect(approveLabel(base({ kind: "plan_change", proposed_changes: [move] }), snap)).toBe("Change Sneha's plan");
+    expect(approveLabel(base({ kind: "plan_change", proposed_changes: [{ ...add, task: { ...add.task, title: "1:1 with manager" } }] }), snap)).toBe("Book 1:1");
+    const effect = approveEffect(base({ kind: "plan_change", proposed_changes: [add] }), snap);
+    expect(effect).toMatch(/^A 30-min buddy check-in with Pooja is added to Sneha's plan, due 26 Dec/);
+    expect(approveEffect(base({ kind: "escalation", recipient_role: "hr", recipient_id: "emp_meera" }), snap)).toMatch(/^An email goes to Meera Joshi .*\(demo — not really sent\)\.$/);
+  });
+
+  it("every live proposal gets a specific label and an 'If you approve' sentence", () => {
+    for (const n of queueFor(snap, who("emp_meera"))) {
+      const label = approveLabel(n, snap);
+      expect(label, n.reason).toMatch(/^(Send email to \S+|Add to \S+'s plan|Change \S+'s plan|Book 1:1)$/);
+      expect(label).not.toMatch(/undefined|null/);
+      const effect = approveEffect(n, snap);
+      expect(effect).toMatch(/demo — not really sent/);
+      expect(effect).not.toMatch(/undefined|null|NaN/);
+    }
+  });
+});

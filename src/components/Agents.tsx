@@ -1,9 +1,13 @@
 "use client";
-// Agent board (live log of the latest run) and approval queue (human decisions on agent proposals).
-import { ArrowRight, BellRing, Bot, Check, HeartPulse, Inbox, Lightbulb, Loader2, Pencil, Play, Route, Workflow, X, type LucideIcon, Filter } from "lucide-react";
+// "What your AI team found" (the agent board, in plain words) and the approval queue (people decide on suggestions).
+// Wording and grouping: src/lib/agents/plain.ts. Approve waits 10 s for Undo: src/lib/client/deferred.ts.
+import { ArrowRight, BellRing, Bot, Check, Filter, HeartPulse, HelpCircle, Inbox, Lightbulb, Loader2, Pencil, Play, Route, Undo2, Workflow, X, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { TRIGGER_LABEL } from "@/lib/agents/types";
-import { content, decidedFor, queueFor, runsFor, type RunView } from "@/lib/agents/view";
+import { AGENT_RULES } from "@/lib/agentRules";
+import { approveEffect, approveLabel, foundLines, isUrgent, PLAIN_BAND, plainSteps, queueGroups } from "@/lib/agents/plain";
+import { decidedFor, queueFor, runsFor } from "@/lib/agents/view";
+import type { Band } from "@/lib/health";
 import { useData } from "@/lib/client/data";
 import { formatDate } from "@/lib/dates";
 import type { Employee, Nudge, NudgeSignal, PlanChange, Snapshot } from "@/lib/types";
@@ -73,194 +77,263 @@ export function useRunAgents(me: Employee) {
   return { run, busy, err };
 }
 
-// ------------------------------------------------------------------ Agent board
-export function AgentBoard({ snap, me, className = "" }: { snap: Snapshot; me: Employee; className?: string }) {
-  const runs = useMemo(() => runsFor(snap, me), [snap, me]);
-  const [pick, setPick] = useState<string | null>(null);
-  const run = runs.find((r) => r.run_id === pick) ?? runs[0];
-  const { run: start, busy, err } = useRunAgents(me);
-  const now = useNow();
+// ------------------------------------------------------------------ First-time explainer
+const EXPLAINER_KEY = (role: string) => `pravah.ai-explainer.${role}.v1`;
 
-  return (
-    <Section
-      title="Agent board"
-      subtitle={me.role === "hr" ? "What the agent team did in the latest run — live" : "What the agents found about your joiners — live"}
-      icon={Bot}
-      info="agents"
-      className={`@container ${className}`}
-      id="agents"
-      action={
-        <button type="button" className="btn-primary btn-sm" onClick={() => start("manual")} disabled={busy || run?.running}>
-          {busy || run?.running ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
-          {busy || run?.running ? "Running…" : "Run agents now"}
-        </button>
+/** "How your AI team works" — shown once per role (this browser), reopened from the "?" in the panel header. */
+function useExplainer(role: string) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    try {
+      // After mount (localStorage), so the server and first client render match.
+      if (!localStorage.getItem(EXPLAINER_KEY(role))) {
+        const id = setTimeout(() => setOpen(true), 0);
+        return () => clearTimeout(id);
       }
-    >
-      {err && <p className="mb-3 text-[14px] font-semibold text-bad" role="alert">{err}</p>}
-      {!run ? (
-        <Empty title="No agent runs yet">Press “Run agents now”, or move the time slider — the Coordinator wakes the agents and their messages appear here.</Empty>
-      ) : (
-        <>
-          <RunHeader run={run} runs={runs} now={now} onPick={setPick} />
-          <BoardLines key={run.run_id} run={run} now={now} />
-          <p className="meta mt-3">Agents only propose. Nothing is sent and no plan changes until a person approves it in the queue.</p>
-        </>
-      )}
-    </Section>
-  );
+    } catch {
+      /* private mode: just don't auto-open */
+    }
+  }, [role]);
+  const close = () => {
+    setOpen(false);
+    try {
+      localStorage.setItem(EXPLAINER_KEY(role), "seen");
+    } catch {
+      /* ignore */
+    }
+  };
+  return { open, toggle: () => (open ? close() : setOpen(true)), close };
 }
 
-function RunHeader({ run, runs, now, onPick }: { run: RunView; runs: RunView[]; now: number; onPick: (id: string) => void }) {
-  const end = run.end ? content(run.end) : null;
-  const llm = end?.llm;
-  const cell = "min-w-0 rounded-[10px] border-[1.5px] border-line bg-raised px-3 py-2";
+function AiExplainer({ onClose }: { onClose: () => void }) {
+  const steps = [
+    { title: "The agents look", body: "Every time something changes, a small team of AI helpers checks each joiner's tasks, feedback and dates." },
+    { title: "They suggest", body: "If someone needs a hand, they suggest a reminder or a change to the plan — and draft the message." },
+    { title: "You decide", body: "Nothing is sent and no plan changes until you approve. You can edit the wording or say “Not now”." },
+  ];
   return (
-    <div className="mb-4 space-y-3">
-      <div className="grid grid-cols-2 gap-2 @min-[560px]:grid-cols-4">
-        <div className={cell}>
-          <div className="label">Run</div>
-          <div className="truncate font-mono text-[14px]" title={run.run_id}>{run.run_id.replace(/^run_/, "#")}</div>
-        </div>
-        <div className={cell}>
-          <div className="label">Trigger</div>
-          <div className="truncate text-[14px] font-semibold" title={run.detail ?? undefined}>
-            {TRIGGER_LABEL[run.trigger]}
-            {run.detail && <span className="font-normal text-fg-2"> · {run.detail}</span>}
-          </div>
-        </div>
-        <div className={cell}>
-          <div className="label">Duration</div>
-          <div className="num text-[14px] font-semibold">
-            {run.running ? (
-              <span className="inline-flex items-center gap-1.5">
-                <Loader2 className="spin h-4 w-4" aria-hidden /> running
-              </span>
-            ) : (
-              `${((end?.duration_ms ?? 0) / 1000).toFixed(1)} s`
-            )}
-          </div>
-        </div>
-        <div className={cell}>
-          <div className="label">Proposals</div>
-          <div className="num text-[14px] font-semibold">
-            {run.proposals}
-            <span className="font-normal text-fg-2"> {end ? `· ${end.created ?? 0} new` : ""}</span>
-          </div>
-        </div>
+    <div className="panel mb-4 bg-accent-soft p-4" role="region" aria-label="How your AI team works">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <h3 className="font-display text-[17px] font-bold">How your AI team works</h3>
+        <button type="button" className="btn btn-sm" onClick={onClose}>
+          Got it
+        </button>
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-[14px] text-fg-2">
-        <span>Started {ago(run.start.created_at, now)}</span>
-        {llm && (
-          <Tip content={<TipBody title="Who wrote what" lines={["Rules decided every fact, number and recipient.", llm.drafts === "llm" ? `The LLM worded ${end?.llm_drafts ?? ""} drafts in one call.` : llm.drafts === "template" ? "Drafts use templates (AI offline or the call failed)." : "No new drafts were needed.", llm.insight === "llm" ? "The Analyst agent's summary was written by the LLM." : llm.insight === "unchanged" ? "Feedback unchanged — no Analyst LLM call." : llm.insight === "rules" ? "Analyst summary from rules." : null]} />}>
-            <button type="button" className={`chip ${llm.drafts === "llm" || llm.insight === "llm" ? "bg-accent-soft" : "bg-neutral-soft"}`}>
-              {llm.drafts === "llm" || llm.insight === "llm" ? "LLM wording" : llm.drafts === "template" ? "AI offline · templates" : "Rules only"}
-            </button>
-          </Tip>
-        )}
-        {end?.limited && <span className="chip bg-warn-soft">Message limit reached</span>}
-        {runs.length > 1 && (
-          <label className="ml-auto inline-flex items-center gap-1.5">
-            <span className="sr-only">Show run</span>
-            <select className="select py-1 text-xs" value={run.run_id} onChange={(e) => onPick(e.target.value)}>
-              {runs.slice(0, 8).map((r, i) => (
-                <option key={r.run_id} value={r.run_id}>
-                  {i === 0 ? "Latest run" : `${TRIGGER_LABEL[r.trigger]} · ${ago(r.start.created_at, now)}`}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
+      <ol className="grid grid-cols-1 gap-3 @min-[560px]:grid-cols-3">
+        {steps.map((s, i) => (
+          <li key={s.title} className="flex gap-3">
+            <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-edge bg-surface text-[14px] font-bold" aria-hidden>
+              {i + 1}
+            </span>
+            <span className="text-[14px] leading-5">
+              <b className="block font-semibold">{s.title}</b>
+              {s.body}
+            </span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
 
-const TO_LABEL: Record<string, string> = { triage: "Helpdesk", coordinator: "Coordinator", journey: "Journey", nudge: "Follow-up", risk: "Risk", insight: "Analyst", queue: "Approval queue", all: "everyone" };
+// ------------------------------------------------------------------ AI status orb
+type OrbState = "idle" | "working" | "done";
 
-function BoardLines({ run, now }: { run: RunView; now: number }) {
-  // Lines already present when the board mounts don't animate; lines that arrive live slide in.
-  // (A CSS animation plays once when its element mounts, so keeping the class on later renders is harmless.)
-  const [initial] = useState(() => new Set(run.lines.map((l) => l.id)));
-  const fresh = run.lines.filter((l) => !initial.has(l.id)).map((l) => l.id);
+/** Small flat "AI status" orb: idle (grey), working (spinning dashed ring), done (teal with a check). CSS only. */
+function AiOrb({ state }: { state: OrbState }) {
+  return (
+    <span className={`ai-orb ai-orb-${state}`} aria-hidden>
+      {state === "done" && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+    </span>
+  );
+}
+
+// ------------------------------------------------------------------ Agent board → "What your AI team found"
+const BAND_CHIP: Record<Band, string> = { needs_support: "bg-bad-soft", watch: "bg-warn-soft", on_track: "bg-ok-soft" };
+
+export function AgentBoard({ snap, me, className = "" }: { snap: Snapshot; me: Employee; className?: string }) {
+  const runs = useMemo(() => runsFor(snap, me), [snap, me]);
+  const run = runs[0];
+  const { run: start, busy, err } = useRunAgents(me);
+  const now = useNow(5_000);
+  const lines = useMemo(() => foundLines(snap, me), [snap, me]);
+  const steps = useMemo(() => (run ? plainSteps(run, snap, me) : []), [run, snap, me]);
+  const [how, setHow] = useState(false);
+  const explainer = useExplainer(me.role);
+  const working = busy || !!run?.running;
+  const orb: OrbState = working ? "working" : run?.end ? "done" : "idle";
+  const status = working ? "Working…" : run?.end ? `Done ${ago(run.end.created_at, now)}` : "Idle — the agents haven't looked yet";
 
   return (
-    <ol className="space-y-0 overflow-hidden rounded-[10px] border-2 border-edge bg-surface" aria-live="polite" aria-label="Agent messages">
-      {run.lines.map((m, i) => {
-        const c = content(m);
-        const kind = c.type;
-        const lead = kind === "run_start" || kind === "run_end";
-        return (
-          <li key={m.id} className={`flex flex-wrap gap-x-3 gap-y-1 border-t-[1.5px] border-line px-3 py-2.5 first:border-t-0 ${lead ? "bg-raised" : ""} ${fresh.includes(m.id) ? "line-in" : ""}`} style={fresh.includes(m.id) ? { animationDelay: `${Math.min(i, 6) * 30}ms` } : undefined}>
-            <div className="flex w-[7.5rem] shrink-0 flex-col items-start gap-1 @max-[480px]:w-full @max-[480px]:flex-row @max-[480px]:items-center @max-[480px]:gap-2">
-              <AgentChip agent={m.from_agent} short />
-              <span className="inline-flex items-center gap-1 text-[12px] text-fg-3">
-                <ArrowRight className="h-3 w-3" aria-hidden />
-                <span className="sr-only">to</span>
-                {TO_LABEL[m.to_agent] ?? m.to_agent}
-              </span>
-            </div>
-            <p className={`min-w-0 flex-1 basis-48 text-[14px] leading-5 ${c.limit ? "font-semibold text-warn" : ""} ${kind === "run_end" ? "font-semibold" : ""}`}>
-              <span className="sr-only">{AGENT_META[isAgent(m.from_agent) ? m.from_agent : "coordinator"].label}: </span>
-              {c.text}
-            </p>
-            <time className="shrink-0 pt-0.5 text-[12px] whitespace-nowrap text-fg-3" dateTime={m.created_at}>
-              {ago(m.created_at, now)}
-            </time>
-          </li>
-        );
-      })}
-      {run.running && (
-        <li className="flex items-center gap-2 border-t-[1.5px] border-line px-3 py-2.5 text-[14px] text-fg-2">
-          <Loader2 className="spin h-4 w-4" aria-hidden /> Agents are working…
-        </li>
+    <Section
+      title="What your AI team found"
+      subtitle={me.role === "hr" ? "Who needs a hand across all joiners — the AI suggests, you decide" : "Who on your team needs a hand — the AI suggests, you decide"}
+      icon={Bot}
+      className={`@container ${className}`}
+      id="agents"
+      titleExtra={
+        <button type="button" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" aria-label="How your AI team works" aria-expanded={explainer.open} onClick={explainer.toggle}>
+          <HelpCircle className="h-5 w-5" aria-hidden />
+        </button>
+      }
+      action={
+        <button type="button" className="btn-primary btn-sm" onClick={() => start("manual")} disabled={working}>
+          {working ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
+          {working ? "Working…" : "Run agents now"}
+        </button>
+      }
+    >
+      {explainer.open && <AiExplainer onClose={explainer.close} />}
+      {err && <p className="mb-3 text-[14px] font-semibold text-bad" role="alert">{err}</p>}
+
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="inline-flex items-center gap-2 text-[14px] font-semibold" role="status" aria-live="polite">
+          <AiOrb state={orb} />
+          <span>
+            <span className="sr-only">AI status: </span>
+            {status}
+          </span>
+        </span>
+        {me.role === "hr" && run && (
+          <Link href={`/hr/ai?as=${me.id}`} className="ml-auto inline-flex items-center gap-1 text-[14px] font-semibold text-accent-text underline-offset-2 hover:underline">
+            See this run in the AI Control Room <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        )}
+      </div>
+
+      {!lines.length ? (
+        <Empty title="No joiners yet">When someone joins, the AI team starts looking out for them here.</Empty>
+      ) : (
+        <ul className="overflow-hidden rounded-[10px] border-2 border-edge bg-surface">
+          {lines.map((l) => (
+            <li key={l.kind === "joiner" ? l.joiner.id : "on_track"} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t-[1.5px] border-line px-3 py-2.5 first:border-t-0">
+              {l.kind === "joiner" ? (
+                <>
+                  <Avatar person={l.joiner} size={28} />
+                  <span className="min-w-0 flex-1 basis-40 font-semibold">{l.text}</span>
+                  <span className={`chip ${BAND_CHIP[l.band]}`}>Health {l.score}</span>
+                  {l.suggestions > 0 && (
+                    <a href={`#approvals-${l.joiner.id}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-accent-text underline-offset-2 hover:underline">
+                      See {l.suggestions === 1 ? "it" : "them"} <ArrowRight className="h-4 w-4" aria-hidden />
+                    </a>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span className="flex -space-x-1.5" aria-hidden>
+                    {l.joiners.slice(0, 4).map((j) => (
+                      <Avatar key={j.id} person={j} size={24} />
+                    ))}
+                  </span>
+                  <span className="min-w-0 flex-1 basis-40 text-fg-2">{l.text}</span>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
-    </ol>
+
+      {steps.length > 0 && (
+        <div className="mt-4">
+          <button type="button" className="label inline-flex items-center gap-1.5 hover:text-fg" aria-expanded={how} onClick={() => setHow((o) => !o)}>
+            How the agents got here {how ? "▴" : "▾"}
+          </button>
+          <Collapse open={how}>
+            <ol className="mt-3 space-y-1.5 border-l-2 border-line pl-4 text-[14px] leading-5" aria-label="How the agents got here">
+              {steps.map((s, i) => (
+                <li key={i} className="relative">
+                  <span className="absolute top-1.5 -left-[21px] h-2 w-2 rounded-full border-[1.5px] border-edge bg-surface" aria-hidden />
+                  {s}
+                </li>
+              ))}
+            </ol>
+          </Collapse>
+        </div>
+      )}
+      <p className="meta mt-3">The AI only suggests. Nothing is sent and no plan changes until a person approves it.</p>
+    </Section>
   );
 }
 
 // ------------------------------------------------------------------ Approval queue
-const KIND_LABEL: Record<Nudge["kind"], { label: string; cls: string }> = {
-  reminder: { label: "Reminder", cls: "bg-neutral-soft" },
-  escalation: { label: "Escalation", cls: "bg-bad-soft" },
-  plan_change: { label: "Plan change", cls: "bg-accent-soft" },
-};
 const ROLE_LABEL: Record<string, string> = { joiner: "joiner", manager: "manager", buddy: "buddy", hr: "HR", it: "IT" };
-const TONE_LABEL: Record<string, string> = { joiner: "friendly", manager: "direct", buddy: "direct", hr: "formal", it: "formal" };
-const SOURCE_LABEL: Record<Nudge["draft_source"], { label: string; tip: string }> = {
-  llm: { label: "LLM draft", tip: "Worded by the LLM from the facts the rules picked. Check it before approving." },
-  template: { label: "Template draft", tip: "Rules-based template — the LLM was off, failed or wasn't needed." },
-  edited: { label: "Edited", tip: "A person edited this text. Agents won't overwrite it." },
+const KIND_PLAIN: Record<Nudge["kind"], { label: string; cls: string; tip: string }> = {
+  reminder: { label: "Reminder", cls: "bg-neutral-soft", tip: "A friendly nudge about work that's late or coming up soon." },
+  escalation: { label: "Escalation", cls: "bg-bad-soft", tip: `Required training is more than ${AGENT_RULES.ESCALATION_DAYS} days late, so HR is asked to step in.` },
+  plan_change: { label: "Plan change", cls: "bg-accent-soft", tip: "Adds a task to the joiner's plan or moves dates. Nothing changes until you approve." },
 };
+const SOURCE_PLAIN: Record<Nudge["draft_source"], { label: string; cls: string; tip: string }> = {
+  llm: { label: "Written by AI · please check", cls: "bg-accent-soft", tip: "The AI wrote this message from facts the rules picked. Read it before approving — you can edit it." },
+  template: { label: "Standard wording", cls: "bg-neutral-soft", tip: "A ready-made message filled in with the facts (the AI was off or wasn't needed)." },
+  edited: { label: "Edited by a person", cls: "bg-neutral-soft", tip: "Someone edited this message. The AI won't overwrite it." },
+};
+const DEMO_TIP = "SIMULATED. This is a demo: approving records the message in the activity feed. No real email, Slack message or call goes out.";
+
+/** A chip with a "?" that explains it in plain words. */
+function HelpChip({ label, tip, cls }: { label: string; tip: string; cls: string }) {
+  return (
+    <Tip content={<TipBody title={label} lines={[tip]} />}>
+      <button type="button" className={`chip ${cls} normal-case tracking-normal`} aria-label={`${label} — what this means`}>
+        {label}
+        <span className="grid h-4 w-4 place-items-center rounded-full border-[1.5px] border-edge bg-surface text-[11px] leading-none font-bold" aria-hidden>
+          ?
+        </span>
+      </button>
+    </Tip>
+  );
+}
 
 export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me: Employee; className?: string }) {
-  const queue = useMemo(() => queueFor(snap, me), [snap, me]);
+  const q = useMemo(() => queueGroups(snap, me), [snap, me]);
   const decided = useMemo(() => decidedFor(snap, me), [snap, me]);
   const [all, setAll] = useState(false);
   const [showDecided, setShowDecided] = useState(false);
   const LIMIT = 4;
-  const shown = all ? queue : queue.slice(0, LIMIT);
   const now = useNow();
+  // Show the first LIMIT cards (in group order), keeping their group headings.
+  const before = q.groups.map((_, i) => q.groups.slice(0, i).reduce((s, g) => s + g.items.length, 0));
+  const cap = all ? Infinity : LIMIT;
+  const shown = q.groups.map((g, i) => ({ ...g, shownItems: g.items.slice(0, Math.max(0, cap - before[i])) })).filter((g) => g.shownItems.length);
 
   return (
     <Section
       title="Approval queue"
-      subtitle={me.role === "hr" ? "Agent proposals for every joiner — nothing happens until you decide" : "Agent proposals for your joiners — nothing happens until you decide"}
+      subtitle={me.role === "hr" ? "What the AI suggests for every joiner — nothing happens until you decide" : "What the AI suggests for your joiners — nothing happens until you decide"}
       icon={Inbox}
       info="approvals"
       className={`@container ${className}`}
       id="approvals"
-      action={<span className={`chip ${queue.length ? "bg-warn-soft" : "bg-neutral-soft"}`}>{queue.length} waiting</span>}
+      action={
+        <span className={`chip normal-case tracking-normal ${q.urgent ? "bg-bad-soft" : q.total ? "bg-warn-soft" : "bg-neutral-soft"}`}>
+          {q.total ? `${q.urgent} urgent · ${q.canWait} can wait` : "Nothing waiting"}
+        </span>
+      }
     >
-      {queue.length === 0 ? (
-        <Empty title="Nothing waiting for approval">When the agents propose a reminder, escalation or plan change, it lands here.</Empty>
+      {q.total === 0 ? (
+        <Empty title="Nothing waiting for you">When the AI suggests a reminder or a change to someone&apos;s plan, it lands here.</Empty>
       ) : (
         <>
-          <ul className="space-y-4">
-            {shown.map((n) => (
-              <ProposalCard key={n.id} n={n} snap={snap} me={me} now={now} />
+          <div className="space-y-6">
+            {shown.map((g) => (
+              <section key={g.joiner.id} id={`approvals-${g.joiner.id}`} aria-label={`Suggestions for ${g.joiner.name}`} className="scroll-mt-[calc(var(--header-h,64px)+var(--secnav-h,0px)+16px)]">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <Avatar person={g.joiner} size={26} />
+                  <h3 className="font-semibold">{g.joiner.name}</h3>
+                  <span className={`chip normal-case tracking-normal ${BAND_CHIP[g.band]}`}>{PLAIN_BAND[g.band]}</span>
+                  <span className="meta ml-auto">
+                    {g.items.length} suggestion{g.items.length === 1 ? "" : "s"}
+                    {g.urgent ? ` · ${g.urgent} urgent` : ""}
+                  </span>
+                </div>
+                <ul className="space-y-3">
+                  {g.shownItems.map((n) => (
+                    <ProposalCard key={n.id} n={n} snap={snap} me={me} now={now} urgent={isUrgent(n, g.band)} />
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
-          <ShowAll total={queue.length} shown={LIMIT} open={all} onToggle={() => setAll((a) => !a)} />
+          </div>
+          <ShowAll total={q.total} shown={LIMIT} open={all} onToggle={() => setAll((a) => !a)} />
         </>
       )}
       {decided.length > 0 && (
@@ -282,15 +355,10 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
 }
 
 export function StatusLabel({ n }: { n: Nudge }) {
-  if (n.status === "sent")
-    return (
-      <Tip content={<TipBody title="Sent (SIMULATED)" lines={["Approved by a person. No real email, Slack or call is sent in this demo — the message is logged in the activity feed."]} />}>
-        <button type="button" className="chip bg-ok-soft">Sent (SIMULATED)</button>
-      </Tip>
-    );
-  if (n.status === "approved") return <span className="chip bg-accent-soft">Plan change applied</span>;
-  if (n.status === "dismissed") return <span className="chip bg-neutral-soft">Dismissed</span>;
-  return <span className="chip bg-warn-soft">Proposed</span>;
+  if (n.status === "sent") return <HelpChip label="Sent · demo, not really sent" tip={DEMO_TIP} cls="bg-ok-soft" />;
+  if (n.status === "approved") return <span className="chip bg-accent-soft normal-case tracking-normal">Plan changed</span>;
+  if (n.status === "dismissed") return <span className="chip bg-neutral-soft normal-case tracking-normal">Not now</span>;
+  return <span className="chip bg-warn-soft normal-case tracking-normal">Waiting</span>;
 }
 
 function DecidedRow({ n, snap, now }: { n: Nudge; snap: Snapshot; now: number }) {
@@ -340,7 +408,7 @@ function Changes({ changes, snap }: { changes: PlanChange[]; snap: Snapshot }) {
             <b className="font-semibold">{c.task.title}</b>
             <span className="text-fg-2">
               {" "}
-              · owner {snap.employees.find((e) => e.id === c.task.owner_id)?.name ?? c.task.owner_role} ({ROLE_LABEL[c.task.owner_role]}) · due {formatDate(c.task.due_date)}
+              · with {snap.employees.find((e) => e.id === c.task.owner_id)?.name ?? c.task.owner_role} ({ROLE_LABEL[c.task.owner_role]}) · due {formatDate(c.task.due_date)}
             </span>
           </li>
         ) : (
@@ -363,20 +431,23 @@ function Changes({ changes, snap }: { changes: PlanChange[]; snap: Snapshot }) {
   );
 }
 
-function ProposalCard({ n, snap, me, now }: { n: Nudge; snap: Snapshot; me: Employee; now: number }) {
-  const { post } = useData();
-  const joiner = snap.employees.find((e) => e.id === n.employee_id);
+function ProposalCard({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; me: Employee; now: number; urgent: boolean }) {
+  const { post, approveLater, undo, pending } = useData();
   const recipient = n.recipient_id ? snap.employees.find((e) => e.id === n.recipient_id) : null;
   const [mode, setMode] = useState<"view" | "edit" | "dismiss">("view");
+  const [why, setWhy] = useState(false);
   const [text, setText] = useState(n.draft_text);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const kind = KIND_LABEL[n.kind];
-  const src = SOURCE_LABEL[n.draft_source] ?? SOURCE_LABEL.template;
+  const kind = KIND_PLAIN[n.kind];
+  const src = SOURCE_PLAIN[n.draft_source] ?? SOURCE_PLAIN.template;
+  const label = approveLabel(n, snap);
+  const until = pending[n.id];
+  const tick = useNow(until ? 500 : 60_000);
+  const secs = until ? Math.max(0, Math.ceil((until - tick) / 1000)) : 0;
 
-
-  const act = async (action: "approve" | "edit" | "dismiss", extra: Record<string, unknown> = {}) => {
+  const act = async (action: "edit" | "dismiss", extra: Record<string, unknown> = {}) => {
     setBusy(action);
     setErr(null);
     try {
@@ -388,44 +459,31 @@ function ProposalCard({ n, snap, me, now }: { n: Nudge; snap: Snapshot; me: Empl
       setBusy(null);
     }
   };
-  const approveLabel = n.kind === "plan_change" ? "Approve plan change" : "Approve & send";
+  // Approve: the write waits for the undo window (src/lib/client/deferred.ts); the route and its 409 are unchanged.
+  const approve = (extra: Record<string, unknown> = {}) => {
+    setErr(null);
+    setMode("view");
+    approveLater(n.id, label, () => post(`/api/nudges/${n.id}`, { action: "approve", actorId: me.id, ...extra }));
+  };
 
   return (
-    <li className="panel p-4">
+    <li className={`panel p-4 ${until ? "opacity-80" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <AgentChip agent={n.agent} />
-        <span className={`chip ${kind.cls}`}>{kind.label}</span>
-        {joiner && (
-          <span className="inline-flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
-            <Avatar person={joiner} size={22} /> {joiner.name}
-          </span>
-        )}
+        <HelpChip label={kind.label} tip={kind.tip} cls={kind.cls} />
+        {urgent && <span className="chip bg-bad-soft normal-case tracking-normal">Urgent</span>}
         <span className="meta ml-auto whitespace-nowrap">{n.updated_at && n.updated_at !== n.created_at ? `updated ${ago(n.updated_at, now)}` : ago(n.created_at, now)}</span>
       </div>
 
       <p className="mt-2.5 font-semibold leading-snug">{n.summary}</p>
-
-      <div className="mt-3">
-        <div className="label mb-1.5">Why? · {n.signals?.trigger}</div>
-        <SignalBars items={n.signals?.items ?? []} />
-      </div>
-
-      {n.proposed_changes && n.proposed_changes.length > 0 && (
-        <div className="mt-3">
-          <div className="label mb-1.5">Proposed changes</div>
-          <Changes changes={n.proposed_changes} snap={snap} />
-        </div>
-      )}
+      <p className="mt-2 text-[14px] leading-5">
+        <b className="font-semibold">If you approve:</b> {approveEffect(n, snap)}
+      </p>
 
       <div className="mt-3">
         <div className="mb-1.5 flex flex-wrap items-center gap-2">
-          <span className="label">
-            Message to {recipient ? recipient.name : n.recipient_role === "it" ? "IT Helpdesk" : ROLE_LABEL[n.recipient_role]} ({ROLE_LABEL[n.recipient_role]} · {TONE_LABEL[n.recipient_role]})
-          </span>
-          <Tip content={<TipBody title={src.label} lines={[src.tip]} />}>
-            <button type="button" className={`chip ${n.draft_source === "llm" ? "bg-accent-soft" : "bg-neutral-soft"}`}>{src.label}</button>
-          </Tip>
-          <span className="chip bg-warn-soft">Simulated</span>
+          <span className="label">Message to {recipient ? recipient.name : n.recipient_role === "it" ? "IT Helpdesk" : ROLE_LABEL[n.recipient_role]}</span>
+          <HelpChip label={src.label} tip={src.tip} cls={src.cls} />
+          <HelpChip label="Demo · not really sent" tip={DEMO_TIP} cls="bg-warn-soft" />
         </div>
         {mode === "edit" ? (
           <textarea className="input min-h-28 text-[14px] leading-5" value={text} onChange={(e) => setText(e.target.value)} aria-label="Edit the message" maxLength={1500} autoFocus />
@@ -434,46 +492,66 @@ function ProposalCard({ n, snap, me, now }: { n: Nudge; snap: Snapshot; me: Empl
         )}
       </div>
 
+      <div className="mt-3">
+        <button type="button" className="label inline-flex items-center gap-1.5 hover:text-fg" aria-expanded={why} onClick={() => setWhy((o) => !o)}>
+          Why? {why ? "▴" : "▾"}
+        </button>
+        <Collapse open={why}>
+          <div className="mt-2 space-y-3">
+            <SignalBars items={n.signals?.items ?? []} />
+            {n.proposed_changes && n.proposed_changes.length > 0 && <Changes changes={n.proposed_changes} snap={snap} />}
+          </div>
+        </Collapse>
+      </div>
+
       {mode === "dismiss" && (
         <label className="mt-3 block">
-          <span className="label">Reason (optional)</span>
+          <span className="label">Why not now? (optional)</span>
           <input className="input mt-1 text-[14px]" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Already spoke to her today" maxLength={300} autoFocus />
         </label>
       )}
 
       {err && <p className="mt-2 text-[14px] font-semibold text-bad" role="alert">{err}</p>}
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        {mode === "view" && (
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {until ? (
           <>
-            <button type="button" className="btn-primary btn-sm" disabled={!!busy} onClick={() => act("approve")}>
-              {busy === "approve" ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />} {approveLabel}
+            <span className="text-[14px] font-semibold" role="status">
+              {label} in {secs} s…
+            </span>
+            <button type="button" className="btn btn-sm" onClick={() => undo(n.id)}>
+              <Undo2 className="h-4 w-4" aria-hidden /> Undo
+            </button>
+          </>
+        ) : mode === "view" ? (
+          <>
+            <button type="button" className="btn-primary btn-sm" disabled={!!busy} onClick={() => approve()}>
+              <Check className="h-4 w-4" aria-hidden /> {label}
             </button>
             <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => (setText(n.draft_text), setMode("edit"))}>
               <Pencil className="h-4 w-4" aria-hidden /> Edit
             </button>
             <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => setMode("dismiss")}>
-              <X className="h-4 w-4" aria-hidden /> Dismiss
+              <X className="h-4 w-4" aria-hidden /> Not now
             </button>
           </>
-        )}
-        {mode === "edit" && (
+        ) : mode === "edit" ? (
           <>
-            <button type="button" className="btn-primary btn-sm" disabled={!!busy || text.trim().length < 1} onClick={() => act("approve", { text })}>
-              {busy === "approve" ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />} Save &amp; approve
+            <button type="button" className="btn-primary btn-sm" disabled={!!busy || text.trim().length < 1} onClick={() => approve({ text })}>
+              <Check className="h-4 w-4" aria-hidden /> Save &amp; {label.charAt(0).toLowerCase()}
+              {label.slice(1)}
             </button>
             <button type="button" className="btn btn-sm" disabled={!!busy || text.trim().length < 1} onClick={() => act("edit", { text })}>
-              Save draft
+              {busy === "edit" ? <Loader2 className="spin h-4 w-4" aria-hidden /> : null} Save draft
             </button>
             <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => (setMode("view"), setText(n.draft_text))}>
               Cancel
             </button>
           </>
-        )}
-        {mode === "dismiss" && (
+        ) : (
           <>
             <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => act("dismiss", reason.trim() ? { reason } : {})}>
-              {busy === "dismiss" ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <X className="h-4 w-4" aria-hidden />} Dismiss proposal
+              {busy === "dismiss" ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <X className="h-4 w-4" aria-hidden />} Not now
             </button>
             <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => setMode("view")}>
               Cancel

@@ -155,7 +155,7 @@ function RoleSwitcher({ me, people }: { me: Employee; people: Employee[] }) {
 /** Fixed-width "Live" chip: it only pulses. Event text goes to the floating toasts, so the header never changes width. */
 function LivePulse() {
   const { toasts, sync } = useData();
-  const active = toasts.length > 0;
+  const active = toasts.some((t) => t.live);
   return (
     <span className={`chip normal-case tracking-normal transition-colors ${active ? "bg-accent-soft" : "bg-raised"}`} title={sync === "realtime" ? "Connected to Supabase Realtime" : sync === "polling" ? "Polling for changes every 2 s" : "Connecting…"}>
       <span className="relative flex h-2 w-2">
@@ -198,15 +198,21 @@ function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => vo
   const [paused, setPaused] = useState(false);
   const left = useRef(TOAST_MS);
   useEffect(() => {
-    if (paused) return;
+    if (paused || toast.sticky) return;
     const started = Date.now();
     const id = setTimeout(() => onDone(toast.id), left.current);
     return () => {
       clearTimeout(id);
       left.current = Math.max(0, left.current - (Date.now() - started));
     };
-  }, [paused, toast.id, onDone]);
+  }, [paused, toast.id, toast.sticky, onDone]);
   const { Icon, cls } = TOAST_ICON[toast.kind];
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!toast.until) return;
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [toast.until]);
   return (
     <div
       className="toast pointer-events-auto flex items-start gap-3 rounded-[10px] border-2 border-edge bg-raised px-3 py-2.5 text-[15px] leading-[21px]"
@@ -220,7 +226,13 @@ function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => vo
       <span className="min-w-0 pt-0.5">
         {toast.live && <b className="font-semibold">Live update · </b>}
         {toast.text}
+        {toast.until ? ` — in ${Math.max(0, Math.ceil((toast.until - now) / 1000))} s` : ""}
       </span>
+      {toast.action && (
+        <button type="button" className="btn btn-sm ml-auto shrink-0 self-center" onClick={toast.action.onClick}>
+          {toast.action.label}
+        </button>
+      )}
     </div>
   );
 }

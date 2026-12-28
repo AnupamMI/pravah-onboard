@@ -5,6 +5,7 @@
 import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { formatDate } from "@/lib/dates";
+import { deferAction, type Deferred } from "./deferred";
 import type { AppEvent, Snapshot } from "@/lib/types";
 
 const REALTIME_TABLES = ["tasks", "feedback", "nudges", "events", "agent_messages", "app_clock", "pulses"] as const;
@@ -15,7 +16,18 @@ const TAB_ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.
 /** verified = teal check · approval = amber (approvals, escalations, conflicts) · plan = teal arrow · info = teal dot. */
 export type ToastKind = "verified" | "approval" | "plan" | "info";
 /** live: a change made elsewhere ("Live update ·"). Otherwise a confirmation of this tab's own action. */
-export type Toast = { id: number; text: string; kind: ToastKind; live: boolean };
+export type Toast = {
+  id: number;
+  text: string;
+  kind: ToastKind;
+  live: boolean;
+  /** A button on the toast (e.g. Undo). */
+  action?: { label: string; onClick: () => void };
+  /** Stays until removed by code (the undo toast lives exactly as long as its window). */
+  sticky?: boolean;
+  /** Counts down to this time (ms since epoch). */
+  until?: number;
+};
 /** How long a toast stays (the timer pauses while the pointer is over it). */
 export const TOAST_MS = 6000;
 export const TOAST_MAX = 3;
@@ -49,6 +61,13 @@ interface DataCtx {
   toasts: Toast[];
   /** Show a toast for this tab's own action (e.g. "Verified — …"). */
   notify: (text: string, kind?: ToastKind) => void;
+  /**
+   * Approve with undo: `run` (the real write) starts only after UNDO_MS; Undo before then writes nothing.
+   * `pending[key]` = when it will run, so the card can show the countdown.
+   */
+  approveLater: (key: string, label: string, run: () => Promise<unknown>) => void;
+  undo: (key: string) => void;
+  pending: Record<string, number>;
   dismiss: (id: number) => void;
   sync: "realtime" | "polling" | "connecting";
   refresh: () => Promise<void>;
@@ -72,6 +91,46 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const dismiss = useCallback((id: number) => setToasts((list) => list.filter((t) => t.id !== id)), []);
   const notify = useCallback((text: string, kind: ToastKind = "info") => push(text, kind, false), [push]);
+
+  const [pending, setPending] = useState<Record<string, number>>({});
+  const deferred = useRef(new Map<string, { d: Deferred; toastId: number }>());
+  const settle = useCallback((key: string) => {
+    const entry = deferred.current.get(key);
+    deferred.current.delete(key);
+    setPending((p) => {
+      const next = { ...p };
+      delete next[key];
+      return next;
+    });
+    if (entry) setToasts((list) => list.filter((t) => t.id !== entry.toastId));
+  }, []);
+  const undo = useCallback(
+    (key: string) => {
+      const entry = deferred.current.get(key);
+      if (!entry || !entry.d.cancel()) return;
+      settle(key);
+      push("Undone — nothing was sent or changed.", "info", false);
+    },
+    [settle, push],
+  );
+  const approveLater = useCallback(
+    (key: string, label: string, run: () => Promise<unknown>) => {
+      if (deferred.current.has(key)) return;
+      const toastId = ++toastSeq.current;
+      const d = deferAction(run, {
+        onDone: () => settle(key),
+        onError: (e) => {
+          settle(key);
+          // A conflict already showed its own toast (post); anything else says what failed.
+          if (!(e as { conflict?: boolean }).conflict) push(`Couldn't finish “${label}”: ${(e as Error).message}`, "approval", false);
+        },
+      });
+      deferred.current.set(key, { d, toastId });
+      setPending((p) => ({ ...p, [key]: d.until }));
+      setToasts((list) => [...list, { id: toastId, text: label, until: d.until, kind: "verified" as ToastKind, live: false, sticky: true, action: { label: "Undo", onClick: () => undo(key) } }].slice(-TOAST_MAX));
+    },
+    [settle, push, undo],
+  );
 
   const refresh = useCallback(async () => {
     try {
@@ -148,7 +207,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [scheduleRefresh, refresh, push],
   );
 
-  const value = useMemo(() => ({ snap, error, toasts, notify, dismiss, sync, refresh, post }), [snap, error, toasts, notify, dismiss, sync, refresh, post]);
+  const value = useMemo(() => ({ snap, error, toasts, notify, approveLater, undo, pending, dismiss, sync, refresh, post }), [snap, error, toasts, notify, approveLater, undo, pending, dismiss, sync, refresh, post]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -176,7 +235,7 @@ export function describeEvent(e: AppEvent, snap: Snapshot): string {
       return `Agents ran${n ? ` — ${n} new proposal${n === 1 ? "" : "s"} to review` : " — nothing new"}`;
     }
     case "nudge.sent_simulated":
-      return `${who} approved a message${whom ? ` about ${whom}` : ""} — Sent (SIMULATED)`;
+      return `${who} approved a message${whom ? ` about ${whom}` : ""} — sent (demo, not really sent)`;
     case "nudge.plan_change_approved":
       return `${who} approved a plan change${whom ? ` for ${whom}` : ""}`;
     case "nudge.dismissed":

@@ -77,6 +77,7 @@ export function Section({
   className = "",
   id,
   count,
+  titleExtra,
 }: {
   title: string;
   subtitle: string;
@@ -88,21 +89,24 @@ export function Section({
   id?: string;
   /** Optional count shown next to this section in the "On this page" menu. */
   count?: number;
+  /** A small control right after the title (e.g. a "?" that reopens a guide). */
+  titleExtra?: React.ReactNode;
 }) {
   return (
     <section className={`card ${className}`} id={id ?? slug(title)} aria-label={title} data-section data-count={count && count > 0 ? count : undefined}>
-      <header className="mb-5 flex items-start gap-3">
+      <header className="mb-5 flex flex-wrap items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border-2 border-edge bg-accent-soft text-accent-text" aria-hidden>
           <Icon className="h-5 w-5" strokeWidth={2.2} />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[min(100%_-_3.25rem,15rem)] flex-1">
           <div className="flex items-center gap-1">
             <h2 tabIndex={-1} className="text-[22px] leading-[28px] font-bold outline-none sm:text-[26px] sm:leading-[32px] focus-visible:outline-2 focus-visible:outline-accent">{title}</h2>
             {info && <InfoButton k={info} />}
+            {titleExtra}
           </div>
           <p className="meta mt-0.5">{subtitle}</p>
         </div>
-        {action && <div className="shrink-0">{action}</div>}
+        {action && <div className="ml-auto shrink-0">{action}</div>}
       </header>
       {children}
     </section>

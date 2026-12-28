@@ -190,7 +190,7 @@ export const EXPLAIN = {
     title: "Approval queue",
     what: "Everything the agents propose: reminders, escalations to HR and plan changes. Nothing happens until a person approves it.",
     how: `One open proposal per joiner + task + reason; re-runs refresh it instead of duplicating. Escalation when a mandatory/compliance item is more than ${AGENT_RULES.ESCALATION_DAYS} days late. Plan change when the Day-30 survey is ≤ ${AGENT_RULES.ADAPT_SURVEY_MAX} or a mandatory item is more than ${AGENT_RULES.ADAPT_MANDATORY_DAYS} days late. Approve → “Sent (SIMULATED)” (no real email/Slack) or the plan change is applied.`,
-    todo: "Read the “Why?” bars, edit the wording if needed, then approve or dismiss.",
+    todo: "Read “If you approve:”, open “Why?” if you want the evidence, edit the wording if needed, then approve or choose “Not now”. Approving waits 10 s so you can undo.",
   },
   feedback_insights: {
     title: "Feedback & survey insights",
