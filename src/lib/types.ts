@@ -204,6 +204,14 @@ export interface QuizQuestion {
   answer: number; // index into options
   explanation: string; // one line, cites the section
   source: { doc_id: string; section: string; quote: string };
+  /** Scenario questions (src/lib/scenarios.ts): the situation, a reason per shown option, the option order shown
+   *  (indexes into the bank row), its set, and who approved it. All kept server-side until the attempt is submitted. */
+  kind?: "recall" | "scenario";
+  situation?: string;
+  whys?: string[];
+  order?: number[];
+  set?: { doc_id: string; set_no: number };
+  review?: "person" | "seed";
 }
 
 /** A knowledge-check attempt as the dashboards see it (questions and answers stay on the server). */

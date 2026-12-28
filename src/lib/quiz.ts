@@ -9,6 +9,7 @@ import { parseJsonObject } from "./agents/insight";
 import type { DocumentRow, QuizQuestion } from "./types";
 import { VERIFY } from "./verification";
 import { llmReject } from "@/lib/llmReject";
+import { scenarioChip } from "./scenarios";
 
 /** Lower-case, no markdown bold, straight quotes, single spaces — so "word for word" ignores formatting only. */
 export function norm(s: string): string {
@@ -131,17 +132,27 @@ export interface GradedQuestion {
   correct: boolean;
   explanation: string;
   source: QuizQuestion["source"] & { title: string };
+  /** Scenario questions: the situation and the reason for every option (shown after submit only). */
+  kind?: "recall" | "scenario";
+  situation?: string;
+  whys?: string[];
+  review?: "person" | "seed";
 }
 
 export function grade(questions: QuizQuestion[], answers: (number | null)[], docs: DocumentRow[]): { score: number; total: number; results: GradedQuestion[] } {
   const results = questions.map((q, i) => {
     const chosen = answers[i] ?? null;
-    return { id: q.id, q: q.q, options: q.options, chosen, answer: q.answer, correct: chosen === q.answer, explanation: q.explanation, source: { ...q.source, title: docs.find((d) => d.id === q.source.doc_id)?.title ?? q.source.doc_id } };
+    const scenario = q.kind === "scenario" ? { kind: "scenario" as const, situation: q.situation, whys: q.whys, review: q.review } : {};
+    return { id: q.id, q: q.q, options: q.options, chosen, answer: q.answer, correct: chosen === q.answer, explanation: q.explanation, source: { ...q.source, title: docs.find((d) => d.id === q.source.doc_id)?.title ?? q.source.doc_id }, ...scenario };
   });
   return { score: results.filter((r) => r.correct).length, total: questions.length, results };
 }
 
-/** What the browser gets while answering: no answers, no explanations. */
+/** What the browser gets while answering: no answers, no explanations, no reasons, no set or option order. */
 export function publicQuestions(questions: QuizQuestion[]) {
-  return questions.map((q) => ({ id: q.id, q: q.q, options: q.options, doc_id: q.source.doc_id }));
+  return questions.map((q) =>
+    q.kind === "scenario"
+      ? { id: q.id, q: q.q, options: q.options, doc_id: q.source.doc_id, kind: "scenario" as const, situation: q.situation ?? "", chip: scenarioChip(q.review) }
+      : { id: q.id, q: q.q, options: q.options, doc_id: q.source.doc_id },
+  );
 }

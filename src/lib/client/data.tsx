@@ -292,6 +292,12 @@ export function describeEvent(e: AppEvent, snap: Snapshot): string {
       return `${who} marked an anonymous question as spam (held, never public)`;
     case "pulse.given":
       return `${who} gave this week's pulse`;
+    case "scenario.approved":
+      return `${who} approved a scenario question`;
+    case "scenario.rejected":
+      return `${who} rejected a scenario question — joiners won't see it`;
+    case "scenario.edited":
+      return `${who} edited a scenario question`;
     default:
       return `${who}: ${e.action.replace(/[._]/g, " ")}`;
   }

@@ -1,5 +1,5 @@
--- Pravah Onboard schema. Safe to re-run: drops and recreates every demo table, except quiz_cache, ai_cache,
--- ai_usage and ai_calls (below: LLM output, real quota use and the AI audit survive a demo reset).
+-- Pravah Onboard schema. Safe to re-run: drops and recreates every demo table, except quiz_cache, scenario_bank,
+-- ai_cache, ai_usage and ai_calls (below: LLM output, real quota use and the AI audit survive a demo reset).
 -- Writes happen only in server routes with the secret key; the browser (anon / publishable key) can only SELECT.
 
 drop table if exists pod_members, pulses, anon_questions, quiz_attempts, agent_messages, events, nudges, feedback, tasks, template_activities,
@@ -182,6 +182,29 @@ create table if not exists quiz_cache (
   created_at timestamptz not null default now()
 );
 
+-- Scenario questions (src/lib/scenarios.ts): written ONCE by the AI (`npm run scenario:warm`), reviewed by HR on
+-- /hr/ai. KEPT across db:reset (re-generating hits rate limits); seed.sql only resets the review state to the demo's
+-- seed approval. Only status = 'approved' rows are ever shown to a joiner. Holds correct answers: no anon access.
+create table if not exists scenario_bank (
+  id text primary key,              -- '<doc_id>__s<set>_<n>'
+  doc_id text not null,
+  set_no int not null check (set_no between 1 and 5),
+  situation text not null check (char_length(situation) <= 420),
+  question text not null check (char_length(question) <= 200),
+  options jsonb not null,           -- [{text, why}] × 4
+  answer int not null check (answer between 0 and 3),
+  status text not null default 'draft' check (status in ('draft', 'approved', 'rejected')),
+  review_source text check (review_source in ('person', 'seed')), -- 'seed' = approved by the demo setup, not by a person
+  reviewed_by text,                 -- an employee id (no FK: the bank outlives db:reset)
+  reviewed_at timestamptz,
+  edited boolean not null default false,
+  edited_by text,
+  edited_at timestamptz,
+  model text,
+  created_at timestamptz not null default now()
+);
+create index if not exists scenario_bank_doc_idx on scenario_bank (doc_id, set_no);
+
 -- "Ask HR anything, anonymously". Deliberately NO user id, email, session, tab or IP column: there is nothing to
 -- link a question to a person. created_at is a simulated DAY (no time of day). department is null unless 3+
 -- joiners share it. Safety questions (harassment, abuse, self-harm…) are never stored. RLS: no anon access at all
@@ -286,7 +309,7 @@ create trigger events_no_update before update or delete on events for each row e
 -- ---------------------------------------------------------------- Row Level Security
 -- RLS on everywhere. anon may only read (needed for Realtime + browser reads of this fictional demo data).
 -- No INSERT/UPDATE/DELETE policies exist for anon, so those are denied. The secret key bypasses RLS (server only).
--- quiz_attempts and quiz_cache get RLS with NO policy at all: they hold correct answers, so anon can't even read them.
+-- quiz_attempts, quiz_cache and scenario_bank get RLS with NO policy at all: they hold correct answers, so anon can't even read them.
 -- anon_questions likewise: unanswered questions are for HR only. pod_members too: opt-outs are private.
 do $$
 declare t text;
@@ -298,7 +321,7 @@ begin
     -- Defense in depth: also remove the table-level write grants Supabase gives anon by default.
     execute format('revoke insert, update, delete, truncate on %I from anon, authenticated', t);
   end loop;
-  foreach t in array array['quiz_attempts', 'quiz_cache', 'anon_questions', 'ai_usage', 'ai_cache', 'pod_members'] loop
+  foreach t in array array['quiz_attempts', 'quiz_cache', 'scenario_bank', 'anon_questions', 'ai_usage', 'ai_cache', 'pod_members'] loop
     execute format('alter table %I enable row level security', t);
     execute format('revoke all on %I from anon, authenticated', t);
   end loop;
@@ -592,7 +615,7 @@ create table if not exists ai_calls (
   id text primary key,
   at timestamptz not null default now(),
   feature text not null check (feature in ('assistant', 'helpdesk', 'agent_run', 'agent_draft', 'quiz_gen', 'summary', 'insight',
-                                           'attention', 'expectations', 'content_gaps', 'review_pack')),
+                                           'attention', 'expectations', 'content_gaps', 'review_pack', 'scenario_gen')),
   model text,
   prompt_version text not null,
   latency_ms int not null default 0,
@@ -607,6 +630,10 @@ create table if not exists ai_calls (
   input_preview text check (input_preview is null or char_length(input_preview) <= 300),
   output_preview text check (output_preview is null or char_length(output_preview) <= 300)
 );
+-- The table is kept across resets: widen the feature list on an existing table too.
+alter table ai_calls drop constraint if exists ai_calls_feature_check;
+alter table ai_calls add constraint ai_calls_feature_check check (feature in ('assistant', 'helpdesk', 'agent_run', 'agent_draft', 'quiz_gen',
+  'summary', 'insight', 'attention', 'expectations', 'content_gaps', 'review_pack', 'scenario_gen'));
 create index if not exists ai_calls_at_idx on ai_calls (at desc);
 create index if not exists ai_calls_run_idx on ai_calls (run_id) where run_id is not null;
 alter table ai_calls enable row level security;

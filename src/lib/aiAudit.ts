@@ -2,7 +2,7 @@
 // the summary maths. The server side (recording, Langfuse) is src/lib/server/audit.ts.
 import type { AiFeature } from "./aiUsage";
 
-export const AUDIT_FEATURES = ["assistant", "helpdesk", "agent_run", "agent_draft", "quiz_gen", "summary", "insight", "attention", "expectations", "content_gaps", "review_pack"] as const;
+export const AUDIT_FEATURES = ["assistant", "helpdesk", "agent_run", "agent_draft", "quiz_gen", "summary", "insight", "attention", "expectations", "content_gaps", "review_pack", "scenario_gen"] as const;
 export type AuditFeature = (typeof AUDIT_FEATURES)[number];
 export const AUDIT_OUTCOMES = ["ok", "validated_reject", "fallback", "error"] as const;
 export type AuditOutcome = (typeof AUDIT_OUTCOMES)[number];
@@ -41,6 +41,7 @@ export const AUDIT_FEATURE_LABEL: Record<AuditFeature, string> = {
   expectations: "Expectation check",
   content_gaps: "Content gaps",
   review_pack: "90-day review pack",
+  scenario_gen: "Scenario bank (setup)",
 };
 
 /** Usage-counter feature → audit feature (agent runs pick agent_draft or insight per call). */
@@ -70,6 +71,7 @@ export const PROMPT_VERSION: Record<AuditFeature, string> = {
   expectations: "expectations@1",
   content_gaps: "content_gaps@1",
   review_pack: "review_pack@1",
+  scenario_gen: "scenario_gen@1",
 };
 
 export const PREVIEW_MAX = 300;
@@ -82,7 +84,7 @@ export const ANON_PREVIEW_MAX = 120;
  */
 export function auditRole(feature: AuditFeature, personRole: string | null | undefined): AuditRole {
   if (feature === "helpdesk") return "joiner";
-  if (feature === "agent_run" || feature === "agent_draft" || feature === "insight") return "system";
+  if (feature === "agent_run" || feature === "agent_draft" || feature === "insight" || feature === "scenario_gen") return "system";
   if (personRole === "hr" || personRole === "manager" || personRole === "joiner") return personRole;
   if (personRole === "buddy") return "manager";
   return "system";

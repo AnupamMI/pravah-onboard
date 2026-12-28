@@ -3,6 +3,7 @@
 import "server-only";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { bankFor, generateQuestions, grade, pickQuestions, publicQuestions, rng } from "@/lib/quiz";
+import { attemptSet, pickSet, SCENARIO, scenarioQuestion, usableSets } from "@/lib/scenarios";
 import { simStamp } from "@/lib/timeline";
 import { isManagerOf } from "@/lib/permissions";
 import { llmPrompts, talkCacheKey, templatePrompts } from "@/lib/talk";
@@ -10,6 +11,7 @@ import type { DocumentRow, IntegritySignals, QuizQuestion, Task, TemplateActivit
 import { checkName, gateHint, isQuiz, materialDocs, passMarkPct, questionCount, quizPassed, readingGate, VERIFY } from "@/lib/verification";
 import { ActionError, afterTaskChange, eventRow, load, logEvent, TASK_CONFLICT } from "./actions";
 import { recordCacheHit } from "./audit";
+import { approvedScenarios } from "./scenarios";
 import { getLlm } from "./llm";
 import { getStore, StoreConflict, type Store } from "./store";
 
@@ -190,9 +192,21 @@ export async function startQuiz(input: { actorId: string; taskId: string }, stor
   const previous = (await store.all<AttemptRow>("quiz_attempts")).filter((a) => a.task_id === task.id);
   const seen = new Set(previous.flatMap((a) => a.questions.map((q) => q.id)));
   const r = rng(Date.now() ^ previous.length);
-  // Questions come in random order from the pool; options are shuffled too (the answer index follows its option).
-  const questions = pickQuestions(pool, questionCount(task.verify), seen, r).map((q) => shuffleOptions(q, r));
-  if (questions.length < VERIFY.MIN_QUESTIONS) throw new ActionError("Not enough questions for this document yet — ask HR", 409);
+  // Scenarios: two HR-approved ones from ONE set of the bank (never written live). After a failed attempt the next set
+  // in turn is used, so a retry isn't memorising; abandoned (unsubmitted) attempts don't move the rotation.
+  const bank = await approvedScenarios(docIds, store);
+  const last = previous.filter((a) => a.submitted_at).sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at)))[0];
+  const set = pickSet(usableSets(bank, docIds), last ? { set: attemptSet(last.questions), passed: last.passed } : null, `${actor.id}|${task.id}`);
+  const scenarios = set
+    ? shuffled(bank.filter((s) => s.doc_id === set.doc_id && s.set_no === set.set_no), r)
+        .slice(0, SCENARIO.PER_ATTEMPT)
+        .map((s) => scenarioQuestion(s, shuffled([0, 1, 2, 3], r)))
+    : [];
+  // Recall questions come in random order from the pool; options are shuffled too (the answer index follows its option).
+  // Fewer than 2 approved scenarios in every set → all recall (5 questions), no error.
+  const recall = pickQuestions(pool, scenarios.length ? VERIFY.RECALL_WITH_SCENARIOS : questionCount(task.verify), seen, r).map((q) => shuffleOptions(q, r));
+  if (recall.length < VERIFY.MIN_QUESTIONS) throw new ActionError("Not enough questions for this document yet — ask HR", 409);
+  const questions = [...recall.map((q) => ({ ...q, kind: "recall" as const })), ...scenarios];
 
   const row: AttemptRow = {
     id: crypto.randomUUID(),
@@ -224,6 +238,15 @@ export async function startQuiz(input: { actorId: string; taskId: string }, stor
     attemptNo: previous.filter((a) => a.submitted_at).length + 1,
     timeLimitS: VERIFY.QUIZ_TIME_S,
   };
+}
+
+function shuffled<T>(xs: T[], r: () => number): T[] {
+  const a = [...xs];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
 }
 
 function shuffleOptions(q: QuizQuestion, r: () => number): QuizQuestion {

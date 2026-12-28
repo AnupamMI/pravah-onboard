@@ -1,5 +1,6 @@
 // SQL text of the demo seed, built from src/data/seed.ts. Used by scripts/gen-seed.ts (writes supabase/seed.sql,
 // which `npm run db:reset` loads) and by src/lib/seed.test.ts (checks that file is up to date with the tested seed).
+import { SEED_APPROVER } from "./scenarioSeed";
 import { buildSeed } from "./seed";
 
 export type Row = Record<string, unknown>;
@@ -43,5 +44,8 @@ export function seedSql(s = buildSeed()): string {
     insert("quiz_attempts", s.quiz_attempts as unknown as Row[], ["questions", "answers"]),
     `insert into app_clock (id, today) values (1, ${lit(s.today)});\n\n`,
     `insert into events (actor, action, entity, entity_id, after) values ('system', 'seed', 'database', 'all', ${lit(JSON.stringify({ tasks: s.tasks.length }))}::jsonb);\n`,
+    // The scenario bank survives resets (it's AI output). A reset puts its review state back to the demo's seed
+    // approval: approved by HR (Meera) at setup time — recorded as review_source 'seed', never as a person's check.
+    `\nupdate scenario_bank set status = 'approved', review_source = 'seed', reviewed_by = ${lit(SEED_APPROVER)}, reviewed_at = now();\n`,
   ].join("");
 }

@@ -1,0 +1,727 @@
+[
+ {
+  "id": "doc_conduct__s1_1",
+  "doc_id": "doc_conduct",
+  "set_no": 1,
+  "situation": "Tara receives a decorative vase from a vendor worth ₹6,200 as a thank‑you for a recent order. She is about to place another order with the same vendor.",
+  "question": "What should Tara do?",
+  "options": [
+   {
+    "why": "The code says gifts over ₹5,000 must be declared to HR; keeping it hidden violates the policy.",
+    "text": "Accept the vase and keep it on her desk without mentioning it."
+   },
+   {
+    "why": "The code requires any gift over ₹5,000 to be declared to HR.",
+    "text": "Declare the vase to HR and ask for guidance before keeping it."
+   },
+   {
+    "why": "Returning the gift is not required; the policy only mandates declaration, not return.",
+    "text": "Return the vase to the vendor and ask for a cheaper alternative."
+   },
+   {
+    "why": "Transferring an undeclared gift still breaches the rule that gifts over ₹5,000 must be declared.",
+    "text": "Give the vase to a colleague as a desk accessory."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:37:31.492+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s1_2",
+  "doc_id": "doc_conduct",
+  "set_no": 1,
+  "situation": "Ishaan started a side consulting business two months ago but forgot to record it in the HRMS. His manager asks if he has any conflicts of interest.",
+  "question": "What is the appropriate action for Ishaan?",
+  "options": [
+   {
+    "why": "The code requires all side businesses to be declared on HRMS within 30 days of joining.",
+    "text": "Tell the manager he has no conflicts and ignore the side business."
+   },
+   {
+    "why": "The policy states conflicts of interest must be declared on HRMS; prompt correction is required.",
+    "text": "Immediately update the HRMS with his side business and inform his manager."
+   },
+   {
+    "why": "Delaying disclosure violates the 30‑day declaration rule.",
+    "text": "Wait until the next performance review to mention the side business."
+   },
+   {
+    "why": "Only the employee can declare conflicts; using a coworker bypasses the required personal declaration.",
+    "text": "Ask a coworker to enter the information for him anonymously."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:37:31.492+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s1_3",
+  "doc_id": "doc_conduct",
+  "set_no": 1,
+  "situation": "Leela overhears a conversation where a senior colleague hints at manipulating sales numbers to meet targets. She is unsure who to approach.",
+  "question": "What should Leela do?",
+  "options": [
+   {
+    "why": "The code advises raising concerns with manager, HR, or the ethics line, not confronting the alleged violator directly.",
+    "text": "Discuss the issue with the senior colleague to understand their perspective."
+   },
+   {
+    "why": "The policy directs employees to raise concerns with manager, HR, or the anonymous ethics line.",
+    "text": "Report the concern to her manager or HR, or use the anonymous ethics line."
+   },
+   {
+    "why": "Sharing confidential concerns publicly breaches the code’s confidentiality expectations.",
+    "text": "Post about the incident on social media to warn others."
+   },
+   {
+    "why": "The code requires employees to raise concerns; ignoring possible misconduct is non‑compliant.",
+    "text": "Ignore it, assuming it’s just a joke."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:37:31.492+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s1_4",
+  "doc_id": "doc_conduct",
+  "set_no": 1,
+  "situation": "Farhan is leaving our company next month. Before his last day, a former colleague asks him to share a client’s purchase history for personal use.",
+  "question": "What is the correct response for Farhan?",
+  "options": [
+   {
+    "why": "The code states confidential information must remain confidential even after leaving the company.",
+    "text": "Provide the data since he no longer works here."
+   },
+   {
+    "why": "The policy requires confidential information to stay confidential after employment ends.",
+    "text": "Refuse to share the information and remind the colleague of the confidentiality rule."
+   },
+   {
+    "why": "Even de‑identified client data is still confidential; the rule does not allow any sharing.",
+    "text": "Send the data after deleting any identifying details."
+   },
+   {
+    "why": "The code does not provide an exception for former employees to share client data; confidentiality remains.",
+    "text": "Ask HR to approve the data transfer as a goodwill gesture."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:37:31.492+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s2_1",
+  "doc_id": "doc_conduct",
+  "set_no": 2,
+  "situation": "Omar is in his third week. His manager asks him to share the quarterly sales forecast with a competitor's representative over a phone call.",
+  "question": "What should Omar do?",
+  "options": [
+   {
+    "why": "The document says confidential information must stay confidential, even after you leave; sharing it violates that rule.",
+    "text": "Share the forecast as requested to maintain good relations."
+   },
+   {
+    "why": "Confidential information must not be disclosed; raising the concern with HR follows the code of conduct.",
+    "text": "Refuse to share the information and inform HR of the request."
+   },
+   {
+    "why": "Even encrypted transmission would still breach confidentiality; the document does not allow sharing with competitors.",
+    "text": "Ask the manager to send the data via encrypted email instead."
+   },
+   {
+    "why": "Delaying does not address the violation; the correct action is to refuse and report.",
+    "text": "Delay the response until the end of the day to think about it."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:48:43.085+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s2_2",
+  "doc_id": "doc_conduct",
+  "set_no": 2,
+  "situation": "Nisha is in her first month at our company. A vendor from Bluepeak Logistics offers her a branded tote bag worth ₹4,800 as a thank-you for a recent meeting.",
+  "question": "What should Nisha do?",
+  "options": [
+   {
+    "why": "The code says gifts over ₹5,000 must be declared; this gift is under that amount, so no declaration is required.",
+    "text": "Accept the tote bag because its value is below the ₹5,000 reporting threshold."
+   },
+   {
+    "why": "The policy only requires declaration for gifts over ₹5,000, not refusal of lower-value items.",
+    "text": "Decline the tote bag and report the offer to HR."
+   },
+   {
+    "why": "The ethics line is for concerns, not routine gifts under the reporting limit.",
+    "text": "Accept the tote bag and immediately forward it to the ethics line."
+   },
+   {
+    "why": "Selling a gift is not addressed, but the policy focuses on declaration, not resale.",
+    "text": "Sell the tote bag and keep the proceeds."
+   }
+  ],
+  "answer": 0,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:48:48.572+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s2_3",
+  "doc_id": "doc_conduct",
+  "set_no": 2,
+  "situation": "Jai has a cousin who works as a procurement officer at Kestrel Foods, a key supplier for our company. He learns this after his first week.",
+  "question": "What is the appropriate action for Jai?",
+  "options": [
+   {
+    "why": "The code requires declaring any relative at a vendor within 30 days of joining.",
+    "text": "Ignore the relationship because it does not affect his current role."
+   },
+   {
+    "why": "The policy states conflicts of interest, including relatives at vendors, must be declared on HRMS within 30 days.",
+    "text": "Declare the relationship on HRMS within the 30-day window."
+   },
+   {
+    "why": "Declaration is mandatory before any reassignment; skipping it violates the code.",
+    "text": "Ask his manager to reassign him to a different project without declaring."
+   },
+   {
+    "why": "The ethics line is for concerns, but the required step is a formal HRMS declaration.",
+    "text": "Report the cousin to the anonymous ethics line."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:48:48.572+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s2_4",
+  "doc_id": "doc_conduct",
+  "set_no": 2,
+  "situation": "Aditi is preparing a presentation for a potential client from Tidewell Retail. The client sends her a confidential market analysis report and asks her to share it with her team.",
+  "question": "How should Aditi handle the report?",
+  "options": [
+   {
+    "why": "The code says confidential information must stay confidential, even after you leave.",
+    "text": "Distribute the report to her team because it will help the proposal."
+   },
+   {
+    "why": "The policy does not provide a permission process; the information must remain confidential.",
+    "text": "Ask HR for permission before sharing the report."
+   },
+   {
+    "why": "Confidential information must stay confidential, so she must not distribute it.",
+    "text": "Keep the report for herself and do not share it with anyone."
+   },
+   {
+    "why": "The ethics line is for concerns, not routine handling of client-provided confidential data.",
+    "text": "Forward the report to the ethics line for review."
+   }
+  ],
+  "answer": 2,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:48:48.572+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s3_1",
+  "doc_id": "doc_conduct",
+  "set_no": 3,
+  "situation": "Maya is invited to a weekend golf outing by a supplier who hopes to discuss future contracts. The invitation includes a complimentary lunch worth ₹4,800.",
+  "question": "What should Maya do?",
+  "options": [
+   {
+    "why": "The code says gifts over ₹5,000 must be declared; even though this is below, accepting could still be seen as influencing a business decision, which the conduct expects integrity.",
+    "text": "Accept the invitation and attend the outing, as the lunch cost is below the ₹5,000 threshold."
+   },
+   {
+    "why": "The conduct requires acting with integrity and avoiding situations that could be perceived as a conflict; declining maintains that standard.",
+    "text": "Decline the invitation to avoid any appearance of impropriety."
+   },
+   {
+    "why": "Only gifts over ₹5,000 need to be declared; reporting a sub‑threshold gift is unnecessary and could create a false record.",
+    "text": "Accept the lunch but report it to HR after the event."
+   },
+   {
+    "why": "Manipulating the gift amount still creates a conflict; the code advises avoiding the situation altogether.",
+    "text": "Ask the supplier to reduce the lunch cost to under ₹5,000 before accepting."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:38:07.903+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s3_2",
+  "doc_id": "doc_conduct",
+  "set_no": 3,
+  "situation": "Sameer is in his second week. His manager asks him to forward a client contract to a personal email for quick review.",
+  "question": "What should Sameer do?",
+  "options": [
+   {
+    "why": "The document says confidential information must stay confidential; sharing it outside company channels breaches that rule.",
+    "text": "Send the contract to the personal email as requested."
+   },
+   {
+    "why": "Confidential information must remain within company systems; using approved channels complies with the code.",
+    "text": "Decline and ask to use the company's secure file-share instead."
+   },
+   {
+    "why": "Involving another employee still violates the confidentiality rule.",
+    "text": "Ask a coworker to forward it for you."
+   },
+   {
+    "why": "Faking loss does not address the request and may create trust issues.",
+    "text": "Delete the contract and say you cannot find it."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:49:19.37+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s3_3",
+  "doc_id": "doc_conduct",
+  "set_no": 3,
+  "situation": "Yusuf is in his first week. A sales partner sends him a branded pen worth ₹5,500 as a thank-you for a quick response.",
+  "question": "What should Yusuf do?",
+  "options": [
+   {
+    "why": "The code says gifts over ₹5,000 must be declared to HR; keeping it without declaration violates the policy.",
+    "text": "Accept the pen and keep it on his desk."
+   },
+   {
+    "why": "The policy requires any gift over ₹5,000 to be declared to HR.",
+    "text": "Declare the gift to HR and ask if it can be retained."
+   },
+   {
+    "why": "Returning is acceptable, but the policy specifically requires declaration, not just return.",
+    "text": "Return the pen immediately without mentioning it to anyone."
+   },
+   {
+    "why": "Selling a gift is not mentioned; the policy mandates declaration, not personal profit.",
+    "text": "Sell the pen and keep the money as a personal reward."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:49:35+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s4_1",
+  "doc_id": "doc_conduct",
+  "set_no": 4,
+  "situation": "Rhea receives a complimentary lunch from a potential client after a product demo. The bill totals ₹4,800.",
+  "question": "What should Rhea do?",
+  "options": [
+   {
+    "why": "The code says gifts over ₹5,000 must be declared; even though this is under the limit, the policy still expects transparency for any hospitality.",
+    "text": "Accept the lunch and keep it a private matter."
+   },
+   {
+    "why": "While the amount is below ₹5,000, documenting hospitality aligns with the integrity clause and avoids any perception of impropriety.",
+    "text": "Accept the lunch and record it in HRMS as a hospitality expense."
+   },
+   {
+    "why": "The code only restricts gifts over ₹5,000; refusing a modest lunch is not required.",
+    "text": "Refuse the lunch because any gift from a client is prohibited."
+   },
+   {
+    "why": "Proactive recording is required by the integrity rule; waiting for a manager is not compliant.",
+    "text": "Accept the lunch and later report it only if asked by a manager."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:38:40.213+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s4_2",
+  "doc_id": "doc_conduct",
+  "set_no": 4,
+  "situation": "Leela is in her third week. Her manager asks her to forward a draft of a new product design to a friend who works at a competitor.",
+  "question": "What should Leela do?",
+  "options": [
+   {
+    "why": "The document says confidential information must stay confidential, even after you leave; sharing it with a competitor breaches confidentiality.",
+    "text": "Send the draft to the friend because it will help build a good relationship."
+   },
+   {
+    "why": "The code of conduct requires keeping confidential information confidential, so Leela must not disclose it.",
+    "text": "Refuse to share the draft and explain that the information is confidential."
+   },
+   {
+    "why": "Even with HR approval, sharing confidential product designs with a competitor violates the confidentiality rule.",
+    "text": "Ask HR for permission before sending it."
+   },
+   {
+    "why": "Falsifying a loss is dishonest and violates the integrity clause of the code of conduct.",
+    "text": "Delete the draft and tell the manager you lost it."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:49:48.019+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s4_3",
+  "doc_id": "doc_conduct",
+  "set_no": 4,
+  "situation": "Yusuf receives a branded notebook worth ₹5,200 from a sales partner during a networking event. He wants to keep it on his desk.",
+  "question": "What is the appropriate action for Yusuf?",
+  "options": [
+   {
+    "why": "Gifts over ₹5,000 must be declared to HR; keeping it without declaration breaches the integrity rule.",
+    "text": "Keep the notebook because it is a small token and does not affect work."
+   },
+   {
+    "why": "The conduct code requires any gift over ₹5,000 to be declared to HR.",
+    "text": "Declare the notebook to HR and ask for guidance."
+   },
+   {
+    "why": "Returning it avoids the declaration requirement but does not follow the proper process of reporting gifts.",
+    "text": "Return the notebook immediately without mentioning it to anyone."
+   },
+   {
+    "why": "Transferring an undeclared gift still violates the rule that gifts over ₹5,000 must be declared.",
+    "text": "Give the notebook to a colleague as a shared office supply."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:49:48.019+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s4_4",
+  "doc_id": "doc_conduct",
+  "set_no": 4,
+  "situation": "Ishaan discovers that his cousin works as a procurement officer at Lumora Health, a major supplier for our company. He has not mentioned this relationship to HR.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "The code requires declaring any relative at a vendor within 30 days of joining.",
+    "text": "Ignore it because the cousin does not influence his daily tasks."
+   },
+   {
+    "why": "Conflicts of interest, including relatives at vendors, must be declared on HRMS per the conduct policy.",
+    "text": "Declare the relationship on HRMS as a conflict of interest."
+   },
+   {
+    "why": "Disclosure must be made by the employee on HRMS, not delegated to a manager.",
+    "text": "Ask his manager to handle the disclosure for him."
+   },
+   {
+    "why": "The policy specifies declaration within 30 days of joining, not at a later review.",
+    "text": "Wait until a performance review to mention it."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:49:48.019+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s5_1",
+  "doc_id": "doc_conduct",
+  "set_no": 5,
+  "situation": "Leela is in her second week. A vendor from Saffron Lane Travel offers her a gift basket worth ₹4,800 during a meeting.",
+  "question": "What should Leela do?",
+  "options": [
+   {
+    "why": "The code only requires declaration for gifts over ₹5,000; however accepting any gift can still affect perception of integrity.",
+    "text": "Accept the gift because it is under the ₹5,000 threshold and keep it in her office."
+   },
+   {
+    "why": "The code permits gifts under ₹5,000 without declaration, so accepting is allowed.",
+    "text": "Accept the gift and log it in the HR system as a non-monetary item."
+   },
+   {
+    "why": "Refusing a permissible gift is not required by the code; it may strain the vendor relationship.",
+    "text": "Refuse the gift and ask the vendor to donate it to charity."
+   },
+   {
+    "why": "Manager approval is not needed for gifts below ₹5,000; this adds unnecessary steps.",
+    "text": "Accept the gift and forward it to her manager for approval."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:50:04.726+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s5_2",
+  "doc_id": "doc_conduct",
+  "set_no": 5,
+  "situation": "Sameer is in his third week. His manager asks him to share a confidential product roadmap with a friend who works at Lumora Health.",
+  "question": "How should Sameer respond?",
+  "options": [
+   {
+    "why": "The code says confidential information must stay confidential, even after leaving.",
+    "text": "Send the document because the friend is a trusted contact."
+   },
+   {
+    "why": "The code requires keeping confidential information confidential; sharing it would violate the policy.",
+    "text": "Refuse and explain that the information is confidential and cannot be shared."
+   },
+   {
+    "why": "Even with HR permission, sharing confidential data with an external party breaches the confidentiality rule.",
+    "text": "Ask HR for permission before sharing the document."
+   },
+   {
+    "why": "Partial sharing still risks confidentiality; the code mandates full protection of confidential information.",
+    "text": "Redact the sensitive sections and then share the rest."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:50:04.726+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s5_3",
+  "doc_id": "doc_conduct",
+  "set_no": 5,
+  "situation": "Ishaan is in his second week. A representative from Kestrel Foods invites him to a private dinner and offers to cover the bill.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "The code of conduct requires gifts or hospitality over ₹5,000 to be declared; accepting without declaration violates the policy.",
+    "text": "Accept the dinner and thank the representative."
+   },
+   {
+    "why": "The conduct rules state that gifts over ₹5,000 must be declared to HR, and declining avoids an undeclared benefit.",
+    "text": "Politely decline the dinner and inform HR of the invitation."
+   },
+   {
+    "why": "Failing to declare a hospitality expense over ₹5,000 breaches the integrity clause.",
+    "text": "Accept the dinner but do not mention it to anyone."
+   },
+   {
+    "why": "While reporting later is better than nothing, the policy requires immediate declaration to HR, not just an anonymous tip.",
+    "text": "Accept the dinner and later report it to the ethics line."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T15:04:33.507+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_conduct__s5_4",
+  "doc_id": "doc_conduct",
+  "set_no": 5,
+  "situation": "Maya is in her first month. She discovers that a relative works as a senior manager at Bluepeak Logistics, a vendor the team is evaluating.",
+  "question": "What is Maya's required action?",
+  "options": [
+   {
+    "why": "The conduct document mandates declaring any relative at a vendor as a conflict of interest.",
+    "text": "Ignore it because the relative is not involved in day-to-day operations."
+   },
+   {
+    "why": "The policy explicitly requires conflicts of interest to be declared on HRMS within 30 days.",
+    "text": "Declare the relationship on HRMS within 30 days of joining."
+   },
+   {
+    "why": "Only HRMS declaration satisfies the documented requirement; informing a manager alone is insufficient.",
+    "text": "Tell her manager but not HR."
+   },
+   {
+    "why": "Delaying the declaration breaches the 30-day rule for conflicts of interest.",
+    "text": "Wait until the vendor selection is complete before reporting."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T15:04:33.507+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_labour__s1_1",
+  "doc_id": "doc_labour",
+  "set_no": 1,
+  "situation": "Ishaan is interviewing a candidate for a sales role. The candidate asks if the company will provide a guaranteed gratuity after one year.",
+  "question": "What should Ishaan do?",
+  "options": [
+   {
+    "why": "The document states gratuity is payable only after 5 years of continuous service.",
+    "text": "Tell the candidate that gratuity is guaranteed after one year."
+   },
+   {
+    "why": "The document specifies gratuity eligibility after 5 years and that any statutory benefit queries must be checked with Ananya Sharma.",
+    "text": "Explain that gratuity is only payable after 5 years and advise the candidate to check with Ananya Sharma for details."
+   },
+   {
+    "why": "Changing salary does not address the statutory gratuity rule and may mislead the candidate.",
+    "text": "Offer the candidate a higher base salary instead of discussing gratuity."
+   },
+   {
+    "why": "The document says you must not promise statutory benefits without consulting Ananya Sharma.",
+    "text": "Ask the candidate to sign a contract before answering any benefit questions."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T15:19:05.616+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_labour__s1_2",
+  "doc_id": "doc_labour",
+  "set_no": 1,
+  "situation": "Leela receives a request from a vendor to share the PF contribution details of a new hire. The new hire's basic salary is ₹14,000 per month.",
+  "question": "How should Leela respond?",
+  "options": [
+   {
+    "why": "The document says you must not promise or share statutory benefit details without checking with Ananya Sharma.",
+    "text": "Send the PF details immediately as the vendor needs it for processing."
+   },
+   {
+    "why": "The document instructs to check with Ananya Sharma before discussing any statutory benefit.",
+    "text": "Confirm with Ananya Sharma before providing any PF information."
+   },
+   {
+    "why": "PF is mandatory for basic salary up to ₹15,000, so it does apply.",
+    "text": "Tell the vendor that PF does not apply because the salary is below ₹15,000."
+   },
+   {
+    "why": "Partial information still violates the rule to consult Ananya Sharma first.",
+    "text": "Provide only the employee’s contribution amount and omit the employer’s share."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T15:19:05.616+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_labour__s1_3",
+  "doc_id": "doc_labour",
+  "set_no": 1,
+  "situation": "Rhea is preparing the onboarding checklist for a new employee whose basic salary is ₹22,000. She wonders whether to enroll them in ESI.",
+  "question": "What is the correct action?",
+  "options": [
+   {
+    "why": "ESI only covers employees earning up to ₹21,000 per month.",
+    "text": "Enroll the employee in ESI because all employees must be covered."
+   },
+   {
+    "why": "The document states ESI eligibility is up to ₹21,000 and any benefit decision must be checked with Ananya Sharma.",
+    "text": "Do not enroll the employee in ESI and verify with Ananya Sharma before finalizing."
+   },
+   {
+    "why": "Enrolling ineligible employees violates the statutory rule.",
+    "text": "Enroll the employee in ESI and later adjust contributions if needed."
+   },
+   {
+    "why": "Eligibility is based on salary, not employee preference.",
+    "text": "Ask the employee if they want to opt into ESI voluntarily."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T15:19:05.616+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_labour__s1_4",
+  "doc_id": "doc_labour",
+  "set_no": 1,
+  "situation": "Farhan is drafting a job offer for Maya at Bluepeak Logistics. He wants to include a line that the company will match her PF contribution at 12%.",
+  "question": "What should Farhan do?",
+  "options": [
+   {
+    "why": "The document says you must not promise any statutory benefit without checking with Ananya Sharma.",
+    "text": "Include the PF matching statement as it is standard practice."
+   },
+   {
+    "why": "The document requires consulting Ananya Sharma before promising statutory benefits.",
+    "text": "Remove the PF statement and seek approval from Ananya Sharma before adding any benefit language."
+   },
+   {
+    "why": "Changing to a bonus does not address the rule about promising statutory benefits.",
+    "text": "Replace the PF statement with a higher bonus amount."
+   },
+   {
+    "why": "Even a footnote promises a statutory benefit without prior approval.",
+    "text": "Add a footnote that PF details will be discussed later."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T15:19:05.616+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_cs__s1_1",
+  "doc_id": "doc_learn_cs",
+  "set_no": 1,
+  "situation": "Tara receives a request from a client to change their contract terms on day 20 of her onboarding. She is unsure whether she can approve it.",
+  "question": "What should Tara do?",
+  "options": [
+   {
+    "why": "The document only authorizes Tara to own accounts after Day 35; she is not yet empowered to make contract changes.",
+    "text": "Approve the change immediately to keep the client happy."
+   },
+   {
+    "why": "Week 2 covers the escalation matrix (P1 within 2 hours); Tara should follow that process for contract changes.",
+    "text": "Escalate the request to her manager using the escalation matrix."
+   },
+   {
+    "why": "The buddy is only for shadowing renewals and QBR calls (Week 3–4); they are not authorized to approve contract changes.",
+    "text": "Ask her buddy to make the change for her."
+   },
+   {
+    "why": "Product training is already completed in Week 1; delaying is unnecessary and ignores the escalation matrix.",
+    "text": "Delay the response until she completes product training in Week 1."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:42:42.622+00:00",
+  "edited": false
+ },
+ {
+  "id": "doc_learn_cs__s1_2",
+  "doc_id": "doc_learn_cs",
+  "set_no": 1,
+  "situation": "On day 22, Tara receives an urgent email from a client asking to modify their contract terms. She is still in the learning phase and has not yet taken ownership of any accounts.",
+  "question": "What should Tara do?",
+  "options": [
+   {
+    "why": "The document states Tara only owns accounts after Day 35; she is not authorized to make contract changes yet.",
+    "text": "Immediately approve the contract change to keep the client happy."
+   },
+   {
+    "why": "Week 2 covers the escalation matrix (P1 within 2 hours); Tara should follow that process for urgent client requests.",
+    "text": "Escalate the request to her manager or the designated escalation point as per the escalation matrix."
+   },
+   {
+    "why": "The document does not grant Tara or her buddy authority to alter contracts before Tara owns accounts.",
+    "text": "Ask her buddy to make the change on her behalf without notifying anyone else."
+   },
+   {
+    "why": "Ignoring an urgent client request violates the escalation matrix guidance in Week 2.",
+    "text": "Ignore the email until she completes her QBR training in Week 4."
+   }
+  ],
+  "answer": 1,
+  "model": "openai/gpt-oss-120b",
+  "created_at": "2026-12-28T14:42:53.542+00:00",
+  "edited": false
+ }
+]

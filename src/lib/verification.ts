@@ -14,9 +14,11 @@ export const VERIFY = {
   /** Pass marks (percent of questions right). */
   QUIZ_PASS_PCT: 70,
   QUIZ_ACK_PASS_PCT: 80,
-  /** Questions per attempt (the brief allows 3–5). */
-  QUIZ_QUESTIONS: 4,
+  /** Questions per attempt (the brief allows 3–5): 3 recall + 2 HR-approved scenarios, or 5 recall when a module
+   *  has no usable scenario set (src/lib/scenarios.ts). */
+  QUIZ_QUESTIONS: 5,
   QUIZ_ACK_QUESTIONS: 5,
+  RECALL_WITH_SCENARIOS: 3,
   MIN_QUESTIONS: 3,
   /** Questions the LLM writes per document version (attempts draw fresh ones from this pool). */
   POOL_PER_DOC: 8,
@@ -31,7 +33,7 @@ export const VERIFY = {
   /** Sections a document is split into for "Read 2 of 3 sections". */
   READ_SECTIONS: 3,
   /** Time for the whole knowledge check; the browser auto-submits at 0 (answered questions count). */
-  QUIZ_TIME_S: 120,
+  QUIZ_TIME_S: 180, // 3 min: two of the five questions are short scenarios to read
   /** A submission this long after the limit is recorded as an over-time signal (network slack before that). */
   QUIZ_GRACE_S: 15,
 } as const;

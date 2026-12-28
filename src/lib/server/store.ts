@@ -7,11 +7,12 @@ import { publicFaq, type AnonQuestion } from "@/lib/anon";
 import { asOf } from "@/lib/timeline";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildSeed } from "@/data/seed";
+import { seedScenarioBank } from "@/data/scenarioSeed";
 import type { PodMember, Pulse, QuizAttemptSummary, Snapshot } from "@/lib/types";
 
 export type Table =
   | "employees" | "journey_templates" | "template_activities" | "tasks" | "feedback"
-  | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "anon_questions"
+  | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "scenario_bank" | "anon_questions"
   | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members";
 
 type Row = Record<string, unknown> & { id?: string | number };
@@ -176,6 +177,7 @@ export function freshMemory(): Mem {
     ai_cache: [],
     ai_calls: [],
     quiz_cache: [],
+    scenario_bank: seedScenarioBank() as unknown as Row[],
     anon_questions: clone(s.anon_questions) as unknown as Row[],
     events: [{ id: "ev_seed", actor: "system", action: "seed", entity: "database", entity_id: "all", before: null, after: { tasks: s.tasks.length }, at: new Date().toISOString(), source: null }],
     app_clock: [{ id: 1, today: s.today }],

@@ -4,6 +4,7 @@
 // Server: GET /api/ai-audit (HR only). What is logged and how: src/lib/server/audit.ts.
 import { Activity, ArrowLeft, ListTree, ScrollText, ShieldCheck } from "lucide-react";
 import { ControlRoom, ControlRoomSkeleton } from "./controlRoom/ControlRoom";
+import { ScenarioBank, ScenarioBankSkeleton } from "./ScenarioBank";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AUDIT_FEATURE_LABEL, AUDIT_FEATURES, AUDIT_OUTCOMES, AUDIT_ROLES, type AiCallRow, type AuditOutcome, type AuditSummary, type RunTrace } from "@/lib/aiAudit";
@@ -24,8 +25,8 @@ export function AiAuditPage() {
   const me = useIdentity(snap, "hr");
   // The loading state is the page itself — same header, same Control Room boxes — so nothing moves when data arrives.
   return (
-    <AppShell me={me} loading={<AuditFrame asId={me?.id ?? null}><ControlRoomSkeleton /><EveryCallCard data={null} open={false} /></AuditFrame>}>
-      {snap && me ? <AuditView snap={snap} me={me} /> : <AuditFrame asId={me?.id ?? null}><ControlRoomSkeleton /><EveryCallCard data={null} open={false} /></AuditFrame>}
+    <AppShell me={me} loading={<AuditFrame asId={me?.id ?? null}><ControlRoomSkeleton /><ScenarioBankSkeleton /><EveryCallCard data={null} open={false} /></AuditFrame>}>
+      {snap && me ? <AuditView snap={snap} me={me} /> : <AuditFrame asId={me?.id ?? null}><ControlRoomSkeleton /><ScenarioBankSkeleton /><EveryCallCard data={null} open={false} /></AuditFrame>}
     </AppShell>
   );
 }
@@ -77,6 +78,7 @@ function AuditView({ snap, me }: { snap: Snapshot; me: Employee }) {
       <div id="ai-control-room">
         <ControlRoom snap={snap} me={me} calls={data ? data.calls : null} />
       </div>
+      <ScenarioBank snap={snap} me={me} />
       <EveryCall data={data} snap={snap} me={me} />
     </AuditFrame>
   );

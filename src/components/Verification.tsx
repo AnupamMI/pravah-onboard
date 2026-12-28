@@ -7,6 +7,7 @@ import { useData } from "@/lib/client/data";
 import { formatDate } from "@/lib/dates";
 import { canUpdateTask, visibleJoiners } from "@/lib/permissions";
 import type { GradedQuestion } from "@/lib/quiz";
+import { scenarioChip } from "@/lib/scenarios";
 import type { Employee, Snapshot, Task } from "@/lib/types";
 import { canVerify, checkName, gateHint, integrityLines, isQuiz, materialDocs, needsCounterpart, passMarkPct, questionCount, readingGate, seesFlags, trustDetail, trustOf, verifierOf, VERIFY } from "@/lib/verification";
 import { InfoButton, Tip, TipBody } from "./Tip";
@@ -221,7 +222,7 @@ export function TaskEvidence({ task, snap, me, onOpenDoc }: { task: Task; snap: 
 }
 
 // ------------------------------------------------------------------ knowledge-check dialog
-type Started = { attemptId: string; check: string; questions: { id: string; q: string; options: string[]; doc_id: string }[]; passMarkPct: number; needsAck: boolean; source: "llm" | "bank"; attemptNo: number; timeLimitS: number };
+type Started = { attemptId: string; check: string; questions: { id: string; q: string; options: string[]; doc_id: string; kind?: "scenario"; situation?: string; chip?: string }[]; passMarkPct: number; needsAck: boolean; source: "llm" | "bank"; attemptNo: number; timeLimitS: number };
 type Result = { score: number; total: number; passed: boolean; passMarkPct: number; missingAck: boolean; durationS: number; fast: boolean; results: GradedQuestion[] };
 
 export function QuizDialog({ task, me, onClose }: { task: Task; me: Employee; onClose: () => void }) {
@@ -320,8 +321,8 @@ export function QuizDialog({ task, me, onClose }: { task: Task; me: Employee; on
         <div className="space-y-3">
           <p className="rounded-[10px] border-[1.5px] border-line bg-accent-soft px-3 py-2 font-semibold">Take your time with the document — the check is short.</p>
           <p>
-            {questionCount(task.verify)} multiple-choice questions written only from the linked documents, {VERIFY.QUIZ_TIME_S / 60} minutes in total. Pass mark {passMarkPct(task.verify)}%
-            {task.verify === "quiz_ack" ? ", plus a short acknowledgement" : ""}. Retry as often as you like — each try gets fresh questions in a new order.
+            {questionCount(task.verify)} multiple-choice questions, {VERIFY.QUIZ_TIME_S / 60} minutes in total: {VERIFY.RECALL_WITH_SCENARIOS} on the linked documents and 2 short workplace scenarios that test what you would do (when HR has approved scenarios for this topic). Pass mark {passMarkPct(task.verify)}%
+            {task.verify === "quiz_ack" ? ", plus a short acknowledgement" : ""}. Retry as often as you like — each try gets fresh questions in a new order, and different scenarios.
           </p>
           <p className="meta">Passing completes “{task.title}” as Verified. Your answers are checked on the server.</p>
           <button type="button" className="btn-primary" disabled={busy} onClick={start}>
@@ -339,12 +340,19 @@ export function QuizDialog({ task, me, onClose }: { task: Task; me: Employee; on
             <span className="meta num">{answers.filter((a) => a !== null).length} / {quiz.questions.length} answered</span>
           </div>
           <p className="meta">
-            Attempt {quiz.attemptNo} · pass {quiz.passMarkPct}% · at 0:00 your answers so far are submitted · {quiz.source === "llm" ? "questions written by the AI from the documents, each checked against a quote" : "questions from the pre-written bank (AI offline)"}
+            Attempt {quiz.attemptNo} · pass {quiz.passMarkPct}% · at 0:00 your answers so far are submitted · {quiz.source === "llm" ? "document questions written by the AI from the documents, each checked against a quote" : "document questions from the pre-written bank (AI offline)"}
+            {quiz.questions.some((q) => q.kind === "scenario") ? " · scenarios from a bank HR reviews (never written during your check)" : ""}
           </p>
           <ol className="space-y-4">
             {quiz.questions.map((q, i) => (
               <li key={q.id}>
                 <fieldset>
+                  {q.kind === "scenario" && (
+                    <div className="mb-2 space-y-1.5">
+                      <span className="chip !whitespace-normal">{q.chip}</span>
+                      <p className="rounded-[8px] border-[1.5px] border-line bg-surface-2 px-3 py-2">{q.situation}</p>
+                    </div>
+                  )}
                   <legend className="mb-2 font-semibold">
                     {i + 1}. {q.q}
                   </legend>
@@ -396,12 +404,23 @@ export function QuizDialog({ task, me, onClose }: { task: Task; me: Employee; on
                     {i + 1}. {r.q}
                   </span>
                 </div>
-                {!r.correct && <p className="meta mt-1">Your answer: {r.chosen === null ? "—" : r.options[r.chosen]}</p>}
+                {r.kind === "scenario" && (
+                  <p className="meta mt-1">
+                    <span className="chip mr-1.5 !whitespace-normal">{scenarioChip(r.review)}</span>
+                    {r.situation}
+                  </p>
+                )}
+                {!r.correct && (
+                  <p className="meta mt-1">
+                    Your answer: {r.chosen === null ? "—" : r.options[r.chosen]}
+                    {r.chosen !== null && r.whys?.[r.chosen] ? ` — ${r.whys[r.chosen]}` : ""}
+                  </p>
+                )}
                 <p className="mt-1 text-[14px]">
                   <b className="font-semibold">Answer:</b> {r.options[r.answer]}
                 </p>
                 <p className="meta mt-1">
-                  {r.explanation} <span className="block">Source: {r.source.title} › {r.source.section}</span>
+                  {r.explanation} <span className="block">Source: {r.source.title} › {r.kind === "scenario" ? "Scenario (based on this document)" : r.source.section}</span>
                 </p>
               </li>
             ))}
