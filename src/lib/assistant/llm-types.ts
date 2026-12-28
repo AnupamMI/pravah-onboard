@@ -21,6 +21,21 @@ export interface ChatResult {
   tool_calls: ToolCallMsg[];
   /** Tokens in / out, when the provider reports them (AI usage card). */
   usage?: { in: number; out: number };
+  /** Which model actually answered (the fallback chain may use a backup). */
+  model?: string;
+  /** What the provider said about its limits on this reply (x-ratelimit-* headers). */
+  limits?: RateInfo;
+}
+
+/** A provider's rate-limit headers, as sent (Groq: requests are per day, tokens per minute). */
+export interface RateInfo {
+  limitRequests?: number | null;
+  remainingRequests?: number | null;
+  resetRequests?: string | null;
+  limitTokens?: number | null;
+  remainingTokens?: number | null;
+  resetTokens?: string | null;
+  retryAfter?: number | null;
 }
 
 export interface ChatOptions {

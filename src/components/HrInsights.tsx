@@ -3,6 +3,7 @@
 import { Cpu, FileWarning, Repeat } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { RecurringQuestion } from "@/lib/anon";
+import type { ModelHeadroom } from "@/lib/modelChain";
 import type { UsageSummary } from "@/lib/aiUsage";
 import type { UnclearDoc } from "@/lib/docQuality";
 import type { Employee, Snapshot } from "@/lib/types";
@@ -112,7 +113,15 @@ export function ContentGaps({ snap, me }: { snap: Snapshot; me: Employee }) {
   );
 }
 
-type Usage = UsageSummary & { provider: string; available: boolean; reason: string | null; models: { full: string | null; small: string | null } };
+type Usage = UsageSummary & {
+  provider: string;
+  available: boolean;
+  reason: string | null;
+  models: { full: string | null; small: string | null };
+  headroom?: ModelHeadroom[];
+  setupModel?: string;
+  lastAnswer?: { model: string; at: string; feature: string; note: string | null } | null;
+};
 
 export function AiUsageCard({ snap, me }: { snap: Snapshot; me: Employee }) {
   const lastEvent = snap.events[0]?.id;
@@ -132,9 +141,10 @@ export function AiUsageCard({ snap, me }: { snap: Snapshot; me: Employee }) {
           <div className="flex flex-wrap items-center gap-2">
             {!data.available ? <span className="chip bg-warn-soft">AI offline · {data.reason ?? "no key"}</span> : data.exhausted ? <span className="chip bg-warn-soft">AI offline — daily limit</span> : <span className="chip bg-ok-soft">AI on</span>}
             <span className="meta">
-              {data.provider} · answers {data.models.full ?? "—"} · helpdesk {data.models.small ?? "—"}
+              {data.provider} · Ask Pravah starts at {data.models.full ?? "—"} · drafts &amp; summaries at {data.models.small ?? "—"}
             </span>
           </div>
+          {data.headroom && data.headroom.length > 0 && <ModelHeadroomTable rows={data.headroom} last={data.lastAnswer ?? null} />}
           <div>
             <div className="mb-1 flex items-baseline justify-between">
               <span className="font-semibold">Calls today</span>
@@ -189,6 +199,56 @@ export function Mini({ label, value, sub }: { label: string; value: string; sub?
       <div className="num text-[22px] leading-none">{value}</div>
       <div className="meta mt-1">{label}</div>
       {sub && <div className="meta">{sub}</div>}
+    </div>
+  );
+}
+
+/** Each model's headroom today: requests and tokens used vs the free-tier limits, and whether the chain can use it. */
+function ModelHeadroomTable({ rows, last }: { rows: ModelHeadroom[]; last: { model: string; at: string; feature: string; note: string | null } | null }) {
+  return (
+    <div className="space-y-2">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-left text-[14px]">
+          <caption className="label mb-1 text-left">Models today · free tier: 100 requests and 200K tokens a day, 10 a minute, 8K tokens a minute each</caption>
+          <thead>
+            <tr className="label">
+              <th scope="col" className="py-1.5 pr-3 font-semibold">Model</th>
+              <th scope="col" className="py-1.5 pr-3 font-semibold">Used for</th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-semibold">Requests</th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-semibold">Tokens</th>
+              <th scope="col" className="py-1.5 font-semibold">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((m) => (
+              <tr key={m.model} className="border-t-[1.5px] border-line">
+                <td className="py-1.5 pr-3 font-medium">{m.label}</td>
+                <td className="meta py-1.5 pr-3">{m.role}</td>
+                <td className="num py-1.5 pr-3 text-right">
+                  {m.requests + m.setupRequests} / {m.requestLimit}
+                  {m.setupRequests > 0 && <span className="meta block">{m.setupRequests} by setup</span>}
+                  {m.providerRemainingRequests !== null && <span className="meta block">provider says {m.providerRemainingRequests} left</span>}
+                </td>
+                <td className="num py-1.5 pr-3 text-right">
+                  {fmt(m.tokens)} / {fmt(m.tokenLimit)}
+                </td>
+                <td className="py-1.5">
+                  <span className={`chip ${m.ok ? "bg-ok-soft" : "bg-warn-soft"}`}>{m.status}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="meta">
+        {last ? (
+          <>
+            Last answer by <span className="font-semibold text-ink">{last.model}</span> · {last.at.slice(11, 16)} UTC{last.note ? ` · ${last.note}` : ""}
+          </>
+        ) : (
+          "No model has answered yet today."
+        )}
+      </p>
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { AUDIT_FEATURE_OF, classifyFailure } from "@/lib/aiAudit";
-import { AI_LIMITS, BUDGET_REASON, dailyLimit, summariseUsage, type AiFeature, type UsageRow, type UsageSummary } from "@/lib/aiUsage";
+import { AI_LIMITS, BUDGET_REASON, dailyLimit, isFeatureKey, summariseUsage, type AiFeature, type UsageRow, type UsageSummary } from "@/lib/aiUsage";
 import type { ChatMessage, ChatOptions, ChatResult, LlmProvider, ToolDef } from "@/lib/assistant/llm-types";
 import { recordCacheHit, recordLlmFailure, recordLlmResult } from "./audit";
 import { getStore, type Store } from "./store";
@@ -21,7 +21,7 @@ export class BudgetError extends Error {
 /** Calls made today across all features. */
 export async function callsToday(store: Store = getStore(), day = realDay()): Promise<number> {
   const rows = await store.all<UsageRow>("ai_usage");
-  return rows.filter((r) => String(r.day).slice(0, 10) === day && !r.key.startsWith("user:")).reduce((s, r) => s + Number(r.calls ?? 0), 0);
+  return rows.filter((r) => String(r.day).slice(0, 10) === day && isFeatureKey(r.key)).reduce((s, r) => s + Number(r.calls ?? 0), 0);
 }
 
 export async function budgetExhausted(store: Store = getStore(), limit = dailyLimit()): Promise<boolean> {
@@ -33,7 +33,7 @@ export async function usageSummary(store: Store = getStore()): Promise<UsageSumm
 }
 
 /** Count something without failing the caller (usage is bookkeeping, never a reason to break a feature). */
-export async function recordUsage(feature: AiFeature | `user:${string}`, delta: Parameters<Store["bumpUsage"]>[2], store: Store = getStore()): Promise<void> {
+export async function recordUsage(feature: AiFeature | `user:${string}` | `model:${string}` | `setup:${string}`, delta: Parameters<Store["bumpUsage"]>[2], store: Store = getStore()): Promise<void> {
   try {
     await store.bumpUsage(realDay(), feature, delta);
   } catch (e) {
@@ -80,6 +80,22 @@ interface CacheRow<T> {
   value: T;
   expires_at: string | null;
   created_at: string;
+}
+
+/** A cached value without counting a hit (the caller decides whether it's usable, then calls countCacheHit). */
+export async function cachePeek<T>(key: string, store: Store = getStore(), now: Date = new Date()): Promise<T | null> {
+  try {
+    const row = await store.get<CacheRow<T>>("ai_cache", key);
+    if (!row || (row.expires_at && new Date(row.expires_at) <= now)) return null;
+    return row.value;
+  } catch {
+    return null;
+  }
+}
+/** Count a cache hit served after cachePeek (usage + one audit row naming the model that wrote it). */
+export async function countCacheHit(feature: AiFeature, value: unknown, model: string | null, store: Store = getStore()): Promise<void> {
+  await recordUsage(feature, { cache_hits: 1 }, store);
+  recordCacheHit(AUDIT_FEATURE_OF[feature], value, store, model);
 }
 
 /** A cached value (null if missing or expired). A hit is counted for the feature. */

@@ -5,18 +5,14 @@
 import { BookOpen, Check, EyeOff, Loader2, Send, ShieldAlert, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { AssistantReply } from "@/lib/assistant/offline";
+import { SUGGESTED } from "@/lib/assistant/suggested";
 import { useData } from "@/lib/client/data";
-import type { Employee, Role } from "@/lib/types";
+import type { Employee } from "@/lib/types";
 import { AnonAskBox, FaqList } from "./AnonQuestions";
 import { DocViewer } from "./shared";
 import { Tip } from "./Tip";
 
-export const SUGGESTED: Record<Role, string[]> = {
-  joiner: ["What should I complete this week?", "When is my POSH training due?", "Who do I ask about payroll?"],
-  buddy: ["What do I owe my joiner this week?", "What's overdue that I own?", "Who do I ask about payroll?"],
-  manager: ["Who needs attention?", "What's overdue in my team?", "What do I owe my joiners this week?"],
-  hr: ["Where are the onboarding bottlenecks?", "Which compliance tasks are overdue?", "Who needs attention?"],
-};
+export { SUGGESTED };
 
 const TOOL_LABEL: Record<string, string> = {
   get_my_tasks: "your tasks",

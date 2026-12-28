@@ -16,7 +16,8 @@
     "db:migrate": "tsx scripts/db-migrate.ts",
     "check:progress": "tsx --conditions=react-server scripts/check-progress.ts",
     "quiz:warm": "tsx --conditions=react-server scripts/quiz-warm.ts",
-    "scenario:warm": "tsx --conditions=react-server scripts/scenario-warm.ts"
+    "scenario:warm": "tsx --conditions=react-server scripts/scenario-warm.ts",
+    "chips:warm": "tsx --conditions=react-server scripts/chips-warm.ts"
   },
   "dependencies": {
     "@langfuse/otel": "^6.2.0",

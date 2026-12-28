@@ -10,8 +10,7 @@ import { isQuiz, materialDocs } from "@/lib/verification";
 import { seedApproved, SEED_APPROVER } from "@/data/scenarioSeed";
 import { ActionError, logEvent } from "./actions";
 import { getStore, type Store } from "./store";
-import { withAudit } from "./audit";
-import { getLlm, liveModel } from "./llm";
+import { setupLlm } from "./llm";
 
 /** The modules (documents) that have a knowledge check: every approved document a quiz activity links. */
 export async function quizModules(store: Store): Promise<DocumentRow[]> {
@@ -243,16 +242,10 @@ export async function reviewScenario(input: { actorId: string; id: string; actio
 export { SEED_APPROVER };
 
 /**
- * The model that writes the scenario bank: a separate, smaller model (Groq: openai/gpt-oss-20b, or SCENARIO_MODEL),
- * so setup never spends the live app's main-model quota. Refused if it would be the live model itself. Tracked and
- * audited like every call: ai_calls records this model, feature "scenario_gen".
+ * The model that writes and reviews the scenario bank: the setup model (SETUP_MODEL, default qwen/qwen3.8-27b) —
+ * never a live model, so setup leaves the live quotas alone, and it stops at SETUP_DEADLINE. Audited like every call:
+ * ai_calls records this model, feature "scenario_gen".
  */
-export const SCENARIO_MODEL_DEFAULT = "openai/gpt-oss-20b";
 export function scenarioLlm(): LlmProvider {
-  const provider = (process.env.LLM_PROVIDER ?? "groq").trim().toLowerCase();
-  const model = process.env.SCENARIO_MODEL?.trim() || (provider === "groq" ? SCENARIO_MODEL_DEFAULT : undefined);
-  const llm = withAudit(getLlm("quizzes", "small", model), { feature: "scenario_gen" });
-  if (llm.available && llm.model && llm.model === liveModel())
-    return { name: llm.name, model: null, available: false, reason: `Refusing to write the scenario bank with the live model (${llm.model}) — set SCENARIO_MODEL to a smaller one`, chat: () => Promise.reject(new Error("live model")) };
-  return llm;
+  return setupLlm({ audit: "scenario_gen" });
 }

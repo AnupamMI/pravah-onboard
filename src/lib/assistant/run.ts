@@ -8,7 +8,9 @@ import type { ChatMessage, LlmProvider } from "./llm-types";
 import { answerOffline, callTool, citationsFrom, type AssistantReply, type Citation, type ToolCall } from "./offline";
 import { toolDefinitions, type ToolCtx } from "./tools";
 
-export const ASSISTANT = { MAX_ROUNDS: 4, MAX_HISTORY: 6, MAX_TOOL_RESULT_CHARS: 6000 } as const;
+// Token budget (free tiers allow 8K tokens a minute per model): the last 4 turns, 800 characters each, and tool
+// results cut at 3,500 characters (~900 tokens) keep a whole question well inside one minute's allowance.
+export const ASSISTANT = { MAX_ROUNDS: 4, MAX_HISTORY: 4, MAX_HISTORY_CHARS: 800, MAX_TOOL_RESULT_CHARS: 3500, MAX_TOKENS: 600 } as const;
 
 export interface Turn {
   role: "user" | "assistant";
@@ -37,14 +39,14 @@ export async function runAssistant(question: string, history: Turn[], ctx: ToolC
   const docResults: { grounded: boolean; say?: string }[] = [];
   const messages: ChatMessage[] = [
     { role: "system", content: systemPrompt(ctx) },
-    ...history.slice(-ASSISTANT.MAX_HISTORY).map((t) => ({ role: t.role, content: t.content.slice(0, 2000) }) as ChatMessage),
+    ...history.slice(-ASSISTANT.MAX_HISTORY).map((t) => ({ role: t.role, content: t.content.slice(0, ASSISTANT.MAX_HISTORY_CHARS) }) as ChatMessage),
     { role: "user", content: question },
   ];
   const defs = toolDefinitions(ctx.me.role);
 
   try {
     for (let round = 0; round < ASSISTANT.MAX_ROUNDS; round++) {
-      const res = await llm.chat(messages, defs);
+      const res = await llm.chat(messages, defs, { maxTokens: ASSISTANT.MAX_TOKENS });
       if (res.tool_calls.length === 0) {
         const answer = (res.content ?? "").trim();
         if (!answer) return answerOffline(question, ctx, "The model returned an empty answer", llm.name);

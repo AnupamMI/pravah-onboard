@@ -14,7 +14,8 @@
 //   npm run scenario:warm -- --no-review        skip the reviewer pass (new drafts then stay drafts: only passed ones are seed-approved)
 // Reviewer pass: a second call per scenario checks it is logical, has exactly one clearly correct option that follows
 // the document, shares no PII with outsiders, and has no other defensible option. Failed → draft with the reason.
-// Model: openai/gpt-oss-20b on Groq (or SCENARIO_MODEL) — never the live app's main model, so its quota is left alone.
+// Model: the setup model (SETUP_MODEL, default qwen/qwen3.8-27b) — never a live model, so the live quotas are left
+// alone. Stops on its own at SETUP_DEADLINE (default 30 Dec 2026 18:00 IST).
 import { readFileSync, writeFileSync } from "node:fs";
 
 for (const line of (() => { try { return readFileSync(".env.local", "utf8").split(/\r?\n/); } catch { return []; } })()) {
@@ -23,6 +24,7 @@ for (const line of (() => { try { return readFileSync(".env.local", "utf8").spli
 }
 
 async function main() {
+  (await import("./setup-guard")).stopAtDeadline("scenario:warm");
   const args = new Set(process.argv.slice(2));
   const { getStore } = await import("../src/lib/server/store");
   const { flushAiAudit } = await import("../src/lib/server/audit");

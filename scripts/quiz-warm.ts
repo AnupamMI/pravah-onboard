@@ -9,6 +9,7 @@ for (const line of (() => { try { return readFileSync(".env.local", "utf8").spli
 }
 
 async function main() {
+  (await import("./setup-guard")).stopAtDeadline("quiz:warm");
   const { getStore } = await import("../src/lib/server/store");
   const { setupLlm } = await import("../src/lib/server/llm");
   const { warmQuizCache } = await import("../src/lib/server/quiz");

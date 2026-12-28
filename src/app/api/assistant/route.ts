@@ -4,13 +4,13 @@
 // budget everyone gets the rules-based answer with "AI offline — daily limit reached".
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { AI_LIMITS, BUDGET_REASON, hashKey } from "@/lib/aiUsage";
+import { AI_LIMITS, BUDGET_REASON } from "@/lib/aiUsage";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import type { AssistantReply } from "@/lib/assistant/offline";
 import { runAssistant } from "@/lib/assistant/run";
-import { normaliseQuestion } from "@/lib/triage";
+import { answerKey, chipEntry, chipHit, chipKey, isSuggested, type ChipEntry } from "@/lib/assistant/suggested";
 import { ActionError } from "@/lib/server/actions";
-import { budgetExhausted, cacheGet, cacheSet, takeUserQuota } from "@/lib/server/ai";
+import { budgetExhausted, cacheGet, cachePeek, cacheSet, countCacheHit, takeUserQuota } from "@/lib/server/ai";
 import { recordAssistantTurn, withAiContext } from "@/lib/server/audit";
 import { handle, id } from "@/lib/server/http";
 import { getLlm } from "@/lib/server/llm";
@@ -34,15 +34,26 @@ export async function POST(req: Request) {
     let llm = getLlm("assistant");
 
     // Document answers are the same for everyone with this role while the documents don't change: cache them 24 h.
-    // Personal answers (tasks, health, people) are never cached. Follow-ups (with history) aren't either.
-    const versions = snap.documents.filter((d) => d.approved !== false).map((d) => `${d.id}@${d.version}`).sort().join(",");
-    const key = b.history.length ? null : `answer:${me.role}:${hashKey(versions)}:${hashKey(normaliseQuestion(b.question))}`;
+    // Suggested questions (chips) are cached per person, served only while the data behind them is unchanged
+    // (src/lib/assistant/suggested.ts). Other personal answers and follow-ups (with history) are never cached.
+    const key = b.history.length ? null : answerKey(me.role, snap.documents, b.question);
+    const chip = !b.history.length && isSuggested(me.role, b.question) ? chipKey(me.id, b.question) : null;
+    const ctx = { snap, me };
     // One Langfuse trace per question: its calls share this key; the final (masked) answer closes it.
     const traceKey = `ask_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
     const turn = (r: AssistantReply, cached = false) => recordAssistantTurn({ traceKey, question: b.question, answer: r.answer, mode: r.mode === "offline" ? "offline" : "ai", reason: r.mode === "offline" ? (r.reason ?? null) : null, cached });
     if (key && llm.available) {
       const hit = await withAiContext({ actorId: me.id, traceKey }, () => cacheGet<AssistantReply>(key, "assistant"));
       if (hit) {
+        turn(hit, true);
+        return { ...hit, cached: true };
+      }
+    }
+    if (chip && llm.available) {
+      const entry = await cachePeek<ChipEntry>(chip);
+      const hit = chipHit(entry, ctx);
+      if (hit) {
+        await withAiContext({ actorId: me.id, traceKey }, () => countCacheHit("assistant", hit.answer, entry?.model ?? null));
         turn(hit, true);
         return { ...hit, cached: true };
       }
@@ -55,10 +66,16 @@ export async function POST(req: Request) {
         if (!quota.ok) llm = offline(llm, `AI offline — you've asked ${quota.limit} questions today, your daily limit. Answers come from the rules until tomorrow.`);
       }
     }
-    const reply = await withAiContext({ actorId: me.id, traceKey }, () => runAssistant(b.question, b.history, { snap, me }, llm));
+    let answeredBy: string | null = null;
+    const seen: LlmProvider = { ...llm, chat: async (m, t, o) => { const r = await llm.chat(m, t, o); answeredBy = r.model ?? llm.model; return r; } };
+    const reply = await withAiContext({ actorId: me.id, traceKey }, () => runAssistant(b.question, b.history, ctx, llm.available ? seen : llm));
     turn(reply);
     const docsOnly = reply.tools.length > 0 && reply.tools.every((t) => t.name === "search_docs" && t.ok);
     if (key && reply.mode === "ai" && docsOnly && reply.citations.length) await cacheSet(key, "assistant", reply, AI_LIMITS.ANSWER_TTL_HOURS);
+    else if (chip) {
+      const entry = chipEntry(reply, ctx, answeredBy);
+      if (entry) await cacheSet(chip, "assistant", entry, AI_LIMITS.CHIP_TTL_HOURS);
+    }
     return reply;
   });
 }

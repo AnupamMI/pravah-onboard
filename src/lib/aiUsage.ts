@@ -26,6 +26,8 @@ export const AI_LIMITS = {
   ANON_SERVER_PER_DAY: 10,
   /** Cached document answers live this long. */
   ANSWER_TTL_HOURS: 24,
+  /** Cached suggested-question answers (served only while their data is unchanged). Long enough to span send day. */
+  CHIP_TTL_HOURS: 24 * 14,
 } as const;
 
 export function dailyLimit(env: string | undefined = process.env.AI_DAILY_CALL_LIMIT): number {
@@ -61,9 +63,13 @@ export interface UsageSummary {
   byFeature: { feature: AiFeature; label: string; calls: number; cacheHits: number; tokensIn: number; tokensOut: number; fallbacks: number }[];
 }
 
+/** ai_usage rows per feature have plain keys; "user:…" (per-person limits), "model:…" and "setup:…" (per-model
+ *  counts, src/lib/server/llm.ts) are kept apart so nothing is counted twice. */
+export const isFeatureKey = (key: string) => !key.includes(":");
+
 /** Feature rows only (per-person rows are "user:…" and only used for limits). */
 export function summariseUsage(rows: UsageRow[], day: string, limit: number): UsageSummary {
-  const today = rows.filter((r) => String(r.day).slice(0, 10) === day && !r.key.startsWith("user:"));
+  const today = rows.filter((r) => String(r.day).slice(0, 10) === day && isFeatureKey(r.key));
   const sum = (k: keyof UsageRow, list = today) => list.reduce((s, r) => s + Number(r[k] ?? 0), 0);
   const calls = sum("calls");
   const cacheHits = sum("cache_hits");

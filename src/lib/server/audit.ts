@@ -134,8 +134,8 @@ function markRejected(row: Pending, reason: string) {
 }
 
 /** A cached reply was served: no model call. */
-export function recordCacheHit(feature: AuditFeature, value: unknown, store: Store = getStore()) {
-  recordAiCall({ feature, outcome: "ok", cacheHit: true, output: typeof value === "string" ? value : JSON.stringify(value) }, store);
+export function recordCacheHit(feature: AuditFeature, value: unknown, store: Store = getStore(), model: string | null = null) {
+  recordAiCall({ feature, model, outcome: "ok", cacheHit: true, output: typeof value === "string" ? value : JSON.stringify(value) }, store);
 }
 
 /** One row per agent run (its LLM calls carry the same run_id), plus a Langfuse trace with a span per agent. */

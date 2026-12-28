@@ -296,17 +296,17 @@ describe("Scenario bank: daily provider limits", () => {
 });
 
 describe("Scenario bank: written by the smaller model, first sets first", () => {
-  it("scenario:warm uses openai/gpt-oss-20b (never the live 120b); a SCENARIO_MODEL equal to the live model is refused", async () => {
+  it("scenario:warm uses the setup model qwen/qwen3.8-27b (never a live model); a SETUP_MODEL equal to a live model is refused", async () => {
     const { scenarioLlm } = await import("@/lib/server/scenarios");
     const env = { ...process.env };
     try {
-      Object.assign(process.env, { LLM_PROVIDER: "groq", GROQ_API_KEY: "test-not-a-key", LLM_MODEL_SMALL: "openai/gpt-oss-120b" });
-      delete process.env.SCENARIO_MODEL;
-      delete process.env.LLM_MODEL;
-      const llm = scenarioLlm();
-      expect(llm.model).toBe("openai/gpt-oss-20b");
-      process.env.SCENARIO_MODEL = "openai/gpt-oss-120b";
-      expect(scenarioLlm().available).toBe(false);
+      Object.assign(process.env, { LLM_PROVIDER: "groq", GROQ_API_KEY: "test-not-a-key" });
+      for (const k of ["SETUP_MODEL", "LLM_MODEL", "LLM_MODEL_SMALL"]) delete process.env[k];
+      expect(scenarioLlm().model).toBe("qwen/qwen3.8-27b");
+      for (const live of ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]) {
+        process.env.SETUP_MODEL = live;
+        expect(scenarioLlm().available).toBe(false);
+      }
     } finally {
       process.env = env;
     }
