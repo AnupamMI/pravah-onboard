@@ -1,6 +1,6 @@
 // AI audit (server): the ONE place that records LLM activity — every call through the tracked provider
 // (src/lib/server/ai.ts → trackLlm), every cache hit (cacheGet), every validation reject (llmReject, src/lib/llmReject.ts) and every
-// fallback. Rows go to ai_calls; with LANGFUSE_* env vars set, a Langfuse trace too.
+// fallback. Rows go to ai_calls; with the Langfuse keys set, a Langfuse trace too.
 // Fire-and-forget: rows are written after the response (Next's after()), errors are swallowed, the user waits on
 // nothing here. No person id is ever written — the caller's id lives only in memory, to look up their role.
 import "server-only";
@@ -8,6 +8,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { after } from "next/server";
 import { Langfuse } from "langfuse";
 import { anonPreview, auditRole, PROMPT_VERSION, preview, type AiCallRow, type AuditFeature, type AuditOutcome } from "@/lib/aiAudit";
+import { langfuseEvents } from "@/lib/langfuseTrace";
 import type { ChatMessage, ChatResult, LlmProvider } from "@/lib/assistant/llm-types";
 import { onReject } from "@/lib/llmReject";
 import type { AgentMessage, Employee } from "@/lib/types";
@@ -206,54 +207,54 @@ export async function flushAiAudit(): Promise<void> {
 }
 
 // ------------------------------------------------------------------ Langfuse (optional)
-let lf: Langfuse | null | undefined;
-function langfuse(): Langfuse | null {
+// Env (server only, set in Vercel): LANGFUSE_PUBLIC_KEY + LANGFUSE_SECRET_KEY turn it on; LANGFUSE_HOST (or the SDK's
+// own LANGFUSE_BASEURL) picks the region, default https://cloud.langfuse.com. Keys are never logged or sent anywhere else.
+// What is sent is built from the SAME stored ai_calls rows (already masked: emails, phones, ID numbers; helpdesk
+// questions anonymised; a role, never a person id) — see langfuseEvents() in src/lib/langfuseTrace.ts.
+export const LANGFUSE_DEFAULT_HOST = "https://cloud.langfuse.com";
+export const langfuseHost = () => process.env.LANGFUSE_HOST?.trim() || process.env.LANGFUSE_BASEURL?.trim() || LANGFUSE_DEFAULT_HOST;
+
+/** The client surface we use (lets tests capture exactly what would be sent). */
+export interface LangfuseSink {
+  trace(body: Record<string, unknown>): unknown;
+  span(body: Record<string, unknown>): unknown;
+  generation(body: Record<string, unknown>): unknown;
+  flushAsync(): Promise<unknown>;
+}
+let lf: LangfuseSink | null | undefined;
+function langfuse(): LangfuseSink | null {
   if (lf !== undefined) return lf;
   const publicKey = process.env.LANGFUSE_PUBLIC_KEY?.trim();
   const secretKey = process.env.LANGFUSE_SECRET_KEY?.trim();
-  const baseUrl = process.env.LANGFUSE_HOST?.trim();
-  lf = publicKey && secretKey && baseUrl ? new Langfuse({ publicKey, secretKey, baseUrl, flushAt: 50 }) : null;
+  lf = publicKey && secretKey ? (new Langfuse({ publicKey, secretKey, baseUrl: langfuseHost(), flushAt: 50 }) as unknown as LangfuseSink) : null;
   return lf;
 }
+/** Tests only: capture what would go to Langfuse (null = off, undefined = read the env again). */
+export function setLangfuseSinkForTests(sink: LangfuseSink | null | undefined) {
+  lf = sink;
+}
 
-/** Is Langfuse configured? (Never exposes the keys.) */
-export const langfuseEnabled = () => !!(process.env.LANGFUSE_PUBLIC_KEY?.trim() && process.env.LANGFUSE_SECRET_KEY?.trim() && process.env.LANGFUSE_HOST?.trim());
+/** Is Langfuse configured? (Both keys present; never exposes them.) */
+export const langfuseEnabled = () => !!(process.env.LANGFUSE_PUBLIC_KEY?.trim() && process.env.LANGFUSE_SECRET_KEY?.trim());
 
-/** Only masked previews, roles and numbers leave the app — never prompts in full, never a person id. */
+/**
+ * Runs inside the audit flush, which runs inside Next's after() — on Vercel that is kept alive with waitUntil until it
+ * settles — and ends with flushAsync(), so nothing is lost when the serverless function ends.
+ */
 async function sendToLangfuse(rows: AiCallRow[], runs: typeof runTraces) {
   const client = langfuse();
   if (!client || (!rows.length && !runs.length)) return;
-  for (const r of rows) {
-    if (r.feature === "agent_run") continue; // sent as the run trace below
-    const meta = { feature: r.feature, outcome: r.outcome, actor_role: r.actor_role, prompt_version: r.prompt_version, cache_hit: r.cache_hit, reject_reason: r.reject_reason, fallback_reason: r.fallback_reason };
-    const start = new Date(r.at);
-    const end = new Date(start.getTime() + r.latency_ms);
-    // Calls inside an agent run join the run's trace; everything else is its own trace.
-    const traceId = r.run_id ?? r.id;
-    if (!r.run_id) client.trace({ id: traceId, name: r.feature, timestamp: start, input: r.input_preview, output: r.output_preview, metadata: meta, tags: [r.feature, r.outcome, r.actor_role] });
-    client.generation({
-      traceId,
-      name: r.feature,
-      model: r.model ?? undefined,
-      startTime: start,
-      endTime: end,
-      input: r.input_preview,
-      output: r.output_preview,
-      usage: { input: r.tokens_in, output: r.tokens_out },
-      level: r.outcome === "ok" ? "DEFAULT" : r.outcome === "error" ? "ERROR" : "WARNING",
-      statusMessage: r.reject_reason ?? r.fallback_reason ?? undefined,
-      metadata: meta,
-    });
-  }
-  for (const run of runs) {
-    const msgs = (await run.store.all<AgentMessage>("agent_messages").catch(() => [] as AgentMessage[])).filter((m) => m.run_id === run.runId).sort((a, b) => Number(a.content.seq ?? 0) - Number(b.content.seq ?? 0));
-    const trace = client.trace({ id: run.runId, name: "agent_run", timestamp: new Date(run.startedAt), output: run.summary, metadata: { duration_ms: run.durationMs, actor_role: "system" }, tags: ["agent_run"] });
-    // One span per agent, from its first to its last board line.
-    const agents = [...new Set(msgs.map((m) => m.from_agent))];
-    for (const a of agents) {
-      const mine = msgs.filter((m) => m.from_agent === a);
-      trace.span({ name: a, startTime: new Date(mine[0].created_at), endTime: new Date(mine.at(-1)!.created_at), output: mine.map((m) => preview(String(m.content.text ?? m.content.type ?? ""))).join("\n") });
-    }
-  }
+  const runsWithLines = await Promise.all(
+    runs.map(async (run) => ({
+      runId: run.runId,
+      startedAt: run.startedAt,
+      durationMs: run.durationMs,
+      summary: run.summary,
+      lines: (await run.store.all<AgentMessage>("agent_messages").catch(() => [] as AgentMessage[])).filter((m) => m.run_id === run.runId),
+      // The run's calls as stored (already flushed above, with late validation rejects applied).
+      calls: (await run.store.all<AiCallRow>("ai_calls").catch(() => [] as AiCallRow[])).filter((c) => c.run_id === run.runId),
+    })),
+  );
+  for (const e of langfuseEvents(rows, runsWithLines)) client[e.kind](e.body);
   await client.flushAsync();
 }

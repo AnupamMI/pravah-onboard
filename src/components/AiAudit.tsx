@@ -3,7 +3,7 @@
 // tiles, AI usage by feature, recent calls (filterable) and agent run traces.
 // Server: GET /api/ai-audit (HR only). What is logged and how: src/lib/server/audit.ts.
 import { Activity, ArrowLeft, ListTree, ScrollText, ShieldCheck } from "lucide-react";
-import { ControlRoom, ControlRoomSkeleton } from "./controlRoom/ControlRoom";
+import { ControlRoom, ControlRoomSkeleton, tracingText } from "./controlRoom/ControlRoom";
 import { ScenarioBank, ScenarioBankSkeleton } from "./ScenarioBank";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -76,7 +76,7 @@ function AuditView({ snap, me }: { snap: Snapshot; me: Employee }) {
         </p>
       )}
       <div id="ai-control-room">
-        <ControlRoom snap={snap} me={me} calls={data ? data.calls : null} />
+        <ControlRoom snap={snap} me={me} calls={data ? data.calls : null} tracing={data ? data.langfuse : null} />
       </div>
       <ScenarioBank snap={snap} me={me} />
       <EveryCall data={data} snap={snap} me={me} />
@@ -134,8 +134,8 @@ function TodayTiles({ data }: { data: Audit }) {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {!usage.available ? <span className="chip bg-warn-soft">AI offline · {usage.reason ?? "no key"}</span> : usage.exhausted ? <span className="chip bg-warn-soft">AI offline — daily limit</span> : <span className="chip bg-ok-soft">AI on</span>}
-          <span className={`chip ${data.langfuse ? "bg-accent-soft" : "bg-neutral-soft"}`} title={data.langfuse ? "Each call is also sent to Langfuse as a trace (masked previews and roles only)" : "Set LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY and LANGFUSE_HOST to also send traces to Langfuse"}>
-            Langfuse {data.langfuse ? "on" : "off"}
+          <span className={`chip ${data.langfuse ? "bg-accent-soft" : "bg-neutral-soft"}`} title={data.langfuse ? "Each call is also sent to Langfuse as a trace (masked previews and roles only)" : "Set LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY (LANGFUSE_HOST optional) to also send traces to Langfuse"}>
+            {tracingText(data.langfuse)}
           </span>
         </div>
         <div>

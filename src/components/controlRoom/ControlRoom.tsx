@@ -29,7 +29,8 @@ function useNow(ms: number) {
 
 /** calls = null while the AI log is still loading: everything from the snapshot shows at once, the AI-call numbers
  *  say "Loading…" in their final places, so nothing moves when they arrive. */
-export function ControlRoom({ snap, me, calls }: { snap: Snapshot; me: Employee; calls: AiCallRow[] | null }) {
+/** tracing: Langfuse keys present on the server (null while the AI log loads). */
+export function ControlRoom({ snap, me, calls, tracing = null }: { snap: Snapshot; me: Employee; calls: AiCallRow[] | null; tracing?: boolean | null }) {
   const now = useNow(10_000);
   const room = useMemo(() => buildControlRoom(snap, me, calls ?? [], now), [snap, me, calls, now]);
   const loadingCalls = calls === null;
@@ -66,7 +67,7 @@ export function ControlRoom({ snap, me, calls }: { snap: Snapshot; me: Employee;
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <LastRun room={room} now={now} />
         <Waiting room={room} me={me} />
-        <CallsToday room={room} loading={loadingCalls} />
+        <CallsToday room={room} loading={loadingCalls} tracing={tracing} />
         <Guardrails />
       </div>
     </div>
@@ -646,12 +647,39 @@ function Waiting({ room, me }: { room: Room; me: Employee }) {
 
 const msText = (n: number | null) => (n === null ? "—" : n >= 1000 ? `${(n / 1000).toFixed(1)} s` : `${n} ms`);
 
-function CallsToday({ room, loading = false }: { room: Room; loading?: boolean }) {
+/** Honest tracing status: the server says whether the Langfuse keys are set; nothing else is claimed. */
+export function tracingText(on: boolean | null): string {
+  return on === null ? "Tracing: …" : on ? "Tracing: Langfuse on" : "Tracing: off (local log only)";
+}
+
+function CallsToday({ room, loading = false, tracing = null }: { room: Room; loading?: boolean; tracing?: boolean | null }) {
   const c = room.calls;
   const total24 = c.spark.reduce((s, n) => s + n, 0);
   const v = (x: string) => (loading ? "…" : x);
   return (
-    <Section title="AI calls today" subtitle={`From the AI log (ai_calls) · ${c.day} UTC · live app traffic; setup scripts counted apart`} icon={Sparkles}>
+    <Section
+      title="AI calls today"
+      subtitle={`From the AI log (ai_calls) · ${c.day} UTC · live app traffic; setup scripts counted apart`}
+      icon={Sparkles}
+      action={
+        <span
+          className={`chip normal-case tracking-normal ${tracing ? "bg-accent-soft" : "bg-neutral-soft"}`}
+          title={tracing ? "Each AI call is also sent to Langfuse — the same masked previews and roles as this log" : tracing === false ? "Only the AI log in this app (ai_calls); nothing is sent to Langfuse" : undefined}
+        >
+          {tracing === null ? (
+            // Loading: hold the longest label's width, so the header doesn't re-wrap when the answer arrives.
+            <>
+              <span className="invisible" aria-hidden>
+                {tracingText(false)}
+              </span>
+              <span className="sr-only">Tracing status loading</span>
+            </>
+          ) : (
+            tracingText(tracing)
+          )}
+        </span>
+      }
+    >
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Readout label="Live calls" value={v(String(c.count))} sub={loading ? "Loading the AI log…" : `+ ${c.cacheHits} cache hits${c.setup ? ` · ${c.setup} setup (not app traffic)` : ""}`} />
         <Readout label="Median" value={v(msText(c.p50))} sub="latency" />
