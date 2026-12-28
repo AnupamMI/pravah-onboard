@@ -463,7 +463,7 @@ function ProposalCard({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; 
   const approve = (extra: Record<string, unknown> = {}) => {
     setErr(null);
     setMode("view");
-    approveLater(n.id, label, () => post(`/api/nudges/${n.id}`, { action: "approve", actorId: me.id, ...extra }));
+    approveLater(n.id, label, `/api/nudges/${n.id}`, { action: "approve", actorId: me.id, ...extra });
   };
 
   return (
@@ -517,7 +517,7 @@ function ProposalCard({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; 
         {until ? (
           <>
             <span className="text-[14px] font-semibold" role="status">
-              {label} in {secs} s…
+              Approving in {secs}s… <span className="font-normal text-fg-2">({label})</span>
             </span>
             <button type="button" className="btn btn-sm" onClick={() => undo(n.id)}>
               <Undo2 className="h-4 w-4" aria-hidden /> Undo

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { approveEffect, approveLabel, foundLines, JARGON, newInRun, plainSteps, queueGroups } from "@/lib/agents/plain";
 import { queueFor, runsFor } from "@/lib/agents/view";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
-import { deferAction, UNDO_MS, type Clock } from "@/lib/client/deferred";
+import { deferAction, onPageLeave, UNDO_MS, type Clock } from "@/lib/client/deferred";
 import { runAgents } from "@/lib/server/agents";
 import { approveNudge } from "@/lib/server/approvals";
 import { freshMemory, loadSnapshot, memoryStore, type Store } from "@/lib/server/store";
@@ -90,6 +90,73 @@ describe("approve with a 10-second undo", () => {
     expect(status(n.id)).toBe("sent");
     expect(errors).toHaveLength(1);
     expect((errors[0] as { status?: number }).status).toBe(409);
+  });
+});
+
+describe("leaving the page during the undo window", () => {
+  const status = (id: string) => (mem.nudges as unknown as Nudge[]).find((n) => n.id === id)!.status;
+  /** A fake window + document that can fire events. */
+  function fakePage() {
+    const handlers: Record<string, Set<() => void>> = {};
+    const target = { addEventListener: (t: string, fn: () => void) => (handlers[t] ??= new Set()).add(fn), removeEventListener: (t: string, fn: () => void) => handlers[t]?.delete(fn) };
+    const doc = { ...target, visibilityState: "visible" };
+    const fire = (t: string) => handlers[t]?.forEach((fn) => fn());
+    return { win: target, doc, fire };
+  }
+
+  it("commits the pending approval at once (keepalive path), exactly once, and the timer doesn't write again", async () => {
+    const n = queueFor(snap, who("emp_meera")).find((x) => x.kind !== "plan_change")!;
+    const { clock, advance } = fakeClock();
+    const page = fakePage();
+    const calls: string[] = [];
+    const write = (how: string) => () => (calls.push(how), approveNudge({ actorId: "emp_meera", nudgeId: n.id }, store));
+    const d = deferAction(write("timer"), { clock, now: write("keepalive") });
+    const off = onPageLeave(page.win, page.doc, () => d.flush());
+    await advance(2_000);
+    expect(status(n.id)).toBe("proposed");
+    page.fire("pagehide");
+    await advance(0);
+    expect(calls).toEqual(["keepalive"]);
+    expect(status(n.id)).toBe("sent");
+    page.fire("pagehide"); // a second event: nothing more
+    await advance(60_000);
+    expect(calls).toEqual(["keepalive"]);
+    expect(d.cancel()).toBe(false); // too late to undo once it's sent
+    off();
+  });
+
+  it("a tab switch (hidden) commits; becoming visible doesn't; Undo before leaving means nothing is written", async () => {
+    const [a, b] = queueFor(snap, who("emp_meera")).filter((x) => x.kind !== "plan_change");
+    const { clock, advance } = fakeClock();
+    const page = fakePage();
+    const da = deferAction(() => approveNudge({ actorId: "emp_meera", nudgeId: a.id }, store), { clock });
+    const db = deferAction(() => approveNudge({ actorId: "emp_meera", nudgeId: b.id }, store), { clock });
+    onPageLeave(page.win, page.doc, () => [da, db].forEach((d) => d.flush()));
+    expect(db.cancel()).toBe(true); // Undo on b
+    page.doc.visibilityState = "visible";
+    page.fire("visibilitychange");
+    await advance(0);
+    expect(status(a.id)).toBe("proposed");
+    page.doc.visibilityState = "hidden";
+    page.fire("visibilitychange");
+    await advance(0);
+    expect(status(a.id)).toBe("sent");
+    expect(status(b.id)).toBe("proposed");
+    await advance(60_000);
+    expect(status(b.id)).toBe("proposed");
+  });
+
+  it("keeps the 409: if someone else decided first, the leave-time write fails the same way", async () => {
+    const n = queueFor(snap, who("emp_meera")).find((x) => x.kind !== "plan_change")!;
+    const { clock, advance } = fakeClock();
+    const errors: unknown[] = [];
+    await approveNudge({ actorId: "emp_meera", nudgeId: n.id }, store); // another tab got there first
+    const d = deferAction(() => approveNudge({ actorId: "emp_meera", nudgeId: n.id }, store), { clock, onError: (e) => errors.push(e) });
+    expect(d.flush()).toBe(true);
+    await advance(0);
+    expect(errors).toHaveLength(1);
+    expect((errors[0] as { status?: number }).status).toBe(409);
+    expect(d.state()).toBe("failed");
   });
 });
 

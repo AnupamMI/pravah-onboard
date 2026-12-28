@@ -5,7 +5,7 @@
 import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { formatDate } from "@/lib/dates";
-import { deferAction, type Deferred } from "./deferred";
+import { deferAction, onPageLeave, type Deferred } from "./deferred";
 import type { AppEvent, Snapshot } from "@/lib/types";
 
 const REALTIME_TABLES = ["tasks", "feedback", "nudges", "events", "agent_messages", "app_clock", "pulses"] as const;
@@ -65,13 +65,13 @@ interface DataCtx {
    * Approve with undo: `run` (the real write) starts only after UNDO_MS; Undo before then writes nothing.
    * `pending[key]` = when it will run, so the card can show the countdown.
    */
-  approveLater: (key: string, label: string, run: () => Promise<unknown>) => void;
+  approveLater: (key: string, label: string, url: string, body: Record<string, unknown>) => void;
   undo: (key: string) => void;
   pending: Record<string, number>;
   dismiss: (id: number) => void;
   sync: "realtime" | "polling" | "connecting";
   refresh: () => Promise<void>;
-  post: <T = unknown>(url: string, body: Record<string, unknown>) => Promise<T>;
+  post: <T = unknown>(url: string, body: Record<string, unknown>, init?: { keepalive?: boolean }) => Promise<T>;
 }
 
 const Ctx = createContext<DataCtx | null>(null);
@@ -113,11 +113,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     },
     [settle, push],
   );
+  const postRef = useRef<DataCtx["post"] | null>(null);
   const approveLater = useCallback(
-    (key: string, label: string, run: () => Promise<unknown>) => {
+    (key: string, label: string, url: string, body: Record<string, unknown>) => {
       if (deferred.current.has(key)) return;
       const toastId = ++toastSeq.current;
-      const d = deferAction(run, {
+      const send = (keepalive: boolean) => postRef.current!(url, body, { keepalive });
+      const d = deferAction(() => send(false), {
+        // Leaving the page inside the window: approve now, with a request that survives the page closing.
+        now: () => send(true),
         onDone: () => settle(key),
         onError: (e) => {
           settle(key);
@@ -191,8 +195,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [mode, polling, url, key, refresh, scheduleRefresh]);
 
   const post = useCallback(
-    async <T,>(url: string, body: Record<string, unknown>): Promise<T> => {
-      const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, source: TAB_ID }) });
+    async <T,>(url: string, body: Record<string, unknown>, init?: { keepalive?: boolean }): Promise<T> => {
+      // keepalive: the browser finishes the request even if the page closes (used when leaving during an undo window).
+      const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, source: TAB_ID }), keepalive: init?.keepalive });
       const json = await res.json().catch(() => ({}));
       if (res.status === 409 && json.conflict) {
         // Someone else changed this row first: nothing was written. Refetch now and say so.
@@ -205,6 +210,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       return json.result as T;
     },
     [scheduleRefresh, refresh, push],
+  );
+
+  useEffect(() => {
+    postRef.current = post;
+  }, [post]);
+
+  // Approvals waiting out their undo window are committed at once when the page is closed or hidden — never lost.
+  useEffect(
+    () =>
+      onPageLeave(window, document, () => {
+        for (const { d } of deferred.current.values()) d.flush();
+      }),
+    [],
   );
 
   const value = useMemo(() => ({ snap, error, toasts, notify, approveLater, undo, pending, dismiss, sync, refresh, post }), [snap, error, toasts, notify, approveLater, undo, pending, dismiss, sync, refresh, post]);

@@ -14,17 +14,25 @@ export interface Deferred {
   until: number;
   /** Undo: true if it was still pending (then nothing is ever written). */
   cancel(): boolean;
+  /**
+   * The page is going away: write now instead of waiting (with `opts.now`, e.g. a keepalive request, if given).
+   * True if it was still pending. After this the timer does nothing, so the write happens exactly once.
+   */
+  flush(): boolean;
   state(): "pending" | "running" | "done" | "failed" | "cancelled";
 }
 
-export function deferAction(run: () => Promise<unknown>, opts: { ms?: number; onDone?: () => void; onError?: (e: unknown) => void; clock?: Clock } = {}): Deferred {
+export function deferAction(
+  run: () => Promise<unknown>,
+  opts: { ms?: number; onDone?: () => void; onError?: (e: unknown) => void; clock?: Clock; now?: () => Promise<unknown> } = {},
+): Deferred {
   const clock = opts.clock ?? realClock;
   const ms = opts.ms ?? UNDO_MS;
   let state: ReturnType<Deferred["state"]> = "pending";
-  const id = clock.setTimeout(() => {
-    if (state !== "pending") return;
+  const go = (fn: () => Promise<unknown>) => {
+    if (state !== "pending") return false;
     state = "running";
-    run().then(
+    fn().then(
       () => {
         state = "done";
         opts.onDone?.();
@@ -34,7 +42,9 @@ export function deferAction(run: () => Promise<unknown>, opts: { ms?: number; on
         opts.onError?.(e);
       },
     );
-  }, ms);
+    return true;
+  };
+  const id = clock.setTimeout(() => go(run), ms);
   return {
     until: clock.now() + ms,
     cancel() {
@@ -43,6 +53,34 @@ export function deferAction(run: () => Promise<unknown>, opts: { ms?: number; on
       clock.clearTimeout(id);
       return true;
     },
+    flush() {
+      if (state !== "pending") return false;
+      clock.clearTimeout(id);
+      return go(opts.now ?? run);
+    },
     state: () => state,
+  };
+}
+
+/** Minimal shapes of window/document, so this is testable without a browser. */
+interface Listens {
+  addEventListener(type: string, fn: () => void): void;
+  removeEventListener(type: string, fn: () => void): void;
+}
+
+/**
+ * Call `fn` when the page is closed, reloaded, navigated away from or hidden (tab switch, app switch on a phone —
+ * often the last event a mobile browser fires). Returns an unsubscribe function.
+ */
+export function onPageLeave(win: Listens, doc: Listens & { visibilityState: string }, fn: () => void): () => void {
+  const hide = () => fn();
+  const vis = () => {
+    if (doc.visibilityState === "hidden") fn();
+  };
+  win.addEventListener("pagehide", hide);
+  doc.addEventListener("visibilitychange", vis);
+  return () => {
+    win.removeEventListener("pagehide", hide);
+    doc.removeEventListener("visibilitychange", vis);
   };
 }
