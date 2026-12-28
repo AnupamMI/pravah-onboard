@@ -1,5 +1,6 @@
 // View models shared by the three dashboards. Pure: snapshot in, plain numbers out.
 import { journeyDay } from "./dates";
+import { exitOf, exitState } from "./exits";
 import { computeHealth } from "./health";
 import { expectedProgress, overdueTasks, phaseProgress, progress } from "./rules";
 import type { Employee, Phase, Snapshot, Task } from "./types";
@@ -22,8 +23,12 @@ export function joinerSummary(snap: Snapshot, joiner: Employee) {
   const nextMilestone = tasks
     .filter((t) => t.tags.includes("milestone") && t.status !== "completed")
     .sort((a, b) => a.due_date.localeCompare(b.due_date))[0] ?? null;
+  const exit = exitOf(snap, joiner.id);
   return {
     joiner,
+    /** Exit flow: null = active. Leavers are left out of averages and overdue counts (src/lib/exits.ts). */
+    exit,
+    exitState: exit ? exitState(exit, snap.today) : null,
     tasks,
     day,
     phase: currentPhase(day),

@@ -51,6 +51,8 @@ const SHORT: Record<string, string> = {
   "Department trends": "Departments",
   "Organisation overview": "Overview",
   "Add new joiner": "Add joiner",
+  "Early exits (first 90 days)": "Early exits",
+  "Leaving or not joining": "Leaving",
 };
 export function shortLabel(title: string): string {
   return SHORT[title] ?? title;

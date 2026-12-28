@@ -33,6 +33,8 @@ export function isUrgent(n: Nudge, band: Band | undefined): boolean {
 
 export interface QueueGroup {
   joiner: Employee;
+  /** Analyst suggestions are about no one: grouped under this heading instead of a person. */
+  heading?: string;
   band: Band;
   score: number;
   urgent: number;
@@ -44,6 +46,7 @@ export interface QueueGroup {
 export const QUEUE_FILTERS = {
   "plan-change": { label: "plan changes & 1:1s", agent: "journey" },
   messages: { label: "messages & escalations", agent: "nudge" },
+  future: { label: "suggestions for future joiners", agent: "insight" },
 } as const;
 export type QueueFilter = keyof typeof QUEUE_FILTERS;
 export const parseQueueFilter = (v: string | null | undefined): QueueFilter | null => (v && v in QUEUE_FILTERS ? (v as QueueFilter) : null);
@@ -65,7 +68,7 @@ export function queueGroups(snap: Snapshot, me: Employee, filter: QueueFilter | 
     const j = person(snap, n.employee_id);
     if (!j) continue;
     const b = bands.get(j.id) ?? { band: "on_track" as Band, score: 100 };
-    const g = groups.get(j.id) ?? { joiner: j, band: b.band, score: b.score, urgent: 0, items: [] };
+    const g = groups.get(j.id) ?? { joiner: j, band: b.band, score: b.score, urgent: 0, items: [], ...(n.kind === "learning" ? { heading: "For future joiners" } : {}) };
     g.items.push(n);
     if (isUrgent(n, b.band)) g.urgent++;
     groups.set(j.id, g);
@@ -193,6 +196,8 @@ export function approveLabel(n: Nudge, snap: Snapshot): string {
     return changes.some((c) => c.op === "add") ? `Add to ${jf}'s plan` : `Change ${jf}'s plan`;
   }
   if (n.reason === "expectations_gap") return "Book 1:1";
+  if (n.kind === "learning") return "Add to HR's action list";
+  if (n.kind === "exit_action") return "Release pod seat";
   const to = person(snap, n.recipient_id);
   return `Send email to ${to ? first(to.name) : n.recipient_role === "it" ? "IT" : n.recipient_role === "hr" ? "HR" : n.recipient_role}`;
 }
@@ -217,6 +222,8 @@ export function approveEffect(n: Nudge, snap: Snapshot): string {
     });
     return `${parts.join(". ")}. ${jf} gets a note about it ${DEMO}.`;
   }
+  if (n.kind === "learning") return "The fix goes on HR's action list for future joiners. Nothing is sent, and no person is named or flagged.";
+  if (n.kind === "exit_action") return `${jf} is removed from their onboarding pod, so the seat can go to the next joiner from that week. Nothing is sent.`;
   if (n.reason === "expectations_gap") return `A note goes to ${toName} to talk about role expectations with ${jf} in the next 1:1 ${DEMO}.`;
   if (n.kind === "escalation") return `An email goes to ${toName} to follow up on ${jf}'s overdue required training ${DEMO}.`;
   return `An email goes to ${toName} ${DEMO}.`;

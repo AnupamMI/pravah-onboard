@@ -51,7 +51,7 @@ export const toneFor = (role: OwnerRole): Tone => (role === "joiner" ? "friendly
 export type AgentName = "coordinator" | "journey" | "nudge" | "risk" | "insight" | "triage";
 
 export interface Candidate {
-  agent: Extract<AgentName, "nudge" | "journey">;
+  agent: Extract<AgentName, "nudge" | "journey" | "insight">;
   kind: NudgeKind;
   employee_id: string;
   task_id: string | null;

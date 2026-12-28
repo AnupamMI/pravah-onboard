@@ -96,14 +96,20 @@ export interface PodMilestone {
   member_ids: string[];
 }
 
-/** Shared milestones: a phase every member of a pod (2+ members) has finished. A pod of one has none. */
-export function podMilestones(pods: Pod[], tasks: Task[]): PodMilestone[] {
+/**
+ * Shared milestones: a phase every member of a pod (2+ members) has finished. A pod of one has none.
+ * `exited`: joiners leaving or not joining. They are left out of the calculation, so a leaver's closed tasks never
+ * block the rest of the pod (the pod still counts as a pod: its remaining members reach milestones together).
+ */
+export function podMilestones(pods: Pod[], tasks: Task[], exited: Set<string> = new Set()): PodMilestone[] {
   const out: PodMilestone[] = [];
   for (const p of pods) {
     if (p.members.length < 2) continue;
+    const active = p.members.filter((m) => !exited.has(m.id));
+    if (!active.length) continue;
     for (const phase of ["pre", "onboarding", "post"] as Phase[]) {
-      const days = p.members.map((m) => phaseDoneOn(tasks, m.id, phase));
-      if (days.every(Boolean)) out.push({ pod_id: p.id, phase, date: (days as string[]).sort().at(-1)!, member_ids: p.members.map((m) => m.id) });
+      const days = active.map((m) => phaseDoneOn(tasks, m.id, phase));
+      if (days.every(Boolean)) out.push({ pod_id: p.id, phase, date: (days as string[]).sort().at(-1)!, member_ids: active.map((m) => m.id) });
     }
   }
   return out;
@@ -112,9 +118,9 @@ export function podMilestones(pods: Pod[], tasks: Task[]): PodMilestone[] {
 export const milestoneKey = (m: Pick<PodMilestone, "pod_id" | "phase">) => `${m.pod_id}:${m.phase}`;
 
 /** Milestones reached but not yet logged (the server logs each once as a `pod.milestone` event). */
-export function newPodMilestones(pods: Pod[], tasks: Task[], events: Pick<AppEvent, "action" | "entity_id">[]): PodMilestone[] {
+export function newPodMilestones(pods: Pod[], tasks: Task[], events: Pick<AppEvent, "action" | "entity_id">[], exited: Set<string> = new Set()): PodMilestone[] {
   const logged = new Set(events.filter((e) => e.action === "pod.milestone").map((e) => e.entity_id));
-  return podMilestones(pods, tasks).filter((m) => !logged.has(milestoneKey(m)));
+  return podMilestones(pods, tasks, exited).filter((m) => !logged.has(milestoneKey(m)));
 }
 
 /** Logged milestones for a pod (from the events, so time travel hides later ones). */

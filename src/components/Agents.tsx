@@ -1,7 +1,7 @@
 "use client";
 // "What your AI team found" (the agent board, in plain words) and the approval queue (people decide on suggestions).
 // Wording and grouping: src/lib/agents/plain.ts. Approve waits 10 s for Undo: src/lib/client/deferred.ts.
-import { ArrowRight, BellRing, Bot, Check, Filter, HeartPulse, HelpCircle, Inbox, Lightbulb, Loader2, Pencil, Play, Route, Undo2, Workflow, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellRing, Bot, Check, Filter, HeartPulse, HelpCircle, Inbox, Lightbulb, Loader2, Pencil, Play, Route, Sparkles, Undo2, Workflow, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -11,6 +11,7 @@ import { decidedFor, queueFor, runsFor } from "@/lib/agents/view";
 import type { Band } from "@/lib/health";
 import { useData } from "@/lib/client/data";
 import { formatDate } from "@/lib/dates";
+import { EXIT_STATE_LABEL, exitOf, exitState } from "@/lib/exits";
 import type { Employee, Nudge, NudgeSignal, PlanChange, Snapshot } from "@/lib/types";
 import { Tip, TipBody } from "./Tip";
 import { Avatar, Collapse, Empty, Section, ShowAll } from "./ui";
@@ -290,6 +291,8 @@ const KIND_PLAIN: Record<Nudge["kind"], { label: string; cls: string; tip: strin
   reminder: { label: "Reminder", cls: "bg-neutral-soft", tip: "A friendly nudge about work that's late or coming up soon." },
   escalation: { label: "Escalation", cls: "bg-bad-soft", tip: `Required training is more than ${AGENT_RULES.ESCALATION_DAYS} days late, so HR is asked to step in.` },
   plan_change: { label: "Plan change", cls: "bg-accent-soft", tip: "Adds a task to the joiner's plan or moves dates. Nothing changes until you approve." },
+  exit_action: { label: "Exit follow-up", cls: "bg-neutral-soft", tip: "A follow-up after someone leaves or won't join. It changes nothing until you approve." },
+  learning: { label: "For future joiners", cls: "bg-accent-soft", tip: "The Analyst compared anonymous exit surveys with onboarding signals (rules). It's about the process — no one is named, nothing is predicted." },
 };
 const SOURCE_PLAIN: Record<Nudge["draft_source"], { label: string; cls: string; tip: string }> = {
   llm: { label: "Written by AI · please check", cls: "bg-accent-soft", tip: "The AI wrote this message from facts the rules picked. Read it before approving — you can edit it." },
@@ -364,11 +367,25 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
         <>
           <div className="space-y-6">
             {shown.map((g) => (
-              <section key={g.joiner.id} id={`approvals-${g.joiner.id}`} aria-label={`Suggestions for ${g.joiner.name}`} className="scroll-mt-[calc(var(--header-h,64px)+var(--secnav-h,0px)+16px)]">
+              <section key={g.joiner.id} id={`approvals-${g.heading ? "future" : g.joiner.id}`} aria-label={g.heading ? g.heading : `Suggestions for ${g.joiner.name}`} className="scroll-mt-[calc(var(--header-h,64px)+var(--secnav-h,0px)+16px)]">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <Avatar person={g.joiner} size={26} />
-                  <h3 className="font-semibold">{g.joiner.name}</h3>
-                  <span className={`chip normal-case tracking-normal ${BAND_CHIP[g.band]}`}>{PLAIN_BAND[g.band]}</span>
+                  {g.heading ? (
+                    <>
+                      <span className="grid h-[26px] w-[26px] place-items-center rounded-full border-2 border-edge bg-accent-soft" aria-hidden><Sparkles className="h-3.5 w-3.5" /></span>
+                      <h3 className="font-semibold">{g.heading}</h3>
+                      <span className="chip bg-neutral-soft normal-case tracking-normal">Process · no one named</span>
+                    </>
+                  ) : (
+                    <>
+                      <Avatar person={g.joiner} size={26} />
+                      <h3 className="font-semibold">{g.joiner.name}</h3>
+                      {exitOf(snap, g.joiner.id) ? (
+                        <span className="chip bg-neutral-soft normal-case tracking-normal">{EXIT_STATE_LABEL[exitState(exitOf(snap, g.joiner.id)!, snap.today)]}</span>
+                      ) : (
+                        <span className={`chip normal-case tracking-normal ${BAND_CHIP[g.band]}`}>{PLAIN_BAND[g.band]}</span>
+                      )}
+                    </>
+                  )}
                   <span className="meta ml-auto">
                     {g.items.length} suggestion{g.items.length === 1 ? "" : "s"}
                     {g.urgent ? ` · ${g.urgent} urgent` : ""}
@@ -405,7 +422,7 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
 
 export function StatusLabel({ n }: { n: Nudge }) {
   if (n.status === "sent") return <HelpChip label="Sent · demo, not really sent" tip={DEMO_TIP} cls="bg-ok-soft" />;
-  if (n.status === "approved") return <span className="chip bg-accent-soft normal-case tracking-normal">Plan changed</span>;
+  if (n.status === "approved") return <span className="chip bg-accent-soft normal-case tracking-normal">{n.kind === "learning" ? "On HR's list" : n.kind === "exit_action" ? "Done" : "Plan changed"}</span>;
   if (n.status === "dismissed") return <span className="chip bg-neutral-soft normal-case tracking-normal">Not now</span>;
   return <span className="chip bg-warn-soft normal-case tracking-normal">Waiting</span>;
 }
@@ -530,9 +547,9 @@ function ProposalCard({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; 
 
       <div className="mt-3">
         <div className="mb-1.5 flex flex-wrap items-center gap-2">
-          <span className="label">Message to {recipient ? recipient.name : n.recipient_role === "it" ? "IT Helpdesk" : ROLE_LABEL[n.recipient_role]}</span>
+          <span className="label">{n.kind === "learning" ? "Suggestion for HR" : n.kind === "exit_action" ? "What changes" : `Message to ${recipient ? recipient.name : n.recipient_role === "it" ? "IT Helpdesk" : ROLE_LABEL[n.recipient_role]}`}</span>
           <HelpChip label={src.label} tip={src.tip} cls={src.cls} />
-          <HelpChip label="Demo · not really sent" tip={DEMO_TIP} cls="bg-warn-soft" />
+          {n.kind !== "learning" && n.kind !== "exit_action" && <HelpChip label="Demo · not really sent" tip={DEMO_TIP} cls="bg-warn-soft" />}
         </div>
         {mode === "edit" ? (
           <textarea className="input min-h-28 text-[14px] leading-5" value={text} onChange={(e) => setText(e.target.value)} aria-label="Edit the message" maxLength={1500} autoFocus />

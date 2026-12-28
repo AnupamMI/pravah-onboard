@@ -14,6 +14,8 @@ import type { Employee, Snapshot, Task, TaskStatus } from "@/lib/types";
 import { joinersOf, type JoinerSummary } from "@/lib/views";
 import { AgentBoard, ApprovalQueue } from "./Agents";
 import { AppShell } from "./AppShell";
+import { ExitDesk } from "./ExitFlow";
+import { headcount, headcountText, LEAVERS_NOTE } from "@/lib/exits";
 import { BuddyView } from "./BuddyView";
 import { SinceLastVisit } from "./PageNav";
 import { PulseTrend } from "./Pulse";
@@ -32,7 +34,10 @@ export function ManagerDashboard() {
 }
 
 function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
-  const mine = joinersOf(snap, (j) => j.manager_id === me.id);
+  // Exit flow: people leaving or not joining are listed under "Leaving or not joining", not in the numbers below.
+  const team = joinersOf(snap, (j) => j.manager_id === me.id);
+  const mine = team.filter((s) => !s.exit);
+  const heads = headcount(team.map((s) => s.joiner.id), snap.exits ?? [], snap.today);
   const [feedbackFor, setFeedbackFor] = useState<Employee | null>(null);
   const ids = mine.map((m) => m.joiner.id);
   const attention = whoNeedsAttention(mine);
@@ -42,7 +47,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow={`Hiring manager · ${me.department}`} title={`${me.name.split(" ")[0]}'s joiners`} highlight="joiners" subtitle="Who needs you this week, what you owe them, and what's late." />
+      <PageHeader eyebrow={`Hiring manager · ${me.department}`} title={`${me.name.split(" ")[0]}'s joiners`} highlight="joiners" subtitle={team.length !== mine.length ? `${headcountText(heads)} — ${LEAVERS_NOTE.charAt(0).toLowerCase()}${LEAVERS_NOTE.slice(1)}` : "Who needs you this week, what you owe them, and what's late."} />
       <SinceLastVisit snap={snap} me={me} joinerIds={ids} />
       <ReviewsDue snap={snap} viewer={me} joiners={mine.map((s) => s.joiner)} />
 
@@ -104,6 +109,8 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
           </div>
         )}
       </Section>
+
+      <ExitDesk snap={snap} me={me} />
 
       <Section title="My responsibilities" subtitle="The four things only you can do for each joiner — one click moves each forward" icon={UserCheck} info="responsibilities">
         {mine.length === 0 && <Empty title="Nothing to do yet">Your four responsibilities per joiner show up here when someone joins your team.</Empty>}
@@ -262,6 +269,7 @@ const NEXT: Record<TaskStatus, { to: TaskStatus; label: string }> = {
   in_progress: { to: "completed", label: "Mark done" },
   awaiting_verification: { to: "completed", label: "Confirm" },
   completed: { to: "in_progress", label: "Reopen" },
+  not_needed: { to: "not_needed", label: "Not needed" },
 };
 
 function Responsibilities({ s, snap, me, onFeedback }: { s: JoinerSummary; snap: Snapshot; me: Employee; onFeedback: () => void }) {

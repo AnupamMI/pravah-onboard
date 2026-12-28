@@ -3,7 +3,7 @@
 // No run / no calls → null fields, and the page shows an empty state instead of placeholder numbers.
 import { isSetupCall, summariseCalls, type AiCallRow } from "./aiAudit";
 import { bandsFor, plainStepsTagged, queueGroups, QUEUE_FILTERS, type PlainStep } from "./agents/plain";
-import { content, latestInsight, runsFor, scopeIds, type RunView } from "./agents/view";
+import { content, inQueueScope, latestInsight, runsFor, scopeIds, type RunView } from "./agents/view";
 import type { TeamKey } from "./teamLayout";
 import type { Employee, Snapshot } from "./types";
 
@@ -160,7 +160,7 @@ export function buildControlRoom(snap: Snapshot, me: Employee, calls: AiCallRow[
   const q = queueGroups(snap, me);
   const ids = scopeIds(snap, me);
   const bands = bandsFor(snap, ids);
-  const open = snap.nudges.filter((n) => n.status === "proposed" && ids.has(n.employee_id));
+  const open = snap.nudges.filter((n) => n.status === "proposed" && inQueueScope(n, me, ids));
   const llm = run?.end ? content(run.end).llm : undefined;
   const steps: PlainStep[] = run ? plainStepsTagged(run, snap, me) : [];
   const day = new Date(nowMs).toISOString().slice(0, 10);

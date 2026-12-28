@@ -1,6 +1,7 @@
 // Plain-English explainers behind every "ⓘ" button: what it means, how it's calculated, what to do.
 // Numbers quoted here come from the same constants the rules use, so the text can't drift.
 import { EXPECT } from "./expectations";
+import { EXIT } from "./exits";
 import { PACED } from "./paced";
 import { POD } from "./pods";
 import { AGENT_RULES } from "./agentRules";
@@ -161,6 +162,17 @@ export const EXPLAIN = {
     title: "Activity",
     what: "Every write in the app: task updates, feedback, approvals, agent runs, date moves.",
     how: "Each write appends a row to the events log (append-only). Moving the date back hides later events.",
+  },
+  exits: {
+    title: "Leaving or not joining",
+    what: "Records that a joiner won't join, or is leaving during the first 90 days.",
+    how: "One atomic change: open onboarding tasks close as “Not needed” (kept read-only, left out of progress and overdue) and, for “Leaving”, exit tasks are added with owners and dates counted back from the last working day. The Follow-up agent then proposes the follow-ups (cancel IT requests, tell the buddy and manager, release the pod seat) — each waits for a person's approval and every message is simulated.",
+    todo: "“Resignation withdrawn” puts the plan back exactly as it was.",
+  },
+  early_exits: {
+    title: "Early exits (first 90 days)",
+    what: "How many people didn't join or left during onboarding, by department and reason.",
+    how: `Counts of exits a person recorded — nothing is predicted and no one has an attrition-risk score. Reasons are shown only for groups of ${EXIT.MIN_GROUP} or more exits, so no single person's reason can be read off the table.`,
   },
   add_joiner: {
     title: "Add new joiner",

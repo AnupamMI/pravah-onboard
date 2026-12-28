@@ -8,12 +8,12 @@ import { asOf } from "@/lib/timeline";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildSeed } from "@/data/seed";
 import { seedScenarioBank } from "@/data/scenarioSeed";
-import type { PodMember, Pulse, QuizAttemptSummary, Snapshot } from "@/lib/types";
+import type { ExitRecord, PodMember, Pulse, QuizAttemptSummary, Snapshot } from "@/lib/types";
 
 export type Table =
   | "employees" | "journey_templates" | "template_activities" | "tasks" | "feedback"
   | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "scenario_bank" | "anon_questions"
-  | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members";
+  | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members" | "exits" | "exit_surveys";
 
 type Row = Record<string, unknown> & { id?: string | number };
 
@@ -40,8 +40,14 @@ export interface Store {
   updateTaskStatus(taskId: string, expected: string, patch: Row, event: EventRow): Promise<void>;
   /** Feedback row + its event; `onceUntil`: fail if this joiner already has this kind by that date; `task`: the survey task it completes. */
   addFeedback(input: { feedback: Row; event: EventRow; onceUntil?: string | null; task?: { id: string; expected: string; patch: Row; event: EventRow } | null }): Promise<void>;
-  /** Approval decision: nudge patch (if still `expected`) + plan-change task inserts and moves + all their events. */
-  decideNudge(input: { nudgeId: string; expected: string; patch: Row; taskInserts?: Row[]; taskUpdates?: { id: string; expected: string; patch: Row }[]; events: EventRow[] }): Promise<void>;
+  /** Approval decision: nudge patch (if still `expected`) + plan-change task inserts and moves + all their events.
+   *  podRelease: an approved "release the pod seat" removes that joiner's pod membership in the same transaction. */
+  decideNudge(input: { nudgeId: string; expected: string; patch: Row; taskInserts?: Row[]; taskUpdates?: { id: string; expected: string; patch: Row }[]; events: EventRow[]; podRelease?: string | null }): Promise<void>;
+  /** Exit raised or withdrawn: the exit row (if its status is still `expected`: "none" = no active exit) + task closes /
+   *  restores (each still at its expected status) + exit-task inserts / deletes + events. */
+  writeExit(input: { employeeId: string; expected: "none" | "active"; exit: Row; taskUpdates: { id: string; expected: string; patch: Row }[]; taskInserts: Row[]; taskDeletes: string[]; events: EventRow[] }): Promise<void>;
+  /** Anonymous exit survey: the survey row (no person id) + the joiner's survey task (if still `expected`) + its event. */
+  submitExitSurvey(input: { survey: Row; task: { id: string; expected: string; patch: Row } | null; event: EventRow | null }): Promise<void>;
   /** Knowledge-check submission: the attempt (if not submitted yet) + on a pass the task (if still `task.expected`) + the event. */
   submitQuiz(input: { attemptId: string; attemptPatch: Row; task: { id: string; expected: string; patch: Row } | null; event: EventRow }): Promise<void>;
   /** An agent run's results: closes + refreshes (only proposals still open) + inserts (no open duplicate) + board messages + events. */
@@ -132,11 +138,20 @@ function supabaseStore(client: SupabaseClient): Store {
         "add feedback",
       );
     },
-    async decideNudge({ nudgeId, expected, patch, taskInserts = [], taskUpdates = [], events }) {
+    async decideNudge({ nudgeId, expected, patch, taskInserts = [], taskUpdates = [], events, podRelease = null }) {
       rpcCheck(
-        await client.rpc("decide_nudge", { p_nudge_id: nudgeId, p_expected_status: expected, p_patch: patch, p_task_inserts: taskInserts, p_task_updates: taskUpdates.map((u) => ({ id: u.id, expected_status: u.expected, patch: u.patch })), p_events: events }),
+        await client.rpc("decide_nudge", { p_nudge_id: nudgeId, p_expected_status: expected, p_patch: patch, p_task_inserts: taskInserts, p_task_updates: taskUpdates.map((u) => ({ id: u.id, expected_status: u.expected, patch: u.patch })), p_events: events, p_pod_release: podRelease }),
         "decide proposal",
       );
+    },
+    async writeExit({ employeeId, expected, exit, taskUpdates, taskInserts, taskDeletes, events }) {
+      rpcCheck(
+        await client.rpc("exit_write", { p_employee_id: employeeId, p_expected: expected, p_exit: exit, p_task_updates: taskUpdates.map((u) => ({ id: u.id, expected_status: u.expected, patch: u.patch })), p_task_inserts: taskInserts, p_task_deletes: taskDeletes, p_events: events }),
+        "write exit",
+      );
+    },
+    async submitExitSurvey({ survey, task, event }) {
+      rpcCheck(await client.rpc("submit_exit_survey", { p_survey: survey, p_task_id: task?.id ?? null, p_task_expected: task?.expected ?? null, p_task_patch: task?.patch ?? null, p_event: event }), "submit exit survey");
     },
     async submitQuiz({ attemptId, attemptPatch, task, event }) {
       rpcCheck(await client.rpc("submit_quiz_attempt", { p_attempt_id: attemptId, p_attempt_patch: attemptPatch, p_task_id: task?.id ?? null, p_task_expected: task?.expected ?? null, p_task_patch: task?.patch ?? null, p_event: event }), "submit knowledge check");
@@ -173,6 +188,8 @@ export function freshMemory(): Mem {
     quiz_attempts: clone(s.quiz_attempts) as unknown as Row[],
     pulses: clone(s.pulses) as unknown as Row[],
     pod_members: clone(s.pod_members) as unknown as Row[],
+    exits: [],
+    exit_surveys: [],
     ai_usage: [],
     ai_cache: [],
     ai_calls: [],
@@ -218,7 +235,7 @@ export function memoryStore(mem: Mem): Store {
       mem[table] = mem[table].filter((r) => r.id !== id);
       if (table === "employees") {
         // Same as the Postgres ON DELETE CASCADE rules.
-        for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses", "pod_members"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
+        for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses", "pod_members", "exits"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
       }
     },
     async get<T>(table: Table, id: string) {
@@ -260,7 +277,7 @@ export function memoryStore(mem: Mem): Store {
         appendEvents([task.event]);
       }
     },
-    async decideNudge({ nudgeId, expected, patch, taskInserts = [], taskUpdates = [], events }) {
+    async decideNudge({ nudgeId, expected, patch, taskInserts = [], taskUpdates = [], events, podRelease = null }) {
       const nudge = mem.nudges.find((n) => n.id === nudgeId);
       if (!nudge) throw new Error(`proposal not found: ${nudgeId}`);
       if (nudge.status !== expected) throw new StoreConflict(`conflict: proposal ${nudgeId} is ${String(nudge.status)}, expected ${expected}`);
@@ -270,7 +287,31 @@ export function memoryStore(mem: Mem): Store {
       Object.assign(nudge, structuredClone(patch));
       for (const r of taskInserts) mem.tasks.push(structuredClone(r));
       for (const [t, p] of moved) Object.assign(t, structuredClone(p));
+      if (podRelease) mem.pod_members = mem.pod_members.filter((m) => m.employee_id !== podRelease);
       appendEvents(events);
+    },
+    async writeExit({ employeeId, expected, exit, taskUpdates, taskInserts, taskDeletes, events }) {
+      const cur = mem.exits.find((x) => x.id === employeeId);
+      const curStatus = cur?.status === "active" ? "active" : "none";
+      if (curStatus !== expected) throw new StoreConflict(`conflict: exit for ${employeeId} is ${curStatus}, expected ${expected}`);
+      const moved = taskUpdates.map((u) => [expectTask(u.id, u.expected), u.patch] as const);
+      if (taskInserts.some((r) => mem.tasks.some((t) => t.id === r.id))) throw new StoreConflict("conflict: an exit task already exists");
+      events.forEach(checkEvent);
+      const i = mem.exits.findIndex((x) => x.id === employeeId);
+      if (i >= 0) mem.exits[i] = structuredClone(exit);
+      else mem.exits.push(structuredClone(exit));
+      for (const [t, p] of moved) Object.assign(t, structuredClone(p));
+      mem.tasks = mem.tasks.filter((t) => !taskDeletes.includes(String(t.id)));
+      for (const r of taskInserts) mem.tasks.push(structuredClone(r));
+      appendEvents(events);
+    },
+    async submitExitSurvey({ survey, task, event }) {
+      const t = task ? expectTask(task.id, task.expected) : null;
+      if (event) checkEvent(event);
+      if ("employee_id" in survey || "author_id" in survey) throw new Error("exit surveys carry no person id");
+      mem.exit_surveys.push(structuredClone(survey));
+      if (t && task) Object.assign(t, structuredClone(task.patch));
+      if (event) appendEvents([event]);
     },
     async submitQuiz({ attemptId, attemptPatch, task, event }) {
       const attempt = mem.quiz_attempts.find((a) => a.id === attemptId);
@@ -346,7 +387,7 @@ export function getStore(): Store {
 }
 
 export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot> {
-  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses, pods] = await Promise.all([
+  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses, pods, exits] = await Promise.all([
     store.all<Snapshot["employees"][number]>("employees"),
     store.all<Snapshot["templates"][number]>("journey_templates"),
     store.all<Snapshot["activities"][number]>("template_activities"),
@@ -361,6 +402,7 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     store.all<AnonQuestion>("anon_questions"),
     store.all<Pulse>("pulses"),
     store.all<PodMember>("pod_members"),
+    store.all<ExitRecord>("exits"),
   ]);
   const today = String(clock[0]?.today ?? "").slice(0, 10);
   // Time travel: hide everything stamped after the simulated date (src/lib/timeline.ts).
@@ -386,5 +428,7 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     faq: publicFaq(questions, today),
     // Pods: active members only. Opting out is private, so opted-out rows (and the flag) never leave the server.
     pods: pods.filter((m) => !m.opted_out).map(({ id, employee_id, pod_id }) => ({ id, employee_id, pod_id })),
+    // Exits: reason category only — the free-text note stays on the server (HR reads it through /api/exits).
+    exits: exits.map((x) => ({ ...x, note: undefined })),
   });
 }

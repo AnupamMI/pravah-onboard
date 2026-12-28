@@ -1,6 +1,7 @@
 // HR "Add new joiner": the Journey agent's template choice turns into a dated, owned task list.
 // "Remove demo joiner" undoes it (only for joiners added through the form), so rehearsals need no db:reset.
 import "server-only";
+import { addDays } from "@/lib/dates";
 import { fitToToday, generateTasks, matchTemplate } from "@/lib/journey";
 import type { Employee, JourneyTemplate, TemplateActivity } from "@/lib/types";
 import { ActionError, getToday, logEvent } from "./actions";
@@ -14,6 +15,8 @@ export interface NewJoiner {
   managerId: string;
   buddyId: string | null;
   joiningDate: string;
+  /** Exit-flow demo only: a joiner who started this many days ago (their earlier tasks are marked done as demo history). */
+  startedDaysAgo?: number;
   source?: string;
 }
 
@@ -34,7 +37,10 @@ export async function addJoiner(input: NewJoiner, store: Store = getStore()) {
   const buddy = input.buddyId ? employees.find((e) => e.id === input.buddyId && e.role === "buddy") : null;
   if (input.buddyId && !buddy) throw new ActionError("Pick a buddy from the list", 400);
   if (buddy && buddy.department !== input.department) throw new ActionError(`${buddy.name} isn't in ${input.department}`, 400);
-  if (input.joiningDate < today) throw new ActionError("The joining date can't be in the past", 400);
+  const started = input.startedDaysAgo ?? 0;
+  if (started && (started < 1 || started > 60)) throw new ActionError("A demo joiner can have started 1–60 days ago", 400);
+  const joiningDate = started ? addDays(today, -started) : input.joiningDate;
+  if (!started && joiningDate < today) throw new ActionError("The joining date can't be in the past", 400);
   const name = input.name.trim().replace(/\s+/g, " ");
   if (employees.some((e) => e.name.toLowerCase() === name.toLowerCase())) throw new ActionError(`${name} already exists`, 409);
   const hr = employees.find((e) => e.role === "hr");
@@ -47,7 +53,7 @@ export async function addJoiner(input: NewJoiner, store: Store = getStore()) {
     designation: input.designation.trim(),
     manager_id: manager.id,
     buddy_id: buddy?.id ?? null,
-    joining_date: input.joiningDate,
+    joining_date: joiningDate,
     role: "joiner",
     email: `${slug(name.split(" ")[0])}@acevector.example`,
     demo_added: true,
@@ -55,7 +61,11 @@ export async function addJoiner(input: NewJoiner, store: Store = getStore()) {
 
   // Journey agent: pick the template, then generate every task with owner and due date.
   const template = matchTemplate(joiner, templates);
-  const tasks = fitToToday(generateTasks(joiner, activities.filter((a) => a.template_id === template.id), hr.id), today, joiner.joining_date!);
+  const generated = generateTasks(joiner, activities.filter((a) => a.template_id === template.id), hr.id);
+  // Started in the past (exit-flow demo): work due more than 2 days ago is demo history, marked done on its due date.
+  const tasks = started
+    ? generated.map((t) => (t.due_date < addDays(today, -2) ? { ...t, status: "completed" as const, completed_at: `${t.due_date}T10:00:00.000Z`, verified_by: t.verify !== "none" ? "seed" : null, verified_at: t.verify !== "none" ? `${t.due_date}T10:00:00.000Z` : null } : t))
+    : fitToToday(generated, today, joiner.joining_date!);
 
   await store.insert("employees", [joiner as unknown as Record<string, unknown>]);
   await store.insert("tasks", tasks as unknown as Record<string, unknown>[]);
@@ -67,7 +77,7 @@ export async function addJoiner(input: NewJoiner, store: Store = getStore()) {
     action: "joiner.added",
     entity: "employee",
     entity_id: joiner.id,
-    after: { name: joiner.name, employee_id: joiner.id, department: joiner.department, template: template.name, tasks: tasks.length, joining_date: joiner.joining_date, pod_id: podId },
+    after: { name: joiner.name, employee_id: joiner.id, department: joiner.department, template: template.name, tasks: tasks.length, joining_date: joiner.joining_date, pod_id: podId, ...(started ? { demo_started_days_ago: started } : {}) },
     source: input.source,
   });
   return { joiner, template: { id: template.id, name: template.name }, tasks: tasks.length };

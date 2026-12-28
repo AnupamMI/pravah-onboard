@@ -13,6 +13,9 @@
 //   tasks.discussed_at                         a 1:1 "Discussed" tick from later is cleared
 //   pulses.created_at                          a weekly pulse given later is hidden
 //   anon_questions.replied_at                  an HR reply from later isn't in the public FAQ yet
+//   exits.raised_on / withdrawn_on             an exit raised later isn't there yet; a later withdrawal hasn't happened
+//   tasks.closed_on (+ exit_prev)              tasks an exit closed later are open again; exit tasks added later are hidden
+import { exitsAsOf } from "./exits";
 import type { AgentMessage, AppEvent, Feedback, Nudge, QuizAttemptSummary, Snapshot, Task } from "./types";
 
 const day = (iso: string | null | undefined) => (iso ? String(iso).slice(0, 10) : null);
@@ -26,6 +29,9 @@ export function simStamp(today: string, now: Date = new Date()): string {
 /** The task as it was on `today`, or null if it didn't exist yet. */
 export function taskAsOf(t: Task, today: string): Task | null {
   let out = t;
+  // Exit flow: an exit task added after today doesn't exist yet; a task an exit closed after today is still open.
+  if (t.origin === "exit" && after(day(t.closed_on), today)) return null;
+  if (t.status === "not_needed" && t.exit_prev && after(day(t.closed_on), today)) out = { ...out, status: t.exit_prev.status, closed_reason: null, closed_on: null, exit_prev: null };
   if (after(t.adapted_on, today)) {
     if (!t.adapted_prev) return null; // added by a later plan change
     out = { ...out, start_date: t.adapted_prev.start_date, due_date: t.adapted_prev.due_date, origin: "template", adapted_note: null, adapted_on: null, adapted_prev: null };
@@ -61,5 +67,6 @@ export function asOf(snap: Snapshot): Snapshot {
     events: eventsAsOf(snap.events, today),
     quiz_attempts: attemptsAsOf(snap.quiz_attempts ?? [], today),
     pulses: (snap.pulses ?? []).filter((p) => !after(day(p.created_at), today)),
+    exits: exitsAsOf(snap.exits ?? [], today),
   };
 }

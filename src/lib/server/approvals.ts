@@ -49,7 +49,9 @@ export async function approveNudge(input: { actorId: string; nudgeId: string; te
     for (const u of plan.updates) events.push(eventRow({ actor: actor.id, action: "task.rescheduled_by_plan_change", entity: "task", entity_id: u.id, before: u.before, after: { ...u.patch, nudge_id: nudge.id }, source: input.source }, today));
   }
 
-  const status = nudge.kind === "plan_change" ? "approved" : "sent";
+  // exit_action (release the pod seat) and learning (accepted as an action item for HR) change state, not messages.
+  const status = nudge.kind === "plan_change" || nudge.kind === "exit_action" || nudge.kind === "learning" ? "approved" : "sent";
+  const podRelease = nudge.kind === "exit_action" && nudge.reason === "exit:pod_seat" ? joiner.id : null;
   const patch = {
     status,
     decided_by: actor.id,
@@ -62,17 +64,17 @@ export async function approveNudge(input: { actorId: string; nudgeId: string; te
     eventRow(
       {
         actor: actor.id,
-        action: status === "sent" ? "nudge.sent_simulated" : "nudge.plan_change_approved",
+        action: status === "sent" ? "nudge.sent_simulated" : nudge.kind === "plan_change" ? "nudge.plan_change_approved" : nudge.kind === "learning" ? "nudge.learning_accepted" : "nudge.exit_action_approved",
         entity: "nudge",
         entity_id: nudge.id,
         before: { status: "proposed" },
-        after: { status, kind: nudge.kind, employee_id: joiner.id, recipient: nudge.recipient_id ?? nudge.recipient_role, edited, applied, simulated: status === "sent" },
+        after: { status, kind: nudge.kind, employee_id: joiner.id, recipient: nudge.recipient_id ?? nudge.recipient_role, edited, applied, simulated: status === "sent", ...(podRelease ? { pod_released: true } : {}) },
         source: input.source,
       },
       today,
     ),
   );
-  await atomically(() => store.decideNudge({ nudgeId: nudge.id, expected: "proposed", patch, taskInserts, taskUpdates, events }), DECIDED);
+  await atomically(() => store.decideNudge({ nudgeId: nudge.id, expected: "proposed", patch, taskInserts, taskUpdates, events, podRelease }), DECIDED);
   if (taskInserts.length || taskUpdates.length) await afterTaskChange(store, today);
   return { id: nudge.id, status, applied, employee_id: joiner.id };
 }

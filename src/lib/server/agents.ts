@@ -17,6 +17,8 @@ import type { LlmProvider } from "@/lib/assistant/llm-types";
 import type { AgentMessage, Nudge, Snapshot } from "@/lib/types";
 import { eventRow } from "./actions";
 import { takeBoardQueue } from "./anon";
+import { exitSurveys } from "./exits";
+import { learningLine } from "@/lib/agents/exit";
 import { getLlm } from "./llm";
 import { getStore, loadSnapshot, StoreConflict, type Store } from "./store";
 import { recordAgentRun, recordAiCall, withAudit } from "./audit";
@@ -78,7 +80,9 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
       .filter((n) => n.status === "proposed" && n.created_on && n.created_on > today && scopeIds.has(n.employee_id))
       .map((n) => ({ id: n.id, patch: { status: "dismissed", dismiss_reason: "Clock moved back before this proposal", decided_by: "agent:coordinator", decided_at: new Date().toISOString(), updated_at: new Date().toISOString() } }));
 
-  let plan = planRun(snap, { joinerIds: opts.joinerIds, previousBands });
+  // Anonymous exit surveys never reach the snapshot; full runs hand them to the Analyst (no person id in them).
+  const surveys = full ? await exitSurveys(store, snap.today) : [];
+  let plan = planRun(snap, { joinerIds: opts.joinerIds, previousBands, exitSurveys: surveys });
   const scopeLabel = full ? `${plan.joiners.length} joiners` : plan.joiners.map((j) => j.name.split(" ")[0]).join(", ");
 
   // ---- messages, written one by one so the board fills live
@@ -156,7 +160,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
           : `No recurring problems in ${report.feedback_count} feedback items.`;
     const q = report.questions ?? [];
     const qText = q.length ? ` Recurring anonymous question: “${q[0].sample}” ×${q[0].count}${q[0].gap ? ` — possible document gap (${q[0].gap.doc ?? "no document covers it"})` : ""}.` : "";
-    insightMsg = { from: "insight", to: "coordinator", content: { type: "insight_report", text: text + qText, audience: "hr", fingerprint: fp, report } };
+    insightMsg = { from: "insight", to: "coordinator", content: { type: "insight_report", text: text + qText + learningLine(surveys, plan.learning), audience: "hr", fingerprint: fp, report, exit_surveys: surveys.length, learning: plan.learning } };
   }
 
   // ---- results: one atomic write; re-plan from fresh data if a person (or another instance) got there first
@@ -170,7 +174,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     written = writtenBase;
     if (attempt > 1) {
       current = await loadSnapshot(store);
-      plan = planRun(current, { joinerIds: opts.joinerIds, previousBands });
+      plan = planRun(current, { joinerIds: opts.joinerIds, previousBands, exitSurveys: surveys });
     }
     const now = new Date().toISOString();
     const closes = [...(await futureCloses(current.today)), ...plan.stale.map((n) => ({ id: n.id, patch: { status: "dismissed", dismiss_reason: "No longer applies — closed by the Coordinator", decided_by: "agent:coordinator", decided_at: now, run_id, updated_at: now } }))];

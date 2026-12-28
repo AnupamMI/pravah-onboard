@@ -4,7 +4,9 @@
 export type Role = "joiner" | "manager" | "buddy" | "hr";
 export type OwnerRole = "joiner" | "manager" | "buddy" | "hr" | "it";
 export type Phase = "pre" | "onboarding" | "post";
-export type TaskStatus = "not_started" | "in_progress" | "awaiting_verification" | "completed";
+/** not_needed: closed by an exit ("Not needed — not joining" / "Not needed — leaving"); kept read-only, never overdue,
+ *  never counted in progress. The status before is kept in `exit_prev`, so a withdrawal restores it exactly. */
+export type TaskStatus = "not_started" | "in_progress" | "awaiting_verification" | "completed" | "not_needed";
 /** How a completion is evidenced (template_activities.verify, copied onto each task). See src/lib/verification.ts. */
 export type VerifyKind = "none" | "quiz" | "quiz_ack" | "confirm" | "hr_verify";
 export type FeedbackKind =
@@ -13,7 +15,9 @@ export type FeedbackKind =
   | "expectations" | "success_measures" | "week1_checkin" | "day60_survey";
 /** Structured answers of a check-in or survey (question key → answer). Text answers are data, never instructions. */
 export type Answers = Record<string, string | number | null>;
-export type NudgeKind = "reminder" | "escalation" | "plan_change";
+/** exit_action: an exit follow-up that changes data on approval (release a pod seat). learning: an Analyst suggestion
+ *  "for future joiners" from anonymous exit surveys — addressed to HR, about no one in particular. */
+export type NudgeKind = "reminder" | "escalation" | "plan_change" | "exit_action" | "learning";
 export type NudgeStatus = "proposed" | "approved" | "dismissed" | "sent";
 
 export interface Employee {
@@ -86,7 +90,7 @@ export interface Task {
   status: TaskStatus;
   completed_at: string | null;
   updated_by: string | null;
-  origin: "template" | "agent_plan_change";
+  origin: "template" | "agent_plan_change" | "exit";
   /** Why the Journey agent added or moved this task (set when an approved plan change is applied). */
   adapted_note?: string | null;
   /** Simulated date the plan change was applied, and the dates before it (time travel restores them). */
@@ -108,6 +112,31 @@ export interface Task {
   talk_source?: "llm" | "template" | null;
   discussed_by?: string | null;
   discussed_at?: string | null;
+  /** Exit flow (src/lib/exits.ts): why the task was closed, the simulated day, and the status before (for undo). */
+  closed_reason?: ExitKind | null;
+  closed_on?: string | null;
+  exit_prev?: { status: TaskStatus; updated_by?: string | null } | null;
+}
+
+export type ExitKind = "not_joining" | "leaving";
+export type ExitReason = "offer_elsewhere" | "personal" | "relocation" | "compensation" | "other";
+/** A joiner who won't join, or is leaving during the first 90 days. One row per joiner (id = employee id).
+ *  The free-text note stays on the server: dashboards get the reason category only. */
+export interface ExitRecord {
+  id: string;
+  employee_id: string;
+  kind: ExitKind;
+  reason: ExitReason;
+  note?: string | null;
+  /** Leaving only: the last working day. After it the joiner is "Left" (derived, so time travel works). */
+  last_day: string | null;
+  raised_by: string;
+  raised_on: string;
+  status: "active" | "withdrawn";
+  withdrawn_by?: string | null;
+  withdrawn_on?: string | null;
+  /** The department at the time (kept for the early-exits panel). */
+  department: string;
 }
 
 export interface Feedback {
@@ -282,6 +311,8 @@ export interface Snapshot {
   faq: FaqItem[];
   /** Active pod memberships only (opt-outs are private and stay on the server). */
   pods: PodMember[];
+  /** Active exits as of the simulated date, without the private note. */
+  exits: ExitRecord[];
 }
 
 import type { FaqItem } from "./anon";

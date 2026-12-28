@@ -18,6 +18,7 @@ export const STATUS_COLOR: Record<VisualStatus, string> = {
   awaiting_verification: "var(--warn)",
   overdue: "var(--bad)",
   not_started: "var(--neutral)",
+  not_needed: "var(--neutral)",
 };
 export const STATUS_TINT: Record<VisualStatus, string> = {
   completed: "bg-ok-soft",
@@ -25,8 +26,9 @@ export const STATUS_TINT: Record<VisualStatus, string> = {
   awaiting_verification: "bg-warn-soft",
   overdue: "bg-bad-soft",
   not_started: "bg-neutral-soft",
+  not_needed: "bg-neutral-soft",
 };
-export const STATUS_LABEL: Record<VisualStatus, string> = { completed: "Completed", in_progress: "In progress", awaiting_verification: "Awaiting verification", overdue: "Overdue", not_started: "Not started" };
+export const STATUS_LABEL: Record<VisualStatus, string> = { completed: "Completed", in_progress: "In progress", awaiting_verification: "Awaiting verification", overdue: "Overdue", not_started: "Not started", not_needed: "Not needed" };
 
 export function visualStatus(t: Task, today: string): VisualStatus {
   if (t.status === "completed") return "completed";

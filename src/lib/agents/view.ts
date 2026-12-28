@@ -85,6 +85,9 @@ export function latestInsight(snap: Snapshot): InsightReport | null {
 /** Urgency bucket: escalations, then pre-joining (someone arrives in ≤ 3 days), plan changes, other reminders. */
 const bucket = (n: Nudge) => (n.kind === "escalation" ? 0 : n.reason.startsWith("prejoin:") ? 1 : n.kind === "plan_change" ? 2 : 3);
 
+/** Open proposals this viewer decides: about their joiners, plus (HR only) the Analyst's "for future joiners" ones. */
+export const inQueueScope = (n: Nudge, me: Employee, ids: Set<string>) => ids.has(n.employee_id) || (me.role === "hr" && n.kind === "learning");
+
 /** Open proposals the viewer may decide: by urgency bucket, then worst health first, then the biggest signal. */
 export function queueFor(snap: Snapshot, me: Employee): Nudge[] {
   const ids = scopeIds(snap, me);
@@ -96,7 +99,7 @@ export function queueFor(snap: Snapshot, me: Employee): Nudge[] {
   );
   const biggest = (n: Nudge) => Math.max(0, ...(n.signals?.items ?? []).map((s) => s.value));
   return snap.nudges
-    .filter((n) => n.status === "proposed" && ids.has(n.employee_id))
+    .filter((n) => n.status === "proposed" && inQueueScope(n, me, ids))
     .sort((a, b) => bucket(a) - bucket(b) || (health.get(a.employee_id) ?? 100) - (health.get(b.employee_id) ?? 100) || biggest(b) - biggest(a));
 }
 
@@ -104,6 +107,6 @@ export function queueFor(snap: Snapshot, me: Employee): Nudge[] {
 export function decidedFor(snap: Snapshot, me: Employee): Nudge[] {
   const ids = scopeIds(snap, me);
   return snap.nudges
-    .filter((n) => n.status !== "proposed" && ids.has(n.employee_id) && n.decided_by && !n.decided_by.startsWith("agent:"))
+    .filter((n) => n.status !== "proposed" && inQueueScope(n, me, ids) && n.decided_by && !n.decided_by.startsWith("agent:"))
     .sort((a, b) => (b.decided_at ?? "").localeCompare(a.decided_at ?? ""));
 }

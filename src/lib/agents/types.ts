@@ -2,13 +2,15 @@
 import type { AgentName, Candidate } from "../agentRules";
 import type { Band } from "../health";
 
-export type Trigger = "manual" | "time_slider" | "new_joiner" | "survey" | "plan_change";
+export type Trigger = "manual" | "time_slider" | "new_joiner" | "survey" | "plan_change" | "exit" | "exit_survey";
 export const TRIGGER_LABEL: Record<Trigger, string> = {
   manual: "Run agents now",
   time_slider: "Time slider",
   new_joiner: "New joiner",
   survey: "Survey submitted",
   plan_change: "Plan change approved",
+  exit: "Exit recorded",
+  exit_survey: "Exit survey submitted",
 };
 
 /** One line on the agent board. */

@@ -1,7 +1,8 @@
 // Onboarding pods (server): shared milestones, HR reassignment, private opt-out.
 import "server-only";
 import { assignPod, milestoneKey, newPodMilestones, podsOf } from "@/lib/pods";
-import type { AppEvent, Employee, PodMember, Task } from "@/lib/types";
+import { exitsAsOf } from "@/lib/exits";
+import type { AppEvent, Employee, ExitRecord, PodMember, Task } from "@/lib/types";
 import { ActionError, logEvent } from "./actions";
 import { getStore, type Store } from "./store";
 
@@ -12,11 +13,12 @@ const today = async (store: Store) => String((await store.all<{ today: string }>
  * (members see the celebration; the Nudge agent proposes a pod lunch to HR for Days 1–30). Idempotent.
  */
 export async function checkPodMilestones(store: Store = getStore(), onDate?: string) {
-  const [members, employees, tasks, events] = await Promise.all([store.all<PodMember>("pod_members"), store.all<Employee>("employees"), store.all<Task>("tasks"), store.all<AppEvent>("events")]);
+  const [members, employees, tasks, events, exits] = await Promise.all([store.all<PodMember>("pod_members"), store.all<Employee>("employees"), store.all<Task>("tasks"), store.all<AppEvent>("events"), store.all<ExitRecord>("exits")]);
   if (!members.length) return [];
   const day = onDate ?? (await today(store));
+  const exited = new Set(exitsAsOf(exits, day).map((x) => x.employee_id));
   const asOfTasks = tasks.filter((t) => !t.completed_at || String(t.completed_at).slice(0, 10) <= day).map((t) => (t.completed_at && String(t.completed_at).slice(0, 10) > day ? { ...t, status: "in_progress" as const } : t));
-  const fresh = newPodMilestones(podsOf(members, employees), asOfTasks, events.filter((e) => String(e.on_date ?? e.at).slice(0, 10) <= day));
+  const fresh = newPodMilestones(podsOf(members, employees), asOfTasks, events.filter((e) => String(e.on_date ?? e.at).slice(0, 10) <= day), exited);
   for (const m of fresh) {
     await store.insert("events", [{ actor: "system", action: "pod.milestone", entity: "pod", entity_id: milestoneKey(m), before: null, after: { pod_id: m.pod_id, phase: m.phase, members: m.member_ids }, source: null, on_date: day }]);
   }

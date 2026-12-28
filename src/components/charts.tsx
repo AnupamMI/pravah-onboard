@@ -19,7 +19,7 @@ function TipBox({ children }: { children: React.ReactNode }) {
 
 export function statusCounts(tasks: Task[], today: string) {
   const counts = Object.fromEntries(ORDER.map((s) => [s, 0])) as Record<VisualStatus, number>;
-  for (const t of tasks) counts[visualStatus(t, today)]++;
+  for (const t of tasks) if (t.status !== "not_needed" && t.origin !== "exit") counts[visualStatus(t, today)]++;
   return counts;
 }
 

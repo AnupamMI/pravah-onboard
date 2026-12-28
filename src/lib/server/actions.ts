@@ -6,9 +6,10 @@ import { DEMO_TODAY } from "@/data/constants";
 import { canAddFeedback, canUpdateTask } from "@/lib/permissions";
 import { checkinOpen, DAY60_QUESTIONS, WEEK1_QUESTIONS, type Choice } from "@/lib/checkins";
 import { EXPECT, EXPECTATION_QUESTIONS } from "@/lib/expectations";
+import { exitsAsOf, exitState } from "@/lib/exits";
 import { SURVEY_ACTIVITY, surveyOpen } from "@/lib/rules";
 import { simStamp, tasksAsOf } from "@/lib/timeline";
-import type { Answers, DocumentRow, Employee, Feedback, FeedbackKind, TemplateActivity, Task, TaskStatus } from "@/lib/types";
+import type { Answers, DocumentRow, Employee, ExitRecord, Feedback, FeedbackKind, TemplateActivity, Task, TaskStatus } from "@/lib/types";
 import { materialDocs, resolveStatusChange, VerifyError } from "@/lib/verification";
 import { getStore, StoreConflict, type EventRow, type Store } from "./store";
 
@@ -83,6 +84,11 @@ export async function updateTaskStatus(
   if (!canUpdateTask(actor, task, joiner)) throw new ActionError(`${actor.name} can't update “${task.title}”`, 403);
   if (input.expectedStatus && input.expectedStatus !== task.status) throw new ActionError(TASK_CONFLICT, 409, true);
   if (task.status === input.status) return task;
+  // Exit flow: closed onboarding work is read-only history; after the last working day the whole profile is.
+  if (task.status === "not_needed" || input.status === "not_needed") throw new ActionError("This task was closed as not needed — it's kept read-only", 409);
+  const exit = exitsAsOf(await store.all<ExitRecord>("exits"), today).find((x) => x.employee_id === joiner.id);
+  if (exit && exitState(exit, today) === "left") throw new ActionError(`${joiner.name.split(" ")[0]} has left — the profile is read-only`, 409);
+  if (exit?.kind === "not_joining") throw new ActionError(`${joiner.name.split(" ")[0]} isn't joining — the plan is closed`, 409);
 
   // Evidence rules (src/lib/verification.ts): a knowledge check can't be ticked off, a meeting needs its counterpart.
   const [activities, documents] = await Promise.all([store.all<TemplateActivity>("template_activities"), store.all<DocumentRow>("documents")]);

@@ -25,6 +25,8 @@ import { PulseDetail, PulseSpark } from "./Pulse";
 import { PrepareReviewButton, ReviewsDue } from "./ReviewPack";
 import { SinceLastVisit } from "./PageNav";
 import { AddJoiner } from "./AddJoiner";
+import { EarlyExits, ExitDesk } from "./ExitFlow";
+import { headcount, headcountText, LEAVERS_NOTE } from "@/lib/exits";
 import { AiCoreCard } from "./AiCoreCard";
 import { AppShell } from "./AppShell";
 import { DeptStackedBars, HealthGauge, OverdueTrend, statusCounts } from "./charts";
@@ -49,7 +51,11 @@ const PHASES: { key: Phase; label: string; short: string }[] = [
 const BANDS: Band[] = ["on_track", "watch", "needs_support"];
 
 function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
-  const all = joinersOf(snap);
+  // Exit flow: people leaving or not joining are left out of every average and count below (LEAVERS_NOTE).
+  const everyone = joinersOf(snap);
+  const all = everyone.filter((j) => !j.exit);
+  const heads = headcount(everyone.map((j) => j.joiner.id), snap.exits ?? [], snap.today);
+  const anyExit = all.length !== everyone.length;
   const avg = all.length ? Math.round(all.reduce((s, j) => s + j.progress, 0) / all.length) : 0;
   const overdue = all.flatMap((j) => j.overdue);
   const surveys = snap.feedback.filter((f) => f.kind.endsWith("_survey") && f.rating !== null);
@@ -58,12 +64,13 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="HR · People Partner" title="Onboarding overview" highlight="overview" subtitle={`${me.name} · all departments · ${all.length} joiners in their first 90 days`} />
+      <PageHeader eyebrow="HR · People Partner" title="Onboarding overview" highlight="overview" subtitle={`${me.name} · all departments · ${anyExit ? headcountText(heads) : `${all.length} joiners in their first 90 days`}`} />
+      {anyExit && <p className="meta -mt-5">{LEAVERS_NOTE}</p>}
       <SinceLastVisit snap={snap} me={me} joinerIds={all.map((j) => j.joiner.id)} />
       <ReviewsDue snap={snap} viewer={me} joiners={all.map((j) => j.joiner)} />
 
       <MetricStrip>
-        <Metric label="Joiners" value={all.length} unit="people" sub={`across ${depts} departments`} />
+        <Metric label="Joiners" value={all.length} unit="active" sub={anyExit ? headcountText(heads).replace(/^\d+ active · /, "") : `across ${depts} departments`} />
         <Metric label="Avg progress" value={avg} unit="%" sub="computed from tasks" info="progress" />
         <Metric label="Overdue" value={overdue.length} unit={overdue.length === 1 ? "task" : "tasks"} sub={`${overdue.filter((t) => t.mandatory).length} mandatory`} info="overdue" tone={overdue.length ? "bad" : undefined} />
         <Metric label="Survey score" value={avgSurvey} unit="/ 5" sub={`from ${surveys.length} survey${surveys.length === 1 ? "" : "s"}`} info="survey_score" />
@@ -103,10 +110,17 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
           <DeptStackedBars
             rows={[...new Set(all.map((j) => j.joiner.department))].map((d) => {
               const list = all.filter((j) => j.joiner.department === d);
-              return { dept: d, counts: statusCounts(list.flatMap((j) => j.tasks), snap.today), avg: Math.round(list.reduce((s, j) => s + j.progress, 0) / list.length) };
+              const ids = everyone.filter((j) => j.joiner.department === d).map((j) => j.joiner.id);
+              const h = headcount(ids, snap.exits ?? [], snap.today);
+              return { dept: h.active === ids.length ? d : `${d} · ${headcountText(h)}`, counts: statusCounts(list.flatMap((j) => j.tasks), snap.today), avg: Math.round(list.reduce((s, j) => s + j.progress, 0) / list.length) };
             })}
           />
         </Section>
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
+        <EarlyExits snap={snap} />
+        <ExitDesk snap={snap} me={me} />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">

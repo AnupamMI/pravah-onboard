@@ -8,7 +8,9 @@ import { byUrgency, dueSoon, outcomeProgress, thisWeek } from "@/lib/rules";
 import type { DocumentRow, Employee, Snapshot, Task } from "@/lib/types";
 import { isQuiz, materialDocs, minReadSeconds } from "@/lib/verification";
 import { joinerSummary, PHASE_LABEL, type JoinerSummary } from "@/lib/views";
+import { exitOf } from "@/lib/exits";
 import { AppShell } from "./AppShell";
+import { ExitedJoinerView } from "./ExitFlow";
 import { StatusDonut } from "./charts";
 import { Gantt } from "./Gantt";
 import { AnonCard } from "./AnonQuestions";
@@ -26,7 +28,7 @@ import { Bar, Metric, MetricStrip, PageHeader, PersonRow, Section } from "./ui";
 export function JoinerDashboard() {
   const { snap } = useData();
   const me = useIdentity(snap, "joiner");
-  return <AppShell me={me}>{snap && me && <JoinerView snap={snap} me={me} />}</AppShell>;
+  return <AppShell me={me}>{snap && me && (exitOf(snap, me.id) ? <ExitedJoinerView snap={snap} me={me} /> : <JoinerView snap={snap} me={me} />)}</AppShell>;
 }
 
 function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {

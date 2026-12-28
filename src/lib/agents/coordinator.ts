@@ -3,7 +3,9 @@
 // (src/lib/server/agents.ts) persists the result, calls the LLM for wording and enforces the message cap.
 import { AGENT_RULES, daysLate, proposalKey, type Candidate } from "../agentRules";
 import { diffDays } from "../dates";
+import { exitOf, type ExitSurveyRow } from "../exits";
 import type { Employee, Nudge, Snapshot } from "../types";
+import { exitCandidates, exitLine, learningCandidates } from "./exit";
 import { journeyProposals } from "./journey";
 import { nudgeProposals } from "./nudge";
 import { computeBands, riskLines } from "./risk";
@@ -13,6 +15,8 @@ export interface PlanInput {
   /** Limit the run to these joiners (a manager's run, a survey, a plan change). Default: everyone. */
   joinerIds?: string[];
   previousBands?: Record<string, BandInfo> | null;
+  /** Anonymous exit surveys (server only). Full runs give them to the Analyst for "what we can fix" suggestions. */
+  exitSurveys?: ExitSurveyRow[];
 }
 
 export interface RunPlan {
@@ -22,6 +26,8 @@ export interface RunPlan {
   /** Open proposals in scope whose condition no longer holds (e.g. the task got done). */
   stale: Nudge[];
   lines: { risk: Line[]; journey: Line[]; nudge: Line[] };
+  /** New or changed Analyst suggestions from exit surveys (for the Analyst's board line). */
+  learning: number;
 }
 
 const first = (e: Employee) => e.name.split(" ")[0];
@@ -71,8 +77,12 @@ export function classify(snap: Snapshot, candidates: Candidate[]): Planned[] {
 }
 
 export function planRun(snap: Snapshot, input: PlanInput = {}): RunPlan {
-  const inScope = snap.employees.filter((e) => e.role === "joiner" && (!input.joinerIds || input.joinerIds.includes(e.id)));
-  const scope = new Set(inScope.map((j) => j.id));
+  const everyone = snap.employees.filter((e) => e.role === "joiner" && (!input.joinerIds || input.joinerIds.includes(e.id)));
+  const scope = new Set(everyone.map((j) => j.id));
+  // Exit flow: people leaving or not joining get exit follow-ups only — no health score, no reminders, no plan changes
+  // (and never an "attrition risk"). Their earlier open proposals close as stale.
+  const exited = everyone.filter((j) => exitOf(snap, j.id));
+  const inScope = everyone.filter((j) => !exitOf(snap, j.id));
 
   // Risk agent first — everything after is ordered worst health first, so if the message cap bites,
   // the joiners who need help most are still on the board.
@@ -81,7 +91,9 @@ export function planRun(snap: Snapshot, input: PlanInput = {}): RunPlan {
   const risk = riskLines(joiners, bands, input.previousBands ?? null);
 
   // Journey + Nudge agents → proposals, classified against the queue
-  const planned = classify(snap, [...journeyProposals(snap, joiners), ...nudgeProposals(snap, joiners)]);
+  const exitProps = exited.flatMap((j) => exitCandidates(snap, j, exitOf(snap, j.id)!));
+  const learning = !input.joinerIds && input.exitSurveys ? learningCandidates(snap, input.exitSurveys) : [];
+  const planned = classify(snap, [...journeyProposals(snap, joiners), ...nudgeProposals(snap, joiners), ...exitProps, ...learning]);
   const keys = new Set(planned.map((p) => p.key));
   const stale = snap.nudges.filter((n) => n.status === "proposed" && scope.has(n.employee_id) && !keys.has(proposalKey(n)));
 
@@ -107,13 +119,18 @@ export function planRun(snap: Snapshot, input: PlanInput = {}): RunPlan {
     if (parts.length) nudge.push({ from: "nudge", to: "coordinator", text: `${worst ? `${worst.label} for ${first(j)} is ${daysLate(worst.value)}` : first(j)} — ${parts.join("; ")}.`, joiner_ids: [j.id] });
     for (const o of others) nudge.push({ from: "nudge", to: "coordinator", text: `${o.boardLine ?? o.summary}.`, joiner_ids: [j.id] });
   }
+  for (const j of exited) {
+    const l = exitLine(j, exitOf(snap, j.id)!, planned.filter((p) => p.employee_id === j.id), snap.today);
+    if (l) nudge.push(l);
+  }
   const unchanged = planned.filter((p) => p.state === "unchanged");
   const suppressed = planned.filter((p) => p.state === "suppressed");
   if (unchanged.length) nudge.push({ from: "coordinator", to: "queue", text: `${unchanged.length} proposal${unchanged.length > 1 ? "s are" : " is"} already waiting for approval — nothing new to add.`, joiner_ids: [...new Set(unchanged.map((p) => p.employee_id))] });
   if (suppressed.length) nudge.push({ from: "coordinator", to: "queue", text: `${suppressed.length} proposal${suppressed.length > 1 ? "s" : ""} skipped — decided by a person in the last ${AGENT_RULES.REPROPOSE_COOLDOWN_DAYS} days.`, joiner_ids: [...new Set(suppressed.map((p) => p.employee_id))] });
   if (stale.length) nudge.push({ from: "coordinator", to: "queue", text: `Closing ${stale.length} proposal${stale.length > 1 ? "s" : ""} that no longer appl${stale.length > 1 ? "y" : "ies"} (the work got done).`, joiner_ids: [...new Set(stale.map((n) => n.employee_id))] });
 
-  return { joiners, bands, planned, stale, lines: { risk, journey, nudge } };
+  const learningFresh = planned.filter((p) => p.agent === "insight" && (p.state === "new" || p.state === "changed")).length;
+  return { joiners, bands, planned, stale, lines: { risk, journey, nudge }, learning: learningFresh };
 }
 
 /** Message cap: start + lines + end ≤ MAX. If lines overflow, keep what fits and add one "limit reached" line. */
