@@ -13,6 +13,11 @@ export async function GET(req: Request) {
   const snap = await loadSnapshot();
   if (snap.employees.find((e) => e.id === actorId)?.role !== "hr") return NextResponse.json({ error: "Only HR can see the AI audit" }, { status: 403 });
   const store = getStore();
+  // ?summary=1: only today's tiles (the HR overview's AI core card) — no call list, no traces.
+  if (new URL(req.url).searchParams.get("summary") === "1") {
+    const calls = await store.all<AiCallRow>("ai_calls");
+    return NextResponse.json({ ok: true, result: { summary: summariseCalls(calls, realDay()) } }, { headers: { "cache-control": "no-store" } });
+  }
   const [calls, messages, usage] = await Promise.all([store.all<AiCallRow>("ai_calls"), store.all<TraceMessage>("agent_messages"), usageSummary()]);
   const full = getLlm("assistant");
   const small = getLlm("triage", "small");

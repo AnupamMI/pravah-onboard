@@ -128,12 +128,19 @@ describe("AI Control Room: three.js stays on /hr/ai", () => {
     expect(core).not.toMatch(/from "three"/);
     expect(readFileSync("src/components/controlRoom/ControlRoom.tsx", "utf8")).not.toMatch(/from "three"|from "\.\/CoreBlob"/);
   });
+  it("/hr stays light: the AI core card, the HR page and the app shell use the static SVG core, never three.js", () => {
+    for (const f of ["src/components/AiCoreCard.tsx", "src/components/HrDashboard.tsx", "src/components/AppShell.tsx", "src/components/controlRoom/CoreStatic.tsx"]) {
+      const src = readFileSync(f, "utf8");
+      expect(src, f).not.toMatch(/from "three"|CoreBlob|ControlCore"/);
+    }
+    expect(readFileSync("src/components/AiCoreCard.tsx", "utf8")).toMatch(/from "\.\/controlRoom\/CoreStatic"/);
+  });
 });
 
 describe("AI Control Room follows the theme", () => {
   const css = readFileSync("src/app/globals.css", "utf8");
   const blob = readFileSync("src/components/controlRoom/CoreBlob.tsx", "utf8");
-  const svg = readFileSync("src/components/controlRoom/ControlCore.tsx", "utf8");
+  const svg = readFileSync("src/components/controlRoom/ControlCore.tsx", "utf8") + readFileSync("src/components/controlRoom/CoreStatic.tsx", "utf8");
 
   it("the 3D core has no hard-coded colours: it reads the theme variables and re-reads them on a theme toggle", () => {
     expect(blob).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
@@ -386,7 +393,7 @@ describe("AI Control Room visual polish", () => {
   const css = readFileSync("src/app/globals.css", "utf8");
   const ui = readFileSync("src/components/controlRoom/ControlRoom.tsx", "utf8");
   const blob = readFileSync("src/components/controlRoom/CoreBlob.tsx", "utf8");
-  const svg = readFileSync("src/components/controlRoom/ControlCore.tsx", "utf8");
+  const svg = readFileSync("src/components/controlRoom/ControlCore.tsx", "utf8") + readFileSync("src/components/controlRoom/CoreStatic.tsx", "utf8");
   it("the core is the original organic blob in both themes (flowing surface, wire shell, dot sphere): teal in light, light wire in dark", () => {
     const light = css.slice(css.indexOf(".cr-panel {"), css.indexOf('[data-theme="dark"] .cr-panel'));
     const dark = css.slice(css.indexOf('[data-theme="dark"] .cr-panel'));

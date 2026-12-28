@@ -5,6 +5,7 @@
 import { ArrowUpRight, Compass, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { groupItems, type NavGroup } from "@/lib/navGroups";
 import { pickActive, readingLine, scrollProgress, shortLabel } from "@/lib/scrollspy";
 import { describeEvent } from "@/lib/client/data";
 import type { Employee, Role, Snapshot } from "@/lib/types";
@@ -33,14 +34,15 @@ const headerH = () => parseFloat(getComputedStyle(document.documentElement).getP
  * changes and scroll. Click → smooth scroll (scroll-margin-top clears the header), focus moves to the
  * section heading, the hash is pushed without a jump, back / forward scroll to the section.
  */
-/** links: other pages, listed under this page's sections (e.g. HR › "AI Control Room"). */
-export function SectionNav({ version, links = [] }: { version: string; links?: { href: string; label: string }[] }) {
+/** links: other pages, shown as the first chips on phones only (wider screens have them in the top nav).
+ *  groups: the rail's sections under small headings (e.g. HR: Overview, People, Feedback, AI, Tools). */
+export function SectionNav({ version, links = [], groups }: { version: string; links?: { href: string; label: string }[]; groups?: NavGroup[] }) {
   const [items, setItems] = useState<Item[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [hidden, setHidden] = useState(false);
   const lock = useRef<string | null>(null);
-  const railRef = useRef<HTMLUListElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLUListElement>(null);
   const chipNavRef = useRef<HTMLElement>(null);
   const [railPill, setRailPill] = useState<{ y: number; h: number } | null>(null);
@@ -143,14 +145,16 @@ export function SectionNav({ version, links = [] }: { version: string; links?: {
   // Sliding indicators follow the active item; the active chip scrolls to the centre of the row.
   useLayoutEffect(() => {
     const place = () => {
-      // Measure the <li> (positioned, so its offsets are relative to the list).
+      // Measure the <li> (positioned, so its offsets are relative to the rail wrapper, across groups).
       const a = railRef.current?.querySelector<HTMLElement>(`[data-id="${active}"]`)?.parentElement;
       setRailPill(a ? { y: a.offsetTop, h: a.offsetHeight } : null);
       const row = rowRef.current;
       const c = row?.querySelector<HTMLElement>(`[data-id="${active}"]`)?.parentElement;
       setRowPill(c ? { x: c.offsetLeft, w: c.offsetWidth, y: c.offsetTop, h: c.offsetHeight } : null);
       if (row && c && Date.now() - rowTouch.current > 900) {
-        row.scrollTo({ left: c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2, behavior: reduceMotion() ? "auto" : "smooth" });
+        // The first section: back to the start of the row, so the page links before it (e.g. AI Control Room) show.
+        const first = active === items[0]?.id;
+        row.scrollTo({ left: first ? 0 : c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2, behavior: reduceMotion() ? "auto" : "smooth" });
       }
     };
     place();
@@ -246,39 +250,38 @@ export function SectionNav({ version, links = [] }: { version: string; links?: {
           <div className="relative mr-2 w-[3px] shrink-0 overflow-hidden rounded-full bg-line" aria-hidden title={`${Math.round(progress * 100)}% through the page`}>
             <div className="absolute inset-0 origin-top bg-accent transition-transform duration-150 ease-out motion-reduce:transition-none" style={{ transform: `scaleY(${progress})` }} />
           </div>
-          <ul ref={railRef} className="relative min-w-0 flex-1 space-y-0.5">
+          <div ref={railRef} className="relative min-w-0 flex-1">
             {railPill && (
-              <li aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 rounded-[8px] border-2 border-edge bg-accent-soft ${pillMove}`} style={{ transform: `translateY(${railPill.y}px)`, height: railPill.h, boxShadow: "2px 2px 0 var(--shadow-ink)" }} />
+              <div aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 rounded-[8px] border-2 border-edge bg-accent-soft ${pillMove}`} style={{ transform: `translateY(${railPill.y}px)`, height: railPill.h, boxShadow: "2px 2px 0 var(--shadow-ink)" }} />
             )}
-            {items.map((i) => (
-              <li key={i.id} className="relative">
-                <a
-                  href={`#${i.id}`}
-                  data-id={i.id}
-                  onClick={click(i.id)}
-                  aria-current={active === i.id ? "location" : undefined}
-                  title={i.label !== i.title ? i.title : undefined}
-                  className={`flex min-h-9 items-center gap-2 rounded-[8px] border-2 px-2 py-1.5 text-[14px] leading-5 font-semibold transition-colors ${active === i.id ? "border-transparent text-fg" : "border-transparent text-fg-2 hover:border-line hover:bg-raised hover:text-fg"}`}
-                >
-                  <span className="min-w-0 flex-1 truncate">{i.label}</span>
-                  {i.count != null && <span title={`${i.count} open`} className="num shrink-0 rounded-[6px] border-[1.5px] border-edge bg-raised px-1.5 text-[12px] leading-[18px] text-fg">{i.count}</span>}
-                </a>
-              </li>
+            {(groups ? groupItems(items, groups) : [{ label: "", items }]).map((g, gi) => (
+              <div key={g.label || gi} className={gi ? "mt-3" : ""}>
+                {g.label && (
+                  <p id={`secnav-g-${gi}`} className="label mb-1 px-2 text-[11px]">
+                    {g.label}
+                  </p>
+                )}
+                <ul className="space-y-0.5" aria-labelledby={g.label ? `secnav-g-${gi}` : undefined}>
+                  {g.items.map((i) => (
+                    <li key={i.id} className="relative">
+                      <a
+                        href={`#${i.id}`}
+                        data-id={i.id}
+                        onClick={click(i.id)}
+                        aria-current={active === i.id ? "location" : undefined}
+                        title={i.label !== i.title ? i.title : undefined}
+                        className={`flex min-h-9 items-center gap-2 rounded-[8px] border-2 px-2 py-1.5 text-[14px] leading-5 font-semibold transition-colors ${active === i.id ? "border-transparent text-fg" : "border-transparent text-fg-2 hover:border-line hover:bg-raised hover:text-fg"}`}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{i.label}</span>
+                        {i.count != null && <span title={`${i.count} open`} className="num shrink-0 rounded-[6px] border-[1.5px] border-edge bg-raised px-1.5 text-[12px] leading-[18px] text-fg">{i.count}</span>}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
-        {links.length > 0 && (
-          <ul className="mt-3 space-y-0.5 border-t-[1.5px] border-line pt-3 pl-5">
-            {links.map((l) => (
-              <li key={l.href}>
-                <Link href={l.href} className="flex min-h-9 items-center gap-2 rounded-[8px] border-2 border-transparent px-2 py-1.5 text-[14px] leading-5 font-semibold text-fg-2 hover:border-line hover:bg-raised hover:text-fg">
-                  <span className="min-w-0 flex-1 truncate">{l.label}</span>
-                  <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
       </nav>
       {/* Below 1280px: sticky chip row under the header */}
       <nav
@@ -297,6 +300,13 @@ export function SectionNav({ version, links = [] }: { version: string; links?: {
           {rowPill && (
             <li aria-hidden className={`pointer-events-none absolute top-0 left-0 rounded-full border-2 border-edge bg-accent-soft ${pillMove}`} style={{ transform: `translate(${rowPill.x}px, ${rowPill.y}px)`, width: rowPill.w, height: rowPill.h }} />
           )}
+          {links.map((l) => (
+            <li key={l.href} className="relative shrink-0 snap-start md:hidden">
+              <Link href={l.href} className="secnav-chip flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-edge bg-raised px-3.5 text-[14px] font-semibold text-fg-2">
+                {l.label} <ArrowUpRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </li>
+          ))}
           {items.map((i) => (
             <li key={i.id} className="relative shrink-0 snap-center">
               <a
@@ -314,13 +324,6 @@ export function SectionNav({ version, links = [] }: { version: string; links?: {
                 {i.label}
                 {i.count != null && <span className="num rounded-full border-[1.5px] border-edge bg-raised px-1.5 text-[12px] leading-[16px] text-fg">{i.count}</span>}
               </a>
-            </li>
-          ))}
-          {links.map((l) => (
-            <li key={l.href} className="relative shrink-0">
-              <Link href={l.href} className="secnav-chip flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-edge bg-raised px-3.5 text-[14px] font-semibold text-fg-2">
-                {l.label} <ArrowUpRight className="h-4 w-4" aria-hidden />
-              </Link>
             </li>
           ))}
         </ul>

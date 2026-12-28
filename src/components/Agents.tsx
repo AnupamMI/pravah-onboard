@@ -4,7 +4,7 @@
 import { ArrowRight, BellRing, Bot, Check, Filter, HeartPulse, HelpCircle, Inbox, Lightbulb, Loader2, Pencil, Play, Route, Undo2, Workflow, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AGENT_RULES } from "@/lib/agentRules";
 import { approveEffect, approveLabel, foundLines, isUrgent, parseQueueFilter, PLAIN_BAND, plainSteps, QUEUE_FILTERS, queueGroups } from "@/lib/agents/plain";
 import { decidedFor, queueFor, runsFor } from "@/lib/agents/view";
@@ -60,12 +60,32 @@ export function ago(iso: string, now: number) {
 }
 
 // ------------------------------------------------------------------ run trigger
+// Runs started from this tab and still in flight — so the top nav's AI Control Room dot pulses at once for the person
+// who pressed "Run agents now" (other viewers see the run through the snapshot).
+let inFlight = 0;
+const runListeners = new Set<() => void>();
+const setInFlight = (d: number) => {
+  inFlight = Math.max(0, inFlight + d);
+  runListeners.forEach((l) => l());
+};
+export function useLocalRunInFlight(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      runListeners.add(l);
+      return () => runListeners.delete(l);
+    },
+    () => inFlight > 0,
+    () => false,
+  );
+}
+
 export function useRunAgents(me: Employee) {
   const { post } = useData();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const run = async (trigger: "manual" | "time_slider" = "manual", detail?: string) => {
     setBusy(true);
+    setInFlight(1);
     setErr(null);
     try {
       await post("/api/agents/run", { actorId: me.id, trigger, detail });
@@ -73,6 +93,7 @@ export function useRunAgents(me: Employee) {
       setErr((e as Error).message);
     } finally {
       setBusy(false);
+      setInFlight(-1);
     }
   };
   return { run, busy, err };

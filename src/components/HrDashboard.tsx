@@ -25,6 +25,7 @@ import { PulseDetail, PulseSpark } from "./Pulse";
 import { PrepareReviewButton, ReviewsDue } from "./ReviewPack";
 import { SinceLastVisit } from "./PageNav";
 import { AddJoiner } from "./AddJoiner";
+import { AiCoreCard } from "./AiCoreCard";
 import { AppShell } from "./AppShell";
 import { DeptStackedBars, HealthGauge, OverdueTrend, statusCounts } from "./charts";
 import { ActivityPanel, FeedbackList } from "./shared";
@@ -67,6 +68,8 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Metric label="Overdue" value={overdue.length} unit={overdue.length === 1 ? "task" : "tasks"} sub={`${overdue.filter((t) => t.mandatory).length} mandatory`} info="overdue" tone={overdue.length ? "bad" : undefined} />
         <Metric label="Survey score" value={avgSurvey} unit="/ 5" sub={`from ${surveys.length} survey${surveys.length === 1 ? "" : "s"}`} info="survey_score" />
       </MetricStrip>
+
+      <AiCoreCard snap={snap} me={me} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
         <AgentBoard snap={snap} me={me} />

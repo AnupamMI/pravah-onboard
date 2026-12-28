@@ -1,14 +1,16 @@
 "use client";
 import { ArrowRight, BadgeCheck, BellRing, CalendarDays, Radio, RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_TODAY } from "@/data/constants";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { TOAST_MS, useData, type Toast } from "@/lib/client/data";
 import { dashboardFor, useEmbed } from "@/lib/client/identity";
+import { buildControlRoom } from "@/lib/controlRoom";
 import { formatDate } from "@/lib/dates";
-import type { Employee } from "@/lib/types";
-import { QueueBadge } from "./Agents";
+import { HR_NAV_GROUPS } from "@/lib/navGroups";
+import type { Employee, Snapshot } from "@/lib/types";
+import { QueueBadge, useLocalRunInFlight } from "./Agents";
 import { AssistantButton } from "./Assistant";
 import { ThemeToggle } from "./ThemeToggle";
 import { GuidedTour, restartTour, SectionNav, SectionNavPlaceholder } from "./PageNav";
@@ -21,6 +23,13 @@ const NAV = [
   { href: "/hr", label: "HR" },
   { href: "/demo", label: "Live demo" },
 ];
+const AI_ROOM = "/hr/ai";
+/** /hr/ai belongs to "AI Control Room", not to "HR". */
+const isActive = (pathname: string, href: string) =>
+  href === AI_ROOM ? pathname === AI_ROOM || pathname.startsWith(`${AI_ROOM}/`) : (pathname === href || pathname.startsWith(`${href}/`)) && !(href === "/hr" && pathname.startsWith(AI_ROOM));
+const navCls = (on: boolean) => `rounded-[8px] border-2 px-2 py-1 text-sm font-semibold transition-colors ${on ? "border-edge bg-accent-soft text-fg" : "border-transparent text-fg-2 hover:text-fg"}`;
+/** Same width as <main>, so the logo, the "On this page" rail and the page content share one left edge. */
+const CONTAINER = "max-w-7xl xl:max-w-[1480px]";
 
 /** plain: no section menu and no tour (single-purpose pages such as the 90-day review pack). */
 export function AppShell({ me, children, plain = false, loading }: { me: Employee | null; children: React.ReactNode; plain?: boolean; /** Page-shaped skeleton while the data loads. */ loading?: React.ReactNode }) {
@@ -42,23 +51,22 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
   return (
     <div className="flex min-h-screen flex-col">
       <header ref={headerRef} className="no-print sticky top-0 z-30 border-b-2 border-edge bg-surface">
-        <div className={`mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 ${embed ? "px-3 py-2" : "px-4 py-3 sm:px-6"}`}>
+        <div className={`mx-auto flex flex-wrap items-center gap-x-4 gap-y-2 ${embed ? "max-w-7xl px-3 py-2" : `${CONTAINER} px-4 py-3 sm:px-6`}`}>
           {/* In /demo panes the logo and theme toggle live in the demo header (panes follow its theme). */}
           <Link href="/" className={`items-center gap-2 font-semibold tracking-tight ${embed ? "hidden" : "flex"}`}>
             <span className="grid h-8 w-8 place-items-center rounded-[8px] border-2 border-edge bg-accent font-display text-base font-bold text-accent-fg" style={{ boxShadow: "2px 2px 0 var(--shadow-ink)" }}>P</span>
             <span className="font-display text-lg font-bold">Pravah Onboard</span>
           </Link>
           {!embed && (
-            <nav className="hidden items-center gap-1 md:flex">
+            <nav className="hidden items-center gap-0.5 md:flex">
               {NAV.map((n) => (
-                <Link
-                  key={n.href}
-                  href={n.href}
-                  aria-current={pathname === n.href || pathname.startsWith(`${n.href}/`) ? "page" : undefined}
-                  className={`rounded-[8px] border-2 px-2.5 py-1 text-sm font-semibold transition-colors ${pathname === n.href || pathname.startsWith(`${n.href}/`) ? "border-edge bg-accent-soft text-fg" : "border-transparent text-fg-2 hover:text-fg"}`}
-                >
-                  {n.label}
-                </Link>
+                <span key={n.href} className="contents">
+                  <Link href={n.href} aria-current={isActive(pathname, n.href) ? "page" : undefined} className={navCls(isActive(pathname, n.href))}>
+                    {n.label}
+                  </Link>
+                  {/* HR only (an /hr page always resolves to an HR person, so it's known before the data loads). */}
+                  {n.href === "/hr" && (me ? me.role === "hr" : pathname.startsWith("/hr")) && <AiRoomLink snap={snap} me={me} active={isActive(pathname, AI_ROOM)} />}
+                </span>
               ))}
             </nav>
           )}
@@ -98,7 +106,8 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
           children
         ) : (
           <div className="xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6">
-            <SectionNav version={pageKey} links={pathname === "/hr" && me?.role === "hr" ? [{ href: `/hr/ai?as=${me.id}`, label: "AI Control Room" }] : []} />
+            {/* HR: grouped rail. The AI Control Room is a top-nav item; on phones (no top nav) it's the first chip. */}
+            <SectionNav version={pageKey} groups={pathname === "/hr" ? HR_NAV_GROUPS : undefined} links={pathname === "/hr" && me?.role === "hr" ? [{ href: `${AI_ROOM}?as=${me.id}`, label: "AI Control Room" }] : []} />
             <RevealOnScroll selector="main [data-section]" version={pageKey} />
             <div className="min-w-0">{children}</div>
           </div>
@@ -113,7 +122,7 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
 
       {!embed && (
         <footer className="no-print border-t-2 border-edge bg-surface">
-          <div className="meta mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-1 px-4 py-3 sm:px-6">
+          <div className={`meta mx-auto flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-3 sm:px-6 ${CONTAINER}`}>
             <span>
               Data:{" "}
               <b className="font-semibold text-fg">
@@ -133,6 +142,49 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
         </footer>
       )}
     </div>
+  );
+}
+
+/** A tiny drawing of the core for the nav item (matches the Control Room's core). */
+function CoreIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5">
+      <circle cx="8" cy="8" r="6.25" />
+      <ellipse cx="8" cy="8" rx="6.25" ry="2.4" />
+      <circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+/** Top-nav "AI Control Room" (HR). One status dot in a fixed slot: teal and pulsing while an agent run is in progress,
+ *  red when urgent items wait for a person (the same numbers as the Control Room). The state is in the link's name. */
+function AiRoomLink({ snap, me, active }: { snap: Snapshot | null; me: Employee | null; active: boolean }) {
+  const room = useMemo(() => (snap && me ? buildControlRoom(snap, me, [], Date.parse(`${snap.today}T12:00:00Z`)) : null), [snap, me]);
+  const local = useLocalRunInFlight();
+  const running = local || room?.run?.running === true;
+  const urgent = room?.waiting.urgent ?? 0;
+  const status = [running && "agents running", urgent > 0 && `${urgent} urgent`].filter(Boolean).join(", ");
+  return (
+    <Link
+      href={`${AI_ROOM}${me ? `?as=${me.id}` : ""}`}
+      aria-current={active ? "page" : undefined}
+      aria-label={status ? `AI Control Room, ${status}` : undefined}
+      title={status ? `AI Control Room — ${status}` : undefined}
+      className={`${navCls(active)} inline-flex items-center gap-1.5`}
+    >
+      <CoreIcon />
+      AI Control Room
+      <span className="relative flex h-2 w-2 shrink-0" aria-hidden data-ai-dot={running ? "running" : urgent ? "urgent" : "none"}>
+        {running ? (
+          <>
+            <span className="live-ping absolute inline-flex h-full w-full rounded-full bg-accent" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+          </>
+        ) : urgent > 0 ? (
+          <span className="relative inline-flex h-2 w-2 rounded-full border border-edge bg-bad" />
+        ) : null}
+      </span>
+    </Link>
   );
 }
 
