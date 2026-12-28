@@ -23,9 +23,9 @@ type Agent = { key: string; icon: LucideIcon; name: string; body: string; x: num
 const AGENTS: Agent[] = [
   { key: "journey", icon: Route, name: "Journey", body: "Picks the template and proposes plan changes when someone struggles.", x: 10, y: 18 },
   { key: "risk", icon: HeartPulse, name: "Risk", body: "Recomputes health from the rules and reports band changes.", x: 10, y: 50 },
-  { key: "nudge", icon: BellRing, name: "Nudge", body: "Finds late work, the right owner and tone; drafts reminders and escalations.", x: 10, y: 82 },
-  { key: "insight", icon: Lightbulb, name: "Insight", body: "Finds feedback themes with real quotes for HR.", x: 35, y: 12 },
-  { key: "triage", icon: Filter, name: "Triage", body: "Sorts anonymous questions: answered from documents, sent to HR with a draft, merged or held.", x: 35, y: 88 },
+  { key: "nudge", icon: BellRing, name: "Follow-up", body: "Finds late work, the right owner and tone; drafts reminders and escalations.", x: 10, y: 82 },
+  { key: "insight", icon: Lightbulb, name: "Analyst", body: "Finds feedback themes with real quotes for HR.", x: 35, y: 12 },
+  { key: "triage", icon: Filter, name: "Helpdesk", body: "Sorts anonymous questions: answered from documents, sent to HR with a draft, merged or held.", x: 35, y: 88 },
 ];
 const COORD = { x: 35, y: 50 };
 const QUEUE = { x: 64, y: 50 };
@@ -53,7 +53,7 @@ function AgentDiagram() {
   return (
     <>
       {/* ≥ md: a hub diagram with ink connectors (SVG lines keep a constant width at any size). */}
-      <div className="relative mt-6 hidden h-[340px] md:block" role="img" aria-label="The Coordinator runs the Journey, Risk, Nudge, Insight and Triage agents; their only output is a proposal in the approval queue, which a person decides.">
+      <div className="relative mt-6 hidden h-[340px] md:block" role="img" aria-label="The Coordinator runs the Journey, Risk, Follow-up, Analyst and Helpdesk agents; their only output is a proposal in the approval queue, which a person decides.">
         <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           {AGENTS.map((a) => (
             <line key={a.key} x1={a.x} y1={a.y} x2={COORD.x} y2={COORD.y} stroke="var(--connector)" strokeWidth={2} vectorEffect="non-scaling-stroke" />

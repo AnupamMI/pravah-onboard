@@ -189,7 +189,7 @@ describe("anonymous triage: each class", () => {
     const row = rows()[rows().length - 1];
     expect(row).toMatchObject({ status: "ai_answered", triage: "answered_by_docs", topic: "leave" });
     expect(row.answered_from).toMatch(/Leave policy/);
-    expect(row.board_queue?.[0]).toMatch(/^Triage: answered from Leave policy summary/);
+    expect(row.board_queue?.[0]).toMatch(/^Helpdesk: answered from Leave policy summary/);
   });
 
   it("needs_detail: too short or vague → ask back, nothing stored", async () => {

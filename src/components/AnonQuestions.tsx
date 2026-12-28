@@ -356,7 +356,7 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
 
   return (
     <>
-      <Section title="Anonymous questions" subtitle="The Triage agent answers what the documents cover; you approve the rest — nothing is public without your click" icon={Inbox} info="anon_questions" id="anonymous-questions">
+      <Section title="Anonymous questions" subtitle="The Helpdesk agent answers what the documents cover; you approve the rest — nothing is public without your click" icon={Inbox} info="anon_questions" id="anonymous-questions">
         {!data ? (
           err ? (
             <p className="text-[14px] font-medium text-bad" role="alert">
@@ -396,7 +396,7 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="chip max-w-full whitespace-normal bg-warn-soft normal-case tracking-normal">Sent to HR — {q.triage_reason ?? "not covered by any document"}</span>
                           <span className="meta">
-                            {q.triage_source === "llm" ? "AI triage" : "Rules triage"} · asked {formatDate(q.created_at)}
+                            {q.triage_source === "llm" ? "Helpdesk · AI" : "Helpdesk · rules"} · asked {formatDate(q.created_at)}
                             {q.department ? ` · ${q.department}` : " · department withheld (fewer than 3 joiners)"}
                           </span>
                         </div>
@@ -483,7 +483,7 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
                 {actionErr}
               </p>
             )}
-            <p className="meta">No names are ever stored. Triage decisions appear on the agent board with the next agent run (batched, so no per-question timestamps).</p>
+            <p className="meta">No names are ever stored. Helpdesk agent decisions appear on the agent board with the next agent run (batched, so no per-question timestamps).</p>
           </div>
         )}
       </Section>

@@ -5,7 +5,7 @@ export type AiFeature = (typeof AI_FEATURES)[number];
 export const AI_FEATURE_LABEL: Record<AiFeature, string> = {
   assistant: "Assistant",
   anonymous: "Anonymous answers",
-  triage: "Triage",
+  triage: "Helpdesk agent",
   agents: "Agents",
   quizzes: "Knowledge checks & 1:1 prompts",
   review: "90-day review pack",

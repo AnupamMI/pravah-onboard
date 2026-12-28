@@ -220,7 +220,7 @@ export async function escalateAnonymous(input: { id: string }, store: Store = ge
     triage: "needs_hr",
     triage_reason: reason,
     draft_reply: row.draft_reply ?? `Thanks for asking. ${row.answered_from ? `The ${row.answered_from} covers part of this, but ` : ""}here is a fuller answer: [add the answer].`,
-    board_queue: [...(row.board_queue ?? []), `Triage: sent to HR — ${reason}`],
+    board_queue: [...(row.board_queue ?? []), `Helpdesk: sent to HR — ${reason}`],
   });
   return { ok: true };
 }

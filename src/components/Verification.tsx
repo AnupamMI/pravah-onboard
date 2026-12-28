@@ -412,7 +412,7 @@ export function QuizDialog({ task, me, onClose }: { task: Task; me: Employee; on
                 <span className="label">Optional: one thing you&apos;ll do differently</span>
                 <input className="input mt-1" maxLength={200} value={reflection} disabled={saved} onPaste={() => (pastes.current += 1)} onChange={(e) => setReflection(e.target.value)} placeholder="e.g. Share files with named access only" />
               </label>
-              <p className="meta">Read by the Insight agent to spot themes for HR. It never affects pass or fail.</p>
+              <p className="meta">Read by the Analyst agent to spot themes for HR. It never affects pass or fail.</p>
               {saved ? <p className="text-[14px] font-semibold text-ok">Saved — thank you.</p> : <button type="button" className="btn btn-sm" disabled={busy || !reflection.trim()} onClick={reflect}>Save reflection</button>}
             </div>
           )}

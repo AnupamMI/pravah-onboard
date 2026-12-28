@@ -177,14 +177,14 @@ export function boardLine(decision: { class: TriageClass; doc?: string | null; r
   const by = decision.source === "llm" ? " (AI)" : "";
   switch (decision.class) {
     case "answered_by_docs":
-      return `Triage: answered from ${decision.doc ?? "the documents"}${by}`;
+      return `Helpdesk: answered from ${decision.doc ?? "the documents"}${by}`;
     case "needs_hr":
-      return `Triage: sent to HR — ${HR_REASON_LABEL[decision.reason ?? "not_covered"]}${by}`;
+      return `Helpdesk: sent to HR — ${HR_REASON_LABEL[decision.reason ?? "not_covered"]}${by}`;
     case "spam_or_abuse":
-      return `Triage: held — looks like spam or abuse, never shown publicly${by}`;
+      return `Helpdesk: held — looks like spam or abuse, never shown publicly${by}`;
     case "duplicate":
-      return `Triage: merged a duplicate — Me too ×${decision.meToo ?? 2}`;
+      return `Helpdesk: merged a duplicate — Me too ×${decision.meToo ?? 2}`;
     default:
-      return `Triage: ${TRIAGE_LABEL[decision.class]}`;
+      return `Helpdesk: ${TRIAGE_LABEL[decision.class]}`;
   }
 }

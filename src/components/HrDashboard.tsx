@@ -434,7 +434,7 @@ function Summary({ all, snap }: { all: JoinerSummary[]; snap: Snapshot }) {
       )}
       {ai && report.interventions.length > 0 ? (
         <div>
-          <div className="label mb-3">Recommended interventions · Insight agent</div>
+          <div className="label mb-3">Recommended interventions · Analyst agent</div>
           <ol className="space-y-3">
             {report.interventions.map((x, i) => (
               <li key={x} className="flex gap-3">
@@ -477,13 +477,13 @@ function SummaryLabel({ snap }: { snap: Snapshot }) {
   const report = latestInsight(snap);
   if (report?.source === "llm") {
     return (
-      <Tip content={<TipBody title="Insight agent" lines={["Themes and quotes are picked by rules from real feedback.", "The LLM wrote the summary and interventions (one call per run, only when feedback changed)."]} />}>
-        <button type="button" className="chip" style={{ background: "var(--agent-insight-soft)" }}>Insight agent</button>
+      <Tip content={<TipBody title="Analyst agent" lines={["Themes and quotes are picked by rules from real feedback.", "The LLM wrote the summary and interventions (one call per run, only when feedback changed)."]} />}>
+        <button type="button" className="chip" style={{ background: "var(--agent-insight-soft)" }}>Analyst agent</button>
       </Tip>
     );
   }
   return (
-    <Tip content={<TipBody title="Rules-based draft" lines={["Assembled from the rules. Run the agents with an LLM key set to get the Insight agent's summary."]} />}>
+    <Tip content={<TipBody title="Rules-based draft" lines={["Assembled from the rules. Run the agents with an LLM key set to get the Analyst agent's summary."]} />}>
       <button type="button" className="chip bg-neutral-soft">Rules-based draft</button>
     </Tip>
   );

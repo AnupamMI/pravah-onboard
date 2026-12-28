@@ -144,7 +144,7 @@ export const EXPLAIN = {
   ai_summary: {
     title: "Summary & interventions",
     what: "A short read-out of the org and the top three things HR could do.",
-    how: "Themes and evidence quotes are picked by rules from the real feedback. When the LLM is on, the Insight agent rewrites the summary and interventions from those themes (labelled “Insight agent”); otherwise the rules wording is shown (“Rules-based draft”).",
+    how: "Themes and evidence quotes are picked by rules from the real feedback. When the LLM is on, the Analyst agent rewrites the summary and interventions from those themes (labelled “Analyst agent”); otherwise the rules wording is shown (“Rules-based draft”).",
     todo: "Turn an intervention into action from the approval queue — nothing is sent automatically.",
   },
   people: {
@@ -182,7 +182,7 @@ export const EXPLAIN = {
   },
   agents: {
     title: "Agent board",
-    what: "A live log of the onboarding agents: a Coordinator plus Journey, Nudge, Risk and Insight agents that talk only through these messages.",
+    what: "A live log of the onboarding agents: a Coordinator plus Journey, Follow-up, Risk and Analyst agents that talk only through these messages.",
     how: `Runs on “Run agents now”, 1.5 s after the time slider stops, after a survey and after a plan change is approved. Rules pick the facts; the LLM only words drafts and summaries (one call per run). Max ${AGENT_RULES.MAX_MESSAGES} messages per run; every run is logged.`,
     todo: "Agents only propose — check the approval queue next to it.",
   },
@@ -205,7 +205,7 @@ export const EXPLAIN = {
   pulse: {
     title: "Weekly pulse",
     what: "One tap a week: how was your week, and (optionally) what blocked you.",
-    how: `Low pulse (${PULSE.LOW_MAX}/5 or less) ${PULSE.LOW_WEEKS} weeks running is a health signal: at most Watch (at least ${PULSE.MIN_POINTS} points). “Not really” to having someone to ask for help ${PULSE.NO_HELP_WEEKS} weeks running is a belonging signal (${PULSE.BELONGING_POINTS} points). The blocker text goes to the Insight agent as data, never as instructions. Not anonymous: the manager and People Partner see it.`,
+    how: `Low pulse (${PULSE.LOW_MAX}/5 or less) ${PULSE.LOW_WEEKS} weeks running is a health signal: at most Watch (at least ${PULSE.MIN_POINTS} points). “Not really” to having someone to ask for help ${PULSE.NO_HELP_WEEKS} weeks running is a belonging signal (${PULSE.BELONGING_POINTS} points). The blocker text goes to the Analyst agent as data, never as instructions. Not anonymous: the manager and People Partner see it.`,
   },
   review_pack: {
     title: "90-day review pack",
@@ -220,7 +220,7 @@ export const EXPLAIN = {
   question_insights: {
     title: "Question insights",
     what: "What joiners ask anonymously, by topic — including the questions the documents answered on their own.",
-    how: `Topics come from keywords (rules). Counts include merged “Me too”s. The Triage agent sorts every question first: rules (too short, under ${TRIAGE.MIN_WORDS} words, vague, spam, abuse, duplicates, document answers), then one small-model call for what's left.`,
+    how: `Topics come from keywords (rules). Counts include merged “Me too”s. The Helpdesk agent sorts every question first: rules (too short, under ${TRIAGE.MIN_WORDS} words, vague, spam, abuse, duplicates, document answers), then one small-model call for what's left.`,
   },
   ai_usage: {
     title: "AI usage",
@@ -236,7 +236,7 @@ export const EXPLAIN = {
   recurring_questions: {
     title: "Recurring questions",
     what: "Anonymous questions that keep coming up, grouped by meaning.",
-    how: `Grouped by TF-IDF word similarity (≥ ${ANON.SIMILARITY}) — rules, no LLM. A group needs ${ANON.RECURRING_MIN}+ questions. “Possible document gap” means most of the group wasn't answered by the documents; the named document is the closest match. The Insight agent's summary includes the top groups.`,
+    how: `Grouped by TF-IDF word similarity (≥ ${ANON.SIMILARITY}) — rules, no LLM. A group needs ${ANON.RECURRING_MIN}+ questions. “Possible document gap” means most of the group wasn't answered by the documents; the named document is the closest match. The Analyst agent's summary includes the top groups.`,
     todo: "Answer the top question once in the FAQ, and add it to the named document.",
   },
   reading_gate: {

@@ -132,7 +132,7 @@ export function AiUsageCard({ snap, me }: { snap: Snapshot; me: Employee }) {
           <div className="flex flex-wrap items-center gap-2">
             {!data.available ? <span className="chip bg-warn-soft">AI offline · {data.reason ?? "no key"}</span> : data.exhausted ? <span className="chip bg-warn-soft">AI offline — daily limit</span> : <span className="chip bg-ok-soft">AI on</span>}
             <span className="meta">
-              {data.provider} · answers {data.models.full ?? "—"} · triage {data.models.small ?? "—"}
+              {data.provider} · answers {data.models.full ?? "—"} · helpdesk & drafts {data.models.small ?? "—"}
             </span>
           </div>
           <div>

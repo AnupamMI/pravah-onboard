@@ -15,10 +15,10 @@ type AgentKey = "coordinator" | "journey" | "nudge" | "risk" | "insight" | "tria
 export const AGENT_META: Record<AgentKey, { label: string; short: string; icon: LucideIcon; role: string }> = {
   coordinator: { label: "Coordinator", short: "Coordinator", icon: Workflow, role: "Starts runs, enforces the guards, collects proposals." },
   journey: { label: "Journey agent", short: "Journey", icon: Route, role: "Picks the template and proposes plan changes." },
-  nudge: { label: "Nudge agent", short: "Nudge", icon: BellRing, role: "Finds late work, the right owner and tone, drafts reminders and escalations." },
+  nudge: { label: "Follow-up agent", short: "Follow-up", icon: BellRing, role: "Finds late work, the right owner and tone, drafts reminders and escalations." },
   risk: { label: "Risk agent", short: "Risk", icon: HeartPulse, role: "Recomputes health with the rules and reports band changes." },
-  insight: { label: "Insight agent", short: "Insight", icon: Lightbulb, role: "Finds feedback themes with evidence quotes." },
-  triage: { label: "Triage agent", short: "Triage", icon: Filter, role: "Sorts anonymous questions: answered from documents, sent to HR, merged or held." },
+  insight: { label: "Analyst agent", short: "Analyst", icon: Lightbulb, role: "Finds feedback themes with evidence quotes." },
+  triage: { label: "Helpdesk agent", short: "Helpdesk", icon: Filter, role: "Sorts anonymous questions: answered from documents, sent to HR, merged or held." },
 };
 const isAgent = (a: string): a is AgentKey => a in AGENT_META;
 
@@ -151,7 +151,7 @@ function RunHeader({ run, runs, now, onPick }: { run: RunView; runs: RunView[]; 
       <div className="flex flex-wrap items-center gap-2 text-[14px] text-fg-2">
         <span>Started {ago(run.start.created_at, now)}</span>
         {llm && (
-          <Tip content={<TipBody title="Who wrote what" lines={["Rules decided every fact, number and recipient.", llm.drafts === "llm" ? `The LLM worded ${end?.llm_drafts ?? ""} drafts in one call.` : llm.drafts === "template" ? "Drafts use templates (AI offline or the call failed)." : "No new drafts were needed.", llm.insight === "llm" ? "The Insight agent's summary was written by the LLM." : llm.insight === "unchanged" ? "Feedback unchanged — no Insight LLM call." : llm.insight === "rules" ? "Insight summary from rules." : null]} />}>
+          <Tip content={<TipBody title="Who wrote what" lines={["Rules decided every fact, number and recipient.", llm.drafts === "llm" ? `The LLM worded ${end?.llm_drafts ?? ""} drafts in one call.` : llm.drafts === "template" ? "Drafts use templates (AI offline or the call failed)." : "No new drafts were needed.", llm.insight === "llm" ? "The Analyst agent's summary was written by the LLM." : llm.insight === "unchanged" ? "Feedback unchanged — no Analyst LLM call." : llm.insight === "rules" ? "Analyst summary from rules." : null]} />}>
             <button type="button" className={`chip ${llm.drafts === "llm" || llm.insight === "llm" ? "bg-accent-soft" : "bg-neutral-soft"}`}>
               {llm.drafts === "llm" || llm.insight === "llm" ? "LLM wording" : llm.drafts === "template" ? "AI offline · templates" : "Rules only"}
             </button>
@@ -175,7 +175,7 @@ function RunHeader({ run, runs, now, onPick }: { run: RunView; runs: RunView[]; 
   );
 }
 
-const TO_LABEL: Record<string, string> = { triage: "Triage", coordinator: "Coordinator", journey: "Journey", nudge: "Nudge", risk: "Risk", insight: "Insight", queue: "Approval queue", all: "everyone" };
+const TO_LABEL: Record<string, string> = { triage: "Helpdesk", coordinator: "Coordinator", journey: "Journey", nudge: "Follow-up", risk: "Risk", insight: "Analyst", queue: "Approval queue", all: "everyone" };
 
 function BoardLines({ run, now }: { run: RunView; now: number }) {
   // Lines already present when the board mounts don't animate; lines that arrive live slide in.

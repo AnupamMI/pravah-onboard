@@ -93,7 +93,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     trigger: opts.trigger,
     detail: opts.detail ?? null,
     actor: opts.actorId,
-    text: `Run started — ${TRIGGER_LABEL[opts.trigger]}${opts.detail ? ` (${opts.detail})` : ""}. Checking ${scopeLabel}: Risk → Journey → Nudge${full ? " → Insight" : ""}.`,
+    text: `Run started — ${TRIGGER_LABEL[opts.trigger]}${opts.detail ? ` (${opts.detail})` : ""}. Checking ${scopeLabel}: Risk → Journey → Follow-up${full ? " → Analyst" : ""}.`,
     joiner_ids: full ? undefined : opts.joinerIds,
   });
 
@@ -113,7 +113,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     const shown = [...counts].slice(0, AGENT_RULES.TRIAGE_LINES);
     for (const [text, n] of shown) await line({ from: "triage", to: "coordinator", text: n > 1 ? `${text} (×${n})` : text, audience: "hr" });
     const rest = [...counts].slice(AGENT_RULES.TRIAGE_LINES).reduce((s, [, n]) => s + n, 0);
-    if (rest) await line({ from: "triage", to: "coordinator", text: `…and ${rest} more triage decision${rest === 1 ? "" : "s"} (HR › Anonymous questions).`, audience: "hr" });
+    if (rest) await line({ from: "triage", to: "coordinator", text: `…and ${rest} more helpdesk decision${rest === 1 ? "" : "s"} (HR › Anonymous questions).`, audience: "hr" });
   }
 
   // ---- wording: ONE LLM call for the new/changed drafts, before anything is written (never a human edit)
