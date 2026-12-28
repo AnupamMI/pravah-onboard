@@ -13,7 +13,7 @@ import { ActionError } from "./actions";
 import { cacheGet, cacheSet } from "./ai";
 import { getLlm } from "./llm";
 import { getStore, type Store } from "./store";
-import { llmReject } from "./audit";
+import { llmReject } from "@/lib/llmReject";
 
 const Fixes = z.object({ fixes: z.array(z.object({ doc_id: z.string(), fix: z.string().min(10).max(220) })) });
 

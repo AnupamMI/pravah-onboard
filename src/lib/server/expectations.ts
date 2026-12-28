@@ -11,7 +11,7 @@ import { ActionError } from "./actions";
 import { cacheGet, cacheSet } from "./ai";
 import { getLlm } from "./llm";
 import { getStore, loadSnapshot, type Store } from "./store";
-import { llmReject } from "./audit";
+import { llmReject } from "@/lib/llmReject";
 
 const LlmAlignment = z.object({
   summary: z.string().min(10).max(500),

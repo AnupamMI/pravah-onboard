@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { LlmProvider } from "./assistant/llm-types";
 import { parseJsonObject } from "./agents/insight";
 import type { DocumentRow } from "./types";
-import { llmReject } from "@/lib/server/audit";
+import { llmReject } from "@/lib/llmReject";
 
 export const TALK = { COUNT: 3, MAX_LEN: 160 } as const;
 

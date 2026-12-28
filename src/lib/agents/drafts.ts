@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { LlmProvider } from "../assistant/llm-types";
 import { parseJsonObject } from "./insight";
 import type { Planned } from "./types";
-import { llmReject } from "@/lib/server/audit";
+import { llmReject } from "@/lib/llmReject";
 
 const Reply = z.object({
   drafts: z.array(z.object({ id: z.string(), text: z.string().min(20).max(700) })),

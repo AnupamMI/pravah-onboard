@@ -1,5 +1,5 @@
 // AI audit (server): the ONE place that records LLM activity — every call through the tracked provider
-// (src/lib/server/ai.ts → trackLlm), every cache hit (cacheGet), every validation reject (llmReject) and every
+// (src/lib/server/ai.ts → trackLlm), every cache hit (cacheGet), every validation reject (llmReject, src/lib/llmReject.ts) and every
 // fallback. Rows go to ai_calls; with LANGFUSE_* env vars set, a Langfuse trace too.
 // Fire-and-forget: rows are written after the response (Next's after()), errors are swallowed, the user waits on
 // nothing here. No person id is ever written — the caller's id lives only in memory, to look up their role.
@@ -9,6 +9,7 @@ import { after } from "next/server";
 import { Langfuse } from "langfuse";
 import { anonPreview, auditRole, PROMPT_VERSION, preview, type AiCallRow, type AuditFeature, type AuditOutcome } from "@/lib/aiAudit";
 import type { ChatMessage, ChatResult, LlmProvider } from "@/lib/assistant/llm-types";
+import { onReject } from "@/lib/llmReject";
 import type { AgentMessage, Employee } from "@/lib/types";
 import { getStore, type Store } from "./store";
 
@@ -42,7 +43,6 @@ type Pending = AiCallRow & { _actorId: string | null; _store: Store };
 const queue: Pending[] = [];
 /** Rows already written whose outcome changed later (a reject noticed after the flush): re-upserted. */
 const late: Pending[] = [];
-const byResult = new WeakMap<ChatResult, Pending>();
 let scheduled = false;
 /** The background flush started outside a request (tests, scripts). */
 let running: Promise<void> | null = null;
@@ -107,7 +107,7 @@ export function recordAiCall(input: RecordInput, store: Store = getStore()): AiC
 export function recordLlmResult(feature: AuditFeature, llm: { model: string | null }, messages: ChatMessage[], res: ChatResult, latencyMs: number, meta: AuditMeta | undefined, store: Store) {
   const out = res.content ?? (res.tool_calls.length ? `tool calls: ${res.tool_calls.map((t) => t.function.name).join(", ")}` : null);
   const row = recordAiCall({ feature, model: llm.model, latencyMs, tokensIn: res.usage?.in, tokensOut: res.usage?.out, outcome: "ok", runId: meta?.runId, promptVersion: meta?.promptVersion, input: lastUser(messages), output: out, at: startedAt(latencyMs) }, store);
-  if (row) byResult.set(res, row as Pending);
+  if (row) onReject(res, (reason) => markRejected(row as Pending, reason));
 }
 
 /** Audit a failed provider call (timeout, rate limit, budget, provider error) — the feature then falls back. */
@@ -115,22 +115,16 @@ export function recordLlmFailure(feature: AuditFeature, llm: { model: string | n
   recordAiCall({ feature, model: llm.model, latencyMs, outcome, fallbackReason: reason, runId: meta?.runId, promptVersion: meta?.promptVersion, input: lastUser(messages), at: startedAt(latencyMs) }, store);
 }
 
-/**
- * The reply failed the feature's checks: mark that call as a validation reject (the feature falls back to rules).
- * Returns an Error to throw, so a reject site reads `throw llmReject(res, "…")`. Untracked results (scripts) are a no-op.
- */
-export function llmReject(res: ChatResult, reason: string): Error {
-  const row = byResult.get(res);
-  if (row && row.outcome === "ok") {
-    row.outcome = "validated_reject";
-    row.reject_reason = reason.slice(0, 200);
-    row.fallback_reason = "rules";
-    if (!queue.includes(row)) {
-      late.push(row);
-      schedule();
-    }
+/** A tracked reply failed the feature's checks (src/lib/llmReject.ts): mark its row as a validation reject. */
+function markRejected(row: Pending, reason: string) {
+  if (row.outcome !== "ok") return;
+  row.outcome = "validated_reject";
+  row.reject_reason = reason.slice(0, 200);
+  row.fallback_reason = "rules";
+  if (!queue.includes(row)) {
+    late.push(row);
+    schedule();
   }
-  return new Error(reason);
 }
 
 /** A cached reply was served: no model call. */

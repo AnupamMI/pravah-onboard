@@ -8,7 +8,7 @@ import type { LlmProvider } from "./assistant/llm-types";
 import { parseJsonObject } from "./agents/insight";
 import type { DocumentRow, QuizQuestion } from "./types";
 import { VERIFY } from "./verification";
-import { llmReject } from "@/lib/server/audit";
+import { llmReject } from "@/lib/llmReject";
 
 /** Lower-case, no markdown bold, straight quotes, single spaces — so "word for word" ignores formatting only. */
 export function norm(s: string): string {

@@ -34,7 +34,7 @@ import { ActionError, logEvent } from "./actions";
 import { anonThrottle, cacheGet, cacheSet } from "./ai";
 import { getLlm } from "./llm";
 import { getStore, type Store } from "./store";
-import { llmReject } from "./audit";
+import { llmReject } from "@/lib/llmReject";
 
 export type AskResult =
   | { route: "safety"; safety: typeof SAFETY_ROUTE }

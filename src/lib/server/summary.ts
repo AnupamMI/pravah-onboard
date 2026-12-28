@@ -10,7 +10,7 @@ import { ActionError } from "./actions";
 import { cacheGet, cacheSet } from "./ai";
 import { getLlm } from "./llm";
 import { getStore, type Store } from "./store";
-import { llmReject } from "./audit";
+import { llmReject } from "@/lib/llmReject";
 
 export const summaryKey = (doc: Pick<DocumentRow, "id" | "version">) => `summary:${doc.id}:v${doc.version}`;
 

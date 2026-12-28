@@ -11,7 +11,7 @@ import { ActionError } from "./actions";
 import { cacheGet, cacheSet } from "./ai";
 import { getLlm } from "./llm";
 import { getStore, loadSnapshot, type Store } from "./store";
-import { llmReject } from "./audit";
+import { llmReject } from "@/lib/llmReject";
 
 /** The facts for one manager's "Who needs attention" list, in the list's order. */
 export async function attentionFacts(managerId: string, store: Store = getStore()): Promise<InsightFacts[]> {

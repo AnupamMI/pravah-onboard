@@ -6,7 +6,7 @@ import type { LlmProvider } from "../assistant/llm-types";
 import type { Employee, Feedback, FeedbackKind, Snapshot } from "../types";
 import { recurringLine, type RecurringQuestion } from "../anon";
 import type { InsightReport, Theme } from "./types";
-import { llmReject } from "@/lib/server/audit";
+import { llmReject } from "@/lib/llmReject";
 
 type ItemKind = FeedbackKind | "reflection" | "pulse" | "belonging";
 const SOURCE: Record<ItemKind, string> = {
