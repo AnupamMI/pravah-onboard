@@ -163,7 +163,7 @@ describe("Langfuse: one trace per agent run (Coordinator), each agent's AI call 
     expect(trace).toMatchObject({ asType: "agent", trace: { name: COORDINATOR, tags: ["agent_run"] } });
     const runId = trace.id;
     const spans = childrenOf(runId).filter((o) => o.asType === "agent").map((o) => o.name);
-    expect(spans).toEqual(expect.arrayContaining(["Risk", "Follow-up"]));
+    expect(spans).toEqual(expect.arrayContaining(["Risk", "Journey", "Follow-up", "Analyst"]));
     for (const n of spans) expect(["Risk", "Journey", "Follow-up", "Analyst", "Helpdesk"]).toContain(n);
     const drafts = sink.sent.find((o) => o.asType === "generation" && o.name === "Agent drafts")!;
     expect(drafts.parentId).toBe(agentSpanId(runId, "nudge"));
@@ -178,7 +178,9 @@ describe("Langfuse: one trace per agent run (Coordinator), each agent's AI call 
     const base = { id: "aic_1", at: "2026-12-29T10:00:00.000Z", model: "m", prompt_version: "p", latency_ms: 800, tokens_in: 5, tokens_out: 7, cache_hit: false, outcome: "ok", reject_reason: null, fallback_reason: null, run_id: "run_1", actor_role: "system", input_preview: "in", output_preview: "out" };
     const ev = langfuseEvents([], [{ runId: "run_1", startedAt: base.at, durationMs: 2000, summary: "done", lines: [{ from_agent: "risk", created_at: base.at, content: { text: "5 joiners checked", seq: 1 } }], calls: [{ ...base, feature: "insight" } as unknown as AiCallRow, { ...base, id: "aic_2", feature: "agent_draft", outcome: "fallback", fallback_reason: "timeout" } as unknown as AiCallRow] }]);
     expect(ev.filter((e) => e.parentId === null).map((e) => e.name)).toEqual(["Coordinator"]);
-    expect(ev.filter((e) => e.parentId === "run_1").map((e) => e.name).sort()).toEqual(["Analyst", "Follow-up", "Risk"]);
+    // Journey took part but said nothing → still a span, "nothing new".
+    expect(ev.filter((e) => e.parentId === "run_1").map((e) => e.name).sort()).toEqual(["Analyst", "Follow-up", "Journey", "Risk"]);
+    expect(ev.find((e) => e.id === "run_1:journey")!.attributes.output).toBe("nothing new");
     const ins = ev.find((e) => e.id === "aic_1")!;
     expect(ins).toMatchObject({ parentId: "run_1:insight", name: "Analyst agent", asType: "generation" });
     expect(ins.endTime.getTime() - ins.startTime.getTime()).toBe(800); // explicit times from the stored row

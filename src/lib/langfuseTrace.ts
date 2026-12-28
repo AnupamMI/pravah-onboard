@@ -64,6 +64,8 @@ export function traceName(feature: AuditFeature): string {
   if (feature === "assistant") return "Ask Pravah";
   return AUDIT_FEATURE_LABEL[feature];
 }
+/** Agents that take part in every run, in board order. */
+export const RUN_AGENTS = ["risk", "journey", "nudge"] as const;
 export const agentSpanId = (runId: string, agent: string) => `${runId}:${agent}`;
 
 /** The metadata on every AI call: model, latency, tokens, cache hit, fallback and the validation result. */
@@ -181,7 +183,8 @@ export function langfuseEvents(rows: AiCallRow[], runs: RunForTrace[], turns: Tu
       trace: { name: COORDINATOR, tags: ["agent_run"], metadata: meta },
     });
     // One span per agent that spoke or made an AI call, from its first to its last moment in the run.
-    const agents = [...new Set([...lines.map((l) => l.from_agent), ...calls.map((c) => AGENT_OF_FEATURE[c.feature]).filter((a): a is string => !!a)])].filter((a) => a !== "coordinator");
+    // Risk, Journey and Follow-up take part in every run (a quiet one says "nothing new"); others when they spoke or called.
+    const agents = [...new Set([...RUN_AGENTS, ...lines.map((l) => l.from_agent), ...calls.map((c) => AGENT_OF_FEATURE[c.feature]).filter((a): a is string => !!a)])].filter((a) => a !== "coordinator" && a !== "queue");
     for (const a of agents) {
       const mine = lines.filter((l) => l.from_agent === a);
       const myCalls = calls.filter((c) => AGENT_OF_FEATURE[c.feature] === a);
@@ -193,7 +196,7 @@ export function langfuseEvents(rows: AiCallRow[], runs: RunForTrace[], turns: Tu
         name: AGENT_NAME[a] ?? a,
         startTime: new Date(times.length ? Math.min(...times) : start.getTime()),
         endTime: new Date(times.length ? Math.max(...times) : start.getTime()),
-        attributes: { output: mine.map((l) => preview(String(l.content.text ?? l.content.type ?? ""))).join("\n") || null, metadata: { agent: a, ai_calls: myCalls.length } },
+        attributes: { output: mine.map((l) => preview(String(l.content.text ?? l.content.type ?? ""))).join("\n") || "nothing new", metadata: { agent: a, ai_calls: myCalls.length, lines: mine.length } },
       });
     }
     for (const c of calls) {
