@@ -7,7 +7,7 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { after } from "next/server";
 import { anonPreview, auditRole, PROMPT_VERSION, preview, type AiCallRow, type AuditFeature, type AuditOutcome } from "@/lib/aiAudit";
-import { langfuseEvents } from "@/lib/langfuseTrace";
+import { langfuseEvents, type TurnForTrace } from "@/lib/langfuseTrace";
 import { sendObservations } from "./tracing";
 import type { ChatMessage, ChatResult, LlmProvider } from "@/lib/assistant/llm-types";
 import { onReject } from "@/lib/llmReject";
@@ -18,6 +18,8 @@ import { getStore, type Store } from "./store";
 interface AiContext {
   /** Kept in memory only, to look up the role; never written. */
   actorId?: string | null;
+  /** Groups the calls of one Ask Pravah question into one Langfuse trace (in memory only, never written). */
+  traceKey?: string | null;
 }
 const ctx = new AsyncLocalStorage<AiContext>();
 
@@ -40,7 +42,7 @@ export function withAudit(llm: LlmProvider, meta: AuditMeta): LlmProvider {
 }
 
 // ------------------------------------------------------------------ recording
-type Pending = AiCallRow & { _actorId: string | null; _store: Store };
+type Pending = AiCallRow & { _actorId: string | null; _store: Store; _trace?: string | null };
 const queue: Pending[] = [];
 /** Rows already written whose outcome changed later (a reject noticed after the flush): re-upserted. */
 const late: Pending[] = [];
@@ -94,6 +96,7 @@ export function recordAiCall(input: RecordInput, store: Store = getStore()): AiC
       // Anonymous questions carry no identity, not even in memory.
       _actorId: helpdesk ? null : (ctx.getStore()?.actorId ?? null),
       _store: store,
+      _trace: ctx.getStore()?.traceKey ?? null,
     };
     queue.push(row);
     schedule();
@@ -140,6 +143,31 @@ export function recordAgentRun(input: { runId: string; startedAt: string; durati
 }
 const runTraces: { runId: string; startedAt: string; durationMs: number; summary: string; store: Store }[] = [];
 
+/** One Ask Pravah question: its final (masked) answer and how it was produced. Its calls share the context's traceKey. */
+export interface AssistantTurn {
+  traceKey: string;
+  at: string;
+  question: string;
+  answer: string;
+  mode: "ai" | "offline";
+  reason?: string | null;
+  cached?: boolean;
+}
+const turns: (AssistantTurn & { store: Store })[] = [];
+/** Calls of a question whose answer isn't recorded yet (kept for Langfuse grouping only — ai_calls is written at once). */
+let held: { row: AiCallRow; trace: string; since: number }[] = [];
+const HOLD_MS = 60_000;
+
+/** Record the end of one Ask Pravah question (the route calls it with the reply). Never throws. */
+export function recordAssistantTurn(t: Omit<AssistantTurn, "at" | "question" | "answer"> & { question: string; answer: string }, store: Store = getStore()) {
+  try {
+    turns.push({ ...t, at: new Date().toISOString(), question: preview(t.question) ?? "", answer: preview(t.answer, 1000) ?? "", store });
+    schedule();
+  } catch (e) {
+    console.error("ai audit:", (e as Error).message);
+  }
+}
+
 function schedule() {
   if (scheduled) return;
   scheduled = true;
@@ -167,6 +195,7 @@ const strip = (p: Pending): AiCallRow => {
   const row: Partial<Pending> = { ...p };
   delete row._actorId;
   delete row._store;
+  delete row._trace;
   return row as AiCallRow;
 };
 
@@ -174,6 +203,7 @@ async function flush() {
   const rows = queue.splice(0);
   const again = late.splice(0);
   const runs = runTraces.splice(0);
+  const doneTurns = turns.splice(0);
   const roles = new Map<string, string | null>();
   for (const r of rows) {
     try {
@@ -194,14 +224,24 @@ async function flush() {
     }
   }
   // The status row goes to the store these calls came from (one store per process in practice).
-  await sendToLangfuse(rows.map(strip), runs, [...stores][0] ?? runs[0]?.store).catch((e) => console.error("langfuse:", (e as Error).message));
+  // Ask Pravah: a question's calls wait for its answer, then go as ONE trace; a call whose answer never comes
+  // (after HOLD_MS) is sent on its own.
+  const now = Date.now();
+  const pool = [...held, ...rows.filter((r) => r._trace).map((r) => ({ row: strip(r), trace: r._trace!, since: now }))];
+  const keys = new Set(doneTurns.map((t) => t.traceKey));
+  const withCalls: TurnForTrace[] = doneTurns.map((t) => ({ traceKey: t.traceKey, at: t.at, question: t.question, answer: t.answer, mode: t.mode, reason: t.reason, cached: t.cached, calls: pool.filter((h) => h.trace === t.traceKey).map((h) => h.row) }));
+  held = pool.filter((h) => !keys.has(h.trace) && now - h.since < HOLD_MS);
+  const expired = pool.filter((h) => !keys.has(h.trace) && now - h.since >= HOLD_MS).map((h) => h.row);
+  const loose = [...rows.filter((r) => !r._trace).map(strip), ...expired];
+  const target = [...stores][0] ?? runs[0]?.store ?? doneTurns[0]?.store;
+  await sendToLangfuse(loose, runs, withCalls, target).catch((e) => console.error("langfuse:", (e as Error).message));
 }
 
 /** Tests and scripts: wait until everything queued so far is written. */
 export async function flushAiAudit(): Promise<void> {
   for (let i = 0; i < 5; i++) {
     if (running) await running;
-    if (!queue.length && !late.length && !runTraces.length) return;
+    if (!queue.length && !late.length && !runTraces.length && !turns.length) return;
     scheduled = false;
     await flush();
   }
@@ -214,8 +254,8 @@ export { LANGFUSE_DEFAULT_HOST, langfuseEnabled, langfuseHost, setTraceSinkForTe
  * Runs inside the audit flush, which runs inside Next's after() — on Vercel that is kept alive with waitUntil until it
  * settles — and ends with the span processor's forceFlush(), so nothing is lost when the serverless function ends.
  */
-async function sendToLangfuse(rows: AiCallRow[], runs: typeof runTraces, store: Store | undefined) {
-  if (!store || (!rows.length && !runs.length)) return;
+async function sendToLangfuse(rows: AiCallRow[], runs: typeof runTraces, asked: TurnForTrace[], store: Store | undefined) {
+  if (!store || (!rows.length && !runs.length && !asked.length)) return;
   const runsWithLines = await Promise.all(
     runs.map(async (run) => ({
       runId: run.runId,
@@ -227,5 +267,5 @@ async function sendToLangfuse(rows: AiCallRow[], runs: typeof runTraces, store: 
       calls: (await run.store.all<AiCallRow>("ai_calls").catch(() => [] as AiCallRow[])).filter((c) => c.run_id === run.runId),
     })),
   );
-  await sendObservations(store, langfuseEvents(rows, runsWithLines));
+  await sendObservations(store, langfuseEvents(rows, runsWithLines, asked));
 }

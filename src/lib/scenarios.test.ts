@@ -40,10 +40,11 @@ function bankFor(docIds: string[], status: ScenarioRow["status"] = "approved"): 
     for (let set = 1; set <= 5; set++)
       for (let n = 1; n <= 4; n++) {
         const g = good(n);
-        rows.push({ id: `${d}__s${set}_${n}`, doc_id: d, set_no: set, situation: g.situation, question: `${d} set ${set} q${n}: what should Tara do?`, options: g.options.map((o) => ({ text: `${o.text} ${d}/${set}`, why: o.why })), answer: n % 4, status, review_source: status === "draft" ? null : "seed", reviewed_by: status === "draft" ? null : "emp_meera", reviewed_at: null, edited: false, edited_by: null, edited_at: null, model: "m", created_at: "2026-12-28T00:00:00Z" });
+        rows.push({ id: `${d}__s${set}_${n}`, doc_id: d, set_no: set, situation: g.situation, question: `${d} set ${set} q${n}: what should Tara do?`, options: g.options.map((o) => ({ text: `${o.text} ${d}/${set}`, why: o.why })), answer: n % 4, status, review_source: status === "draft" ? null : "seed", reviewed_by: status === "draft" ? null : "emp_meera", reviewed_at: null, edited: false, edited_by: null, edited_at: null, model: "m", created_at: "2026-12-28T00:00:00Z", ai_review: status === "approved" ? "pass" : null });
       }
   return rows;
 }
+const unreviewed = (rows: ScenarioRow[]) => rows.map((r) => ({ ...r, ai_review: null }));
 const setBank = (rows: ScenarioRow[]) => (mem.scenario_bank = rows as unknown as typeof mem.scenario_bank);
 const bankRows = () => mem.scenario_bank as unknown as ScenarioRow[];
 const attemptRow = (id: string) => (mem.quiz_attempts as unknown as { id: string; questions: QuizQuestion[] }[]).find((a) => a.id === id)!;
@@ -367,7 +368,7 @@ describe("Scenario bank: AI reviewer gate (failed → draft, never shown to join
   });
 
   it("a failed scenario goes back to draft with the reason; it is never used in an attempt and never re-approved by the seed", async () => {
-    setBank(bankFor(["doc_posh", "doc_pii"]));
+    setBank(unreviewed(bankFor(["doc_posh", "doc_pii"])));
     const bad = "doc_pii__s1_1";
     const res = await reviewScenarioBank(store, reviewer(new Set([bad])), { sleep: async () => undefined });
     expect(res.failed.map((f) => f.id)).toEqual([bad]);
@@ -391,7 +392,7 @@ describe("Scenario bank: AI reviewer gate (failed → draft, never shown to join
   });
 
   it("HR sees the reason; a gap opens so scenario:warm writes a replacement; a person's own approval is kept", async () => {
-    const rows = bankFor(["doc_posh", "doc_pii"]);
+    const rows = unreviewed(bankFor(["doc_posh", "doc_pii"]));
     rows.find((r) => r.id === "doc_posh__s2_3")!.review_source = "person";
     setBank(rows);
     await reviewScenarioBank(store, reviewer(new Set(["doc_pii__s1_2", "doc_posh__s2_3"])), { sleep: async () => undefined });
@@ -429,7 +430,7 @@ describe("Scenario bank: AI reviewer gate (failed → draft, never shown to join
 
 describe("Scenario reviewer: rules guard without the model", () => {
   it("with the provider offline, a correct answer that shares PII with a vendor still fails (and goes to draft); the rest stay unreviewed", async () => {
-    const rows = bankFor(["doc_pii"]);
+    const rows = unreviewed(bankFor(["doc_pii"]));
     rows[0].options[rows[0].answer] = { text: "Ask the vendor to use the company Drive and grant them named access to a folder with the phone list", why: "x" };
     setBank(rows);
     const off: LlmProvider = { name: "groq", model: "m", available: false, reason: "limit", chat: () => Promise.reject(new Error("off")) };
@@ -437,5 +438,26 @@ describe("Scenario reviewer: rules guard without the model", () => {
     expect(res.failed.map((f) => f.id)).toEqual([rows[0].id]);
     expect(res.pending).toBe(19);
     expect(bankRows().find((r) => r.id === rows[0].id)).toMatchObject({ status: "draft", ai_review: "fail", ai_review_model: "rules" });
+  });
+});
+
+describe("Scenario gate: only reviewed + passed scenarios are served", () => {
+  it("approved but not yet reviewed → never in an attempt; fewer than 2 passed in every set → all recall questions", async () => {
+    setBank(unreviewed(bankFor(["doc_posh", "doc_pii"])));
+    await readAll();
+    const q = await startQuiz({ actorId: "emp_sneha", taskId: POSH }, store, OFFLINE);
+    expect(attemptRow(q.attemptId).questions.every((x) => x.kind === "recall")).toBe(true);
+    expect(attemptRow(q.attemptId).questions).toHaveLength(5);
+    // One passed per set isn't enough either.
+    setBank(bankFor(["doc_posh", "doc_pii"]).map((r) => ({ ...r, ai_review: r.id.endsWith("_1") ? ("pass" as const) : null })));
+    expect(usableSets(bankRows(), ["doc_posh", "doc_pii"])).toEqual([]);
+    expect(showable({ status: "approved", ai_review: null })).toBe(false);
+    expect(showable({ status: "approved", ai_review: "pass" })).toBe(true);
+  });
+  it("HR can't approve a failed scenario (edit it so it's reviewed again, or reject it)", async () => {
+    const rows = bankFor(["doc_pii"], "draft");
+    rows[0].ai_review = "fail";
+    setBank(rows);
+    await expect(reviewScenario({ actorId: "emp_meera", id: rows[0].id, action: "approve" }, store)).rejects.toMatchObject({ status: 409 });
   });
 });

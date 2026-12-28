@@ -9,7 +9,7 @@ import { agentSpanId, COORDINATOR, langfuseEvents, maskTracingReason, tracingSta
 import { tracingText } from "@/components/controlRoom/ControlRoom";
 import { trackLlm } from "@/lib/server/ai";
 import { runAgents } from "@/lib/server/agents";
-import { flushAiAudit, LANGFUSE_DEFAULT_HOST, langfuseEnabled, langfuseHost, setTraceSinkForTests, withAiContext, withAudit, type TraceSink } from "@/lib/server/audit";
+import { flushAiAudit, recordAssistantTurn, LANGFUSE_DEFAULT_HOST, langfuseEnabled, langfuseHost, setTraceSinkForTests, withAiContext, withAudit, type TraceSink } from "@/lib/server/audit";
 import { sendTestTrace, tracingStatus } from "@/lib/server/tracing";
 import { freshMemory, memoryStore, type Store } from "@/lib/server/store";
 
@@ -184,5 +184,54 @@ describe("Langfuse: one trace per agent run (Coordinator), each agent's AI call 
     expect(ins.endTime.getTime() - ins.startTime.getTime()).toBe(800); // explicit times from the stored row
     expect(ins.attributes.metadata).toMatchObject({ model: "m", latency_ms: 800, tokens_in: 5, tokens_out: 7, cache_hit: false, fallback: null, validation: "passed" });
     expect(ev.find((e) => e.id === "aic_2")!.attributes).toMatchObject({ level: "WARNING", statusMessage: "timeout", metadata: { fallback: "timeout", validation: "no reply" } });
+  });
+});
+
+describe("Langfuse: one trace per Ask Pravah question", () => {
+  const seq = (...replies: (ChatResult | Error)[]): LlmProvider => {
+    let i = 0;
+    return { name: "groq", model: "openai/gpt-oss-120b", available: true, chat: async () => { const r = replies[i++]; if (r instanceof Error) throw Object.assign(r, { status: 503 }); return r; } };
+  };
+  const toolCall: ChatResult = { content: null, tool_calls: [{ id: "t1", type: "function", function: { name: "search_docs", arguments: "{}" } }], usage: { in: 40, out: 8 } } as unknown as ChatResult;
+  it("root span 'Ask Pravah' → tool-call step, then the answer, in order; the masked final answer is the output", async () => {
+    const llm = trackLlm(seq(toolCall, { content: "Stay in DLF Phase 3 — call +91 98765 43210.", tool_calls: [], usage: { in: 90, out: 30 } }), "assistant", store);
+    await withAiContext({ actorId: "emp_kabir", traceKey: "ask_1" }, async () => {
+      await llm.chat([{ role: "user", content: "Where should I stay near the office?" }], []);
+      await llm.chat([{ role: "user", content: "Where should I stay near the office?" }], []);
+    });
+    recordAssistantTurn({ traceKey: "ask_1", question: "Where should I stay near the office?", answer: "Stay in DLF Phase 3 — call +91 98765 43210.", mode: "ai" });
+    await flushAiAudit();
+    expect(roots()).toHaveLength(1);
+    const root = roots()[0];
+    expect(root).toMatchObject({ name: "Ask Pravah", attributes: { input: "Where should I stay near the office?" }, trace: { name: "Ask Pravah", tags: expect.arrayContaining(["assistant", "joiner", "ai"]) } });
+    expect(String(root.attributes.output)).toContain("Stay in DLF Phase 3");
+    expect(String(root.attributes.output)).not.toContain("98765 43210");
+    const kids = childrenOf(root.id);
+    expect(kids.map((k) => [k.asType, k.name])).toEqual([["generation", "Assistant · tool call"], ["generation", "Assistant · answer"]]);
+    expect(kids[0].attributes.output).toBe("tool calls: search_docs");
+    expect(kids[1].attributes.output).toBe(root.attributes.output);
+    expect(stored().filter((r) => r.feature === "assistant")).toHaveLength(2); // ai_calls is unchanged: one row per call
+  });
+  it("offline fallback: the failed call is a span with its reason, the answer an 'Offline fallback' span, tagged fallback — no empty generation", async () => {
+    const llm = trackLlm(seq(toolCall, new Error("groq returned 503")), "assistant", store);
+    await withAiContext({ actorId: "emp_kabir", traceKey: "ask_2" }, async () => {
+      await llm.chat([{ role: "user", content: "Where should I stay?" }], []);
+      await llm.chat([{ role: "user", content: "Where should I stay?" }], []).catch(() => undefined);
+    });
+    recordAssistantTurn({ traceKey: "ask_2", question: "Where should I stay?", answer: "From the Relocation & stay guide: DLF Phase 3 and Sikanderpur are closest.", mode: "offline", reason: "AI offline — provider error" });
+    await flushAiAudit();
+    expect(roots()).toHaveLength(1);
+    const root = roots()[0];
+    expect(root.trace!.tags).toContain("fallback");
+    expect(root.attributes.output).toMatch(/^From the Relocation/);
+    const kids = childrenOf(root.id);
+    expect(kids.map((k) => [k.asType, k.name])).toEqual([["generation", "Assistant · tool call"], ["span", "Assistant call failed"], ["span", "Offline fallback"]]);
+    expect(kids[2].attributes.output).toBe(root.attributes.output);
+    for (const k of kids.filter((x) => x.asType === "generation")) expect(k.attributes.output).toBeTruthy();
+  });
+  it("the route gives every question its own trace key and records the final answer", () => {
+    const src = readFileSync("src/app/api/assistant/route.ts", "utf8");
+    expect(src).toMatch(/withAiContext\(\{ actorId: me\.id, traceKey \}, \(\) => runAssistant\(/);
+    expect(src).toMatch(/turn\(reply\)/);
   });
 });

@@ -232,8 +232,8 @@ export async function reviewScenario(input: { actorId: string; id: string; actio
     if (row.ai_review) patch = { ...patch, ai_review: null, ai_review_reason: null, ai_reviewed_at: null, ai_review_model: null };
   } else {
     patch = { status: input.action === "approve" ? "approved" : "rejected", review_source: "person", reviewed_by: actor.id, reviewed_at: at };
-    // HR approving a scenario the AI reviewer failed overrides the reviewer (a person decided); recorded as such.
-    if (input.action === "approve" && row.ai_review === "fail") patch = { ...patch, ai_review: "pass", ai_review_reason: `Approved by a person despite the AI reviewer: ${row.ai_review_reason ?? ""}`.slice(0, 240) };
+    // Only scenarios that passed the reviewer are served, so approving a failed one would do nothing: fix it first.
+    if (input.action === "approve" && row.ai_review === "fail") throw new ActionError("This scenario failed the AI review — edit it to fix what's listed (it's then checked again by the next scenario:warm), or reject it", 409);
   }
   await store.update("scenario_bank", row.id, patch as Record<string, unknown>);
   await logEvent(store, { actor: actor.id, action: `scenario.${input.action === "edit" ? "edited" : input.action === "approve" ? "approved" : "rejected"}`, entity: "scenario", entity_id: row.id, before: { status: row.status }, after: { status: patch.status ?? row.status, doc_id: row.doc_id, set_no: row.set_no }, source: input.source });

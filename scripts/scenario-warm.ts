@@ -41,10 +41,12 @@ async function main() {
   const review = !args.has("--no-review") && !args.has("--skip-generate");
   const failed: { id: string; reason: string }[] = [];
   let reviewCalls = 0;
+  let pendingReviews = 0;
   const runReview = async (force: boolean) => {
     const r = await reviewScenarioBank(store, llm, { force, maxWaitMs: args.has("--wait") ? 20 * 60_000 : 0, log: (l) => console.log(`  ${l}`) });
     failed.push(...r.failed);
     reviewCalls += r.calls;
+    pendingReviews = r.pending;
     console.log(`Review: ${r.reviewed} reviewed · ${r.passed} passed · ${r.failed.length} failed${r.pending ? ` · ${r.pending} not reviewed yet (re-run)` : ""}`);
     return r;
   };
@@ -85,6 +87,7 @@ async function main() {
     console.log(`\nExported ${rows.length} scenarios to src/data/scenarioBank.json`);
   }
   await flushAiAudit();
-  if (results.some((r) => r.missing)) process.exitCode = 1;
+  // Non-zero until done: gaps left, or scenarios still waiting for the reviewer (e.g. the provider's daily limit).
+  if (results.some((r) => r.missing) || pendingReviews > 0) process.exitCode = 1;
 }
 main();

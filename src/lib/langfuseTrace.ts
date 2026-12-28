@@ -42,6 +42,18 @@ export interface RunForTrace {
   calls: AiCallRow[];
 }
 
+/** One Ask Pravah question: its calls (stored, masked rows, in order) and the final masked answer. */
+export interface TurnForTrace {
+  traceKey: string;
+  at: string;
+  question: string;
+  answer: string;
+  mode: "ai" | "offline";
+  reason?: string | null;
+  cached?: boolean;
+  calls: AiCallRow[];
+}
+
 export const COORDINATOR = "Coordinator";
 const AGENT_NAME: Record<string, string> = Object.fromEntries(NODE_META.map((m) => [m.key, m.label]));
 /** Which agent makes each kind of AI call inside a run. */
@@ -97,8 +109,46 @@ const tags = (r: AiCallRow) => [r.feature, r.outcome, r.actor_role, ...(r.cache_
 export const traceRootId = (id: string) => `${id}:trace`;
 
 /** rows: calls flushed now that aren't part of an agent run. runs: agent runs that just ended, with their lines + calls. */
-export function langfuseEvents(rows: AiCallRow[], runs: RunForTrace[]): LangfuseObservation[] {
+export function langfuseEvents(rows: AiCallRow[], runs: RunForTrace[], turns: TurnForTrace[] = []): LangfuseObservation[] {
   const out: LangfuseObservation[] = [];
+  // Ask Pravah: ONE trace per question — root span "Ask Pravah" (question in, final masked answer out) → the model
+  // calls in order (a tool-call step, then the answer). A failed call is a span with its reason, never an empty
+  // generation; an answer from the rules fallback is an "Offline fallback" span with the answer and a "fallback" tag.
+  for (const t of turns) {
+    const calls = [...t.calls].sort((a, b) => a.at.localeCompare(b.at));
+    const rootId = traceRootId(t.traceKey);
+    const start = new Date(calls[0]?.at ?? t.at);
+    const end = new Date(Math.max(Date.parse(t.at), ...calls.map((c) => Date.parse(c.at) + c.latency_ms)));
+    const role = calls[0]?.actor_role ?? "joiner";
+    const fallback = t.mode === "offline";
+    out.push({
+      id: rootId,
+      parentId: null,
+      asType: "span",
+      name: traceName("assistant"),
+      startTime: start,
+      endTime: end,
+      attributes: { input: t.question, output: t.answer, metadata: { mode: t.mode, cached: !!t.cached, model_calls: calls.filter((c) => !c.cache_hit).length, ...(t.reason ? { fallback_reason: t.reason } : {}) } },
+      trace: { name: traceName("assistant"), tags: ["assistant", role, fallback ? "fallback" : "ai", ...(t.cached ? ["cache_hit"] : [])], metadata: { actor_role: role, mode: t.mode } },
+    });
+    const okCalls = calls.filter((c) => c.outcome === "ok" || c.outcome === "validated_reject");
+    const last = okCalls[okCalls.length - 1];
+    for (const c of calls) {
+      if (c.outcome === "fallback" || c.outcome === "error") {
+        const s0 = new Date(c.at);
+        out.push({ id: c.id, parentId: rootId, asType: "span", name: "Assistant call failed", startTime: s0, endTime: new Date(s0.getTime() + c.latency_ms), attributes: { level: c.outcome === "error" ? "ERROR" : "WARNING", statusMessage: c.fallback_reason ?? "failed", metadata: callMetadata(c) } });
+        continue;
+      }
+      const g = generation(c, rootId);
+      // The final model step carries the final (masked) answer; a tool-call step keeps "tool calls: …".
+      if (c === last && !fallback && !/^tool calls: /.test(c.output_preview ?? "")) g.attributes.output = t.answer;
+      g.name = /^tool calls: /.test(c.output_preview ?? "") ? "Assistant · tool call" : c.cache_hit ? "Assistant · cached answer" : "Assistant · answer";
+      out.push(g);
+    }
+    if (fallback) {
+      out.push({ id: `${t.traceKey}:fallback`, parentId: rootId, asType: "span", name: "Offline fallback", startTime: new Date(t.at), endTime: new Date(t.at), attributes: { output: t.answer, level: "WARNING", statusMessage: t.reason ?? "AI offline", metadata: { fallback: t.reason ?? "AI offline" } } });
+    }
+  }
   for (const r of rows) {
     if (r.feature === "agent_run" || r.run_id) continue; // sent with its run
     const start = new Date(r.at);

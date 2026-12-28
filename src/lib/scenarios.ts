@@ -194,8 +194,9 @@ export interface SetKey {
 const keyOf = (k: SetKey) => `${k.doc_id}#${k.set_no}`;
 
 /** The sets an attempt can use: those with at least PER_ATTEMPT approved scenarios, in a fixed order. */
-/** Shown to joiners: approved AND not failed by the AI reviewer. */
-export const showable = (s: Pick<ScenarioRow, "status" | "ai_review">) => s.status === "approved" && s.ai_review !== "fail";
+/** Shown to joiners: approved AND passed by the AI reviewer. Unreviewed (or failed) scenarios are never served;
+ *  a set with fewer than PER_ATTEMPT of these is skipped, and with no usable set the check is all recall questions. */
+export const showable = (s: Pick<ScenarioRow, "status" | "ai_review">) => s.status === "approved" && s.ai_review === "pass";
 
 export function usableSets(bank: ScenarioRow[], docIds: string[]): SetKey[] {
   const out: SetKey[] = [];

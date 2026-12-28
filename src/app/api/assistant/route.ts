@@ -11,6 +11,7 @@ import { runAssistant } from "@/lib/assistant/run";
 import { normaliseQuestion } from "@/lib/triage";
 import { ActionError } from "@/lib/server/actions";
 import { budgetExhausted, cacheGet, cacheSet, takeUserQuota } from "@/lib/server/ai";
+import { recordAssistantTurn, withAiContext } from "@/lib/server/audit";
 import { handle, id } from "@/lib/server/http";
 import { getLlm } from "@/lib/server/llm";
 import { loadSnapshot } from "@/lib/server/store";
@@ -36,9 +37,15 @@ export async function POST(req: Request) {
     // Personal answers (tasks, health, people) are never cached. Follow-ups (with history) aren't either.
     const versions = snap.documents.filter((d) => d.approved !== false).map((d) => `${d.id}@${d.version}`).sort().join(",");
     const key = b.history.length ? null : `answer:${me.role}:${hashKey(versions)}:${hashKey(normaliseQuestion(b.question))}`;
+    // One Langfuse trace per question: its calls share this key; the final (masked) answer closes it.
+    const traceKey = `ask_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const turn = (r: AssistantReply, cached = false) => recordAssistantTurn({ traceKey, question: b.question, answer: r.answer, mode: r.mode === "offline" ? "offline" : "ai", reason: r.mode === "offline" ? (r.reason ?? null) : null, cached });
     if (key && llm.available) {
-      const hit = await cacheGet<AssistantReply>(key, "assistant");
-      if (hit) return { ...hit, cached: true };
+      const hit = await withAiContext({ actorId: me.id, traceKey }, () => cacheGet<AssistantReply>(key, "assistant"));
+      if (hit) {
+        turn(hit, true);
+        return { ...hit, cached: true };
+      }
     }
 
     if (llm.available) {
@@ -48,7 +55,8 @@ export async function POST(req: Request) {
         if (!quota.ok) llm = offline(llm, `AI offline — you've asked ${quota.limit} questions today, your daily limit. Answers come from the rules until tomorrow.`);
       }
     }
-    const reply = await runAssistant(b.question, b.history, { snap, me }, llm);
+    const reply = await withAiContext({ actorId: me.id, traceKey }, () => runAssistant(b.question, b.history, { snap, me }, llm));
+    turn(reply);
     const docsOnly = reply.tools.length > 0 && reply.tools.every((t) => t.name === "search_docs" && t.ok);
     if (key && reply.mode === "ai" && docsOnly && reply.citations.length) await cacheSet(key, "assistant", reply, AI_LIMITS.ANSWER_TTL_HOURS);
     return reply;

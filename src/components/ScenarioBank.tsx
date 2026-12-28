@@ -167,6 +167,7 @@ function reviewLine(s: Row): string {
   if (s.status === "draft") return s.ai_review === "fail" ? "Failed the AI review · not shown to joiners · fix it or reject it" : "Written by the AI · waiting for HR";
   const who = s.reviewed_by_name ?? "HR";
   const when = s.reviewed_at ? formatDate(s.reviewed_at.slice(0, 10)) : "";
+  if (s.status === "approved" && s.ai_review !== "pass") return `Approved, waiting for the AI review · not shown to joiners yet`;
   if (s.review_source === "seed") return `Approved at demo setup (seed approval as ${who})${when ? ` · ${when}` : ""}`;
   return `${s.status === "approved" ? "Approved" : "Rejected"} by ${who}${when ? ` · ${when}` : ""}`;
 }
@@ -225,7 +226,7 @@ function ScenarioCard({ s, me, onChanged }: { s: Row; me: Employee; onChanged: (
             ))}
           </ol>
           <div className="mt-3 flex flex-wrap gap-2">
-            {s.status !== "approved" && (
+            {s.status !== "approved" && s.ai_review !== "fail" && (
               <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => act("approve")}>
                 <Check className="h-4 w-4" aria-hidden /> {busy === "approve" ? "…" : "Approve"}
               </button>

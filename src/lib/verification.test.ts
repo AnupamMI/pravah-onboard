@@ -253,6 +253,8 @@ describe("quiz questions only reference the source documents", () => {
       },
     };
     await openPosh();
+    // Only reviewed + passed scenarios are served: mark the seed bank as passed for this test.
+    for (const r of mem.scenario_bank) r.ai_review = "pass";
     const q = await startQuiz({ actorId: "emp_sneha", taskId: POSH }, store, fake);
     expect(q.source).toBe("llm");
     const all = attemptRow(q.attemptId).questions;
