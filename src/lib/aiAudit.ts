@@ -128,10 +128,19 @@ export function percentile(values: number[], p: number): number | null {
   return s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))];
 }
 
+/**
+ * Setup work, not app traffic: scripts that pre-build content (scenario:warm → "scenario_gen"). quiz:warm uses the
+ * untracked provider and writes no rows at all. Setup calls are counted on their own and never in the live tiles.
+ */
+export const SETUP_FEATURES: readonly AuditFeature[] = ["scenario_gen"];
+export const isSetupCall = (r: Pick<AiCallRow, "feature">) => SETUP_FEATURES.includes(r.feature);
+
 export interface AuditSummary {
   day: string;
-  /** LLM calls made today (cache hits and agent-run rows excluded). */
+  /** Live app LLM calls made today (cache hits, agent-run rows and setup scripts excluded). */
   calls: number;
+  /** Setup-script LLM calls today (e.g. scenario:warm) — shown apart, never as app traffic. */
+  setupCalls: number;
   cacheHits: number;
   /** Cache hits ÷ (hits + calls), 0–100. */
   hitRate: number;
@@ -151,8 +160,12 @@ const byReason = (rows: AiCallRow[], pick: (r: AiCallRow) => string | null) =>
 
 /** Today's tiles (real UTC day). Latency only from calls that reached the model. */
 export function summariseCalls(rows: AiCallRow[], day: string): AuditSummary {
-  const today = rows.filter((r) => r.at.slice(0, 10) === day);
-  const calls = today.filter((r) => isCall(r) && !(r.outcome === "fallback" && r.latency_ms === 0));
+  const all = rows.filter((r) => r.at.slice(0, 10) === day);
+  const counted = (r: AiCallRow) => isCall(r) && !(r.outcome === "fallback" && r.latency_ms === 0);
+  const setupCalls = all.filter((r) => isSetupCall(r) && counted(r)).length;
+  // Every tile below is live traffic only.
+  const today = all.filter((r) => !isSetupCall(r));
+  const calls = today.filter(counted);
   const hits = today.filter((r) => r.cache_hit);
   const rejects = today.filter((r) => r.outcome === "validated_reject");
   const fallbacks = today.filter((r) => r.outcome === "fallback" || r.outcome === "error");
@@ -160,6 +173,7 @@ export function summariseCalls(rows: AiCallRow[], day: string): AuditSummary {
   return {
     day,
     calls: calls.length,
+    setupCalls,
     cacheHits: hits.length,
     hitRate: calls.length + hits.length ? Math.round((hits.length / (calls.length + hits.length)) * 100) : 0,
     rejects: rejects.length,

@@ -1,7 +1,7 @@
 // HR › AI Control Room (/hr/ai): what the core, the five agent nodes, their popovers and the panels show. Pure, tested.
 // Every number comes from agent runs (agent_messages), approvals (nudges) or ai_calls — nothing is invented.
 // No run / no calls → null fields, and the page shows an empty state instead of placeholder numbers.
-import { summariseCalls, type AiCallRow } from "./aiAudit";
+import { isSetupCall, summariseCalls, type AiCallRow } from "./aiAudit";
 import { bandsFor, plainStepsTagged, queueGroups, QUEUE_FILTERS, type PlainStep } from "./agents/plain";
 import { content, latestInsight, runsFor, scopeIds, type RunView } from "./agents/view";
 import type { TeamKey } from "./teamLayout";
@@ -60,7 +60,8 @@ export interface ControlRoom {
   core: { state: CoreState; label: string; detail: NodeDetail };
   run: { run: RunView; at: string; steps: string[]; mode: RunMode; running: boolean } | null;
   waiting: { urgent: number; canWait: number; total: number; byAgent: Record<string, number> };
-  calls: { count: number; cacheHits: number; p50: number | null; fallbacks: number; rejects: number; spark: number[]; day: string };
+  /** count: live app calls today; setup: setup-script calls today (shown apart). */
+  calls: { count: number; setup: number; cacheHits: number; p50: number | null; fallbacks: number; rejects: number; spark: number[]; day: string };
   agents: AgentNode[];
   /** The six cards of the open team: the Coordinator first, then the five agents. */
   team: TeamCard[];
@@ -78,7 +79,7 @@ export function hourlySpark(calls: AiCallRow[], nowMs: number): number[] {
   const out = new Array<number>(24).fill(0);
   const end = Math.floor(nowMs / 3_600_000); // current hour index
   for (const c of calls) {
-    if (!isCall(c)) continue;
+    if (!isCall(c) || isSetupCall(c)) continue; // live traffic only
     const h = Math.floor(new Date(c.at).getTime() / 3_600_000);
     const i = 23 - (end - h);
     if (i >= 0 && i < 24) out[i]++;
@@ -318,7 +319,7 @@ export function buildControlRoom(snap: Snapshot, me: Employee, calls: AiCallRow[
     core: { state, label, detail: coreDetail },
     run: run ? { run, at: run.end?.created_at ?? run.start.created_at, steps: steps.map((x) => x.text), mode: runMode(run), running: run.running } : null,
     waiting: { urgent: q.urgent, canWait: q.canWait, total: q.total, byAgent },
-    calls: { count: s.calls, cacheHits: s.cacheHits, p50: s.p50, fallbacks: s.fallbacks, rejects: s.rejects, spark: hourlySpark(calls, nowMs), day },
+    calls: { count: s.calls, setup: s.setupCalls, cacheHits: s.cacheHits, p50: s.p50, fallbacks: s.fallbacks, rejects: s.rejects, spark: hourlySpark(calls, nowMs), day },
     agents,
   };
 }

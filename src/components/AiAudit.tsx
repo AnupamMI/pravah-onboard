@@ -146,9 +146,10 @@ function TodayTiles({ data }: { data: Audit }) {
             </span>
           </div>
           <Bar pct={pct} color={usage.exhausted ? "var(--bad)" : "var(--accent)"} label="Calls today vs budget" />
+          {s.setupCalls > 0 && <p className="meta mt-1">Includes {s.setupCalls} setup call{s.setupCalls === 1 ? "" : "s"} (scenario:warm) — they share the daily budget but aren&apos;t app traffic.</p>}
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Mini label="Cache hit rate" value={`${s.hitRate}%`} sub={`${s.cacheHits} hits · ${s.calls} calls`} />
+          <Mini label="Cache hit rate" value={`${s.hitRate}%`} sub={`${s.cacheHits} hits · ${s.calls} live calls${s.setupCalls ? ` · ${s.setupCalls} setup` : ""}`} />
           <Mini label="Validation rejects" value={String(s.rejects)} sub="replies the checks refused" />
           <Mini label="Fallbacks" value={String(s.fallbacks)} sub="rules answered instead" />
           <Mini label="Latency p50 / p95" value={`${ms(s.p50)} / ${ms(s.p95)}`} sub="model calls today" />

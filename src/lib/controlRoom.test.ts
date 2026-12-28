@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { AGENT_RULES } from "@/lib/agentRules";
 import { HEALTH_FILTERS, matchesFilter, parseHealthFilter, parseQueueFilter, QUEUE_FILTERS, queueGroups } from "@/lib/agents/plain";
-import type { AiCallRow } from "@/lib/aiAudit";
+import { SETUP_FEATURES, summariseCalls, type AiCallRow } from "@/lib/aiAudit";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { buildControlRoom, GUARDRAILS, hourlySpark, NODE_FILTER, nodeHref } from "@/lib/controlRoom";
 import { CLOSE_DELAY, createPopoverGroup, OPEN_DELAY } from "@/lib/client/popoverGroup";
@@ -602,5 +602,34 @@ describe("The AI team lives inside the core (open / close)", () => {
     expect(blob).toMatch(/const spike = since >= 0 && since < 350/);
     expect(blob).toMatch(/calmRef\.current \? 0\.75 : 1/);
     expect(ui).toContain("ripple={ripple} calm={open}");
+  });
+});
+
+describe("AI calls today: live app traffic vs setup scripts", () => {
+  const row = (feature: string, at: string, extra: Partial<AiCallRow> = {}) => ({ id: Math.random().toString(36), at, feature, model: "m", prompt_version: "p", latency_ms: 500, tokens_in: 1, tokens_out: 1, cache_hit: false, outcome: "ok", reject_reason: null, fallback_reason: null, run_id: null, actor_role: "system", input_preview: null, output_preview: null, ...extra }) as unknown as AiCallRow;
+  const day = "2026-12-29";
+  const rows = [
+    row("assistant", `${day}T09:00:00Z`),
+    row("helpdesk", `${day}T09:10:00Z`),
+    row("summary", `${day}T09:20:00Z`, { cache_hit: true }),
+    row("scenario_gen", `${day}T08:00:00Z`),
+    row("scenario_gen", `${day}T08:01:00Z`, { outcome: "validated_reject", reject_reason: "shape" }),
+    row("scenario_gen", `${day}T08:02:00Z`, { outcome: "fallback", fallback_reason: "rate limited (429)" }),
+  ];
+  it("scenario:warm calls are counted apart: never in live calls, rejects, fallbacks, latency or the hourly bars", () => {
+    const s = summariseCalls(rows, day);
+    expect(s).toMatchObject({ calls: 2, setupCalls: 3, cacheHits: 1, rejects: 0, fallbacks: 0 });
+    expect(s.p50).toBe(500);
+    expect(hourlySpark(rows, Date.parse(`${day}T09:30:00Z`)).reduce((a, b) => a + b, 0)).toBe(2);
+    expect(SETUP_FEATURES).toEqual(["scenario_gen"]);
+  });
+  it("labels: '3 live AI calls today · 241 setup' on the HR card and in the Control Room", async () => {
+    const { liveCallsText } = await import("@/components/AiCoreCard");
+    expect(liveCallsText(3, 241)).toBe("3 live AI calls today · 241 setup");
+    expect(liveCallsText(1, 0)).toBe("1 live AI call today");
+    const room = readFileSync("src/components/controlRoom/ControlRoom.tsx", "utf8");
+    expect(room).toContain("Live AI calls today");
+    expect(room).toMatch(/· setup <b/);
+    expect(room).toMatch(/setup \(not app traffic\)/);
   });
 });

@@ -203,7 +203,12 @@ function CorePanel({ room, state, label, now, onRun, running, err, phases = {}, 
         </span>
         <span className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="cr-label">
-            AI calls today <b className="cr-num text-[12px] text-[var(--cr-fg)]">{dim(String(room.calls.count))}</b>
+            Live AI calls today <b className="cr-num text-[12px] text-[var(--cr-fg)]">{dim(String(room.calls.count))}</b>
+            {room.calls.setup > 0 && !skeleton && (
+              <span title="Setup scripts (scenario:warm) — not app traffic">
+                {" "}· setup <b className="cr-num text-[12px] text-[var(--cr-fg)]">{room.calls.setup}</b>
+              </span>
+            )}
           </span>
           <span className="cr-label">
             Median <b className="cr-num text-[12px] text-[var(--cr-fg)] normal-case">{dim(msText(room.calls.p50))}</b>
@@ -646,9 +651,9 @@ function CallsToday({ room, loading = false }: { room: Room; loading?: boolean }
   const total24 = c.spark.reduce((s, n) => s + n, 0);
   const v = (x: string) => (loading ? "…" : x);
   return (
-    <Section title="AI calls today" subtitle={`From the AI log (ai_calls) · ${c.day} UTC`} icon={Sparkles}>
+    <Section title="AI calls today" subtitle={`From the AI log (ai_calls) · ${c.day} UTC · live app traffic; setup scripts counted apart`} icon={Sparkles}>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Readout label="Calls" value={v(String(c.count))} sub={loading ? "Loading the AI log…" : `+ ${c.cacheHits} cache hits`} />
+        <Readout label="Live calls" value={v(String(c.count))} sub={loading ? "Loading the AI log…" : `+ ${c.cacheHits} cache hits${c.setup ? ` · ${c.setup} setup (not app traffic)` : ""}`} />
         <Readout label="Median" value={v(msText(c.p50))} sub="latency" />
         <Readout label="Fallbacks" value={v(String(c.fallbacks))} sub="rules answered" />
         <Readout label="Rejected" value={v(String(c.rejects))} sub="failed the checks" red={!loading && c.rejects > 0} />
@@ -728,7 +733,7 @@ export function ControlRoomSkeleton() {
     core: { state: "idle", label: "Loading…", detail: loadingDetail("core") },
     run: null,
     waiting: { urgent: 0, canWait: 0, total: 0, byAgent: {} },
-    calls: { count: 0, cacheHits: 0, p50: null, fallbacks: 0, rejects: 0, spark: [], day: "" },
+    calls: { count: 0, setup: 0, cacheHits: 0, p50: null, fallbacks: 0, rejects: 0, spark: [], day: "" },
     agents: NODE_META.map((m) => ({ ...m, lastAt: null, status: "loading", value: "Loading…", waiting: 0, urgent: 0, alert: false, hero: null, unit: "", breakdown: null, detail: loadingDetail(m.key) })),
     team: [],
   };

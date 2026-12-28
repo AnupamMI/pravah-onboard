@@ -19,20 +19,29 @@ function useNow(ms: number) {
   return now;
 }
 
-/** Today's AI calls (null while loading or if the log can't be read). Re-read when something new happens. */
-function useCallsToday(me: Employee, version: string | undefined): number | null {
-  const [calls, setCalls] = useState<number | null>(null);
+/** Today's AI calls, live app vs setup scripts (null while loading or if the log can't be read). Re-read when
+ *  something new happens. */
+function useCallsToday(me: Employee, version: string | undefined): { live: number; setup: number } | null {
+  const [calls, setCalls] = useState<{ live: number; setup: number } | null>(null);
   useEffect(() => {
     let live = true;
     fetch(`/api/ai-audit?actorId=${encodeURIComponent(me.id)}&summary=1`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => live && setCalls(typeof j?.result?.summary?.calls === "number" ? j.result.summary.calls : null))
+      .then((j) => {
+        const s = j?.result?.summary;
+        if (live) setCalls(typeof s?.calls === "number" ? { live: s.calls, setup: s.setupCalls ?? 0 } : null);
+      })
       .catch(() => undefined);
     return () => {
       live = false;
     };
   }, [me.id, version]);
   return calls;
+}
+
+/** "3 live AI calls today · 241 setup" — setup scripts (scenario:warm) never read as app traffic. */
+export function liveCallsText(live: number, setup: number): string {
+  return `${live} live AI call${live === 1 ? "" : "s"} today${setup ? ` · ${setup} setup` : ""}`;
 }
 
 export function AiCoreCard({ snap, me }: { snap: Snapshot; me: Employee }) {
@@ -43,7 +52,7 @@ export function AiCoreCard({ snap, me }: { snap: Snapshot; me: Employee }) {
   const running = busy || room.run?.running === true;
   const urgent = room.waiting.urgent;
   const state = running ? "working" : urgent > 0 ? "attention" : "idle";
-  const callsText = calls === null ? "… AI calls today" : `${calls} AI call${calls === 1 ? "" : "s"} today`;
+  const callsText = calls === null ? "… live AI calls today" : liveCallsText(calls.live, calls.setup);
 
   return (
     <section aria-labelledby="ai-core-card-title" className="card flex flex-col gap-4 sm:flex-row sm:items-center">
