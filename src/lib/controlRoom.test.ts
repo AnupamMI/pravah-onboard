@@ -6,6 +6,8 @@ import { HEALTH_FILTERS, matchesFilter, parseHealthFilter, parseQueueFilter, QUE
 import type { AiCallRow } from "@/lib/aiAudit";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { buildControlRoom, GUARDRAILS, hourlySpark, NODE_FILTER, nodeHref } from "@/lib/controlRoom";
+import { CLOSE_DELAY, createPopoverGroup, OPEN_DELAY } from "@/lib/client/popoverGroup";
+import { overlap, placePopover } from "@/lib/popoverPlace";
 import { slug } from "@/components/ui";
 import { runAgents } from "@/lib/server/agents";
 import { freshMemory, loadSnapshot, memoryStore, type Store } from "@/lib/server/store";
@@ -249,14 +251,197 @@ describe("AI Control Room: popovers and links (B)", () => {
     expect(ui).toContain('next.delete("health")');
   });
 
-  it("nodes are links with a popover that opens on focus, closes on Esc, and needs a first tap on a phone", () => {
+  it("nodes are links with a popover described for screen readers; Esc closes; a first tap on a phone only opens it", () => {
     const ui = readFileSync("src/components/controlRoom/ControlRoom.tsx", "utf8");
     expect(ui).toContain("aria-describedby={popId}");
-    expect(ui).toContain("onFocus={show}");
+    expect(ui).toContain("ctx.group.focus(id)");
     expect(ui).toMatch(/e\.key === "Escape"/);
     expect(ui).toMatch(/pointer\.current === "touch" && !wasOpen\.current/);
     const css = readFileSync("src/app/globals.css", "utf8");
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.cr-link/);
+  });
+});
+
+describe("Popovers: only one open at a time (popoverGroup)", () => {
+  // A fake clock: timers run when the test advances time.
+  function fakeClock() {
+    let now = 0;
+    let timers: { at: number; fn: () => void; id: number }[] = [];
+    let n = 0;
+    return {
+      clock: {
+        set: (fn: () => void, ms: number) => {
+          const id = ++n;
+          timers.push({ at: now + ms, fn, id });
+          return id;
+        },
+        clear: (id: unknown) => {
+          timers = timers.filter((t) => t.id !== id);
+        },
+      },
+      advance(ms: number) {
+        const end = now + ms;
+        for (;;) {
+          const next = timers.filter((t) => t.at <= end).sort((a, b) => a.at - b.at)[0];
+          if (!next) break;
+          timers = timers.filter((t) => t !== next);
+          now = next.at;
+          next.fn();
+        }
+        now = end;
+      },
+    };
+  }
+
+  it("hover Risk → core → Follow-up: each opens after the delay and replaces the last; never two at once", () => {
+    const t = fakeClock();
+    const g = createPopoverGroup(t.clock);
+    const seen: (string | null)[] = [];
+    g.subscribe((o) => seen.push(o));
+    g.hoverEnter("risk");
+    t.advance(OPEN_DELAY - 1);
+    expect(g.open).toBeNull(); // no flash on a quick pass
+    t.advance(1);
+    expect(g.open).toBe("risk");
+    g.hoverLeave("risk");
+    g.hoverEnter("core");
+    t.advance(OPEN_DELAY);
+    expect(g.open).toBe("core");
+    g.hoverLeave("core");
+    g.hoverEnter("nudge");
+    t.advance(OPEN_DELAY + CLOSE_DELAY);
+    expect(g.open).toBe("nudge");
+    expect(seen).toEqual(["risk", "core", "nudge"]); // one id at a time: opening one closed the other
+  });
+
+  it("sweeping across nodes quickly opens nothing; crossing the gap into the popover keeps it open", () => {
+    const t = fakeClock();
+    const g = createPopoverGroup(t.clock);
+    for (const id of ["risk", "core", "nudge", "insight"]) {
+      g.hoverEnter(id);
+      t.advance(60);
+      g.hoverLeave(id);
+    }
+    t.advance(1000);
+    expect(g.open).toBeNull();
+    g.hoverEnter("journey");
+    t.advance(OPEN_DELAY);
+    g.hoverLeave("journey"); // the gap between the card and its popover
+    t.advance(CLOSE_DELAY - 50);
+    g.hoverEnter("journey"); // now over the popover (part of the same node)
+    t.advance(1000);
+    expect(g.open).toBe("journey");
+    g.hoverLeave("journey");
+    t.advance(CLOSE_DELAY);
+    expect(g.open).toBeNull();
+  });
+
+  it("keyboard focus opens only that one at once; Esc / tap outside closes; taps switch, the second tap on the same one navigates", () => {
+    const t = fakeClock();
+    const g = createPopoverGroup(t.clock);
+    g.focus("risk");
+    expect(g.open).toBe("risk");
+    g.focus("journey");
+    expect(g.open).toBe("journey");
+    g.close();
+    expect(g.open).toBeNull();
+    expect(g.tap("nudge")).toBe(false); // first tap: open, don't navigate
+    expect(g.open).toBe("nudge");
+    expect(g.tap("insight")).toBe(false); // another: switch
+    expect(g.open).toBe("insight");
+    expect(g.tap("insight")).toBe(true); // already open: the link may go
+    g.blur("insight");
+    expect(g.open).toBeNull();
+    // A pending hover never reopens something after a focus moved on.
+    g.hoverEnter("risk");
+    g.focus("core");
+    t.advance(1000);
+    expect(g.open).toBe("core");
+  });
+});
+
+describe("Popovers never cover another card, the core or its label (popoverPlace)", () => {
+  // The wide stage at its narrowest (1024 px viewport): cards 236 x 150, core 280 in the middle, label under it.
+  const W = 972;
+  const card = (cx: number, cy: number) => ({ x: cx - 118, y: cy - 75, w: 236, h: 150 });
+  const cards = { risk: card(W * 0.15, 100), journey: card(W * 0.15, 620), nudge: card(W * 0.85, 100), insight: card(W * 0.85, 620), triage: card(W * 0.5, 620) };
+  const blob = { x: W / 2 - 140, y: 150, w: 280, h: 280 };
+  const label = { x: W / 2 - 90, y: 434, w: 180, h: 40 };
+  const size = { w: 300, h: 330 };
+  const bounds = { x: 8, w: W - 16 };
+  for (const key of Object.keys(cards) as (keyof typeof cards)[]) {
+    it(`${key}: the chosen spot covers nothing it must not, and stays inside the panel's width`, () => {
+      const others = Object.entries(cards).filter(([k]) => k !== key).map(([, r]) => r);
+      const { rect } = placePopover(key, cards[key], size, [...others, blob, label], bounds);
+      for (const r of [...others, blob, label]) expect(overlap(rect, r)).toBe(0);
+      expect(rect.x).toBeGreaterThanOrEqual(bounds.x);
+      expect(rect.x + rect.w).toBeLessThanOrEqual(bounds.x + bounds.w);
+    });
+  }
+  it("side nodes open toward the centre when there is room, and flip when there isn't", () => {
+    const wide = { x: 0, y: 0, w: 2000, h: 720 };
+    const far = { x: 900, y: 150, w: 280, h: 280 };
+    expect(placePopover("risk", { x: 100, y: 25, w: 236, h: 150 }, size, [far], { x: 0, w: wide.w }).spot).toBe("right-top");
+    expect(placePopover("risk", cards.risk, size, [blob, label, cards.journey], bounds).spot).not.toMatch(/^right/);
+    expect(placePopover("triage", cards.triage, size, [label, blob, cards.journey, cards.insight], bounds).spot).toBe("below-center"); // upward would cover the label
+  });
+  it("the core's popover avoids every card", () => {
+    const { rect } = placePopover("core", label, size, Object.values(cards), bounds);
+    for (const r of Object.values(cards)) expect(overlap(rect, r)).toBe(0);
+  });
+});
+
+describe("Agent cards (Nothing-style face) from the same real numbers", () => {
+  it("hero number, label and breakdown match the node's value; LED/alert red only for urgent items", async () => {
+    await runAgents({ trigger: "manual", actorId: "emp_meera" }, store, OFFLINE);
+    const snap = await loadSnapshot(store);
+    const me = hr(snap);
+    const room = buildControlRoom(snap, me, [], NOW);
+    const by = Object.fromEntries(room.agents.map((a) => [a.key, a]));
+    expect(by.journey.hero).toBe(by.journey.waiting);
+    expect(by.nudge.hero).toBe(by.nudge.waiting);
+    expect(by.journey.breakdown).toMatch(/plan change|1:1/);
+    expect(by.journey.breakdown).not.toContain("waiting"); // never repeats the hero line
+    expect(by.nudge.breakdown).toBe(`${by.nudge.urgent} urgent · ${by.nudge.waiting - by.nudge.urgent} can wait`);
+    expect(by.nudge.urgent).toBe(queueGroups(snap, me, "messages").urgent);
+    expect(by.risk.hero).toBe(1);
+    expect(by.risk.unit).toBe("joiner needs help");
+    for (const a of room.agents) expect(a.alert).toBe(a.urgent > 0);
+    expect(by.triage).toMatchObject({ hero: 0, unit: "sorted by AI today", breakdown: "Runs when a question is asked", value: "Runs when someone asks a question", alert: false });
+  });
+});
+
+describe("AI Control Room visual polish", () => {
+  const css = readFileSync("src/app/globals.css", "utf8");
+  const ui = readFileSync("src/components/controlRoom/ControlRoom.tsx", "utf8");
+  const blob = readFileSync("src/components/controlRoom/CoreBlob.tsx", "utf8");
+  const svg = readFileSync("src/components/controlRoom/ControlCore.tsx", "utf8");
+  it("light core: no dense surface, a few teal lines, a soft teal inner core, a sparse halo; dark keeps its look + the inner core", () => {
+    const light = css.slice(css.indexOf(".cr-panel {"), css.indexOf('[data-theme="dark"] .cr-panel'));
+    const dark = css.slice(css.indexOf('[data-theme="dark"] .cr-panel'));
+    expect(light).toMatch(/--cr-core-mesh-opacity: 0;/);
+    expect(light).toMatch(/--cr-core-wire: var\(--accent\)/);
+    expect(Number(light.match(/--cr-core-wire-detail: (\d+)/)![1])).toBeLessThan(Number(dark.match(/--cr-core-wire-detail: (\d+)/)![1]));
+    expect(light).toMatch(/--cr-core-glow: var\(--accent\)/);
+    expect(light).toMatch(/--cr-core-halo-kind: sparse/);
+    expect(dark).toMatch(/--cr-core-mesh-opacity: 1;/);
+    expect(dark).toMatch(/--cr-core-glow-opacity: 0\.\d+/);
+    for (const v of ["--cr-core-wire", "--cr-core-glow", "--cr-core-halo", "--cr-core-wire-detail", "--cr-core-mesh-opacity"]) expect(blob).toContain(`"${v}"`);
+    for (const v of ["--cr-core-wire", "--cr-core-glow", "--cr-core-halo"]) expect(svg).toContain(`var(${v})`); // the reduced-motion drawing matches
+  });
+  it("the Helpdesk line starts under the core's label; ports on every line; travelling dots only while a run is real, never with reduced motion", () => {
+    expect(ui).toMatch(/geo\.label\.y \+ geo\.label\.h \+ 8/);
+    expect(ui).toMatch(/<circle cx=\{x1\} cy=\{y1\} r=\{4\}/);
+    expect(ui).toMatch(/<circle cx=\{x2\} cy=\{y2\} r=\{4\}/);
+    expect(ui).toMatch(/!reduced &&\s*phases\[a\.key\]/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.cr-travel \{\s*display: none/);
+  });
+  it("the 3D core never takes a negative time step (a negative step made the easing run away into a filled square)", () => {
+    expect(blob).toMatch(/const dt = Math\.min\(0\.1, Math\.max\(0, \(now - last\) \/ 1000\)\)/);
+  });
+  it("header strip shows AI calls today and the median latency from the same data as the panel", () => {
+    expect(ui).toMatch(/AI calls today <b[^>]*>\{dim\(String\(room\.calls\.count\)\)\}/);
+    expect(ui).toMatch(/Median <b[^>]*>\{dim\(msText\(room\.calls\.p50\)\)\}/);
   });
 });
 

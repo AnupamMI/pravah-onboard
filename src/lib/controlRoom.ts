@@ -39,8 +39,14 @@ export interface AgentNode {
   value: string | null;
   /** Open suggestions from this agent waiting for a person (the nodes add up to the approval-queue total). */
   waiting: number;
-  /** True when this node's number needs a person (the one red accent). */
+  /** Items in the approval queue from this agent that are urgent (Risk: joiners who need help). */
+  urgent: number;
+  /** True when this node has urgent items (red LED and connector). */
   alert: boolean;
+  /** The card's face: the hero number, a short label under it, a one-line breakdown. Same data as `value`. */
+  hero: number | null;
+  unit: string;
+  breakdown: string | null;
   detail: NodeDetail;
 }
 
@@ -187,20 +193,39 @@ export function buildControlRoom(snap: Snapshot, me: Employee, calls: AiCallRow[
   const inRun = (key: NodeKey) => !!run && runAgentsIn(run).has(key);
   const noRun = { lookedAt: null, found: [], added: null };
 
-  const node = (key: NodeKey, lastAt: string | null, fellBack: boolean, value: string | null, waiting: number, d: NodeDetail, alert = false, onDemand = false): AgentNode => ({
-    key,
-    label: META[key].label,
-    role: META[key].role,
-    lastAt,
-    status: !lastAt ? (onDemand ? "on_demand" : "idle") : fellBack ? "fallback" : "ran",
-    value: lastAt ? value : onDemand ? "Runs when someone asks a question" : null,
-    waiting,
-    alert: !!lastAt && alert,
-    detail: d,
-  });
+  const node = (key: NodeKey, lastAt: string | null, fellBack: boolean, value: string | null, waiting: number, d: NodeDetail, onDemand = false): AgentNode => {
+    const f = face[key];
+    const shown = !!lastAt || onDemand;
+    return {
+      key,
+      label: META[key].label,
+      role: META[key].role,
+      lastAt,
+      status: !lastAt ? (onDemand ? "on_demand" : "idle") : fellBack ? "fallback" : "ran",
+      value: lastAt ? value : onDemand ? "Runs when someone asks a question" : null,
+      waiting,
+      urgent: lastAt ? f.urgent : 0,
+      alert: !!lastAt && f.urgent > 0,
+      hero: shown ? f.hero : null,
+      unit: f.unit,
+      breakdown: shown ? f.breakdown : null,
+      detail: d,
+    };
+  };
 
   const journeyWaiting = byAgent.journey ?? 0;
   const nudgeWaiting = byAgent.nudge ?? 0;
+  const bandCount = (b: string) => [...bands.values()].filter((x) => x.band === b).length;
+  const journeyUrgent = queueGroups(snap, me, "plan-change").urgent;
+  const nudgeUrgent = queueGroups(snap, me, "messages").urgent;
+  const themes = report ? report.themes.length : null;
+  const face: Record<NodeKey, { hero: number | null; unit: string; breakdown: string | null; urgent: number }> = {
+    risk: { hero: needHelp, unit: needHelp === 1 ? "joiner needs help" : "joiners need help", breakdown: `${bandCount("watch")} slightly behind · ${bandCount("on_track")} on track`, urgent: needHelp },
+    journey: { hero: journeyWaiting, unit: "waiting", breakdown: journeyWaiting ? [planChanges && plural(planChanges, "plan change"), journeyNotes && plural(journeyNotes, "1:1", "1:1s")].filter(Boolean).join(" · ") : null, urgent: journeyUrgent },
+    nudge: { hero: nudgeWaiting, unit: nudgeWaiting === 1 ? "draft waiting" : "drafts waiting", breakdown: nudgeWaiting ? `${nudgeUrgent} urgent · ${nudgeWaiting - nudgeUrgent} can wait` : null, urgent: nudgeUrgent },
+    insight: { hero: themes, unit: themes === 1 ? "feedback theme" : "feedback themes", breakdown: report ? "with quotes as evidence" : null, urgent: 0 },
+    triage: { hero: helpdeskToday, unit: "sorted by AI today", breakdown: "Runs when a question is asked", urgent: 0 },
+  };
   const agents: AgentNode[] = [
     node(
       "risk",
@@ -209,7 +234,6 @@ export function buildControlRoom(snap: Snapshot, me: Employee, calls: AiCallRow[
       needHelp ? `${plural(needHelp, "joiner")} ${needHelp === 1 ? "needs" : "need"} help` : "No one needs help",
       0,
       detail("risk", { ...(inRun("risk") ? { lookedAt, found: stepsOf("risk"), added: "Adds no suggestions itself — it tells the others who needs help" } : noRun), mode: "Rules only, always", aiCalls: 0, aiNote: "Health is never decided by the AI" }),
-      needHelp > 0,
     ),
     node(
       "journey",
@@ -249,7 +273,6 @@ export function buildControlRoom(snap: Snapshot, me: Employee, calls: AiCallRow[
         aiCalls: helpdeskToday,
         aiNote: "today",
       }),
-      false,
       true,
     ),
   ];

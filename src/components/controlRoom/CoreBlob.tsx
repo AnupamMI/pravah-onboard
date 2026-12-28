@@ -11,6 +11,10 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { CoreState } from "@/lib/controlRoom";
 
+// Theme colours are display (sRGB) colours and the custom shaders output them as they are: no linear conversion,
+// or a dark teal would come out near-black (and read as grey on the cream panel). three.js is only used here.
+THREE.ColorManagement.enabled = false;
+
 const noiseGLSL = /* glsl */ `
 vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
@@ -71,17 +75,84 @@ void main(){
   float veins = smoothstep(0.62, 0.78, abs(sin(flow*12.0 + uTime*1.7)));
   col = mix(col, uColorC, veins * (0.2 + fres*0.4 + uPulse*0.2));
   float alpha = clamp(0.28 + fres*1.1 + veins*0.16 + uPulse*0.08, 0.0, 1.0) * uOpacity;
-  gl_FragColor = vec4(col, alpha);
+  gl_FragColor = vec4(col * alpha, alpha);
 }
 `;
 
-type Palette = { a: string; b: string; c: string; opacity: number };
-/** The core's colours for the current theme (light: ink/teal on cream; dark: light wireframe on black). */
+/** A soft, solid inner core: brightest in the middle, fading to the rim (reads as a glowing "AI core"). */
+const glowVertex = /* glsl */ `
+varying vec3 vNormalW; varying vec3 vPosW;
+void main(){ vec4 w = modelMatrix*vec4(position,1.0); vPosW=w.xyz; vNormalW=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }
+`;
+const glowFragment = /* glsl */ `
+uniform vec3 uGlow; uniform float uGlowOpacity; uniform float uTime; uniform float uPulse;
+varying vec3 vNormalW; varying vec3 vPosW;
+void main(){
+  vec3 viewDir = normalize(cameraPosition - vPosW);
+  float facing = clamp(dot(viewDir, normalize(vNormalW)), 0.0, 1.0);
+  float breathe = 0.88 + 0.12*sin(uTime*1.6) + uPulse*0.18*sin(uTime*7.0);
+  float a = uGlowOpacity * pow(facing, 1.6) * breathe;
+  gl_FragColor = vec4(uGlow * a, a); // premultiplied (the canvas is), so a soft teal stays teal, not washed-out white
+}
+`;
+/** Thin wireframe strokes in one colour, a little stronger at the silhouette. */
+const wireFragment = /* glsl */ `
+uniform vec3 uWire; uniform float uWireOpacity;
+varying float vDisp; varying vec3 vNormalW; varying vec3 vPosW;
+void main(){
+  vec3 viewDir = normalize(cameraPosition - vPosW);
+  float fres = pow(1.0 - clamp(dot(viewDir, normalize(vNormalW)),0.0,1.0), 1.4);
+  float a = uWireOpacity * (0.35 + 0.65*fres);
+  gl_FragColor = vec4(uWire * a, a);
+}
+`;
+
+type Palette = { a: string; b: string; c: string; opacity: number; mesh: number; wire: string; wireOpacity: number; detail: number; glow: string; glowOpacity: number; halo: string; haloOpacity: number; haloKind: "sparse" | "sphere" };
+/** The core's look for the current theme, all from CSS variables on .cr-panel (globals.css). Light: a few thin teal
+ *  lines, a soft teal inner core and a sparse particle halo. Dark: the dense light wireframe, plus the same inner core. */
 function readPalette(el: Element): Palette {
   const css = getComputedStyle(el);
   const v = (name: string) => css.getPropertyValue(name).trim() || css.color;
-  return { a: v("--cr-core-a"), b: v("--cr-core-b"), c: v("--cr-core-c"), opacity: Number(css.getPropertyValue("--cr-core-opacity")) || 1 };
+  const n = (name: string, d: number) => {
+    const x = Number(css.getPropertyValue(name).trim());
+    return Number.isFinite(x) && css.getPropertyValue(name).trim() !== "" ? x : d;
+  };
+  return {
+    a: v("--cr-core-a"),
+    b: v("--cr-core-b"),
+    c: v("--cr-core-c"),
+    opacity: n("--cr-core-opacity", 1),
+    mesh: n("--cr-core-mesh-opacity", 1),
+    wire: v("--cr-core-wire"),
+    wireOpacity: n("--cr-core-wire-opacity", 0.3),
+    detail: Math.max(1, Math.min(32, Math.round(n("--cr-core-wire-detail", 24)))),
+    glow: v("--cr-core-glow"),
+    glowOpacity: n("--cr-core-glow-opacity", 0.25),
+    halo: v("--cr-core-halo"),
+    haloOpacity: n("--cr-core-halo-opacity", 0.5),
+    haloKind: css.getPropertyValue("--cr-core-halo-kind").trim() === "sparse" ? "sparse" : "sphere",
+  };
 }
+
+/** Halo points: a sparse random shell (light) or an even dot sphere (dark). Seeded, so it's the same every time. */
+function haloGeometry(kind: "sparse" | "sphere"): THREE.BufferGeometry {
+  if (kind === "sphere") return new THREE.IcosahedronGeometry(1.45, 20);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const N = 260;
+  const pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const u = rnd() * 2 - 1;
+    const th = rnd() * Math.PI * 2;
+    const r = 1.32 + rnd() * 0.34;
+    const s = Math.sqrt(1 - u * u);
+    pos.set([r * s * Math.cos(th), r * u, r * s * Math.sin(th)], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  return g;
+}
+
 /** Per state: how far the surface moves, how fast time runs, how much it beats. Idle is a slow drift. */
 const MOTION: Record<CoreState, { amp: number; speed: number; pulse: number }> = {
   idle: { amp: 0.16, speed: 0.35, pulse: 0 },
@@ -110,6 +181,7 @@ export default function CoreBlob({ state, className, onFail }: { state: CoreStat
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     camera.position.set(0, 0, 4.2);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // built-in materials (the halo points) output as-is too
     const canvas = renderer.domElement;
     canvas.style.width = "100%";
     canvas.style.height = "100%";
@@ -134,26 +206,58 @@ export default function CoreBlob({ state, className, onFail }: { state: CoreStat
       uAmp: { value: MOTION.idle.amp },
       uFreq: { value: 1.35 },
       uPulse: { value: 0 },
-      uOpacity: { value: pal.opacity },
+      uOpacity: { value: pal.opacity * pal.mesh },
       uColorA: { value: color(INK.a) },
       uColorB: { value: color(INK.b) },
       uColorC: { value: color(INK.c) },
     };
+    // 1. The soft inner core (both themes).
+    const glowUniforms = { uGlow: { value: color(pal.glow) }, uGlowOpacity: { value: pal.glowOpacity }, uTime: uniforms.uTime, uPulse: uniforms.uPulse };
+    const glowGeo = new THREE.SphereGeometry(0.62, 48, 32);
+    const glowMat = new THREE.ShaderMaterial({ vertexShader: glowVertex, fragmentShader: glowFragment, uniforms: glowUniforms, transparent: true, premultipliedAlpha: true, depthWrite: false });
+    const glow = new THREE.Mesh(glowGeo, glowMat);
+    glow.renderOrder = 0;
+    scene.add(glow);
+
+    // 2. The dense surface (dark mode's look; hidden in light mode, where --cr-core-mesh-opacity is 0).
     const geo = new THREE.IcosahedronGeometry(1, 96);
-    const coreMat = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false });
+    const coreMat = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, premultipliedAlpha: true, depthWrite: false });
     const core = new THREE.Mesh(geo, coreMat);
+    core.renderOrder = 1;
+    core.visible = pal.mesh > 0.01;
     scene.add(core);
 
-    const shellUniforms = { ...uniforms, uAmp: { value: 0.2 }, uFreq: { value: 1.1 }, uOpacity: { value: 0.22 } };
-    const shellGeo = new THREE.IcosahedronGeometry(1.16, 24);
-    const shellMat = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: shellUniforms, transparent: true, wireframe: true, depthWrite: false });
-    const shell = new THREE.Mesh(shellGeo, shellMat);
-    scene.add(shell);
+    // 3. The wireframe shell — two variants built once, shown by theme: few thin strokes (light, low detail) or the
+    //    dense dark-mode shell. Switching only changes visibility (no geometry is rebuilt on a theme toggle).
+    const wireUniforms = { uTime: uniforms.uTime, uAmp: { value: 0.2 }, uFreq: { value: 1.1 }, uPulse: uniforms.uPulse, uWire: { value: color(pal.wire) }, uWireOpacity: { value: pal.wireOpacity } };
+    const shellMat = new THREE.ShaderMaterial({ vertexShader, fragmentShader: wireFragment, uniforms: wireUniforms, transparent: true, premultipliedAlpha: true, wireframe: true, depthWrite: false });
+    const shellGeos = new Map<number, THREE.BufferGeometry>();
+    const shells = new Map<number, THREE.Mesh>();
+    const shellFor = (detail: number) => {
+      let m = shells.get(detail);
+      if (!m) {
+        const g = new THREE.IcosahedronGeometry(1.12, detail);
+        shellGeos.set(detail, g);
+        m = new THREE.Mesh(g, shellMat);
+        m.renderOrder = 2;
+        scene.add(m);
+        shells.set(detail, m);
+      }
+      return m;
+    };
 
-    const dotsGeo = new THREE.IcosahedronGeometry(1.45, 20);
-    const dotsMat = new THREE.PointsMaterial({ color: color(INK.c), size: 0.012, transparent: true, opacity: 0.5, depthWrite: false });
-    const dots = new THREE.Points(dotsGeo, dotsMat);
-    scene.add(dots);
+    // 4. The particle halo — a sparse shell (light) or the dot sphere (dark), also both built once.
+    const dotsMat = new THREE.PointsMaterial({ color: color(pal.halo), size: 0.02, transparent: true, premultipliedAlpha: true, opacity: pal.haloOpacity, depthWrite: false });
+    const halos = { sparse: new THREE.Points(haloGeometry("sparse"), dotsMat), sphere: new THREE.Points(haloGeometry("sphere"), dotsMat) };
+    scene.add(halos.sparse, halos.sphere);
+    const reshape = () => {
+      const current = shellFor(pal.detail);
+      for (const m of shells.values()) m.visible = m === current;
+      halos.sparse.visible = pal.haloKind === "sparse";
+      halos.sphere.visible = pal.haloKind === "sphere";
+      dotsMat.size = pal.haloKind === "sparse" ? 0.03 : 0.012;
+    };
+    reshape();
 
     const resize = () => {
       const { clientWidth: w, clientHeight: h } = host;
@@ -170,37 +274,45 @@ export default function CoreBlob({ state, className, onFail }: { state: CoreStat
     let t = 0;
     let last = performance.now();
     let raf = 0;
-    const tint = { a: color(INK.a), b: color(INK.b), c: color(INK.c) };
-    const target = { a: color(INK.a), b: color(INK.b), c: color(INK.c) };
+    const keys = ["a", "b", "c", "wire", "glow", "halo"] as const;
+    const tint = Object.fromEntries(keys.map((k) => [k, color(pal[k])])) as Record<(typeof keys)[number], THREE.Color>;
+    const target = Object.fromEntries(keys.map((k) => [k, color(pal[k])])) as Record<(typeof keys)[number], THREE.Color>;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const dt = Math.min(0.1, (now - last) / 1000);
+      // Never negative: the first frame after play() can carry a timestamp a little before `last`, and a negative
+      // step would make the easing below run away (the core would blow up into a filled square).
+      const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
+      reshape();
       const m = MOTION[stateRef.current];
       t += dt * m.speed;
       const k = 1 - Math.pow(0.02, dt); // ease towards the state's targets
       uniforms.uAmp.value += (m.amp - uniforms.uAmp.value) * k;
       uniforms.uPulse.value += (m.pulse - uniforms.uPulse.value) * k;
       uniforms.uTime.value = t;
-      shellUniforms.uAmp.value = uniforms.uAmp.value * 1.35;
-      uniforms.uOpacity.value += (pal.opacity - uniforms.uOpacity.value) * k;
-      shellUniforms.uOpacity.value = 0.22 * uniforms.uOpacity.value;
-      dotsMat.opacity = 0.5 * uniforms.uOpacity.value;
-      target.a.set(pal.a);
-      target.b.set(pal.b);
-      target.c.set(pal.c);
-      tint.a.lerp(target.a, k);
-      tint.b.lerp(target.b, k);
-      tint.c.lerp(target.c, k);
+      wireUniforms.uAmp.value = uniforms.uAmp.value * 1.2;
+      uniforms.uOpacity.value += (pal.opacity * pal.mesh - uniforms.uOpacity.value) * k;
+      core.visible = uniforms.uOpacity.value > 0.01;
+      wireUniforms.uWireOpacity.value += (pal.wireOpacity - wireUniforms.uWireOpacity.value) * k;
+      glowUniforms.uGlowOpacity.value += (pal.glowOpacity - glowUniforms.uGlowOpacity.value) * k;
+      dotsMat.opacity += (pal.haloOpacity - dotsMat.opacity) * k;
+      for (const key of keys) {
+        target[key].set(pal[key]);
+        tint[key].lerp(target[key], k);
+      }
       uniforms.uColorA.value.copy(tint.a);
       uniforms.uColorB.value.copy(tint.b);
       uniforms.uColorC.value.copy(tint.c);
-      dotsMat.color.copy(tint.c);
+      wireUniforms.uWire.value.copy(tint.wire);
+      glowUniforms.uGlow.value.copy(tint.glow);
+      dotsMat.color.copy(tint.halo);
       core.rotation.y = t * 0.5;
       core.rotation.x = Math.sin(t * 0.35) * 0.2;
-      shell.rotation.y = -t * 0.35;
-      shell.rotation.z = t * 0.15;
-      dots.rotation.y = t * 0.18;
+      for (const m of shells.values()) {
+        m.rotation.y = -t * 0.3;
+        m.rotation.z = t * 0.12;
+      }
+      halos.sparse.rotation.y = halos.sphere.rotation.y = t * 0.15;
       renderer.render(scene, camera);
     };
 
@@ -233,8 +345,11 @@ export default function CoreBlob({ state, className, onFail }: { state: CoreStat
       io.disconnect();
       ro.disconnect();
       geo.dispose();
-      shellGeo.dispose();
-      dotsGeo.dispose();
+      glowGeo.dispose();
+      glowMat.dispose();
+      for (const g of shellGeos.values()) g.dispose();
+      halos.sparse.geometry.dispose();
+      halos.sphere.geometry.dispose();
       coreMat.dispose();
       shellMat.dispose();
       dotsMat.dispose();
