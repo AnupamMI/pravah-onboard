@@ -42,10 +42,14 @@ export function seedSql(s = buildSeed()): string {
     insert("pulses", s.pulses as unknown as Row[]),
     insert("pod_members", s.pod_members as unknown as Row[]),
     insert("quiz_attempts", s.quiz_attempts as unknown as Row[], ["questions", "answers"]),
+    insert("relocations", s.relocations as unknown as Row[]),
+    insert("arrival_checkins", s.arrival_checkins as unknown as Row[]),
     `insert into app_clock (id, today) values (1, ${lit(s.today)});\n\n`,
     `insert into events (actor, action, entity, entity_id, after) values ('system', 'seed', 'database', 'all', ${lit(JSON.stringify({ tasks: s.tasks.length }))}::jsonb);\n`,
     // The scenario bank survives resets (it's AI output). A reset puts its review state back to the demo's seed
     // approval: approved by HR (Meera) at setup time — recorded as review_source 'seed', never as a person's check.
-    `\nupdate scenario_bank set status = 'approved', review_source = 'seed', reviewed_by = ${lit(SEED_APPROVER)}, reviewed_at = now();\n`,
+    // Only scenarios the AI reviewer didn't fail; failed ones go (back) to draft with their reason, for HR.
+    `\nupdate scenario_bank set status = 'approved', review_source = 'seed', reviewed_by = ${lit(SEED_APPROVER)}, reviewed_at = now() where ai_review is distinct from 'fail';\n` +
+      `update scenario_bank set status = 'draft', review_source = null, reviewed_by = null, reviewed_at = null where ai_review = 'fail';\n`,
   ].join("");
 }

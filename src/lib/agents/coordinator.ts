@@ -6,6 +6,7 @@ import { diffDays } from "../dates";
 import { exitOf, type ExitSurveyRow } from "../exits";
 import type { Employee, Nudge, Snapshot } from "../types";
 import { exitCandidates, exitLine, learningCandidates } from "./exit";
+import { arrivalCandidates, type ArrivalInput } from "./arrival";
 import { journeyProposals } from "./journey";
 import { nudgeProposals } from "./nudge";
 import { computeBands, riskLines } from "./risk";
@@ -17,6 +18,8 @@ export interface PlanInput {
   previousBands?: Record<string, BandInfo> | null;
   /** Anonymous exit surveys (server only). Full runs give them to the Analyst for "what we can fix" suggestions. */
   exitSurveys?: ExitSurveyRow[];
+  /** Pre-joining relocation answers and SIMULATED check-ins (server only — times never reach a browser). */
+  arrival?: ArrivalInput;
 }
 
 export interface RunPlan {
@@ -93,7 +96,8 @@ export function planRun(snap: Snapshot, input: PlanInput = {}): RunPlan {
   // Journey + Nudge agents → proposals, classified against the queue
   const exitProps = exited.flatMap((j) => exitCandidates(snap, j, exitOf(snap, j.id)!));
   const learning = !input.joinerIds && input.exitSurveys ? learningCandidates(snap, input.exitSurveys) : [];
-  const planned = classify(snap, [...journeyProposals(snap, joiners), ...nudgeProposals(snap, joiners), ...exitProps, ...learning]);
+  const arrival = arrivalCandidates(snap, joiners, input.arrival);
+  const planned = classify(snap, [...journeyProposals(snap, joiners), ...nudgeProposals(snap, joiners), ...arrival, ...exitProps, ...learning]);
   const keys = new Set(planned.map((p) => p.key));
   const stale = snap.nudges.filter((n) => n.status === "proposed" && scope.has(n.employee_id) && !keys.has(proposalKey(n)));
 

@@ -26,6 +26,7 @@ import { PrepareReviewButton, ReviewsDue } from "./ReviewPack";
 import { SinceLastVisit } from "./PageNav";
 import { AddJoiner } from "./AddJoiner";
 import { EarlyExits, ExitDesk } from "./ExitFlow";
+import { ArrivalPatterns } from "./Arrival";
 import { headcount, headcountText, LEAVERS_NOTE } from "@/lib/exits";
 import { AiCoreCard } from "./AiCoreCard";
 import { AppShell } from "./AppShell";
@@ -122,6 +123,7 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <EarlyExits snap={snap} />
         <ExitDesk snap={snap} me={me} />
       </div>
+      <ArrivalPatterns me={me} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
         <Section title="Feedback & survey insights" subtitle="What joiners, managers and buddies are saying" icon={MessageSquareText} info="feedback_insights">

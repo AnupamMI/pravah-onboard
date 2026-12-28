@@ -222,7 +222,9 @@ describe("guards", () => {
     const first = await run(llm);
     expect(calls).toHaveLength(2); // one for all drafts, one for insights
     expect(first.llm).toEqual({ drafts: "llm", insight: "llm" });
-    expect(nudges().every((n) => n.draft_source === "llm")).toBe(true);
+    // The top MAX_LLM_DRAFTS (12) get LLM wording; any beyond the cap keep their template (still a valid draft).
+    expect(nudges().filter((n) => n.draft_source === "llm")).toHaveLength(Math.min(12, nudges().length));
+    expect(nudges().filter((n) => n.draft_source === "template")).toHaveLength(Math.max(0, nudges().length - 12));
 
     calls.length = 0;
     const second = await run(llm);

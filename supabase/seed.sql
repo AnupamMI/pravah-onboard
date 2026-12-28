@@ -388,7 +388,21 @@ insert into documents (id, title, kind, department, owner, body, version, approv
 2. **Week 1–2:** shadow one discovery cycle with your buddy (problem framing → solution review).
 3. **Week 2–3:** sit in on at least three customer interviews; share the top insights.
 4. **Day 35–50:** write and present a PRD for a small feature.
-5. **By Day 90:** own one roadmap item end-to-end.', 1, true);
+5. **By Day 90:** own one roadmap item end-to-end.', 1, true),
+  ('doc_relocation', 'Relocation & stay guide (Gurugram)', 'joining_doc', null, 'Meera Joshi (People Partner)', '# Relocation & stay guide — Gurugram office
+
+**Guide — verify before booking.** Rent ranges are typical monthly asks for a PG bed (meals often included) or one room in a shared flat; commute times are typical weekday mornings. Both change — check listings, visit before you pay a deposit, and never pay a broker you haven''t met.
+
+- **Office:** DLF Cyber City, Gurugram. Nearest metro: Cyber City (Rapid Metro), 3 min walk.
+- **DLF Phase 3 (U & V blocks):** 12 min by metro · 10 min by cab; nearest metro Moulsari Avenue (Rapid Metro); PG ₹10,000–₹18,000/month, shared flat room ₹12,000–₹20,000/month. Walkable to Cyber City; busy, lots of PGs and food options.
+- **Sikanderpur:** 10 min by metro · 12 min by cab; nearest metro Sikanderpur (Yellow Line + Rapid Metro); PG ₹9,000–₹16,000/month, shared flat room ₹10,000–₹18,000/month. Interchange station — easy for weekend trips into Delhi.
+- **MG Road:** 20 min by metro · 20 min by cab; nearest metro MG Road (Yellow Line); PG ₹10,000–₹18,000/month, shared flat room ₹12,000–₹22,000/month. Malls and restaurants nearby; one change at Sikanderpur by metro.
+- **Sushant Lok 1:** 25 min by metro · 18 min by cab; nearest metro IFFCO Chowk (Yellow Line); PG ₹9,000–₹15,000/month, shared flat room ₹10,000–₹18,000/month. Quieter residential blocks; a short auto ride to the metro.
+- **Sector 56 (Golf Course Road):** 30 min by metro · 25 min by cab; nearest metro Sector 55–56 (Rapid Metro); PG ₹10,000–₹17,000/month, shared flat room ₹12,000–₹20,000/month. Rapid Metro runs straight to Cyber City; greener, more spread out.
+- **Sohna Road (Sectors 48–49):** no direct metro · 35 min by cab; nearest metro No metro nearby — Sector 55–56 by cab; PG ₹8,000–₹14,000/month, shared flat room ₹9,000–₹16,000/month. Lower rents, but plan on a cab or office shuttle; traffic varies a lot.
+- **Where to stay near the office:** DLF Phase 3 and Sikanderpur are closest (about 10–12 minutes to the office); MG Road and Sector 56 are a short metro ride; Sohna Road has the lowest rents, but plan on a cab. Stay in a PG or a shared flat near a metro station for your first weeks.
+- **Day 1:** arrive by 09:30; take the Rapid Metro to Cyber City, or a cab to DLF Cyber City. Your buddy can meet you at reception.
+- **Questions:** your buddy or your People Partner, Meera Joshi.', 1, true);
 
 insert into anon_questions (id, question, created_at, department, status, reply, replied_at, triage, triage_reason, triage_source, answered_from, draft_reply, me_too, topic, board_queue) values
   ('anq_1', 'Can I work from home on Fridays?', '2026-12-09', null, 'answered', 'Remote days are agreed with your manager. In your first 30 days we suggest being in the office at least three days a week so you get to know people. A written hybrid-work policy is coming in January.', '2026-12-11', 'needs_hr', 'not covered by any document', 'rules', null, null, 1, 'remote', '{}'::text[]),
@@ -435,8 +449,61 @@ insert into quiz_attempts (id, task_id, employee_id, doc_ids, questions, answers
   ('qa_seed_rohan_posh_pii_2', 'emp_rohan__posh_pii', 'emp_rohan', array['doc_posh', 'doc_pii']::text[], '[{"id":"doc_posh__b1","q":"By when must the POSH training be completed?","options":["Within your first week (by Day 7)","By Day 30","By Day 90","Before your first day"],"answer":0,"explanation":"The POSH overview says: “Must be completed within your first week (by Day 7)”.","source":{"doc_id":"doc_posh","section":"Training is mandatory","quote":"must be completed within your first week (by Day 7)"}},{"id":"doc_posh__b2","q":"How do you raise a POSH complaint?","options":["In writing to ic@acevector.example","Verbally to your buddy","In the #general Slack channel","Only through the Day-30 survey"],"answer":0,"explanation":"The POSH overview says: “Complaints can be raised in writing to ic@acevector.example”.","source":{"doc_id":"doc_posh","section":"Internal Committee (IC)","quote":"complaints can be raised in writing to ic@acevector.example"}},{"id":"doc_posh__b3","q":"How long does the Internal Committee have to complete an inquiry?","options":["90 days","7 days","30 days","One year"],"answer":0,"explanation":"The POSH overview says: “The IC must complete an inquiry within 90 days”.","source":{"doc_id":"doc_posh","section":"Internal Committee (IC)","quote":"The IC must complete an inquiry within 90 days"}},{"id":"doc_pii__b1","q":"Within how long must you report a suspected data leak?","options":["24 hours","7 days","By the end of the month","Only once it''s confirmed"],"answer":0,"explanation":"The PII & data handling says: “Report a suspected data leak within 24 hours”.","source":{"doc_id":"doc_pii","section":"Report a suspected data leak","quote":"Report a suspected data leak within 24 hours"}},{"id":"doc_pii__b4","q":"How should you share a file that contains PII?","options":["Through company Drive with named access","With an \"anyone with the link\" share","From your personal email","On a messaging app"],"answer":0,"explanation":"The PII & data handling says: “Share files only through company Drive with named access”.","source":{"doc_id":"doc_pii","section":"Share files","quote":"Share files only through company Drive with named access"}}]'::jsonb, '[0,0,0,0,0]'::jsonb, 5, 5, true, true, 'bank', 176, null, '2026-10-07T11:37:04.000Z', '2026-10-07T11:40:00.000Z', '2026-10-07', null),
   ('qa_seed_kabir_posh_pii_2', 'emp_kabir__posh_pii', 'emp_kabir', array['doc_posh', 'doc_pii']::text[], '[{"id":"doc_posh__b1","q":"By when must the POSH training be completed?","options":["Within your first week (by Day 7)","By Day 30","By Day 90","Before your first day"],"answer":0,"explanation":"The POSH overview says: “Must be completed within your first week (by Day 7)”.","source":{"doc_id":"doc_posh","section":"Training is mandatory","quote":"must be completed within your first week (by Day 7)"}},{"id":"doc_posh__b2","q":"How do you raise a POSH complaint?","options":["In writing to ic@acevector.example","Verbally to your buddy","In the #general Slack channel","Only through the Day-30 survey"],"answer":0,"explanation":"The POSH overview says: “Complaints can be raised in writing to ic@acevector.example”.","source":{"doc_id":"doc_posh","section":"Internal Committee (IC)","quote":"complaints can be raised in writing to ic@acevector.example"}},{"id":"doc_posh__b3","q":"How long does the Internal Committee have to complete an inquiry?","options":["90 days","7 days","30 days","One year"],"answer":0,"explanation":"The POSH overview says: “The IC must complete an inquiry within 90 days”.","source":{"doc_id":"doc_posh","section":"Internal Committee (IC)","quote":"The IC must complete an inquiry within 90 days"}},{"id":"doc_pii__b1","q":"Within how long must you report a suspected data leak?","options":["24 hours","7 days","By the end of the month","Only once it''s confirmed"],"answer":0,"explanation":"The PII & data handling says: “Report a suspected data leak within 24 hours”.","source":{"doc_id":"doc_pii","section":"Report a suspected data leak","quote":"Report a suspected data leak within 24 hours"}},{"id":"doc_pii__b4","q":"How should you share a file that contains PII?","options":["Through company Drive with named access","With an \"anyone with the link\" share","From your personal email","On a messaging app"],"answer":0,"explanation":"The PII & data handling says: “Share files only through company Drive with named access”.","source":{"doc_id":"doc_pii","section":"Share files","quote":"Share files only through company Drive with named access"}}]'::jsonb, '[0,0,1,0,0]'::jsonb, 4, 5, true, true, 'bank', 159, null, '2026-12-18T11:37:21.000Z', '2026-12-18T11:40:00.000Z', '2026-12-18', null);
 
+insert into relocations (id, employee_id, current_city, relocating, commute_minutes, answered_at) values
+  ('emp_kabir', 'emp_kabir', 'Lucknow', true, 35, '2026-12-01T09:00:00.000Z'),
+  ('emp_priya', 'emp_priya', 'Kochi', true, 20, '2026-11-26T09:00:00.000Z'),
+  ('emp_aarav', 'emp_aarav', 'Delhi', false, 75, '2026-11-15T09:00:00.000Z'),
+  ('emp_rohan', 'emp_rohan', 'Gurugram', false, 25, '2026-09-20T09:00:00.000Z'),
+  ('emp_sneha', 'emp_sneha', 'Pune', true, 30, '2026-11-12T09:00:00.000Z');
+
+insert into arrival_checkins (id, employee_id, day, check_in, source) values
+  ('emp_kabir@2026-12-11', 'emp_kabir', '2026-12-11', '09:05', 'simulated_hrms'),
+  ('emp_kabir@2026-12-14', 'emp_kabir', '2026-12-14', '09:08', 'simulated_hrms'),
+  ('emp_kabir@2026-12-15', 'emp_kabir', '2026-12-15', '09:09', 'simulated_hrms'),
+  ('emp_kabir@2026-12-16', 'emp_kabir', '2026-12-16', '09:10', 'simulated_hrms'),
+  ('emp_kabir@2026-12-17', 'emp_kabir', '2026-12-17', '09:11', 'simulated_hrms'),
+  ('emp_kabir@2026-12-18', 'emp_kabir', '2026-12-18', '09:57', 'simulated_hrms'),
+  ('emp_kabir@2026-12-21', 'emp_kabir', '2026-12-21', '09:36', 'simulated_hrms'),
+  ('emp_kabir@2026-12-22', 'emp_kabir', '2026-12-22', '10:22', 'simulated_hrms'),
+  ('emp_kabir@2026-12-23', 'emp_kabir', '2026-12-23', '10:23', 'simulated_hrms'),
+  ('emp_priya@2026-12-07', 'emp_priya', '2026-12-07', '09:22', 'simulated_hrms'),
+  ('emp_priya@2026-12-08', 'emp_priya', '2026-12-08', '09:23', 'simulated_hrms'),
+  ('emp_priya@2026-12-09', 'emp_priya', '2026-12-09', '09:24', 'simulated_hrms'),
+  ('emp_priya@2026-12-10', 'emp_priya', '2026-12-10', '09:10', 'simulated_hrms'),
+  ('emp_priya@2026-12-11', 'emp_priya', '2026-12-11', '09:11', 'simulated_hrms'),
+  ('emp_priya@2026-12-14', 'emp_priya', '2026-12-14', '09:14', 'simulated_hrms'),
+  ('emp_priya@2026-12-15', 'emp_priya', '2026-12-15', '10:00', 'simulated_hrms'),
+  ('emp_priya@2026-12-16', 'emp_priya', '2026-12-16', '09:16', 'simulated_hrms'),
+  ('emp_priya@2026-12-17', 'emp_priya', '2026-12-17', '09:17', 'simulated_hrms'),
+  ('emp_priya@2026-12-18', 'emp_priya', '2026-12-18', '09:18', 'simulated_hrms'),
+  ('emp_priya@2026-12-21', 'emp_priya', '2026-12-21', '09:06', 'simulated_hrms'),
+  ('emp_priya@2026-12-22', 'emp_priya', '2026-12-22', '09:07', 'simulated_hrms'),
+  ('emp_priya@2026-12-23', 'emp_priya', '2026-12-23', '09:08', 'simulated_hrms'),
+  ('emp_aarav@2026-11-25', 'emp_aarav', '2026-11-25', '09:27', 'simulated_hrms'),
+  ('emp_aarav@2026-11-26', 'emp_aarav', '2026-11-26', '09:28', 'simulated_hrms'),
+  ('emp_aarav@2026-11-27', 'emp_aarav', '2026-11-27', '09:29', 'simulated_hrms'),
+  ('emp_aarav@2026-11-30', 'emp_aarav', '2026-11-30', '09:17', 'simulated_hrms'),
+  ('emp_aarav@2026-12-01', 'emp_aarav', '2026-12-01', '09:16', 'simulated_hrms'),
+  ('emp_aarav@2026-12-02', 'emp_aarav', '2026-12-02', '09:17', 'simulated_hrms'),
+  ('emp_aarav@2026-12-03', 'emp_aarav', '2026-12-03', '09:18', 'simulated_hrms'),
+  ('emp_aarav@2026-12-04', 'emp_aarav', '2026-12-04', '09:19', 'simulated_hrms'),
+  ('emp_aarav@2026-12-07', 'emp_aarav', '2026-12-07', '09:22', 'simulated_hrms'),
+  ('emp_aarav@2026-12-08', 'emp_aarav', '2026-12-08', '09:23', 'simulated_hrms'),
+  ('emp_aarav@2026-12-09', 'emp_aarav', '2026-12-09', '09:24', 'simulated_hrms'),
+  ('emp_aarav@2026-12-10', 'emp_aarav', '2026-12-10', '09:55', 'simulated_hrms'),
+  ('emp_aarav@2026-12-11', 'emp_aarav', '2026-12-11', '09:11', 'simulated_hrms'),
+  ('emp_aarav@2026-12-14', 'emp_aarav', '2026-12-14', '09:14', 'simulated_hrms'),
+  ('emp_aarav@2026-12-15', 'emp_aarav', '2026-12-15', '09:15', 'simulated_hrms'),
+  ('emp_aarav@2026-12-16', 'emp_aarav', '2026-12-16', '09:16', 'simulated_hrms'),
+  ('emp_aarav@2026-12-17', 'emp_aarav', '2026-12-17', '10:02', 'simulated_hrms'),
+  ('emp_aarav@2026-12-18', 'emp_aarav', '2026-12-18', '09:18', 'simulated_hrms'),
+  ('emp_aarav@2026-12-21', 'emp_aarav', '2026-12-21', '09:06', 'simulated_hrms'),
+  ('emp_aarav@2026-12-22', 'emp_aarav', '2026-12-22', '09:52', 'simulated_hrms'),
+  ('emp_aarav@2026-12-23', 'emp_aarav', '2026-12-23', '09:08', 'simulated_hrms');
+
 insert into app_clock (id, today) values (1, '2026-12-23');
 
 insert into events (actor, action, entity, entity_id, after) values ('system', 'seed', 'database', 'all', '{"tasks":120}'::jsonb);
 
-update scenario_bank set status = 'approved', review_source = 'seed', reviewed_by = 'emp_meera', reviewed_at = now();
+update scenario_bank set status = 'approved', review_source = 'seed', reviewed_by = 'emp_meera', reviewed_at = now() where ai_review is distinct from 'fail';
+update scenario_bank set status = 'draft', review_source = null, reviewed_by = null, reviewed_at = null where ai_review = 'fail';

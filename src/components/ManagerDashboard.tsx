@@ -15,6 +15,7 @@ import { joinersOf, type JoinerSummary } from "@/lib/views";
 import { AgentBoard, ApprovalQueue } from "./Agents";
 import { AppShell } from "./AppShell";
 import { ExitDesk } from "./ExitFlow";
+import { ArrivalHelpChip, arrivalHelpFor } from "./Arrival";
 import { headcount, headcountText, LEAVERS_NOTE } from "@/lib/exits";
 import { BuddyView } from "./BuddyView";
 import { SinceLastVisit } from "./PageNav";
@@ -212,6 +213,11 @@ function JoinerCard({ s, snap, me, onFeedback }: { s: JoinerSummary; snap: Snaps
           <div className="meta truncate">Day {s.day} · {s.joiner.designation}</div>
         </div>
       </div>
+      {arrivalHelpFor(snap, s.joiner.id) && (
+        <div>
+          <ArrivalHelpChip />
+        </div>
+      )}
       <div>
         <div className="flex items-center justify-between">
           <span className="label">Health</span>

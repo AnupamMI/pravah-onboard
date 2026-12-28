@@ -17,6 +17,8 @@ import { AnonCard } from "./AnonQuestions";
 import { SinceLastVisit } from "./PageNav";
 import { PulseCard } from "./Pulse";
 import { Day1Readiness } from "./Readiness";
+import { RelocationCard } from "./Arrival";
+import { ARRIVAL } from "@/lib/arrival";
 import { CheckpointCards, ExpectationsCard, MyExpectations } from "./Checkins";
 import { TodaysLearning } from "./Paced";
 import { PodCard } from "./Pods";
@@ -120,6 +122,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
           <Documents snap={snap} s={s} onOpen={openDoc} />
         </Section>
       </div>
+      {s.day <= ARRIVAL.FIRST_DAYS && <RelocationCard me={me} day={s.day} />}
 
       <ActivityPanel snap={snap} joinerIds={[me.id]} />
       <DocViewer doc={openDocRow} onClose={closeDoc} reading={reading} department={me.department} />

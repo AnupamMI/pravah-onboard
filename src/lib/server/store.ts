@@ -13,7 +13,7 @@ import type { ExitRecord, PodMember, Pulse, QuizAttemptSummary, Snapshot } from 
 export type Table =
   | "employees" | "journey_templates" | "template_activities" | "tasks" | "feedback"
   | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "scenario_bank" | "anon_questions"
-  | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members" | "exits" | "exit_surveys";
+  | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members" | "exits" | "exit_surveys" | "relocations" | "arrival_checkins";
 
 type Row = Record<string, unknown> & { id?: string | number };
 
@@ -190,6 +190,8 @@ export function freshMemory(): Mem {
     pod_members: clone(s.pod_members) as unknown as Row[],
     exits: [],
     exit_surveys: [],
+    relocations: clone(s.relocations) as unknown as Row[],
+    arrival_checkins: clone(s.arrival_checkins) as unknown as Row[],
     ai_usage: [],
     ai_cache: [],
     ai_calls: [],
@@ -235,7 +237,7 @@ export function memoryStore(mem: Mem): Store {
       mem[table] = mem[table].filter((r) => r.id !== id);
       if (table === "employees") {
         // Same as the Postgres ON DELETE CASCADE rules.
-        for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses", "pod_members", "exits"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
+        for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses", "pod_members", "exits", "relocations", "arrival_checkins"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
       }
     },
     async get<T>(table: Table, id: string) {

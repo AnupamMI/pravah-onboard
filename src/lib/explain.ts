@@ -169,6 +169,16 @@ export const EXPLAIN = {
     how: "One atomic change: open onboarding tasks close as “Not needed” (kept read-only, left out of progress and overdue) and, for “Leaving”, exit tasks are added with owners and dates counted back from the last working day. The Follow-up agent then proposes the follow-ups (cancel IT requests, tell the buddy and manager, release the pod seat) — each waits for a person's approval and every message is simulated.",
     todo: "“Resignation withdrawn” puts the plan back exactly as it was.",
   },
+  relocation: {
+    title: "Relocation kit",
+    what: "For joiners who are relocating, or joining from outside Delhi NCR: areas near the Gurugram office, typical rents, the nearest metro, Google Maps directions and a side-by-side compare.",
+    how: "A curated guide by HR — verify before booking. Maps links open Google Maps (no API key needed). With GOOGLE_MAPS_API_KEY set on the server, commute times and stations come live from Google Maps (shown with its attribution, not stored). Your answers are only seen by you; the Journey agent may propose a call with your buddy about accommodation, which your manager approves.",
+  },
+  arrival_patterns: {
+    title: "Arrival support",
+    what: "Departments where joiners in weeks 1–4 were offered settling-in help.",
+    how: "Check-in times are SIMULATED (in real life the HRMS, e.g. Keka) — no GPS, no location tracking. The rule: late on 3 or more of the last 5 workdays in the first 4 weeks AND relocated recently or a commute of an hour or more → Follow-up drafts a supportive buddy check-in for approval. Never a warning or a penalty, no ranking, no names here; a department is shown only with 3 or more joiners in weeks 1–4.",
+  },
   early_exits: {
     title: "Early exits (first 90 days)",
     what: "How many people didn't join or left during onboarding, by department and reason.",

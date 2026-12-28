@@ -18,6 +18,7 @@ import type { AgentMessage, Nudge, Snapshot } from "@/lib/types";
 import { eventRow } from "./actions";
 import { takeBoardQueue } from "./anon";
 import { exitSurveys } from "./exits";
+import type { ArrivalCheckin, RelocationAnswer } from "@/lib/arrival";
 import { learningLine } from "@/lib/agents/exit";
 import { getLlm } from "./llm";
 import { getStore, loadSnapshot, StoreConflict, type Store } from "./store";
@@ -82,7 +83,8 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
 
   // Anonymous exit surveys never reach the snapshot; full runs hand them to the Analyst (no person id in them).
   const surveys = full ? await exitSurveys(store, snap.today) : [];
-  let plan = planRun(snap, { joinerIds: opts.joinerIds, previousBands, exitSurveys: surveys });
+  const arrival = { relocations: await store.all<RelocationAnswer>("relocations"), checkins: await store.all<ArrivalCheckin>("arrival_checkins") };
+  let plan = planRun(snap, { joinerIds: opts.joinerIds, previousBands, exitSurveys: surveys, arrival });
   const scopeLabel = full ? `${plan.joiners.length} joiners` : plan.joiners.map((j) => j.name.split(" ")[0]).join(", ");
 
   // ---- messages, written one by one so the board fills live
@@ -174,7 +176,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     written = writtenBase;
     if (attempt > 1) {
       current = await loadSnapshot(store);
-      plan = planRun(current, { joinerIds: opts.joinerIds, previousBands, exitSurveys: surveys });
+      plan = planRun(current, { joinerIds: opts.joinerIds, previousBands, exitSurveys: surveys, arrival });
     }
     const now = new Date().toISOString();
     const closes = [...(await futureCloses(current.today)), ...plan.stale.map((n) => ({ id: n.id, patch: { status: "dismissed", dismiss_reason: "No longer applies — closed by the Coordinator", decided_by: "agent:coordinator", decided_at: now, run_id, updated_at: now } }))];
