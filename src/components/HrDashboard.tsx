@@ -28,6 +28,9 @@ import { PrepareReviewButton, ReviewsDue } from "./ReviewPack";
 import { SinceLastVisit } from "./PageNav";
 import { AddJoiner } from "./AddJoiner";
 import { EarlyExits, ExitDesk } from "./ExitFlow";
+import { ExitLetters } from "./Letters";
+import { MissingAcks } from "./Policies";
+import { PrejoinDocsDesk } from "./Prejoin";
 import { ArrivalPatterns } from "./Arrival";
 import { headcount, headcountText, LEAVERS_NOTE } from "@/lib/exits";
 import { AiCoreCard } from "./AiCoreCard";
@@ -170,6 +173,7 @@ function BriefView({ snap, me, toggle }: { snap: Snapshot; me: Employee; toggle:
         <EarlyExits snap={snap} />
         <ExitDesk snap={snap} me={me} />
       </div>
+      <ExitLetters snap={snap} me={me} />
       <ArrivalPatterns me={me} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
@@ -198,6 +202,9 @@ function BriefView({ snap, me, toggle }: { snap: Snapshot; me: Employee; toggle:
         <VerifyQueue snap={snap} me={me} />
         <EvidenceOverview snap={snap} joiners={all.map((s) => s.joiner)} />
       </div>
+
+      <MissingAcks snap={snap} me={me} />
+      <PrejoinDocsDesk snap={snap} me={me} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
         <AddJoiner snap={snap} me={me} />

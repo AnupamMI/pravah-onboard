@@ -24,3 +24,8 @@ export function journeyDay(joiningDate: string, today: string): number {
 export function formatDate(date: string): string {
   return new Date(toUtc(date)).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 }
+
+/** "24 September 2026" — for letters, where the year matters. */
+export function formatLongDate(date: string): string {
+  return new Date(toUtc(date)).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}

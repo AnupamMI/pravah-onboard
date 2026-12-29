@@ -97,7 +97,7 @@ export const EXIT_PLAN: { key: string; title: string; owner: "joiner" | "manager
   { key: "exit_handover", title: "Write a handover note", owner: "manager", from: -10, to: -2, mandatory: true },
   { key: "exit_laptop", title: "Return laptop & ID card", owner: "joiner", from: -3, to: 0, mandatory: true },
   { key: "exit_access", title: "Revoke system access (SIMULATED)", owner: "it", from: 0, to: 0, mandatory: true, simulated: true },
-  { key: "exit_letter", title: "Relieving & experience letter", owner: "hr", from: -5, to: 0, mandatory: true },
+  { key: "exit_letter", title: "Relieving & experience letter", owner: "hr", from: -5, to: 3, mandatory: true },
   { key: "exit_settlement", title: "Final settlement — Finance (SIMULATED)", owner: "hr", from: 0, to: 14, mandatory: true, simulated: true },
   { key: "exit_survey", title: "Optional: anonymous exit survey", owner: "joiner", from: -90, to: 0, mandatory: false },
 ];

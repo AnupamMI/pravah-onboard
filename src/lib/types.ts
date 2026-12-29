@@ -90,7 +90,7 @@ export interface Task {
   status: TaskStatus;
   completed_at: string | null;
   updated_by: string | null;
-  origin: "template" | "agent_plan_change" | "exit";
+  origin: "template" | "agent_plan_change" | "exit" | "policy_ack";
   /** Why the Journey agent added or moved this task (set when an approved plan change is applied). */
   adapted_note?: string | null;
   /** Simulated date the plan change was applied, and the dates before it (time travel restores them). */
@@ -313,6 +313,31 @@ export interface Snapshot {
   pods: PodMember[];
   /** Active exits as of the simulated date, without the private note. */
   exits: ExitRecord[];
+  /** Policies re-published as v2, v3… (v1 is the document as seeded). */
+  policy_versions: PolicyVersion[];
+  /** Pre-joining documents: status only (no files, no numbers); no row = not submitted. */
+  prejoin_docs: PrejoinDoc[];
+}
+
+export interface PolicyVersion {
+  id: string;
+  doc_id: string;
+  version: number;
+  note: string;
+  published_by: string;
+  published_on: string;
+}
+
+export type PrejoinKind = "id_proof" | "pan" | "address_proof" | "education" | "bank_details";
+export type PrejoinStatus = "not_submitted" | "submitted" | "checked";
+export interface PrejoinDoc {
+  id: string;
+  employee_id: string;
+  kind: PrejoinKind;
+  status: Exclude<PrejoinStatus, "not_submitted">;
+  submitted_on: string | null;
+  checked_by: string | null;
+  checked_on: string | null;
 }
 
 import type { FaqItem } from "./anon";

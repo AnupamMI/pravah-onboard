@@ -105,7 +105,7 @@ describe("B. leaving during Days 1–90", () => {
         ["Return laptop & ID card", "joiner", lastDay],
         ["Revoke system access (SIMULATED)", "it", lastDay],
         ["Final settlement — Finance (SIMULATED)", "hr", addDays(lastDay, 14)],
-        ["Relieving & experience letter", "hr", lastDay],
+        ["Relieving & experience letter", "hr", addDays(lastDay, 3)], // the relieving letter comes after the last day
         ["Optional: anonymous exit survey", "joiner", lastDay],
       ]),
     );

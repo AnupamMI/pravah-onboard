@@ -8,12 +8,13 @@ import { asOf } from "@/lib/timeline";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildSeed } from "@/data/seed";
 import { seedScenarioBank } from "@/data/scenarioSeed";
-import type { ExitRecord, PodMember, Pulse, QuizAttemptSummary, Snapshot } from "@/lib/types";
+import type { ExitRecord, PodMember, PolicyVersion, PrejoinDoc, Pulse, QuizAttemptSummary, Snapshot } from "@/lib/types";
 
 export type Table =
   | "employees" | "journey_templates" | "template_activities" | "tasks" | "feedback"
   | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "scenario_bank" | "anon_questions"
-  | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members" | "exits" | "exit_surveys" | "relocations" | "arrival_checkins";
+  | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members" | "exits" | "exit_surveys" | "relocations" | "arrival_checkins"
+  | "issued_documents" | "policy_versions" | "prejoin_documents";
 
 type Row = Record<string, unknown> & { id?: string | number };
 
@@ -52,6 +53,12 @@ export interface Store {
   submitQuiz(input: { attemptId: string; attemptPatch: Row; task: { id: string; expected: string; patch: Row } | null; event: EventRow }): Promise<void>;
   /** An agent run's results: closes + refreshes (only proposals still open) + inserts (no open duplicate) + board messages + events. */
   writeAgentRun(input: { closes: { id: string; patch: Row }[]; updates: { id: string; patch: Row }[]; inserts: Row[]; messages: Row[]; events: EventRow[] }): Promise<void>;
+  /** Issue a letter: the letter (unique per joiner + type, unique reference / code) + optionally the exit task it completes + the event. */
+  issueLetter(input: { letter: Row; task: { id: string; expected: string; patch: Row } | null; event: EventRow }): Promise<void>;
+  /** Publish a policy version: the version row (unique) + superseded ack tasks closed + new ack tasks + events. */
+  publishPolicy(input: { version: Row; taskUpdates: { id: string; expected: string; patch: Row }[]; taskInserts: Row[]; events: EventRow[] }): Promise<void>;
+  /** Pre-joining document status, if still `expected` ("not_submitted" = no row); row null = back to not submitted. */
+  prejoinWrite(input: { id: string; expected: string; row: Row | null; event: EventRow }): Promise<void>;
 }
 
 export interface EventRow {
@@ -159,6 +166,15 @@ function supabaseStore(client: SupabaseClient): Store {
     async writeAgentRun({ closes, updates, inserts, messages, events }) {
       rpcCheck(await client.rpc("agent_write_run", { p_closes: closes, p_updates: updates, p_inserts: inserts, p_messages: messages, p_events: events }), "write agent run");
     },
+    async issueLetter({ letter, task, event }) {
+      rpcCheck(await client.rpc("issue_letter", { p_doc: letter, p_task_id: task?.id ?? null, p_task_expected: task?.expected ?? null, p_task_patch: task?.patch ?? null, p_event: event }), "issue letter");
+    },
+    async publishPolicy({ version, taskUpdates, taskInserts, events }) {
+      rpcCheck(await client.rpc("publish_policy", { p_version: version, p_task_updates: taskUpdates.map((u) => ({ id: u.id, expected_status: u.expected, patch: u.patch })), p_task_inserts: taskInserts, p_events: events }), "publish policy");
+    },
+    async prejoinWrite({ id, expected, row, event }) {
+      rpcCheck(await client.rpc("prejoin_write", { p_id: id, p_expected: expected, p_row: row, p_event: event }), "pre-joining document");
+    },
   };
 }
 
@@ -192,6 +208,9 @@ export function freshMemory(): Mem {
     exit_surveys: [],
     relocations: clone(s.relocations) as unknown as Row[],
     arrival_checkins: clone(s.arrival_checkins) as unknown as Row[],
+    issued_documents: [],
+    policy_versions: [],
+    prejoin_documents: [],
     ai_usage: [],
     ai_cache: [],
     ai_calls: [],
@@ -237,7 +256,7 @@ export function memoryStore(mem: Mem): Store {
       mem[table] = mem[table].filter((r) => r.id !== id);
       if (table === "employees") {
         // Same as the Postgres ON DELETE CASCADE rules.
-        for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses", "pod_members", "exits", "relocations", "arrival_checkins"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
+        for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses", "pod_members", "exits", "relocations", "arrival_checkins", "issued_documents", "prejoin_documents"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
       }
     },
     async get<T>(table: Table, id: string) {
@@ -350,6 +369,37 @@ export function memoryStore(mem: Mem): Store {
       for (const m of messages) mem.agent_messages.push(structuredClone({ ...m, id: m.id ?? crypto.randomUUID(), created_at: m.created_at ?? new Date().toISOString() }));
       appendEvents(events);
     },
+    async issueLetter({ letter, task, event }) {
+      const L = mem.issued_documents;
+      if (L.some((x) => x.id === letter.id || x.ref_no === letter.ref_no || x.verification_code === letter.verification_code)) throw new StoreConflict("conflict: this letter was just issued, or its reference number was just used");
+      for (const k of ["employee_id", "type", "ref_no", "verification_code", "title", "body", "issued_at", "issued_by", "issuer", "signer"] as const) if (!letter[k]) throw new Error(`insert issued_documents: ${k} is required`);
+      const t = task ? expectTask(task.id, task.expected) : null;
+      checkEvent(event);
+      L.push(structuredClone(letter));
+      if (t && task) Object.assign(t, structuredClone(task.patch));
+      appendEvents([event]);
+    },
+    async publishPolicy({ version, taskUpdates, taskInserts, events }) {
+      if (mem.policy_versions.some((v) => v.id === version.id || (v.doc_id === version.doc_id && v.version === version.version))) throw new StoreConflict("conflict: this policy version was just published");
+      const moved = taskUpdates.map((u) => [expectTask(u.id, u.expected), u.patch] as const);
+      if (taskInserts.some((r) => mem.tasks.some((t) => t.id === r.id))) throw new StoreConflict("conflict: an acknowledgement task already exists");
+      events.forEach(checkEvent);
+      mem.policy_versions.push(structuredClone(version));
+      for (const [t, p] of moved) Object.assign(t, structuredClone(p));
+      for (const r of taskInserts) mem.tasks.push(structuredClone(r));
+      appendEvents(events);
+    },
+    async prejoinWrite({ id, expected, row, event }) {
+      const i = mem.prejoin_documents.findIndex((x) => x.id === id);
+      const cur = i >= 0 ? String(mem.prejoin_documents[i].status) : "not_submitted";
+      if (cur !== expected) throw new StoreConflict(`conflict: ${id} is ${cur}, expected ${expected}`);
+      if (row) for (const k of Object.keys(row)) if (!["id", "employee_id", "kind", "status", "submitted_on", "checked_by", "checked_on"].includes(k)) throw new Error(`prejoin_documents has no column ${k}`);
+      checkEvent(event);
+      if (!row) mem.prejoin_documents = mem.prejoin_documents.filter((x) => x.id !== id);
+      else if (i >= 0) mem.prejoin_documents[i] = structuredClone(row);
+      else mem.prejoin_documents.push(structuredClone(row));
+      appendEvents([event]);
+    },
   };
 
   function expectNudge(id: string): Row {
@@ -389,7 +439,7 @@ export function getStore(): Store {
 }
 
 export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot> {
-  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses, pods, exits] = await Promise.all([
+  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses, pods, exits, policyVersions, prejoin] = await Promise.all([
     store.all<Snapshot["employees"][number]>("employees"),
     store.all<Snapshot["templates"][number]>("journey_templates"),
     store.all<Snapshot["activities"][number]>("template_activities"),
@@ -405,6 +455,8 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     store.all<Pulse>("pulses"),
     store.all<PodMember>("pod_members"),
     store.all<ExitRecord>("exits"),
+    store.all<PolicyVersion>("policy_versions"),
+    store.all<PrejoinDoc>("prejoin_documents"),
   ]);
   const today = String(clock[0]?.today ?? "").slice(0, 10);
   // Time travel: hide everything stamped after the simulated date (src/lib/timeline.ts).
@@ -432,5 +484,7 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     pods: pods.filter((m) => !m.opted_out).map(({ id, employee_id, pod_id }) => ({ id, employee_id, pod_id })),
     // Exits: reason category only — the free-text note stays on the server (HR reads it through /api/exits).
     exits: exits.map((x) => ({ ...x, note: undefined })),
+    policy_versions: policyVersions.map((v) => ({ ...v, published_on: String(v.published_on).slice(0, 10) })),
+    prejoin_docs: prejoin.map((d) => ({ ...d, submitted_on: d.submitted_on ? String(d.submitted_on).slice(0, 10) : null, checked_on: d.checked_on ? String(d.checked_on).slice(0, 10) : null })),
   });
 }

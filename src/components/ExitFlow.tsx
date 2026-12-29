@@ -1,6 +1,7 @@
 "use client";
 // Exit flow UI: HR / the manager record "Not joining" or "Leaving" (and undo it); HR's early-exits panel (with the
 // anonymity threshold); the leaver's own view: banner, exit checklist, countdown, anonymous exit survey, read-only history.
+import { MyLetters } from "./Letters";
 import { CalendarClock, DoorOpen, Loader2, LogOut, RotateCcw, ShieldCheck, UserPlus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useData } from "@/lib/client/data";
@@ -304,6 +305,7 @@ export function ExitedJoinerView({ snap, me }: { snap: Snapshot; me: Employee })
               {surveyTask?.status === "completed" ? <Empty title="Thank you">Your answers were saved without your name or id.</Empty> : st === "left" ? <Empty title="Closed">The survey closed with your last working day.</Empty> : <ExitSurveyForm me={me} />}
             </Section>
           </div>
+          <MyLetters snap={snap} me={me} />
         </>
       )}
 

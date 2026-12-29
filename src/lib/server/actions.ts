@@ -86,6 +86,8 @@ export async function updateTaskStatus(
   if (task.status === input.status) return task;
   // Exit flow: closed onboarding work is read-only history; after the last working day the whole profile is.
   if (task.status === "not_needed" || input.status === "not_needed") throw new ActionError("This task was closed as not needed — it's kept read-only", 409);
+  // A policy acknowledgement is the joiner's own "I acknowledge vN" click (src/lib/server/policies.ts), not a status tick.
+  if (task.origin === "policy_ack") throw new ActionError("Use “I acknowledge” on this task — it records the policy version and the time", 400);
   const exit = exitsAsOf(await store.all<ExitRecord>("exits"), today).find((x) => x.employee_id === joiner.id);
   if (exit && exitState(exit, today) === "left") throw new ActionError(`${joiner.name.split(" ")[0]} has left — the profile is read-only`, 409);
   if (exit?.kind === "not_joining") throw new ActionError(`${joiner.name.split(" ")[0]} isn't joining — the plan is closed`, 409);

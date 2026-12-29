@@ -20,6 +20,7 @@ import { loggedMilestones, podsOf, POD_PHASE_LABEL } from "./pods";
 import { daysOverdue, isOverdue } from "./rules";
 import type { Employee, NudgeKind, NudgeSignal, OwnerRole, PlanChange, Snapshot, Task } from "./types";
 import { currentPhase } from "./views";
+import { ACK, ackOf } from "./policyAcks";
 
 export const AGENT_RULES = {
   /** Mandatory/compliance overdue by MORE than this many days → escalation to HR. */
@@ -148,6 +149,30 @@ export function nudgeCandidates(snap: Snapshot, joiner: Employee): Candidate[] {
       facts: list.slice(0, 4).map((t) => `${t.title}: due ${formatDate(t.due_date)}, ${daysLate(daysOverdue(t, today))}${isCritical(t) ? ", mandatory" : ""}`),
       tone,
       template: reminderTemplate(tone, to, joiner, items, today),
+      proposed_changes: null,
+    });
+  }
+
+  // 1b. A policy re-acknowledgement open ACK.REMIND_AFTER_DAYS or more (and not overdue yet — then rule 1 covers it):
+  //     a friendly reminder to the joiner, drafted for approval like every other proposal.
+  for (const t of tasks.filter((t) => ackOf(t) && t.status !== "completed" && t.status !== "not_needed" && !isOverdue(t, today) && diffDays(t.start_date, today) >= ACK.REMIND_AFTER_DAYS)) {
+    const days = diffDays(t.start_date, today);
+    const what = t.title.replace(/^Acknowledge /, "");
+    out.push({
+      agent: "nudge",
+      kind: "reminder",
+      employee_id: joiner.id,
+      task_id: t.id,
+      reason: "policy_ack",
+      recipient_role: "joiner",
+      recipient_id: joiner.id,
+      recipient_name: joiner.name,
+      summary: `${what} not acknowledged yet (${days} days) — reminder to ${first(joiner.name)}`,
+      signals: [{ label: "Acknowledgement open", value: days, unit: "days" }],
+      trigger: "Policy acknowledgement missing",
+      facts: [`${t.title}: open since ${formatDate(t.start_date)}, due ${formatDate(t.due_date)}`],
+      tone: toneFor("joiner"),
+      template: `Hi ${first(joiner.name)}, a new version of ${what} was published on ${formatDate(t.start_date)}. Please read what changed and press “I acknowledge” on your plan by ${formatDate(t.due_date)}. Thanks!`,
       proposed_changes: null,
     });
   }

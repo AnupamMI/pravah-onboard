@@ -30,7 +30,7 @@ export function simStamp(today: string, now: Date = new Date()): string {
 export function taskAsOf(t: Task, today: string): Task | null {
   let out = t;
   // Exit flow: an exit task added after today doesn't exist yet; a task an exit closed after today is still open.
-  if (t.origin === "exit" && after(day(t.closed_on), today)) return null;
+  if ((t.origin === "exit" || t.origin === "policy_ack") && after(day(t.closed_on), today)) return null;
   if (t.status === "not_needed" && t.exit_prev && after(day(t.closed_on), today)) out = { ...out, status: t.exit_prev.status, closed_reason: null, closed_on: null, exit_prev: null };
   if (after(t.adapted_on, today)) {
     if (!t.adapted_prev) return null; // added by a later plan change
@@ -68,5 +68,7 @@ export function asOf(snap: Snapshot): Snapshot {
     quiz_attempts: attemptsAsOf(snap.quiz_attempts ?? [], today),
     pulses: (snap.pulses ?? []).filter((p) => !after(day(p.created_at), today)),
     exits: exitsAsOf(snap.exits ?? [], today),
+    policy_versions: (snap.policy_versions ?? []).filter((v) => !after(day(v.published_on), today)),
+    prejoin_docs: (snap.prejoin_docs ?? []).filter((d) => !after(day(d.submitted_on), today)).map((d) => (after(day(d.checked_on), today) ? { ...d, status: "submitted" as const, checked_by: null, checked_on: null } : d)),
   };
 }

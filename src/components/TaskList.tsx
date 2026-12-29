@@ -10,6 +10,8 @@ import { canUpdateTask } from "@/lib/permissions";
 import { byUrgency, daysOverdue, isOverdue } from "@/lib/rules";
 import type { Employee, Snapshot, Task } from "@/lib/types";
 import { isQuiz } from "@/lib/verification";
+import { ackOf } from "@/lib/policyAcks";
+import { AckControl } from "./Policies";
 import { ownerName } from "@/lib/views";
 import { TaskEvidence, TrustChip } from "./Verification";
 import { Tip, TipBody } from "./Tip";
@@ -97,7 +99,9 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { tas
               )}
             </div>
           )}
-          {editable || task.verify !== "none" ? (
+          {ackOf(task) ? (
+            <AckControl task={task} snap={snap} me={me} onOpenDoc={onOpenDoc} />
+          ) : editable || task.verify !== "none" ? (
             <TaskEvidence task={task} snap={snap} me={me} onOpenDoc={onOpenDoc} />
           ) : (
             <p className="meta">Only {owner === "IT Helpdesk" ? "IT" : owner}, the manager or HR can update this.</p>
