@@ -2,7 +2,9 @@
 import { CheckpointInsights, ExpectationPanel } from "./Checkins";
 import { HrPods } from "./Pods";
 import { AlertTriangle, ArrowRight, BarChart3, Clock, Cpu, Grid3x3, ListChecks, MessageSquareText, Sparkles } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { SCALE } from "@/lib/scaleMeta";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { HEALTH_FILTERS, parseHealthFilter } from "@/lib/agents/plain";
@@ -38,6 +40,12 @@ import { JourneyTemplates } from "./Templates";
 import { TimeSlider } from "./TimeSlider";
 import { Avatar, BAND_COLOR, BandChip, Empty, HealthBadge, mainReason, Metric, MetricStrip, PageHeader, scoreSignals, Section, SegmentedTabs, useRememberedTab, WhyList } from "./ui";
 
+// Demo scale: ~200 synthetic joiners (src/lib/scale.ts), only loaded when HR switches to it — never on first paint.
+const ScaleView = dynamic(() => import("./ScaleView"), {
+  ssr: false,
+  loading: () => <div className="card min-h-[720px]" aria-busy="true" aria-label="Loading the demo scale view" />,
+});
+
 export function HrDashboard() {
   const { snap } = useData();
   const me = useIdentity(snap, "hr");
@@ -51,7 +59,45 @@ const PHASES: { key: Phase; label: string; short: string }[] = [
 ];
 const BANDS: Band[] = ["on_track", "watch", "needs_support"];
 
+/** "Brief data (5)" ↔ "Demo scale": a URL switch (?data=scale), so a link or a reload keeps the view. */
+function DataToggle({ scale, brief }: { scale: boolean; brief: number }) {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const href = (on: boolean) => {
+    const next = new URLSearchParams(params.toString());
+    for (const k of ["data", "dept", "person"]) next.delete(k);
+    if (on) next.set("data", "scale");
+    const q = next.toString();
+    return q ? `${pathname}?${q}` : pathname;
+  };
+  const opt = (on: boolean, label: string) => (
+    <Link href={href(on)} scroll={false} aria-current={scale === on ? "true" : undefined} className={`rounded-[8px] px-3 py-2 text-[15px] font-semibold ${scale === on ? "bg-ink text-accent-fg" : "text-fg hover:bg-muted"}`}>
+      {label}
+    </Link>
+  );
+  return (
+    <nav aria-label="Which data to show" className="-mt-3 flex w-fit flex-wrap gap-1 rounded-[10px] border-2 border-edge bg-surface p-1">
+      {opt(false, `Brief data (${brief})`)}
+      {opt(true, SCALE.LABEL)}
+    </nav>
+  );
+}
+
 function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
+  const scale = useSearchParams().get("data") === "scale";
+  const briefCount = joinersOf(snap).filter((j) => !j.exit).length;
+  if (scale)
+    return (
+      <div className="space-y-8">
+        <PageHeader eyebrow="HR · People Partner" title="Onboarding at scale" highlight="at scale" subtitle={`${me.name} · synthetic demo data · agents and the AI Control Room keep using the brief data`} />
+        <DataToggle scale brief={briefCount} />
+        <ScaleView today={snap.today} />
+      </div>
+    );
+  return <BriefView snap={snap} me={me} toggle={<DataToggle scale={false} brief={briefCount} />} />;
+}
+
+function BriefView({ snap, me, toggle }: { snap: Snapshot; me: Employee; toggle: React.ReactNode }) {
   // Exit flow: people leaving or not joining are left out of every average and count below (LEAVERS_NOTE).
   const everyone = joinersOf(snap);
   const all = everyone.filter((j) => !j.exit);
@@ -66,6 +112,7 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="HR · People Partner" title="Onboarding overview" highlight="overview" subtitle={`${me.name} · all departments · ${anyExit ? headcountText(heads) : `${all.length} joiners in their first 90 days`}`} />
+      {toggle}
       {anyExit && <p className="meta -mt-5">{LEAVERS_NOTE}</p>}
       <SinceLastVisit snap={snap} me={me} joinerIds={all.map((j) => j.joiner.id)} />
       <ReviewsDue snap={snap} viewer={me} joiners={all.map((j) => j.joiner)} />
