@@ -31,6 +31,7 @@ import { EarlyExits, ExitDesk } from "./ExitFlow";
 import { ExitLetters } from "./Letters";
 import { MissingAcks } from "./Policies";
 import { PrejoinDocsDesk } from "./Prejoin";
+import { CircleModeration } from "./Circle";
 import { ArrivalPatterns } from "./Arrival";
 import { headcount, headcountText, LEAVERS_NOTE } from "@/lib/exits";
 import { AiCoreCard } from "./AiCoreCard";
@@ -205,6 +206,7 @@ function BriefView({ snap, me, toggle }: { snap: Snapshot; me: Employee; toggle:
 
       <MissingAcks snap={snap} me={me} />
       <PrejoinDocsDesk snap={snap} me={me} />
+      <CircleModeration snap={snap} me={me} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
         <AddJoiner snap={snap} me={me} />

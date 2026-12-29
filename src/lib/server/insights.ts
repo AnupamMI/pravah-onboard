@@ -4,6 +4,7 @@
 import "server-only";
 import { z } from "zod";
 import { recurringQuestions, type AnonQuestion } from "@/lib/anon";
+import { recurringCircleQuestions, type CirclePost } from "@/lib/circle";
 import { hashKey } from "@/lib/aiUsage";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { parseJsonObject } from "@/lib/agents/insight";
@@ -25,6 +26,7 @@ export async function contentGaps(input: { actorId: string }, store: Store = get
     store.all<AnonQuestion>("anon_questions"),
     store.all<{ today: string }>("app_clock"),
   ]);
+  const circlePosts = await store.all<CirclePost>("circle_posts");
   const me = people.find((e) => e.id === input.actorId);
   if (!me || me.role !== "hr") throw new ActionError("Only HR can see content gaps", 403);
   const today = String(clock[0]?.today ?? "").slice(0, 10);
@@ -43,7 +45,12 @@ export async function contentGaps(input: { actorId: string }, store: Store = get
     }
   }
   const visible = questions.filter((q) => q.created_at <= today);
-  return { unclear, source, cached, recurring: recurringQuestions(visible, docs).slice(0, 4) };
+  // Joiner Circle: questions asked in cohort threads, counted by distinct joiners (text of visible posts only).
+  const posts = circlePosts.map((p) => ({ ...p, created_on: String(p.created_on).slice(0, 10) }));
+  const circle = recurringCircleQuestions(posts, docs, today)
+    .slice(0, 4)
+    .map((g) => ({ line: g.line, people: g.people, topic: g.topic, gap: g.gap }));
+  return { unclear, source, cached, recurring: recurringQuestions(visible, docs).slice(0, 4), circle };
 }
 
 async function llmFixes(unclear: UnclearDoc[], docs: DocumentRow[], llm: LlmProvider): Promise<Record<string, string>> {

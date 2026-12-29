@@ -31,13 +31,13 @@ function useHrFetch<T>(url: string, deps: unknown[]) {
   return { data, err };
 }
 
-type Gaps = { unclear: UnclearDoc[]; source: "llm" | "rules" | "none"; cached: boolean; recurring: RecurringQuestion[] };
+type Gaps = { unclear: UnclearDoc[]; source: "llm" | "rules" | "none"; cached: boolean; recurring: RecurringQuestion[]; circle?: { line: string; people: number; topic: string; gap: RecurringQuestion["gap"] }[] };
 
 export function ContentGaps({ snap, me }: { snap: Snapshot; me: Employee }) {
   const lastAttempt = snap.quiz_attempts[0]?.id;
-  const { data, err } = useHrFetch<Gaps>(`/api/insights/content-gaps?actorId=${encodeURIComponent(me.id)}`, [lastAttempt, snap.today, snap.faq.length]);
+  const { data, err } = useHrFetch<Gaps>(`/api/insights/content-gaps?actorId=${encodeURIComponent(me.id)}`, [lastAttempt, snap.today, snap.faq.length, snap.circle_screens.length]);
   return (
-    <Section title="Content gaps" subtitle="Where the documents may be letting joiners down — from knowledge checks and anonymous questions" icon={FileWarning} info="content_gaps">
+    <Section title="Content gaps" subtitle="Where the documents may be letting joiners down — from knowledge checks, anonymous questions and Joiner Circle threads" icon={FileWarning} info="content_gaps">
       {!data ? (
         err ? (
           <p className="text-[14px] font-medium text-bad" role="alert">
@@ -100,6 +100,27 @@ export function ContentGaps({ snap, me }: { snap: Snapshot; me: Employee }) {
                       <span className="meta block">
                         {g.count} asks · {g.unanswered} not answered by the documents
                       </span>
+                      {g.gap && <span className="chip mt-1.5 max-w-full whitespace-normal bg-warn-soft normal-case tracking-normal">Possible document gap: {g.gap.doc ?? "no document covers this"}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <h3 className="mt-6 mb-3 flex items-center gap-2 text-[19px] leading-[26px] font-semibold">
+              <Repeat className="h-5 w-5 text-accent-text" aria-hidden /> Asked in Joiner Circle threads
+            </h3>
+            {!data.circle?.length ? (
+              <Empty title="Nothing recurring yet">When two or more joiners ask the same thing in their cohort thread, it shows here — counted, never named.</Empty>
+            ) : (
+              <ul className="space-y-3">
+                {data.circle.map((g) => (
+                  <li key={g.line} className="panel flex flex-wrap items-start gap-3 p-3.5">
+                    <span className="num grid h-10 min-w-10 place-items-center rounded-[10px] border-2 border-edge bg-accent-soft px-2 text-lg" aria-label={`${g.people} joiners`}>
+                      {g.people}
+                    </span>
+                    <span className="min-w-[12rem] flex-1">
+                      <span className="block font-semibold">{g.line}</span>
+                      <span className="meta block">Topic: {g.topic}</span>
                       {g.gap && <span className="chip mt-1.5 max-w-full whitespace-normal bg-warn-soft normal-case tracking-normal">Possible document gap: {g.gap.doc ?? "no document covers this"}</span>}
                     </span>
                   </li>

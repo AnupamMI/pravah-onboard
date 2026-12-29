@@ -69,6 +69,7 @@ export function asOf(snap: Snapshot): Snapshot {
     pulses: (snap.pulses ?? []).filter((p) => !after(day(p.created_at), today)),
     exits: exitsAsOf(snap.exits ?? [], today),
     policy_versions: (snap.policy_versions ?? []).filter((v) => !after(day(v.published_on), today)),
+    circle_screens: (snap.circle_screens ?? []).filter((c) => !after(c.on, today)),
     prejoin_docs: (snap.prejoin_docs ?? []).filter((d) => !after(day(d.submitted_on), today)).map((d) => (after(day(d.checked_on), today) ? { ...d, status: "submitted" as const, checked_by: null, checked_on: null } : d)),
   };
 }

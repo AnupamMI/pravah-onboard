@@ -385,7 +385,7 @@ describe("Agent cards (Nothing-style face) from the same real numbers", () => {
     expect(by.risk.hero).toBe(1);
     expect(by.risk.unit).toBe("joiner needs help");
     for (const a of room.agents) expect(a.alert).toBe(a.urgent > 0);
-    expect(by.triage).toMatchObject({ hero: 0, unit: "sorted by AI today", breakdown: "Runs when a question is asked", value: "Runs when someone asks a question", alert: false });
+    expect(by.triage).toMatchObject({ hero: 0, unit: "sorted by AI today", breakdown: "Runs when a question or Circle post is sent · Circle: 0 posts screened, 0 flagged", value: "Runs when someone asks a question", alert: false });
   });
 });
 

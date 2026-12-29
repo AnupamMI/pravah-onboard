@@ -17,6 +17,7 @@ import type { LlmProvider } from "@/lib/assistant/llm-types";
 import type { AgentMessage, Nudge, Snapshot } from "@/lib/types";
 import { eventRow } from "./actions";
 import { takeBoardQueue } from "./anon";
+import { takeCircleQueue } from "./circle";
 import { exitSurveys } from "./exits";
 import type { ArrivalCheckin, RelocationAnswer } from "@/lib/arrival";
 import { learningLine } from "@/lib/agents/exit";
@@ -117,7 +118,8 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
 
   // ---- Triage agent: anonymous-question decisions since the last run. Batched into runs on purpose: a board line
   // per question at the moment it was asked would carry a timestamp. Plain labels only, never the question text.
-  const triage = await takeBoardQueue(store, snap.today);
+  // Joiner Circle screening lines join the same Helpdesk queue (role only — never a name or an id).
+  const triage = [...(await takeBoardQueue(store, snap.today)), ...(await takeCircleQueue(store, snap.today))];
   if (triage.length) {
     const counts = new Map<string, number>();
     for (const t of triage) counts.set(t, (counts.get(t) ?? 0) + 1);

@@ -24,7 +24,7 @@ export const AGENT_META: Record<AgentKey, { label: string; short: string; icon: 
   nudge: { label: "Follow-up agent", short: "Follow-up", icon: BellRing, role: "Finds late work, the right owner and tone, drafts reminders and escalations." },
   risk: { label: "Risk agent", short: "Risk", icon: HeartPulse, role: "Recomputes health with the rules and reports band changes." },
   insight: { label: "Analyst agent", short: "Analyst", icon: Lightbulb, role: "Finds feedback themes with evidence quotes." },
-  triage: { label: "Helpdesk agent", short: "Helpdesk", icon: Filter, role: "Sorts anonymous questions: answered from documents, sent to HR, merged or held." },
+  triage: { label: "Helpdesk agent", short: "Helpdesk", icon: Filter, role: "Sorts anonymous questions (answered from documents, sent to HR, merged or held) and screens Joiner Circle posts." },
 };
 const isAgent = (a: string): a is AgentKey => a in AGENT_META;
 

@@ -4,8 +4,8 @@ export type NavGroup = { label: string; items: string[] };
 
 export const HR_NAV_GROUPS: NavGroup[] = [
   { label: "Overview", items: ["Overview", "Risks & health", "By phase", "Pending & overdue", "Departments", "Early exits"] },
-  { label: "People", items: ["Evidence", "To confirm", "Add joiner", "Leaving", "Templates", "Pods"] },
-  { label: "Feedback", items: ["Survey insights", "Questions", "Question insights", "Content gaps"] },
+  { label: "People", items: ["Evidence", "To confirm", "Add joiner", "Leaving", "Exit letters", "Pre-joining documents", "Missing acknowledgements", "Templates", "Pods"] },
+  { label: "Feedback", items: ["Survey insights", "Questions", "Question insights", "Content gaps", "Joiner Circle"] },
   { label: "AI", items: ["What your AI team found", "Approval queue", "AI summary", "AI Control Room", "Activity"] },
   { label: "Tools", items: ["Time slider"] },
 ];

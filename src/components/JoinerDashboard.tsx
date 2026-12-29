@@ -19,6 +19,7 @@ import { PulseCard } from "./Pulse";
 import { Day1Readiness } from "./Readiness";
 import { RelocationCard } from "./Arrival";
 import { MyPrejoinDocs } from "./Prejoin";
+import { JoinerCircle } from "./Circle";
 import { ARRIVAL } from "@/lib/arrival";
 import { CheckpointCards, ExpectationsCard, MyExpectations } from "./Checkins";
 import { TodaysLearning } from "./Paced";
@@ -125,6 +126,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
       </div>
       {s.day <= ARRIVAL.FIRST_DAYS && <RelocationCard me={me} day={s.day} />}
       {s.day <= 30 && <MyPrejoinDocs snap={snap} me={me} />}
+      <JoinerCircle snap={snap} me={me} />
 
       <ActivityPanel snap={snap} joinerIds={[me.id]} />
       <DocViewer doc={openDocRow} onClose={closeDoc} reading={reading} department={me.department} />

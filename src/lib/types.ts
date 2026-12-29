@@ -317,6 +317,8 @@ export interface Snapshot {
   policy_versions: PolicyVersion[];
   /** Pre-joining documents: status only (no files, no numbers); no row = not submitted. */
   prejoin_docs: PrejoinDoc[];
+  /** Joiner Circle screening, as counts only: the day and whether it was flagged — no ids, no text. */
+  circle_screens: { on: string; flagged: boolean }[];
 }
 
 export interface PolicyVersion {

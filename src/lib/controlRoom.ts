@@ -131,7 +131,7 @@ export const NODE_META: { key: NodeKey; label: string; role: string }[] = [
   { key: "journey", label: "Journey", role: "Suggests plan changes and 1:1s" },
   { key: "nudge", label: "Follow-up", role: "Drafts reminders and escalations" },
   { key: "insight", label: "Analyst", role: "Finds themes in feedback" },
-  { key: "triage", label: "Helpdesk", role: "Sorts anonymous questions" },
+  { key: "triage", label: "Helpdesk", role: "Sorts anonymous questions, screens Circle posts" },
 ];
 const META = Object.fromEntries(NODE_META.map((m) => [m.key, m])) as Record<NodeKey, (typeof NODE_META)[number]>;
 
@@ -180,6 +180,8 @@ export function buildControlRoom(snap: Snapshot, me: Employee, calls: AiCallRow[
   };
   const own = (agent: string) => snap.agent_messages.filter((m) => m.from_agent === agent).map((m) => m.created_at);
   const helpdeskCalls = calls.filter((c) => c.feature === "helpdesk" && !c.cache_hit).sort((a, b) => b.at.localeCompare(a.at));
+  const circleScreened = (snap.circle_screens ?? []).length;
+  const circleFlagged = (snap.circle_screens ?? []).filter((c) => c.flagged).length;
   const helpdeskToday = helpdeskCalls.filter((c) => c.at.slice(0, 10) === day && isCall(c)).length;
 
   const newBy = (agent: string) => (run ? open.filter((n) => n.run_id === run.run_id && n.agent === agent && n.created_at >= run.start.created_at).length : 0);
@@ -231,7 +233,7 @@ export function buildControlRoom(snap: Snapshot, me: Employee, calls: AiCallRow[
     journey: { hero: journeyWaiting, unit: "waiting", breakdown: journeyWaiting ? [planChanges && plural(planChanges, "plan change"), journeyNotes && plural(journeyNotes, "1:1", "1:1s")].filter(Boolean).join(" · ") : null, urgent: journeyUrgent },
     nudge: { hero: nudgeWaiting, unit: nudgeWaiting === 1 ? "draft waiting" : "drafts waiting", breakdown: nudgeWaiting ? `${nudgeUrgent} urgent · ${nudgeWaiting - nudgeUrgent} can wait` : null, urgent: nudgeUrgent },
     insight: { hero: themes, unit: themes === 1 ? "feedback theme" : "feedback themes", breakdown: report ? "with quotes as evidence" : null, urgent: 0 },
-    triage: { hero: helpdeskToday, unit: "sorted by AI today", breakdown: "Runs when a question is asked", urgent: 0 },
+    triage: { hero: helpdeskToday, unit: "sorted by AI today", breakdown: `Runs when a question or Circle post is sent · Circle: ${plural(circleScreened, "post")} screened, ${circleFlagged} flagged`, urgent: 0 },
   };
   const agents: AgentNode[] = [
     node(
@@ -273,7 +275,7 @@ export function buildControlRoom(snap: Snapshot, me: Employee, calls: AiCallRow[
       `${plural(helpdeskToday, "question")} sorted by AI today`,
       0,
       detail("triage", {
-        lookedAt: "Each anonymous question, as soon as it's asked",
+        lookedAt: `Each anonymous question and Joiner Circle post, as soon as it's sent (Circle so far: ${plural(circleScreened, "post")} screened, ${circleFlagged} flagged)`,
         found: stepsOf("triage"),
         added: null,
         mode: helpdeskCalls[0] ? (helpdeskCalls[0].outcome === "ok" ? "Last question: the AI sorted it (rules first)" : "Last question: rules fallback") : "Rules first; the AI only for what the rules can't decide",

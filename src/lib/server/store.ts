@@ -14,7 +14,8 @@ export type Table =
   | "employees" | "journey_templates" | "template_activities" | "tasks" | "feedback"
   | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "scenario_bank" | "anon_questions"
   | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members" | "exits" | "exit_surveys" | "relocations" | "arrival_checkins"
-  | "issued_documents" | "policy_versions" | "prejoin_documents";
+  | "issued_documents" | "policy_versions" | "prejoin_documents"
+  | "circle_profiles" | "circle_intros" | "circle_posts" | "circle_reports";
 
 type Row = Record<string, unknown> & { id?: string | number };
 
@@ -59,7 +60,11 @@ export interface Store {
   publishPolicy(input: { version: Row; taskUpdates: { id: string; expected: string; patch: Row }[]; taskInserts: Row[]; events: EventRow[] }): Promise<void>;
   /** Pre-joining document status, if still `expected` ("not_submitted" = no row); row null = back to not submitted. */
   prejoinWrite(input: { id: string; expected: string; row: Row | null; event: EventRow }): Promise<void>;
+  /** Joiner Circle: one write + its event, atomically (see circle_write in 017_circle.sql). Stale or duplicate → StoreConflict. */
+  circleWrite(input: { op: CircleOp; row: Row; expected: string | null; event: EventRow }): Promise<void>;
 }
+
+export type CircleOp = "profile" | "intro_new" | "intro_decide" | "post" | "report" | "moderate";
 
 export interface EventRow {
   actor: string;
@@ -175,6 +180,9 @@ function supabaseStore(client: SupabaseClient): Store {
     async prejoinWrite({ id, expected, row, event }) {
       rpcCheck(await client.rpc("prejoin_write", { p_id: id, p_expected: expected, p_row: row, p_event: event }), "pre-joining document");
     },
+    async circleWrite({ op, row, expected, event }) {
+      rpcCheck(await client.rpc("circle_write", { p_op: op, p_row: row, p_expected: expected, p_event: event }), "circle");
+    },
   };
 }
 
@@ -211,6 +219,10 @@ export function freshMemory(): Mem {
     issued_documents: [],
     policy_versions: [],
     prejoin_documents: [],
+    circle_profiles: [],
+    circle_intros: [],
+    circle_posts: [],
+    circle_reports: [],
     ai_usage: [],
     ai_cache: [],
     ai_calls: [],
@@ -256,7 +268,11 @@ export function memoryStore(mem: Mem): Store {
       mem[table] = mem[table].filter((r) => r.id !== id);
       if (table === "employees") {
         // Same as the Postgres ON DELETE CASCADE rules.
-        for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses", "pod_members", "exits", "relocations", "arrival_checkins", "issued_documents", "prejoin_documents"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
+        for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses", "pod_members", "exits", "relocations", "arrival_checkins", "issued_documents", "prejoin_documents", "circle_profiles"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
+        mem.circle_intros = mem.circle_intros.filter((r) => r.from_id !== id && r.to_id !== id);
+        const gone = new Set(mem.circle_posts.filter((r) => r.author_id === id).map((r) => r.id));
+        mem.circle_posts = mem.circle_posts.filter((r) => !gone.has(r.id as string) && !gone.has(r.parent_id as string));
+        mem.circle_reports = mem.circle_reports.filter((r) => r.reporter_id !== id && mem.circle_posts.some((p) => p.id === r.post_id));
       }
     },
     async get<T>(table: Table, id: string) {
@@ -400,6 +416,43 @@ export function memoryStore(mem: Mem): Store {
       else mem.prejoin_documents.push(structuredClone(row));
       appendEvents([event]);
     },
+    async circleWrite({ op, row, expected, event }) {
+      checkEvent(event);
+      const cols: Partial<Record<CircleOp, string[]>> = {
+        profile: ["employee_id", "opted_in", "area_id", "area_text", "commute_mode", "hometown", "interests", "updated_on"],
+        intro_new: ["id", "from_id", "to_id", "reason", "status", "created_on", "decided_on"],
+        post: ["id", "kind", "cohort", "parent_id", "author_id", "title", "body", "created_on", "expires_on", "status", "screen", "hidden_by", "hidden_reason", "reports", "board_queue"],
+      };
+      for (const k of Object.keys(row)) if (cols[op] && !cols[op]!.includes(k)) throw new Error(`circle ${op}: no column ${k}`);
+      if (op === "profile") {
+        const i = mem.circle_profiles.findIndex((x) => x.employee_id === row.employee_id);
+        if (i >= 0) mem.circle_profiles[i] = structuredClone(row);
+        else mem.circle_profiles.push(structuredClone(row));
+      } else if (op === "intro_new") {
+        if (mem.circle_intros.some((x) => x.id === row.id || (x.from_id === row.from_id && x.to_id === row.to_id))) throw new StoreConflict("conflict: already done");
+        mem.circle_intros.push(structuredClone(row));
+      } else if (op === "intro_decide") {
+        const x = mem.circle_intros.find((r) => r.id === row.id);
+        if (!x || x.status !== expected) throw new StoreConflict("conflict: this intro was already answered");
+        Object.assign(x, { status: row.status, decided_on: row.decided_on });
+      } else if (op === "post") {
+        if (mem.circle_posts.some((x) => x.id === row.id)) throw new StoreConflict("conflict: already done");
+        mem.circle_posts.push(structuredClone(row));
+      } else if (op === "report") {
+        if (mem.circle_reports.some((x) => x.post_id === row.post_id && x.reporter_id === row.reporter_id)) throw new StoreConflict("conflict: already done");
+        const p = mem.circle_posts.find((x) => x.id === row.post_id);
+        if (!p) throw new Error("circle post not found");
+        mem.circle_reports.push({ post_id: row.post_id, reporter_id: row.reporter_id, created_on: row.created_on });
+        p.reports = Number(p.reports ?? 0) + 1;
+        if (p.status === "visible") Object.assign(p, { status: "hidden", hidden_reason: row.hidden_reason });
+        p.board_queue = [...((p.board_queue as string[]) ?? []), row.board_line as string];
+      } else if (op === "moderate") {
+        const p = mem.circle_posts.find((x) => x.id === row.id);
+        if (!p || p.status !== expected) throw new StoreConflict("conflict: this post was just changed");
+        Object.assign(p, { status: row.status, hidden_by: row.hidden_by, hidden_reason: row.hidden_reason });
+      }
+      appendEvents([event]);
+    },
   };
 
   function expectNudge(id: string): Row {
@@ -439,7 +492,7 @@ export function getStore(): Store {
 }
 
 export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot> {
-  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses, pods, exits, policyVersions, prejoin] = await Promise.all([
+  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses, pods, exits, policyVersions, prejoin, circlePosts] = await Promise.all([
     store.all<Snapshot["employees"][number]>("employees"),
     store.all<Snapshot["templates"][number]>("journey_templates"),
     store.all<Snapshot["activities"][number]>("template_activities"),
@@ -457,6 +510,7 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     store.all<ExitRecord>("exits"),
     store.all<PolicyVersion>("policy_versions"),
     store.all<PrejoinDoc>("prejoin_documents"),
+    store.all<{ created_on: string; status: string; reports: number }>("circle_posts"),
   ]);
   const today = String(clock[0]?.today ?? "").slice(0, 10);
   // Time travel: hide everything stamped after the simulated date (src/lib/timeline.ts).
@@ -485,6 +539,7 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     // Exits: reason category only — the free-text note stays on the server (HR reads it through /api/exits).
     exits: exits.map((x) => ({ ...x, note: undefined })),
     policy_versions: policyVersions.map((v) => ({ ...v, published_on: String(v.published_on).slice(0, 10) })),
+    circle_screens: circlePosts.map((p) => ({ on: String(p.created_on).slice(0, 10), flagged: p.status !== "visible" || Number(p.reports) > 0 })),
     prejoin_docs: prejoin.map((d) => ({ ...d, submitted_on: d.submitted_on ? String(d.submitted_on).slice(0, 10) : null, checked_on: d.checked_on ? String(d.checked_on).slice(0, 10) : null })),
   });
 }
