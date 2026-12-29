@@ -85,9 +85,10 @@ export function PodCard({ snap, me }: { snap: Snapshot; me: Employee }) {
                     <span className="meta block">
                       {m.designation} · {m.department}
                     </span>
-                    <a className="inline-flex items-center gap-1 text-[14px] font-semibold text-accent-text underline-offset-2 hover:underline" href={`mailto:${m.email}`}>
-                      <Mail className="h-4 w-4" aria-hidden /> {m.email}
-                    </a>
+                    {/* Made-up address (…@acevector.example): shown as text, not a mail link that would go nowhere. */}
+                    <span className="inline-flex flex-wrap items-center gap-1 text-[14px]">
+                      <Mail className="h-4 w-4" aria-hidden /> <span className="font-semibold">{m.email}</span> <span className="meta text-[12px]">· demo address, no real inbox</span>
+                    </span>
                   </span>
                 </li>
               ))}

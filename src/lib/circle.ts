@@ -20,8 +20,6 @@ export const CIRCLE = {
   MAX_INTERESTS: 5,
   /** Distinct joiners asking the same thing before it shows in Content gaps. */
   RECURRING_MIN_PEOPLE: 2,
-  /** Placeholder — in real life the company's Slack or Google Chat channel for the cohort. */
-  CHANNEL_URL: "https://chat.example.com/pravah-cohort",
 } as const;
 
 export const COMMUTE_MODES = ["metro", "bus", "office_cab", "auto_cab", "two_wheeler", "car", "walk_cycle"] as const;

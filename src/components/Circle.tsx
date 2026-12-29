@@ -3,7 +3,7 @@
 // (only between people who BOTH opted in; "Say hi" is an in-app intro the other person can accept or ignore),
 // a flat/PG board (posts expire after 14 days) and an async thread for the joining cohort. Every post is screened by
 // the Helpdesk with the anonymous-question rules; anyone can report a post, which hides it until HR looks.
-import { ExternalLink, Flag, Home, MessageCircle, ShieldAlert, Train, UserRound, Users } from "lucide-react";
+import { Flag, Home, MessageCircle, ShieldAlert, Train, UserRound, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useData } from "@/lib/client/data";
 import { AREAS } from "@/lib/arrival";
@@ -11,6 +11,7 @@ import { CIRCLE, COMMUTE_LABEL, COMMUTE_MODES, cohortLabel, INTEREST_SUGGESTIONS
 import { formatDate } from "@/lib/dates";
 import type { Employee, Snapshot } from "@/lib/types";
 import type { PostView } from "@/lib/server/circle";
+import { CohortChannelButton, TeamChatSetting } from "./TeamChat";
 import { Empty, Section } from "./ui";
 
 type Safety = { title: string; text: string; routes: readonly { label: string; detail: string }[] };
@@ -25,7 +26,6 @@ type CircleData = {
   board: PostView[];
   threads: PostView[];
   replies: PostView[];
-  channel: { url: string; label: string };
 };
 type Tab = "profile" | "buddies" | "board" | "thread";
 const TABS: { key: Tab; label: string; icon: typeof Users }[] = [
@@ -373,12 +373,7 @@ function Thread({ data, run }: { data: CircleData; run: (b: Record<string, unkno
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-[18px] font-semibold">{cohortLabel(data.cohort)}</h3>
-        <span className="flex flex-col items-end gap-0.5">
-          <a href={data.channel.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
-            <ExternalLink className="h-4 w-4" aria-hidden /> Open cohort channel
-          </a>
-          <span className="meta text-[12px]">{data.channel.label}</span>
-        </span>
+        <CohortChannelButton cohort={data.cohort} />
       </div>
       <p className="meta">Async posts and replies — no real-time chat. Questions asked here help HR spot what the documents don&apos;t answer (counted, never named).</p>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
@@ -485,6 +480,7 @@ export function CircleModeration({ snap, me }: { snap: Snapshot; me: Employee })
             <summary className="cursor-pointer font-semibold">Latest live posts ({data.live.length})</summary>
             <ul className="mt-2 space-y-2">{data.live.map(row)}</ul>
           </details>
+          <TeamChatSetting />
           {err && <p className="font-medium text-bad" role="alert">{err}</p>}
         </div>
       )}

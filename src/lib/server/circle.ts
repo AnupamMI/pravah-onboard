@@ -105,7 +105,6 @@ export async function getCircle(input: { actorId: string; cohort?: string | null
     board: board.map((p) => view(p, byId, actor.id, hr)),
     threads: threads.map((p) => view(p, byId, actor.id, hr)),
     replies: replies.map((p) => view(p, byId, actor.id, hr)),
-    channel: { url: CIRCLE.CHANNEL_URL, label: "Placeholder link — in real life the company's Slack or Google Chat channel for this cohort" },
   };
 }
 
