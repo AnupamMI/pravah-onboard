@@ -23,6 +23,6 @@ export async function setPrejoinStatus(input: { actorId: string; employeeId: str
       ? null
       : { id, employee_id: joiner.id, kind: input.kind, status: input.status, submitted_on: today, checked_by: input.status === "checked" ? actor.id : null, checked_on: input.status === "checked" ? today : null };
   const event = eventRow({ actor: actor.id, action: "prejoin.document", entity: "employee", entity_id: joiner.id, before: { kind: input.kind, status: current }, after: { kind: input.kind, status: input.status }, source: input.source }, today);
-  await atomically(() => store.prejoinWrite({ id, expected: current, row: row as unknown as Record<string, unknown> | null, event }), `${PREJOIN_LABEL[input.kind]} was just updated by someone else — refreshed`);
+  await atomically(() => store.prejoinWrite({ id, expected: current, row: row as unknown as Record<string, unknown> | null, event }), `Someone just changed ${PREJOIN_LABEL[input.kind]} — refreshed`);
   return { id, status: input.status };
 }

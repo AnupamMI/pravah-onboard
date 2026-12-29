@@ -266,7 +266,7 @@ describe("Same validator and masking for every model", () => {
     const snap = await loadSnapshot(store);
     const me = snap.employees.find((e) => e.id === "emp_sneha")!;
     const reply = await runAssistant("What should I complete this week?", [], { snap, me }, llm);
-    expect(reply).toMatchObject({ mode: "offline", reason: expect.stringMatching(/without checking any data/) });
+    expect(reply).toMatchObject({ mode: "offline", reason: expect.stringMatching(/without checking your data/) });
   });
 });
 

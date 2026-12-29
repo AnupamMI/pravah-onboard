@@ -77,7 +77,7 @@ function DeptCards({ data, href }: { data: ScaleData; href: (p: Record<string, s
         <Metric label="Needs support" value={needs} unit={needs === 1 ? "person" : "people"} sub="health below 50" tone={needs ? "bad" : undefined} />
         <Metric label="Early exits" value={data.people.length - active.length} unit="people" sub="not joining or leaving" />
       </MetricStrip>
-      <Section title="Departments" subtitle="Synthetic demo scale — pick a department to see every joiner on the people field" icon={Building2}>
+      <Section title="Departments" subtitle="Made-up sample data — pick a department to see every joiner" icon={Building2}>
         <BandLegend />
         <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {data.departments.map((d) => (
@@ -157,7 +157,7 @@ function DeptDetail({ data, dept, href }: { data: ScaleData; dept: string; href:
         <Metric label="Overdue mandatory" value={d.overdueMandatory} unit="items" sub="past due, required" tone={d.overdueMandatory ? "bad" : undefined} />
         <Metric label="Early exits" value={d.earlyExits} unit="people" sub="not on the field" />
       </MetricStrip>
-      <Section title="People field" subtitle={`One dot per joiner in ${dept}: across = journey day, grouped by phase; shape and colour = health`} icon={Users}>
+      <Section title="People field" subtitle={`One dot per joiner in ${dept}, by journey day and health`} icon={Users}>
         <div className="mb-4 flex flex-wrap items-end gap-3" role="group" aria-label="Filters">
           <label className="flex flex-col gap-1">
             <span className="label">Health</span>

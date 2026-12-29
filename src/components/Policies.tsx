@@ -89,7 +89,7 @@ export function MissingAcks({ snap, me }: { snap: Snapshot; me: Employee }) {
   };
   const policies = snap.documents.filter((d) => d.kind === "policy");
   return (
-    <Section title="Missing acknowledgements" subtitle="Per policy version: who hasn't acknowledged yet. v1 is acknowledged through the knowledge check; a new version asks again" icon={FileCheck2} id="missing-acknowledgements">
+    <Section title="Missing acknowledgements" subtitle="Who still needs to accept each policy version" icon={FileCheck2} info="policy_acks" id="missing-acknowledgements">
       <ul className="space-y-3">
         {rows.map((r) => (
           <li key={r.doc_id} className="panel p-3">

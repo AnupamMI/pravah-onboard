@@ -4,6 +4,7 @@
 // and whether it came from the LLM or the rules-based fallback ("AI offline").
 import { BookOpen, Check, EyeOff, Loader2, Send, ShieldAlert, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { plainOfflineReason } from "@/lib/offlineReason";
 import type { AssistantReply } from "@/lib/assistant/offline";
 import { SUGGESTED } from "@/lib/assistant/suggested";
 import { useData } from "@/lib/client/data";
@@ -116,13 +117,13 @@ export function Drawer({ me, open, onClose }: { me: Employee; open: boolean; onC
                   <span>
                     <b>AI offline</b>
                     <br />
-                    {(lastReply?.reply.reason ?? status.reason) || "The LLM isn't available."} Answers come straight from the rules — same facts, plainer words.
+                    Right now {plainOfflineReason(lastReply?.reply.reason ?? status.reason)}, so answers use the standard wording — same facts.
                   </span>
                 ) : (
                   <span>
-                    <b>LLM: {status.provider}</b>
+                    <b>AI on</b>
                     <br />
-                    {status.model}. It only words the answer; numbers come from the rules via tools.
+                    It only words the answer; every number comes from your plan.
                   </span>
                 )
               }
@@ -226,9 +227,9 @@ function Answer({ reply, onOpenDoc }: { reply: AssistantReply; onOpenDoc: (id: s
     <div className="max-w-[95%] space-y-2 rounded-[12px] border-2 border-edge bg-raised px-3.5 py-3">
       {(reply.mode === "offline" || reply.cached) && (
         <div className="flex flex-wrap gap-1.5">
-          {reply.mode === "offline" && <span className="chip bg-warn-soft">{/daily limit/i.test(reply.reason ?? "") ? "AI offline — daily limit" : "AI offline · rules-based answer"}</span>}
+          {reply.mode === "offline" && <span className="chip bg-warn-soft">{/daily limit/i.test(reply.reason ?? "") ? "AI offline — daily limit" : "AI offline · standard answer"}</span>}
           {reply.cached && (
-            <span className="chip bg-surface-2" title="Same question, same documents in the last 24 h — answered from the cache, no LLM call">
+            <span className="chip bg-surface-2" title="Asked before in the last 24 hours — the saved answer was reused">
               cached
             </span>
           )}

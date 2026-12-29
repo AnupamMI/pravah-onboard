@@ -202,7 +202,7 @@ export function approveLabel(n: Nudge, snap: Snapshot): string {
   return `Send email to ${to ? first(to.name) : n.recipient_role === "it" ? "IT" : n.recipient_role === "hr" ? "HR" : n.recipient_role}`;
 }
 
-const DEMO = "(SIMULATED — not really sent)";
+const DEMO = "(demo — not really sent)";
 
 /** "If you approve:" — exactly what happens, in one or two sentences. */
 export function approveEffect(n: Nudge, snap: Snapshot): string {

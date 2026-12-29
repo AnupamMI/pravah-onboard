@@ -225,7 +225,7 @@ function Summary({ state }: { state: SummaryState }) {
         <Sparkles className="h-5 w-5 text-accent-text" aria-hidden />
         <h2 className="text-[19px] leading-[26px] font-semibold">Summary</h2>
         {state && "summary" in state && (
-          <span className={`chip ${state.source === "llm" ? "bg-accent-soft" : "bg-warn-soft"}`}>{state.source === "llm" ? "AI summary · check before use" : "Rules summary · AI offline"}</span>
+          <span className={`chip ${state.source === "llm" ? "bg-accent-soft" : "bg-warn-soft"}`}>{state.source === "llm" ? "AI summary · check before use" : "Standard summary · AI offline"}</span>
         )}
         {state && "summary" in state && state.cached && <span className="chip bg-surface-2">cached</span>}
         <InfoButton k="review_pack" />
@@ -271,7 +271,7 @@ function Summary({ state }: { state: SummaryState }) {
           </div>
         </div>
       )}
-      {state && "summary" in state && state.source === "rules" && state.reason && <p className="meta mt-3">AI offline: {plainOfflineReason(state.reason)}. The rules summary uses the same data.</p>}
+      {state && "summary" in state && state.source === "rules" && state.reason && <p className="meta mt-3">AI offline — {plainOfflineReason(state.reason)}. This standard summary uses the same data.</p>}
     </section>
   );
 }

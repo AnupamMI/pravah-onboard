@@ -270,7 +270,7 @@ export function describeEvent(e: AppEvent, snap: Snapshot): string {
       return `Agents ran${n ? ` — ${n} new proposal${n === 1 ? "" : "s"} to review` : " — nothing new"}`;
     }
     case "nudge.sent_simulated":
-      return `${who} approved a message${whom ? ` about ${whom}` : ""} — sent (SIMULATED, not really sent)`;
+      return `${who} approved a message${whom ? ` about ${whom}` : ""} — sent (demo, not really sent)`;
     case "nudge.plan_change_approved":
       return `${who} approved a plan change${whom ? ` for ${whom}` : ""}`;
     case "nudge.dismissed":

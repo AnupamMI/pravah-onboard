@@ -63,7 +63,7 @@ export function JoinerCircle({ snap, me }: { snap: Snapshot; me: Employee }) {
     return r;
   };
   return (
-    <Section title="Joiner Circle" subtitle="Meet other new joiners — commute buddies, flat/PG leads and your cohort's thread. Everything here is opt-in" icon={Users} id="joiner-circle">
+    <Section title="Joiner Circle" subtitle="Meet other new joiners — commute buddies, flat leads, your cohort" icon={Users} id="joiner-circle">
       <div role="group" aria-label="Joiner Circle sections" className="mb-4 flex flex-wrap gap-2">
         {TABS.map((t) => (
           <button key={t.key} type="button" aria-pressed={tab === t.key} className={`btn btn-sm ${tab === t.key ? "bg-accent-soft" : ""}`} onClick={() => setTab(t.key)}>
@@ -469,7 +469,7 @@ export function CircleModeration({ snap, me }: { snap: Snapshot; me: Employee })
     </li>
   );
   return (
-    <Section title="Joiner Circle" subtitle="Moderation: posts the Helpdesk held or routed, reported posts, and the latest live posts. Hiding needs your click" icon={Users} id="joiner-circle" count={data?.counts.flagged}>
+    <Section title="Joiner Circle" subtitle="Held and reported posts to check — hiding needs your click" icon={Users} info="circle_moderation" id="joiner-circle" count={data?.counts.flagged}>
       {!data ? (
         err ? <p className="font-medium text-bad" role="alert">{err}</p> : <p className="meta min-h-24">Loading…</p>
       ) : (

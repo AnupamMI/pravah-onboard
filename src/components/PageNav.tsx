@@ -412,24 +412,35 @@ const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string
   ],
   hr: [
     { target: "risks-and-onboarding-health", tab: "overview", title: "Who's at risk, and why", text: "Everyone ranked by health, lowest first. Pick a person to see the signals behind the score." },
-    { target: "approvals", tab: "ai", title: "Decide on proposals", text: "Suggestions from the AI agents, most urgent first. Each card says what approving does; you get 10 s to undo. Messages are SIMULATED — not really sent." },
+    { target: "approvals", tab: "ai", title: "Decide on proposals", text: "Suggestions from the AI agents, most urgent first. Each card says what approving does; you get 10 s to undo. Messages are a demo — not really sent." },
     { target: "anonymous-questions", tab: "feedback", title: "Anonymous questions", text: "What the documents couldn't answer. Your reply joins the public FAQ; recurring questions point to document gaps." },
     { target: "time-slider", tab: "tools", title: "Move through time", text: "Demo control: change the simulated date and watch every number recompute." },
   ],
+};
+
+// First visit: three plain bullets per role, then "Show me around" (the tour) or "Got it".
+const WELCOME: Record<"joiner" | "manager" | "hr", string[]> = {
+  joiner: ["Start with “This week” — it shows what to do next.", "Your 90-day plan, documents and short knowledge checks are below.", "Questions? Ask HR anonymously — no name is kept."],
+  manager: ["The top shows who needs you this week, and why.", "The AI suggests reminders and plan changes. Nothing happens until you approve.", "Below: the four things only you can do for each joiner."],
+  hr: ["Overview shows who may need support, and why.", "The AI tab holds suggestions waiting for your approval.", "Use the tabs for People, Feedback, AI and Tools."],
 };
 
 export function GuidedTour({ role, version }: { role: Role; version: string }) {
   const key = `pravah.tour.${role === "buddy" ? "manager" : role}.v1`;
   const router = useRouter();
   const [step, setStep] = useState<number | null>(null);
+  const [welcome, setWelcome] = useState(false);
   const steps = TOURS[role === "buddy" ? "manager" : role].filter((s) => s.tab || typeof document === "undefined" || document.getElementById(s.target));
 
   // First visit for this role on this browser: start the tour once the page has rendered.
   useEffect(() => {
     const t = setTimeout(() => {
-      if (!store(key)) setStep(0);
+      if (!store(key)) setWelcome(true);
     }, 600);
-    const restart = () => setStep(0);
+    const restart = () => {
+      setWelcome(false);
+      setStep(0);
+    };
     window.addEventListener("pravah:tour", restart);
     return () => {
       clearTimeout(t);
@@ -459,11 +470,39 @@ export function GuidedTour({ role, version }: { role: Role; version: string }) {
     };
   }, [cur, version, router]);
 
-  if (step === null || !cur) return null;
   const done = () => {
     store(key, "done");
+    setWelcome(false);
     setStep(null);
   };
+  if (welcome) {
+    return (
+      <div role="dialog" aria-label="Welcome" className="fixed bottom-24 left-4 z-40 w-[min(24rem,calc(100vw-2rem))] rounded-[14px] border-2 border-edge bg-raised p-4 sm:bottom-6" style={{ boxShadow: "4px 4px 0 var(--shadow-ink)" }}>
+        <div className="flex items-start gap-2">
+          <Compass className="mt-0.5 h-5 w-5 shrink-0 text-accent-text" aria-hidden />
+          <div className="min-w-0 flex-1 text-[19px] leading-[26px] font-bold">Welcome to Pravah</div>
+          <button type="button" className="btn btn-sm min-w-10 px-1.5" onClick={done} aria-label="Close the welcome">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-fg-2">
+          {WELCOME[role === "buddy" ? "manager" : role].map((b) => (
+            <li key={b}>{b}</li>
+          ))}
+        </ul>
+        <div className="mt-3 flex items-center gap-2">
+          <button type="button" className="btn btn-sm" onClick={done}>
+            Got it
+          </button>
+          <span className="ml-auto" />
+          <button type="button" className="btn-primary btn-sm" onClick={() => (setWelcome(false), setStep(0))}>
+            Show me around
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (step === null || !cur) return null;
   return (
     <div role="dialog" aria-label={`Tour, step ${step + 1} of ${steps.length}`} className="fixed bottom-24 left-4 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-[14px] border-2 border-edge bg-raised p-4 sm:bottom-6" style={{ boxShadow: "4px 4px 0 var(--shadow-ink)" }}>
       <div className="flex items-start gap-2">

@@ -78,7 +78,7 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
   if (scale)
     return (
       <div className="space-y-8">
-        <PageHeader eyebrow="HR · People Partner" title="Onboarding at scale" highlight="at scale" subtitle={`${me.name} · synthetic demo data · agents and the AI Control Room keep using the brief data`} />
+        <PageHeader eyebrow="HR · People Partner" title="Onboarding at scale" highlight="at scale" subtitle={`${me.name} · made-up sample data for a bigger company`} />
         <DataToggle scale brief={briefCount} />
         <ScaleView today={snap.today} />
       </div>
@@ -192,12 +192,12 @@ function OverviewTab({ snap, me, all, everyone, heads, anyExit }: HrTabProps & {
         <Risks all={all} snap={snap} me={me} />
       </Section>
 
-      <Section title="Phase-wise completion" subtitle="Each joiner × each phase — deeper teal means more done; hover or tap a cell" icon={Grid3x3} info="phase_matrix">
+      <Section title="Phase-wise completion" subtitle="Each joiner by phase — darker means more done" icon={Grid3x3} info="phase_matrix">
         <Heatmap all={all} today={snap.today} />
       </Section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
-        <Section title="Pending & overdue" subtitle="Open work due this week or late — lowest health first, top 3 each" icon={ListChecks} info="pending" className="lg:col-span-2">
+        <Section title="Pending & overdue" subtitle="Work due this week or late — most at-risk first" icon={ListChecks} info="pending" className="lg:col-span-2">
           <GroupedPending
             snap={snap}
             me={me}
@@ -383,10 +383,28 @@ function Risks({ all, snap, me }: { all: JoinerSummary[]; snap: Snapshot; me: Em
     return filter ? (
       <>
         {chip}
-        <Empty title="No one in Needs support right now">Every joiner is On track or on Watch.</Empty>
+        <Empty
+          title="No one in Needs support right now"
+          action={
+            <button type="button" className="btn btn-sm" onClick={clearFilter}>
+              Show everyone
+            </button>
+          }
+        >
+          Every joiner is On track or on Watch.
+        </Empty>
       </>
     ) : (
-      <Empty title="No joiners yet">Health appears here as soon as someone starts onboarding.</Empty>
+      <Empty
+        title="No joiners yet"
+        action={
+          <Link href={`/hr?as=${me.id}&tab=people#add-joiner`} className="btn btn-sm">
+            Add a joiner
+          </Link>
+        }
+      >
+        Health appears here once someone starts.
+      </Empty>
     );
   const first = current.joiner.name.split(" ")[0];
   const seeAll = () => {

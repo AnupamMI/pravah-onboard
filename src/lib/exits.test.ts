@@ -103,8 +103,8 @@ describe("B. leaving during Days 1–90", () => {
       expect.arrayContaining([
         ["Write a handover note", "manager", addDays(lastDay, -2)],
         ["Return laptop & ID card", "joiner", lastDay],
-        ["Revoke system access (SIMULATED)", "it", lastDay],
-        ["Final settlement — Finance (SIMULATED)", "hr", addDays(lastDay, 14)],
+        ["Remove system access (demo)", "it", lastDay],
+        ["Final settlement — Finance (demo)", "hr", addDays(lastDay, 14)],
         ["Relieving & experience letter", "hr", addDays(lastDay, 3)], // the relieving letter comes after the last day
         ["Optional: anonymous exit survey", "joiner", lastDay],
       ]),

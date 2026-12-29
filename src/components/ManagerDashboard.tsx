@@ -66,7 +66,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
-        <Section title="Who needs attention" subtitle="Who needs your attention this week, why, and one or two things to do" icon={AlertTriangle} info="attention" className="lg:col-span-2">
+        <Section title="Who needs attention" subtitle="Who needs you this week, and what to do" icon={AlertTriangle} info="attention" className="lg:col-span-2">
           {attention.length === 0 ? (
             <Empty title="Everyone is on track">No joiner has a warning signal worth acting on right now.</Empty>
           ) : (
@@ -114,7 +114,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
 
       <ExitDesk snap={snap} me={me} />
 
-      <Section title="My responsibilities" subtitle="The four things only you can do for each joiner — one click moves each forward" icon={UserCheck} info="responsibilities">
+      <Section title="My responsibilities" subtitle="Four things only you can do for each joiner" icon={UserCheck} info="responsibilities">
         {mine.length === 0 && <Empty title="Nothing to do yet">Your four responsibilities per joiner show up here when someone joins your team.</Empty>}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {mine.map((s) => (
@@ -182,7 +182,7 @@ function InsightLine({ insight }: { insight: InsightState | undefined }) {
     <div className="mt-3 flex flex-col items-start gap-1.5 rounded-[10px] border-[1.5px] border-line bg-raised px-3 py-2 sm:flex-row sm:gap-2">
       <span
         className={`chip shrink-0 ${ai ? "" : "bg-warn-soft"}`}
-        title={ai ? "Phrased by AI from the rule signals below — check before use. Who and what stays rule-based." : `Written by the rules${insight.reason ? ` (AI offline: ${plainOfflineReason(insight.reason)})` : ""}.`}
+        title={ai ? "Worded by AI from the signals below — check before use. Who and what come from the rules." : `Standard wording${insight.reason ? ` — ${plainOfflineReason(insight.reason)}` : ""}.`}
       >
         {ai && <Sparkles className="h-3.5 w-3.5" aria-hidden />}
         {insightLabel(insight.source)}

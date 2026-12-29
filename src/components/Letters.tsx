@@ -81,7 +81,7 @@ export function ExitLetters({ snap, me }: { snap: Snapshot; me: Employee }) {
   }, [load, snap.events.length]);
   const leaving = snap.employees.filter((e) => e.role === "joiner" && exitOf(snap, e.id)?.kind === "leaving");
   return (
-    <Section title="Exit letters" subtitle="Relieving and experience letters — preview, then approve and issue. Each one gets a reference number and a verification code" icon={FileText} id="exit-letters">
+    <Section title="Exit letters" subtitle="Relieving and experience letters — preview, approve, then issue" icon={FileText} id="exit-letters">
       {err && <p className="mb-3 font-medium text-bad" role="alert">{err}</p>}
       {!leaving.length ? (
         <p className="text-fg-2">No one is leaving right now. When someone is marked “Leaving”, their letters are prepared here.</p>
@@ -149,7 +149,7 @@ function IssuedRow({ l }: { l: IssuedLetter }) {
         {l.ref_no} · code <span className="num font-semibold text-fg">{l.verification_code}</span>
       </p>
       <p className="meta inline-flex items-center gap-1.5">
-        <Mail className="h-4 w-4" aria-hidden /> Email to joiner — SIMULATED (nothing sent)
+        <Mail className="h-4 w-4" aria-hidden /> Email to joiner — demo, not really sent
       </p>
       <div>
         <button type="button" className="btn btn-sm" onClick={() => download(p)}>
@@ -250,7 +250,7 @@ export function MyLetters({ snap, me }: { snap: Snapshot; me: Employee }) {
   }, [post, me.id, leaving, snap.events.length]);
   if (!leaving) return null;
   return (
-    <Section title="Your letters" subtitle="Relieving and experience letters from HR — download them as PDF; anyone can check the code on /verify" icon={FileText} id="your-letters">
+    <Section title="Your letters" subtitle="Your relieving and experience letters — download as PDF" icon={FileText} id="your-letters">
       {!letters ? (
         <p className="meta min-h-[60px]">Loading…</p>
       ) : !letters.length ? (

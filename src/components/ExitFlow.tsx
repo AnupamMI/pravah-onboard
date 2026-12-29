@@ -196,7 +196,7 @@ export function ExitDesk({ snap, me }: { snap: Snapshot; me: Employee }) {
 export function EarlyExits({ snap }: { snap: Snapshot }) {
   const e = earlyExits(snap.exits ?? []);
   return (
-    <Section title="Early exits (first 90 days)" subtitle="People who didn't join or left during onboarding — facts recorded by HR or managers, never predictions" icon={LogOut} info="early_exits" id="early-exits">
+    <Section title="Early exits (first 90 days)" subtitle="People who didn't join or left early — recorded facts, not predictions" icon={LogOut} info="early_exits" id="early-exits">
       {e.total === 0 ? (
         <Empty title="No early exits">When HR or a manager records “Not joining” or “Leaving”, it shows up here.</Empty>
       ) : (
@@ -285,7 +285,7 @@ export function ExitedJoinerView({ snap, me }: { snap: Snapshot; me: Employee })
               <b>You&apos;re leaving{list.daysLeft !== null ? ` — ${list.daysLeft === 0 ? "today is your last working day" : `${list.daysLeft} day${list.daysLeft === 1 ? "" : "s"} to your last working day`}` : ""}.</b> Your onboarding plan has switched to a short exit checklist. Your onboarding history stays here, read-only.
             </p>
           )}
-          {st === "left" && <p><b>You left on {formatDate(exit.last_day!)}.</b> This profile is read-only and access has ended <span className="chip bg-neutral-soft normal-case tracking-normal">SIMULATED</span>. Thank you for your time with us.</p>}
+          {st === "left" && <p><b>You left on {formatDate(exit.last_day!)}.</b> This profile is read-only and access has ended <span className="chip bg-neutral-soft normal-case tracking-normal">demo</span>. Thank you for your time with us.</p>}
         </div>
       </div>
 
@@ -297,9 +297,9 @@ export function ExitedJoinerView({ snap, me }: { snap: Snapshot; me: Employee })
             <Metric label="Late" value={list.late.length} unit={list.late.length === 1 ? "item" : "items"} sub="on the exit checklist" tone={list.late.length ? "bad" : undefined} />
           </MetricStrip>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
-            <Section title="Exit checklist" subtitle="Who does what before you go — dates count back from your last day" icon={LogOut} className="lg:col-span-2" id="exit-checklist">
+            <Section title="Exit checklist" subtitle="Who does what before your last day" icon={LogOut} className="lg:col-span-2" id="exit-checklist">
               <TaskList tasks={list.tasks} snap={snap} me={me} emptyTitle="Nothing to do" />
-              <p className="meta mt-2">Access revocation and the final settlement are SIMULATED in this demo — nothing reaches real IT or Finance systems.</p>
+              <p className="meta mt-2">Access removal and the final settlement are demo steps — nothing reaches real IT or Finance systems.</p>
             </Section>
             <Section title="Anonymous exit survey" subtitle="Optional — 5 short questions to help future joiners" icon={ShieldCheck} id="exit-survey">
               {surveyTask?.status === "completed" ? <Empty title="Thank you">Your answers were saved without your name or id.</Empty> : st === "left" ? <Empty title="Closed">The survey closed with your last working day.</Empty> : <ExitSurveyForm me={me} />}

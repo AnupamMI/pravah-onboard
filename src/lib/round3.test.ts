@@ -236,7 +236,7 @@ describe("onboarding pods", () => {
     const c = podLunchCandidates({ ...snap, events: [...snap.events, ev] }, snap.employees.filter((e) => e.role === "joiner"));
     expect(c).toHaveLength(1);
     expect(c[0]).toMatchObject({ reason: "pod_lunch:pod_20261206", recipient_role: "hr", kind: "reminder" });
-    expect(c[0].template).toMatch(/SIMULATED/);
+    expect(c[0].template).toMatch(/a demo — nothing is really booked/);
     expect(newPodMilestones(podsOf(snap.pods, snap.employees), snap.tasks, [ev])).toEqual([]);
   });
   it("no individual ranking anywhere: pod views carry names and teams only, in joining order", () => {

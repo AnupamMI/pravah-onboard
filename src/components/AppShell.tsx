@@ -127,13 +127,13 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
             <span>
               Data:{" "}
               <b className="font-semibold text-fg">
-                {snap?.mode === "supabase" ? "Supabase Postgres" : snap?.mode === "memory" ? "In-memory store (no Supabase env)" : "…"}
+                {snap?.mode === "supabase" ? "Saved in the database" : snap?.mode === "memory" ? "Demo only — resets when the server restarts" : "…"}
               </b>
             </span>
             <span>
-              Sync: <b className="font-semibold text-fg">{sync === "realtime" ? "Realtime" : sync === "polling" ? "Polling every 2 s" : "connecting…"}</b>
+              Updates: <b className="font-semibold text-fg">{sync === "realtime" ? "Instant" : sync === "polling" ? "Every 2 seconds" : "connecting…"}</b>
             </span>
-            <span>Identity switcher is a demo — no login. All people are fictional.</span>
+            <span>The person switcher is a demo — no login. All people are fictional.</span>
             {me && (
               <button type="button" className="font-semibold text-accent-text underline-offset-2 hover:underline" onClick={restartTour}>
                 Take the tour

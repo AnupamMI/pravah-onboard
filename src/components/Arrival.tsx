@@ -261,7 +261,7 @@ function MyCheckins({ mine }: { mine: Mine }) {
     <div className="mt-5 border-t-[1.5px] border-line pt-4">
       <div className="mb-1 flex flex-wrap items-center gap-2">
         <span className="label">Your arrival times, first weeks</span>
-        <span className="chip bg-warn-soft normal-case tracking-normal">SIMULATED</span>
+        <span className="chip bg-warn-soft normal-case tracking-normal">Demo data</span>
       </div>
       <p className="meta mb-2">{mine.label} Only you see these. If mornings are hard while you settle in, your buddy may check in to help — never a warning.</p>
       <ul className="flex flex-wrap gap-2 text-[14px]">
@@ -296,7 +296,7 @@ export function ArrivalPatterns({ me }: { me: Employee }) {
     getJson<Patterns>(`/api/arrival?actorId=${encodeURIComponent(me.id)}`).then(setData, (e) => setErr((e as Error).message));
   }, [me.id]);
   return (
-    <Section title="Arrival support" subtitle="Settling-in help for joiners in weeks 1–4, by department — no names, no times" icon={Train} info="arrival_patterns">
+    <Section title="Arrival support" subtitle="Settling-in help in weeks 1–4, by department — no names" icon={Train} info="arrival_patterns">
       {err && <p className="text-[14px] font-medium text-bad" role="alert">{err}</p>}
       {!data && !err ? (
         <div className="skeleton h-28 rounded" aria-hidden />
@@ -322,7 +322,7 @@ export function ArrivalPatterns({ me }: { me: Employee }) {
             </tbody>
           </table>
           <p className="meta mt-3">
-            <span className="chip mr-1 bg-warn-soft normal-case tracking-normal">SIMULATED</span>
+            <span className="chip mr-1 bg-warn-soft normal-case tracking-normal">Demo data</span>
             {data.label} Supportive check-ins only — no warnings, no ranking.
           </p>
         </>

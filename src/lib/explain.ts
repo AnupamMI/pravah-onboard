@@ -145,7 +145,7 @@ export const EXPLAIN = {
   ai_summary: {
     title: "Summary & interventions",
     what: "A short read-out of the org and the top three things HR could do.",
-    how: "Themes and evidence quotes are picked by rules from the real feedback. When the LLM is on, the Analyst agent rewrites the summary and interventions from those themes (labelled “Analyst agent”); otherwise the rules wording is shown (“Rules-based draft”).",
+    how: "Themes and evidence quotes are picked by rules from the real feedback. When the AI is on, the Analyst agent words the summary and next steps from those themes (labelled “Analyst agent”). Otherwise you see the standard wording (“Standard draft”).",
     todo: "Turn an intervention into action from the approval queue — nothing is sent automatically.",
   },
   people: {
@@ -172,12 +172,12 @@ export const EXPLAIN = {
   relocation: {
     title: "Relocation kit",
     what: "For joiners who are relocating, or joining from outside Delhi NCR: areas near the Gurugram office, typical rents, the nearest metro, Google Maps directions and a side-by-side compare.",
-    how: "A curated guide by HR — verify before booking. Maps links open Google Maps (no API key needed). When Google Maps is turned on for this server, commute times and stations come live from Google Maps (shown with its attribution, not stored). Your answers are only seen by you; the Journey agent may propose a call with your buddy about accommodation, which your manager approves.",
+    how: "A curated guide by HR — verify before booking. Map links open Google Maps. When live maps are switched on, commute times and stations come from Google Maps (credited, not stored). Your answers are only seen by you; the Journey agent may propose a call with your buddy about accommodation, which your manager approves.",
   },
   arrival_patterns: {
     title: "Arrival support",
     what: "Departments where joiners in weeks 1–4 were offered settling-in help.",
-    how: "Check-in times are SIMULATED (in real life the HRMS, e.g. Keka) — no GPS, no location tracking. The rule: late on 3 or more of the last 5 workdays in the first 4 weeks AND relocated recently or a commute of an hour or more → Follow-up drafts a supportive buddy check-in for approval. Never a warning or a penalty, no ranking, no names here; a department is shown only with 3 or more joiners in weeks 1–4.",
+    how: "Check-in times are demo data (in real life they come from the HR system, e.g. Keka) — no GPS, no location tracking. The rule: late on 3 or more of the last 5 workdays in the first 4 weeks AND relocated recently or a commute of an hour or more → Follow-up drafts a supportive buddy check-in for approval. Never a warning or a penalty, no ranking, no names here; a department is shown only with 3 or more joiners in weeks 1–4.",
   },
   early_exits: {
     title: "Early exits (first 90 days)",
@@ -205,13 +205,13 @@ export const EXPLAIN = {
   agents: {
     title: "Agent board",
     what: "A live log of the onboarding agents: a Coordinator plus Journey, Follow-up, Risk and Analyst agents that talk only through these messages.",
-    how: `Runs on “Run agents now”, 1.5 s after the time slider stops, after a survey and after a plan change is approved. Rules pick the facts; the LLM only words drafts and summaries (one call per run). Max ${AGENT_RULES.MAX_MESSAGES} messages per run; every run is logged.`,
+    how: `Runs on “Run agents now”, 1.5 s after the time slider stops, after a survey and after a plan change is approved. Rules pick the facts; the AI only words drafts and summaries (one call per run). Max ${AGENT_RULES.MAX_MESSAGES} messages per run; every run is logged.`,
     todo: "Agents only propose — check the approval queue next to it.",
   },
   approvals: {
     title: "Approval queue",
     what: "Everything the agents propose: reminders, escalations to HR and plan changes. Nothing happens until a person approves it.",
-    how: `One open proposal per joiner + task + reason; re-runs refresh it instead of duplicating. Escalation when a mandatory/compliance item is more than ${AGENT_RULES.ESCALATION_DAYS} days late. Plan change when the Day-30 survey is ≤ ${AGENT_RULES.ADAPT_SURVEY_MAX} or a mandatory item is more than ${AGENT_RULES.ADAPT_MANDATORY_DAYS} days late. Approve → “Sent (SIMULATED)” (no real email/Slack) or the plan change is applied.`,
+    how: `One open proposal per joiner + task + reason; re-runs refresh it instead of duplicating. Escalation when a mandatory/compliance item is more than ${AGENT_RULES.ESCALATION_DAYS} days late. Plan change when the Day-30 survey is ≤ ${AGENT_RULES.ADAPT_SURVEY_MAX} or a mandatory item is more than ${AGENT_RULES.ADAPT_MANDATORY_DAYS} days late. Approve → “Sent · demo” (no real email or Slack) or the plan change is applied.`,
     todo: "Read “If you approve:”, open “Why?” if you want the evidence, edit the wording if needed, then approve or choose “Not now”. Approving waits 10 s so you can undo.",
   },
   feedback_insights: {
@@ -232,7 +232,7 @@ export const EXPLAIN = {
   review_pack: {
     title: "90-day review pack",
     what: `A one-page pack for the review, from ${REVIEW.WINDOW_DAYS} days before Day ${REVIEW.DAY}: completion by phase, verified vs self-reported, knowledge checks, feedback with quotes, pulse trend, health history and open items.`,
-    how: "Every number comes from the rules. The AI summary (strengths, watch-outs with evidence, 3 talking points) only words what's in the pack — check it before use. Without the LLM, a rules summary is shown.",
+    how: "Every number comes from the rules. The AI summary (strengths, watch-outs with evidence, 3 talking points) only words what's in the pack — check it before use. If the AI is busy, you get the same summary in standard wording.",
   },
   content_gaps: {
     title: "Content gaps",
@@ -273,7 +273,7 @@ export const EXPLAIN = {
   recurring_questions: {
     title: "Recurring questions",
     what: "Anonymous questions that keep coming up, grouped by meaning.",
-    how: `Grouped by TF-IDF word similarity (≥ ${ANON.SIMILARITY}) — rules, no LLM. A group needs ${ANON.RECURRING_MIN}+ questions. “Possible document gap” means most of the group wasn't answered by the documents; the named document is the closest match, named only when it covers at least half of the question's topic words — otherwise “no document covers this”. The Analyst agent's summary includes the top groups.`,
+    how: `Questions with mostly the same words are grouped — by rules, not the AI. A group needs ${ANON.RECURRING_MIN}+ questions. “Possible document gap” means most of the group wasn't answered by the documents; the named document is the closest match, named only when it covers at least half of the question's topic words — otherwise “no document covers this”. The Analyst agent's summary includes the top groups.`,
     todo: "Answer the top question once in the FAQ, and add it to the named document.",
   },
   reading_gate: {
@@ -290,7 +290,22 @@ export const EXPLAIN = {
   one_on_one: {
     title: "Ask in your next 1:1",
     what: "Three short questions from the document, after your joiner passes a knowledge check.",
-    how: "Written by the LLM from the document (checked and cached per document version), or from templates when AI is offline. Ticking “Discussed” adds a signal to the task's evidence; it's never required.",
+    how: "Written by the AI from the document (checked, and kept until the document changes), or from a standard template when the AI is offline. Ticking “Discussed” adds a signal to the task's evidence; it's never required.",
+  },
+  prejoin_docs: {
+    title: "Documents for joining",
+    what: "ID proof, PAN, address proof, education and bank details for each joiner.",
+    how: "Only the status is kept here, never the files. Tick “Checked original” after you've seen the original in person.",
+  },
+  policy_acks: {
+    title: "Missing acknowledgements",
+    what: "Who hasn't accepted the latest version of each policy yet.",
+    how: "The first version is accepted by passing its knowledge check. When you publish a new version, everyone is asked again.",
+  },
+  circle_moderation: {
+    title: "Joiner Circle moderation",
+    what: "Posts the Helpdesk agent held or sent to HR, posts people reported, and the latest posts.",
+    how: "Nothing is hidden automatically — hiding a post needs your click.",
   },
 } satisfies Record<string, Explainer>;
 

@@ -79,7 +79,7 @@ export function PrejoinDocsDesk({ snap, me }: { snap: Snapshot; me: Employee }) 
   // Active joiners only: someone leaving or not joining has no documents left to bring.
   const joiners = snap.employees.filter((e) => e.role === "joiner" && !exitOf(snap, e.id)).sort((a, b) => String(b.joining_date).localeCompare(String(a.joining_date)));
   return (
-    <Section title="Pre-joining documents" subtitle="ID proof, PAN, address proof, education, bank details — status only; tick “Checked original” after seeing it in person" icon={IdCard} id="pre-joining-documents">
+    <Section title="Pre-joining documents" subtitle="ID, PAN, address, education and bank documents — status only" icon={IdCard} info="prejoin_docs" id="pre-joining-documents">
       <p className="mb-3 rounded-[10px] border-2 border-edge bg-accent-soft px-3 py-2 text-[14px] font-medium">{PREJOIN_NOTE}</p>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Pre-joining documents by joiner">
         <table className="w-full min-w-[720px] text-left text-[14px]">

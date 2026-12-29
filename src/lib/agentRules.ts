@@ -467,7 +467,7 @@ export function podLunchCandidates(snap: Snapshot, joiners: Employee[]): Candida
         trigger: "Pod milestone",
         facts: [`${p.name}: ${p.members.map((m) => `${m.name} (${m.department})`).join(", ")}`, `Completed ${POD_PHASE_LABEL.onboarding} together on ${formatDate(hit.on)}`],
         tone: "formal",
-        template: `Dear ${hr.name}, ${p.name} — ${names} — completed ${POD_PHASE_LABEL.onboarding} together on ${formatDate(hit.on)}. Suggest booking a pod lunch this week to celebrate (booking is SIMULATED). It's a shared milestone: no individual comparison.`,
+        template: `Dear ${hr.name}, ${p.name} — ${names} — completed ${POD_PHASE_LABEL.onboarding} together on ${formatDate(hit.on)}. Suggest booking a pod lunch this week to celebrate (a demo — nothing is really booked). It's a shared milestone: no individual comparison.`,
         proposed_changes: null,
       },
     ];

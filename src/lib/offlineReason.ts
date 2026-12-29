@@ -2,8 +2,7 @@
 // server setting) stays in the AI Control Room's audit log and the README.
 export function plainOfflineReason(reason: string | null | undefined): string {
   const r = reason ?? "";
-  if (/daily limit|budget|quota|429|rate/i.test(r)) return "daily AI limit reached";
-  if (/not set|no key|key/i.test(r)) return "no AI key on this server";
-  if (/timed? ?out|timeout/i.test(r)) return "the AI didn't answer in time";
-  return "the AI call didn't work";
+  if (/daily limit|budget|quota|429|rate/i.test(r)) return "the AI's daily limit was reached";
+  if (/not set|no key|key|configured|provider.*none/i.test(r)) return "the AI isn't switched on here";
+  return "the AI was busy";
 }

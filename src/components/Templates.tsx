@@ -15,7 +15,7 @@ export function JourneyTemplates({ snap }: { snap: Snapshot }) {
   const [open, setOpen] = useState<string | null>(null);
   const templates = [...snap.templates].sort((a, b) => Number(b.is_default) - Number(a.is_default) || a.name.localeCompare(b.name));
   return (
-    <Section title="Journey templates" subtitle="Templates are data: each is a list of activities with a phase, owner and day offsets" icon={Layers} info="templates">
+    <Section title="Journey templates" subtitle="Each template lists steps with a phase, owner and day" icon={Layers} info="templates">
       <ul className="overflow-hidden rounded-[10px] border-2 border-edge bg-surface">
         {templates.map((t) => {
           const acts = snap.activities.filter((a) => a.template_id === t.id).sort((a, b) => a.start_day - b.start_day || a.seq - b.seq);

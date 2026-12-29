@@ -364,7 +364,7 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
 
   return (
     <>
-      <Section title="Anonymous questions" subtitle="The Helpdesk agent answers what the documents cover; you approve the rest — nothing is public without your click" icon={Inbox} info="anon_questions" id="anonymous-questions">
+      <Section title="Anonymous questions" subtitle="Answer what the documents can't — nothing goes public without you" icon={Inbox} info="anon_questions" id="anonymous-questions">
         {!data ? (
           err ? (
             <p className="text-[14px] font-medium text-bad" role="alert">
@@ -496,7 +496,7 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
         )}
       </Section>
 
-      <Section title="Question insights" subtitle="What joiners ask anonymously, by topic — including what the documents answered on their own" icon={PieChart} info="question_insights" id="question-insights">
+      <Section title="Question insights" subtitle="What joiners ask anonymously, grouped by topic" icon={PieChart} info="question_insights" id="question-insights">
         {!data ? (
           <Skeleton rows={4} className="h-8" />
         ) : data.insights.total === 0 ? (

@@ -88,20 +88,9 @@ export function useRunAgents(me: Employee) {
 // ------------------------------------------------------------------ First-time explainer
 const EXPLAINER_KEY = (role: string) => `pravah.ai-explainer.${role}.v1`;
 
-/** "How your AI team works" — shown once per role (this browser), reopened from the "?" in the panel header. */
+/** "How your AI team works" — opened from the "?" in the panel header (the first-visit welcome already covers the basics). */
 function useExplainer(role: string) {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    try {
-      // After mount (localStorage), so the server and first client render match.
-      if (!localStorage.getItem(EXPLAINER_KEY(role))) {
-        const id = setTimeout(() => setOpen(true), 0);
-        return () => clearTimeout(id);
-      }
-    } catch {
-      /* private mode: just don't auto-open */
-    }
-  }, [role]);
   const close = () => {
     setOpen(false);
     try {
@@ -284,7 +273,7 @@ const SOURCE_PLAIN: Record<Nudge["draft_source"], { label: string; cls: string; 
   template: { label: "Standard wording", cls: "bg-neutral-soft", tip: "A ready-made message filled in with the facts (the AI was off or wasn't needed)." },
   edited: { label: "Edited by a person", cls: "bg-neutral-soft", tip: "Someone edited this message. The AI won't overwrite it." },
 };
-const DEMO_TIP = "SIMULATED. This is a demo: approving records the message in the activity feed. No real email, Slack message or call goes out.";
+const DEMO_TIP = "Demo — not really sent. Approving records the message in the activity feed. No real email, Slack message or call goes out.";
 
 /** A chip with a "?" that explains it in plain words. */
 function HelpChip({ label, tip, cls }: { label: string; tip: string; cls: string }) {
@@ -313,6 +302,8 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
   };
   const q = useMemo(() => queueGroups(snap, me, filter), [snap, me, filter]);
   const decided = useMemo(() => decidedFor(snap, me), [snap, me]);
+  const { run: startRun, busy: runBusy } = useRunAgents(me);
+  const neverRan = snap.agent_messages.length === 0;
   const [all, setAll] = useState(false);
   const [showDecided, setShowDecided] = useState(false);
   const LIMIT = 4;
@@ -347,7 +338,22 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
         </p>
       )}
       {q.total === 0 ? (
-        <Empty title={filter ? `No ${QUEUE_FILTERS[filter].label} waiting` : "Nothing waiting for you"}>When the AI suggests a reminder or a change to someone&apos;s plan, it lands here.</Empty>
+        <Empty
+          title={filter ? `No ${QUEUE_FILTERS[filter].label} waiting` : "Nothing waiting for you — all caught up"}
+          action={
+            neverRan ? (
+              <button type="button" className="btn btn-sm" disabled={runBusy} onClick={() => void startRun()}>
+                <Play className="h-4 w-4" aria-hidden /> {runBusy ? "Looking…" : "Let the AI team look now"}
+              </button>
+            ) : filter ? (
+              <button type="button" className="btn btn-sm" onClick={clearFilter}>
+                Show all suggestions
+              </button>
+            ) : undefined
+          }
+        >
+          {neverRan ? "The AI team hasn't looked at your joiners yet." : "New AI suggestions will land here."}
+        </Empty>
       ) : (
         <>
           <div className="space-y-6">
@@ -406,7 +412,7 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
 }
 
 export function StatusLabel({ n }: { n: Nudge }) {
-  if (n.status === "sent") return <HelpChip label="Sent · SIMULATED, not really sent" tip={DEMO_TIP} cls="bg-ok-soft" />;
+  if (n.status === "sent") return <HelpChip label="Sent · demo, not really sent" tip={DEMO_TIP} cls="bg-ok-soft" />;
   if (n.status === "approved") return <span className="chip bg-accent-soft normal-case tracking-normal">{n.kind === "learning" ? "On HR's list" : n.kind === "exit_action" ? "Done" : "Plan changed"}</span>;
   if (n.status === "dismissed") return <span className="chip bg-neutral-soft normal-case tracking-normal">Not now</span>;
   return <span className="chip bg-warn-soft normal-case tracking-normal">Waiting</span>;
@@ -534,7 +540,7 @@ function ProposalCard({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; 
         <div className="mb-1.5 flex flex-wrap items-center gap-2">
           <span className="label">{n.kind === "learning" ? "Suggestion for HR" : n.kind === "exit_action" ? "What changes" : `Message to ${recipient ? recipient.name : n.recipient_role === "it" ? "IT Helpdesk" : ROLE_LABEL[n.recipient_role]}`}</span>
           <HelpChip label={src.label} tip={src.tip} cls={src.cls} />
-          {n.kind !== "learning" && n.kind !== "exit_action" && <HelpChip label="SIMULATED · not really sent" tip={DEMO_TIP} cls="bg-warn-soft" />}
+          {n.kind !== "learning" && n.kind !== "exit_action" && <HelpChip label="Demo — not really sent" tip={DEMO_TIP} cls="bg-warn-soft" />}
         </div>
         {mode === "edit" ? (
           <textarea className="input min-h-28 text-[14px] leading-5" value={text} onChange={(e) => setText(e.target.value)} aria-label="Edit the message" maxLength={1500} autoFocus />

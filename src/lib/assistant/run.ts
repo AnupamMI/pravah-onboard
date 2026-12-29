@@ -50,7 +50,7 @@ export async function runAssistant(question: string, history: Turn[], ctx: ToolC
       if (res.tool_calls.length === 0) {
         const answer = (res.content ?? "").trim();
         if (!answer) return answerOffline(question, ctx, "The model returned an empty answer", llm.name);
-        if (!tools.some((t) => t.ok)) return answerOffline(question, ctx, "The model answered without checking any data, so the rules-based answer is shown", llm.name);
+        if (!tools.some((t) => t.ok)) return answerOffline(question, ctx, "The AI answered without checking your data, so the standard answer is shown", llm.name);
         // Grounding guard: a docs-only answer with nothing grounded must be the plain "I don't know".
         const onlyDocs = tools.filter((t) => t.ok).every((t) => t.name === "search_docs");
         if (onlyDocs && docResults.length && docResults.every((d) => !d.grounded)) {

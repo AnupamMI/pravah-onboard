@@ -15,7 +15,7 @@ import { useIdentity } from "@/lib/client/identity";
 import type { Employee, Snapshot } from "@/lib/types";
 import { AgentChip } from "./Agents";
 import { AppShell } from "./AppShell";
-import { AiUsageCard, fmt, Mini } from "./HrInsights";
+import { AiUsageCard, fmt, Mini } from "./controlRoom/AiUsage";
 import { Bar, Empty, PageHeader, Section } from "./ui";
 
 type Usage = UsageSummary & { provider: string; available: boolean; reason: string | null; models: { full: string | null; small: string | null } };

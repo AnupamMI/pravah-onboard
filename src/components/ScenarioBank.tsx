@@ -74,7 +74,7 @@ function BankView({ bank, err, me, open, setOpen, onChanged }: { bank: Bank | nu
     <Section
       id="scenario-bank"
       title="Scenario bank"
-      subtitle="Workplace scenarios for the knowledge checks — written once by the AI, shown to joiners only after HR approves them"
+      subtitle="Workplace scenarios for knowledge checks — joiners see them after you approve"
       icon={ClipboardCheck}
       count={bank ? total.draft : undefined}
     >

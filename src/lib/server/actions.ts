@@ -24,8 +24,8 @@ export class ActionError extends Error {
   }
 }
 
-export const TASK_CONFLICT = "This task was just updated by someone else — refreshed";
-export const CONFLICT = "This was just updated by someone else — refreshed";
+export const TASK_CONFLICT = "Someone just changed this task — refreshed";
+export const CONFLICT = "Someone just changed this — refreshed";
 
 /** Run an atomic store write; a StoreConflict becomes a 409 with `message`. */
 export async function atomically<T>(write: () => Promise<T>, message: string = CONFLICT): Promise<T> {

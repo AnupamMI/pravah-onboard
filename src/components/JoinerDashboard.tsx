@@ -94,7 +94,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         </Section>
       </div>
 
-      <Section title="Your 90-day journey" subtitle="Every activity from pre-joining to Day 90, by phase — hover or tap for details" icon={CalendarRange} info="journey">
+      <Section title="Your 90-day journey" subtitle="Every step from before Day 1 to Day 90" icon={CalendarRange} info="journey">
         <Gantt snap={snap} tasks={s.tasks} joining={me.joining_date!} />
       </Section>
 
@@ -110,7 +110,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
       <AnonCard snap={snap} me={me} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
-        <Section title="Feedback & surveys" subtitle="Week 1, Day 30, Day 60 and Day 90 — tell us how it's going" icon={MessageSquareText} info="surveys">
+        <Section title="Feedback & surveys" subtitle="Tell us how it's going — Week 1, Days 30, 60, 90" icon={MessageSquareText} info="surveys">
           <CheckpointCards snap={snap} me={me} />
           <div className="mt-4">
             <MyExpectations snap={snap} me={me} />

@@ -150,11 +150,13 @@ export function MetricStrip({ children }: { children: React.ReactNode }) {
   return <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">{children}</div>;
 }
 
-export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
+/** An empty state: one short friendly line, then (optionally) the next thing to do. */
+export function Empty({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="rounded-[10px] border-2 border-dashed border-line px-4 py-6 text-center">
       <div className="font-semibold">{title}</div>
       {children && <p className="meta mt-1">{children}</p>}
+      {action && <div className="mt-3 flex justify-center">{action}</div>}
     </div>
   );
 }

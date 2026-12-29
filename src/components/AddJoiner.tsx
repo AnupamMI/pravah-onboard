@@ -63,7 +63,7 @@ export function AddJoiner({ snap, me }: { snap: Snapshot; me: Employee }) {
   };
 
   return (
-    <Section title="Add new joiner" subtitle="The Journey agent picks the template and creates every task; then the agents check pre-joining readiness" icon={UserPlus} info="add_joiner" id="add-joiner">
+    <Section title="Add new joiner" subtitle="Add a person — the Journey agent builds their 90-day plan" icon={UserPlus} info="add_joiner" id="add-joiner">
       <form onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className={field}>
           <span className="label">Name</span>

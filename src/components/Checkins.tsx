@@ -312,7 +312,7 @@ export function ExpectationPanel({ snap, viewer, joiner, wide = false }: { snap:
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <AlignmentChip a={a} />
-        {r && (r.source === "llm" ? <span className="chip">AI summary · check before use</span> : <span className="chip bg-warn-soft">Rules summary{r.reason ? " · AI offline" : ""}</span>)}
+        {r && (r.source === "llm" ? <span className="chip">AI summary · check before use</span> : <span className="chip bg-warn-soft">Standard summary{r.reason ? " · AI offline" : ""}</span>)}
         {r?.cached && <span className="chip">cached</span>}
         <span className="meta">Compared: {a.basis === "day30" ? "Day-30 answers" : "pre-joining answers"} vs success measures by {a.measuresBy}</span>
       </div>

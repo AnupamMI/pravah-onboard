@@ -22,11 +22,11 @@ export default function AiTab({ snap, me, all }: HrTabProps) {
         <AgentBoard snap={snap} me={me} />
         <ApprovalQueue snap={snap} me={me} />
       </div>
-      <Section title="AI summary & interventions" subtitle="A short read-out and the top three things HR could do next" icon={Sparkles} info="ai_summary" action={<SummaryLabel snap={snap} />}>
+      <Section title="AI summary & interventions" subtitle="A short read-out and the top three next steps" icon={Sparkles} info="ai_summary" action={<SummaryLabel snap={snap} />}>
         <Summary all={all} snap={snap} />
       </Section>
-      <Section title="AI Control Room" subtitle="The AI core and its agents, what's waiting for a person, AI calls today and every call in the log" icon={Cpu} info="ai_audit">
-        <p className="mb-4 text-fg-2">See what each agent last did, whether it used the AI or fell back to the rules, the guardrails, and the full AI audit log.</p>
+      <Section title="AI Control Room" subtitle="What each AI agent did, and every AI call" icon={Cpu}>
+        <p className="mb-4 text-fg-2">See what each agent did last, when the AI helped, the safety rules, and every AI call.</p>
         <Link href={`/hr/ai?as=${me.id}`} className="btn-primary w-fit">
           Open the AI Control Room <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
@@ -61,7 +61,7 @@ function Summary({ all, snap }: { all: JoinerSummary[]; snap: Snapshot }) {
         <div className="rounded-[10px] border-2 border-edge p-4" style={{ background: "var(--agent-insight-soft)" }}>
           <div className="mb-1.5 flex flex-wrap items-center gap-2">
             <AgentChip agent="insight" />
-            <span className="meta">LLM-written from the themes below · facts and quotes are from the data</span>
+            <span className="meta">Written by AI from the themes below · facts and quotes come from real feedback</span>
           </div>
           <p className="leading-relaxed">{report.summary}</p>
         </div>
@@ -138,14 +138,14 @@ function SummaryLabel({ snap }: { snap: Snapshot }) {
   const report = latestInsight(snap);
   if (report?.source === "llm") {
     return (
-      <Tip content={<TipBody title="Analyst agent" lines={["Themes and quotes are picked by rules from real feedback.", "The LLM wrote the summary and interventions (one call per run, only when feedback changed)."]} />}>
+      <Tip content={<TipBody title="Analyst agent" lines={["Themes and quotes are picked by rules from real feedback.", "The AI worded the summary and next steps (once per run, only when feedback changed)."]} />}>
         <button type="button" className="chip" style={{ background: "var(--agent-insight-soft)" }}>Analyst agent</button>
       </Tip>
     );
   }
   return (
-    <Tip content={<TipBody title="Rules-based draft" lines={["Assembled from the rules. Run the agents with an LLM key set to get the Analyst agent's summary."]} />}>
-      <button type="button" className="chip bg-neutral-soft">Rules-based draft</button>
+    <Tip content={<TipBody title="Standard draft" lines={["Put together from your data with standard wording. When the AI is on, the Analyst agent words it after the next run."]} />}>
+      <button type="button" className="chip bg-neutral-soft">Standard draft</button>
     </Tip>
   );
 }

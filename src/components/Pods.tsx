@@ -47,7 +47,7 @@ export function PodCard({ snap, me }: { snap: Snapshot; me: Employee }) {
   const others = pod?.members.filter((m) => m.id !== me.id) ?? [];
 
   return (
-    <Section title="Your pod" subtitle="Joiners who started the same week — people to learn with, not compete with" icon={Users} info="pods">
+    <Section title="Your pod" subtitle="Joiners who started the same week — learn together" icon={Users} info="pods">
       {!pod ? (
         status?.optedOut ? (
           <div className="space-y-3">
@@ -173,7 +173,7 @@ export function HrPods({ snap, me }: { snap: Snapshot; me: Employee }) {
         </ul>
       )}
       {err && <p className="mt-2 text-[14px] font-medium text-bad" role="alert">{err}</p>}
-      <p className="meta mt-3">Opt-outs are private and not shown. A pod lunch is proposed when a pod completes Days 1–30 together (SIMULATED, needs approval).</p>
+      <p className="meta mt-3">Opt-outs are private and not shown. A pod lunch is proposed when a pod completes Days 1–30 together (a demo booking that needs approval).</p>
     </Section>
   );
 }

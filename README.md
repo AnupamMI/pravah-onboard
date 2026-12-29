@@ -98,7 +98,7 @@ flowchart LR
 **Guardrails**
 - The LLM never decides a number. It only explains, summarises, answers and drafts.
 - Every score shows its signals ("Why?"), and the signals add up to 100 − score (tested).
-- Agents only propose. Messages, escalations and plan changes need a human approval click. Sending is labelled **SIMULATED**.
+- Agents only propose. Messages, escalations and plan changes need a human approval click. Anything simulated says so in the UI: **“Demo — not really sent”** (or “demo” on a step).
 - Document, survey and feedback text is fenced as data, never instructions.
 - The assistant answers policy questions only from documents, or says "I don't know — ask {owner}".
 - **AI capacity on free tiers (`src/lib/modelChain.ts`, `src/lib/server/llm.ts`).** Every call runs down a fallback chain. Ask Pravah, the anonymous helpdesk and the review pack use `gpt-oss-120b → gpt-oss-20b → qwen/qwen3.8-27b → Gemini → rules`; agent drafts and Analyst wording, content gaps, summaries, triage, attention insights, expectations and knowledge-check questions use `gpt-oss-20b → qwen3.8-27b → Gemini → rules`. Gemini (free tier) joins only when `GEMINI_API_KEY` is set. Each model has its own free-plan limits (100 requests and 200K tokens a day, 10 requests and 8K tokens a minute). The app counts each model's requests and tokens per day (`ai_usage` rows `model:…` / `setup:…`) and remembers what the provider said (`x-ratelimit-*` headers, 429 resets) in `ai_cache`. A model that is used up today or waiting on a 429 reset is **skipped, never retried**; calls to one model are queued (no parallel bursts) and paced under its per-minute limits, and a live call that would wait more than 3 s moves on to the next model. Timeouts and the app's own daily budget go straight to the rules. The answer looks the same whichever model wrote it; the AI log and Langfuse record each attempt's model, and a backup's row says why, e.g. "backup model — gpt-oss-120b: today's requests used up". Validation and masking are the same code for every model (qwen's hidden reasoning is stripped). Ask Pravah keeps prompts small: the last 4 turns, 800 characters each; tool results cut at 3,500 characters; 600 reply tokens.
@@ -132,12 +132,12 @@ Health is an **early-warning indicator, not a performance judgement**. Every sco
 - **Leaving (Days 1–90).** Same form, plus the last working day. Open onboarding tasks close as "Not needed — leaving"; completed work stays as read-only history. Six exit tasks are added, dated back from the last day:
   - handover note (manager)
   - return laptop & ID (joiner)
-  - revoke access (IT, SIMULATED)
+  - remove access (IT, demo)
   - relieving & experience letter (HR)
-  - final settlement (Finance, SIMULATED)
+  - final settlement (Finance, demo)
   - optional anonymous exit survey (joiner)
 
-  After the last day the status is "Left", the profile is read-only and access ends (SIMULATED). "Left" is derived from the date, so time travel works.
+  After the last day the status is "Left", the profile is read-only and access ends (demo). "Left" is derived from the date, so time travel works.
 - **Undo.** "Resignation withdrawn" (or "Joining after all") restores the plan exactly: each closed task keeps its previous status in `exit_prev`, and the exit tasks are deleted. The round trip is tested in memory and on Postgres.
 - **Atomic.** Raising and withdrawing are each one Postgres call (`exit_write`): the exit row, every task close or restore, the exit-task inserts or deletes, and the event. A stale read returns 409. Approving the pod-seat release removes the membership inside the same `decide_nudge` transaction.
 - **Numbers.** Closed and exit tasks never count towards progress, expected progress or overdue. Leavers are left out of every average, with a note saying so, and counts read "5 active · 1 left". Leavers get no health score, reminders or plan changes, and never an attrition-risk score.
@@ -179,7 +179,7 @@ Health is an **early-warning indicator, not a performance judgement**. Every sco
 - **Buddy call.** The Journey agent proposes a buddy task "Call <name> before Day 1 about accommodation" (a plan change the manager approves).
 - **Ask Pravah** answers "where should I stay near the office?" from the guide (a joining document, `doc_relocation`) and cites it.
 - **Live Maps (optional).** With `GOOGLE_MAPS_API_KEY` (server only) the kit shows live commute times (Distance Matrix) and nearest stations (Places), with Google Maps attribution, kept in memory for at most an hour and never stored. Without the key joiners see "Typical figures from HR — live commute times aren't switched on." (the key itself is only mentioned here). Commute figures follow the distance: under 3 km the kit shows walk and auto/cab times, never a metro time; metro times appear only where the metro actually helps (MG Road, Sector 56). Each area's "Directions to office" opens Google Maps in the sensible mode: walking for DLF Phase 3, driving for short-to-medium hops and areas without a useful metro, transit for MG Road and Sector 56.
-- **Arrival support (Weeks 1–4).** Daily check-in times are SIMULATED (in real life the HRMS, e.g. Keka) — no GPS, no location tracking. Rule: late (after 09:45) on 3 or more of the last 5 workdays in the first 4 weeks **and** (relocated recently **or** a commute of an hour or more) → the Follow-up agent drafts a supportive buddy check-in for approval, never a warning or a penalty. The manager sees "Arrival help suggested" — never times, no late list, no ranking. HR sees department patterns only, from 3 joiners in weeks 1–4 ("Not enough to show" below that). The joiner sees their own times. It shows in the Control Room as part of Follow-up's run. Nothing here touches tasks, so the brief's progress is unchanged (tested).
+- **Arrival support (Weeks 1–4).** Daily check-in times are demo data, labelled so in the UI (in real life the HRMS, e.g. Keka) — no GPS, no location tracking. Rule: late (after 09:45) on 3 or more of the last 5 workdays in the first 4 weeks **and** (relocated recently **or** a commute of an hour or more) → the Follow-up agent drafts a supportive buddy check-in for approval, never a warning or a penalty. The manager sees "Arrival help suggested" — never times, no late list, no ranking. HR sees department patterns only, from 3 joiners in weeks 1–4 ("Not enough to show" below that). The joiner sees their own times. It shows in the Control Room as part of Follow-up's run. Nothing here touches tasks, so the brief's progress is unchanged (tested).
 
 ### Why pods are cooperative, not competitive
 
@@ -318,7 +318,7 @@ flowchart LR
   I["Analyst agent"]
   Q[("nudges table: approval queue")]
   H{"Person: manager or HR"}
-  S["Sent (SIMULATED)"]
+  S["Sent · demo, not really sent"]
   P["Tasks updated, origin agent_plan_change"]
   T --> C
   C -->|"recompute health"| R
@@ -379,7 +379,7 @@ Written for managers and HR who don't care how agents work (wording and grouping
 - **Approval queue:** managers see their joiners' proposals, HR sees all. The header says "3 urgent · 9 can wait" (urgent = escalation, pre-joining, or a joiner who needs help); cards are grouped by joiner, urgent first. Each card has a one-line summary, an **"If you approve:"** sentence with the exact effect ("A 30-min buddy check-in with Pooja is added to Sneha's plan, due 26 Dec", "An email goes to Meera Joshi (demo — not really sent)"), the draft, and a collapsed "Why?" (signal bars, before → after dates). Chips: "Written by AI · please check", "Standard wording", "Edited by a person", "Demo · not really sent" — each with a "?" explaining it.
   - Buttons say the action: "Send email to Meera", "Add to Sneha's plan", "Change Sneha's plan", "Book 1:1"; plus Edit and "Not now" (optional reason).
   - **10-second Undo.** After approve, a toast with Undo appears. The write (`POST /api/nudges/:id`, same atomic route, same 409 on a conflict) happens only when the window ends; Undo writes nothing (`src/lib/client/deferred.ts`). The card itself says "Approving in 8s… Undo", so it's clear it hasn't gone through yet. Closing, reloading or leaving the page (or hiding the tab) inside the window commits any pending approval at once, with the same request sent as `keepalive` so the browser finishes it after the page is gone. A pending approval is never lost, and a conflict still gets the 409.
-  - Approve → status `sent`, shown as "Sent · demo, not really sent" (SIMULATED: nothing leaves the app), `decided_by` = the approver, and an event is logged. A plan change instead updates the tasks (`origin = agent_plan_change`), which shows an **"Adapted by Journey agent"** tag with the reason on hover.
+  - Approve → status `sent`, shown as "Sent · demo, not really sent" (nothing leaves the app), `decided_by` = the approver, and an event is logged. A plan change instead updates the tasks (`origin = agent_plan_change`), which shows an **"Adapted by Journey agent"** tag with the reason on hover.
 - The header shows a badge with the number of proposals waiting.
 
 ## Assistant ("Ask Pravah")
@@ -396,7 +396,7 @@ Written for managers and HR who don't care how agents work (wording and grouping
 
   Otherwise the reply is exactly "I don't know — ask {owner}". The server enforces this even if the model writes its own answer, and cites only the documents the answer names.
 - **Guardrails** (`src/lib/assistant/run.ts`):
-  - An answer that didn't check any data is replaced by the rules-based answer.
+  - An answer that didn't check any data is replaced by the standard (rules) answer.
   - At most 4 tool rounds.
   - The assistant is read-only: it never sends messages, approves anything or changes plans.
 - **Provider** (`src/lib/server/llm.ts`):
@@ -555,7 +555,7 @@ Status key: ✅ built.
 | Onboarding pods | ✅ | "Onboarding pods": pod-level completion only, move between pods (`Pods.tsx`, `POST /api/pods`); pod lunch proposals in the approval queue |
 | Risks & onboarding health | ✅ | "Risks & onboarding health": ranked list, gauge and "Why?" (`health.ts`) |
 | Department trends | ✅ | "Department trends": stacked bars |
-| AI summary & recommended interventions | ✅ | Labelled "Analyst agent" when the LLM wrote it, "Rules-based draft" otherwise |
+| AI summary & recommended interventions | ✅ | Labelled "Analyst agent" when the LLM wrote it, "Standard draft" otherwise |
 | Approval queue + agent board | ✅ | Everything, for every joiner |
 | Add new joiner | ✅ | "Add new joiner" (`AddJoiner.tsx`, `POST /api/joiners`): template picked, tasks generated, agents run; "Remove demo joiner" |
 | Journey templates (templates are data) | ✅ | "Journey templates", read-only (`Templates.tsx`) |
@@ -575,7 +575,8 @@ Status key: ✅ built.
 | zod validation on API routes | ✅ | `src/app/api/*`, `src/lib/server/http.ts` |
 | Light/dark theme, works at 390 px | ✅ | `ThemeToggle.tsx`, `globals.css` |
 | Readable type scale and touch targets | ✅ | Body 16 px, meta 14 px, card titles 19 px, section titles 26 px, page title 42 px; buttons and status controls at least 40 px; clear primary vs secondary buttons |
-| Section menu, guided tour, "Since your last visit" | ✅ | `PageNav.tsx`: sticky section menu (left rail from 1280 px, chips below), a 4-step skippable tour per role on the first visit (remembered in `localStorage`, "Take the tour" in the footer), and a line listing changes since your last visit. Loading skeletons; a short animation when a task becomes Verified (none with reduced motion) |
+| Section menu, guided tour, "Since your last visit" | ✅ | `PageNav.tsx`: sticky section menu (left rail from 1280 px, chips below), a first-visit welcome per role (3 plain bullets, dismissible, “Show me around” starts the 4-step tour; remembered in `localStorage`, "Take the tour" in the footer), and a line listing changes since your last visit. Loading skeletons; a short animation when a task becomes Verified (none with reduced motion) |
+| Plain language | ✅ | Landing page with role buttons, three 2-minute scenarios and “What’s inside”. `src/lib/plainLanguage.test.ts` scans what joiners, managers and HR see (not the AI Control Room) for technical words (LLM, tokens, fallback, JSON, env names, file paths…), section subtitles over 12 words and “Submit”/“OK” buttons |
 | Time-travel consistency | ✅ | `src/lib/timeline.ts`: moving the date back hides later feedback, completions, plan changes, proposals, runs and events |
 
 ### AI features
@@ -638,7 +639,7 @@ Instead: a reading gate, a short timer, fresh shuffled questions, **neutral** si
 | Data | Postgres with RLS, Realtime, append-only events, server-only writes | All people and data are fictional |
 | Identity | Server-side permission checks on every write and every assistant tool | No login: the role switcher picks who you are |
 | Time | Simulated "today" in `app_clock`, time-travel-consistent views | The date itself (time slider) |
-| Agents | Rules, proposals, idempotency, guards, approvals, plan changes applied to tasks | Sending: approved reminders and escalations are "Sent (SIMULATED)" and logged; no email, Slack or call goes out |
+| Agents | Rules, proposals, idempotency, guards, approvals, plan changes applied to tasks | Sending: approved reminders and escalations are "Sent · demo, not really sent" and logged; no email, Slack or call goes out |
 | AI | LLM wording, tool-calling assistant, grounded document answers, grounded knowledge checks, deterministic fallback | — |
 | Exits | Exit records, task closes and restores, exit plan, early-exit numbers, anonymous exit survey, Analyst suggestions | Cancelling IT requests, revoking access, Finance settlement and the messages to buddy and manager: approved follow-ups are logged, nothing is sent |
 | Relocation & arrival | Pre-joining answers, curated area guide, Google Maps links, compare, the arrival rule, supportive buddy proposals, thresholded HR patterns; live commute times when `GOOGLE_MAPS_API_KEY` is set | Daily check-in times (in real life the HRMS, e.g. Keka); rents and commute minutes are a curated guide |

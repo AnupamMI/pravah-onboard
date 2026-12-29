@@ -225,7 +225,7 @@ export interface ArrivalCheckin {
   check_in: string; // HH:MM, local time
   source: "simulated_hrms";
 }
-export const ARRIVAL_SOURCE_LABEL = "SIMULATED check-in times — in real life these come from the HRMS (e.g. Keka). No GPS, no location tracking.";
+export const ARRIVAL_SOURCE_LABEL = "Demo check-in times — in real life they come from the HR system (e.g. Keka). No GPS, no location tracking.";
 export const isWorkday = (day: string) => {
   const d = new Date(`${day}T00:00:00Z`).getUTCDay();
   return d !== 0 && d !== 6;
