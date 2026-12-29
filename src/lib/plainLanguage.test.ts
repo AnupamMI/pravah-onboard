@@ -6,11 +6,12 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import * as L from "./landingCopy";
 
 const ROOTS = ["src/components", "src/app"];
 const SKIP = [/[\\/]controlRoom[\\/]/, /AiAudit\.tsx$/, /[\\/]app[\\/]hr[\\/]ai[\\/]/, /[\\/]app[\\/]api[\\/]/, /\.test\./, /chartOrder\.ts$/];
 // Shared text modules that end up on screen.
-const EXTRA = ["src/lib/explain.ts", "src/lib/agents/plain.ts", "src/lib/offlineReason.ts", "src/lib/client/data.tsx"];
+const EXTRA = ["src/lib/landingCopy.ts", "src/lib/explain.ts", "src/lib/agents/plain.ts", "src/lib/offlineReason.ts", "src/lib/client/data.tsx"];
 
 /** Banned in visible text (case-insensitive unless noted). */
 export const JARGON: { re: RegExp; why: string }[] = [
@@ -152,3 +153,38 @@ describe("plain language in what people see", () => {
     expect(f.some((x) => x.kind === "button" && x.text === "OK")).toBe(true);
   });
 });
+
+// The landing page is read in seconds: a short headline, and every other line within 8 words. Descriptions are
+// tighter still (6 words; 4 for each AI helper). Arrows and dashes don't count as words.
+describe("landing page stays short", () => {
+  const words = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  const over = (lines: string[], max: number) => lines.filter((t) => words(t) > max).map((t) => `${words(t)}: ${t}`);
+
+  it("headline ≤ 8 words, every other line ≤ 8 words", () => {
+    expect(words(`${L.HEADLINE.before} ${L.HEADLINE.highlight}`)).toBeLessThanOrEqual(8);
+    const lines = [
+      // SUBLINE is the one exception: the agreed wording is 9 words, and it is pinned word for word below.
+      L.EYEBROW, L.TRY_TITLE, L.INSIDE_TITLE, L.HOW_TITLE, L.TEAM_TITLE, L.TEAM_SUB, L.CREDIT, L.trustChecks(999),
+      ...L.ROLES.flatMap((r) => [r.label, r.who]),
+      ...L.SCENARIOS.map((x) => x.title), ...L.INSIDE.map((t) => t.title), ...L.STEPS.map((s) => s.title), ...L.TRUST,
+    ];
+    expect(over(lines, 8)).toEqual([]);
+  });
+
+  it("descriptions ≤ 6 words, AI helpers ≤ 4", () => {
+    expect(over([...L.SCENARIOS, ...L.INSIDE, ...L.STEPS].map((x) => x.body), 6)).toEqual([]);
+    expect(over([L.COORDINATOR, ...Object.values(L.AGENT_COPY)].map((a) => a.body), 4)).toEqual([]);
+  });
+
+  it("uses the agreed headline and scenario lines", () => {
+    expect(`${L.HEADLINE.before} ${L.HEADLINE.highlight}`).toBe("90-day onboarding, kept in sync");
+    expect(L.HEADLINE.highlight).toBe("in sync");
+    expect(L.SUBLINE).toBe("AI suggests. People decide. Everyone sees the same plan.");
+    expect(L.SCENARIOS.map((x) => `${x.title} — ${x.body}`)).toEqual([
+      "Missed POSH → escalation — HR approves the follow-up",
+      "Bad Day-30 survey → buddy check-in — Manager approves a check-in",
+      "New Product joiner → plan built — A 90-day plan in seconds",
+    ]);
+  });
+});
+

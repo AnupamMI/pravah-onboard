@@ -768,7 +768,8 @@ h1,
   background: #f5f1e8;
   border: 2px solid #1c1b19;
   border-radius: 14px;
-  padding: 6px;
+  padding: 0;
+  overflow: hidden;
   box-shadow: 5px 5px 0 #1c1b19;
 }
 [data-theme="dark"] .hero-art {
