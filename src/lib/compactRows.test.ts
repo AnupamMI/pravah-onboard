@@ -27,7 +27,7 @@ describe("compact task rows (My responsibilities, Pending & overdue)", () => {
 
   it("landing role cards: a heading, three equal cards, no leading ellipsis", () => {
     expect(ROLES_TITLE).toBe("See it as");
-    expect(ROLES.map((r) => `${r.label} — ${r.who}`)).toEqual(["New joiner — Sneha · Day 31", "Manager — Ananya · HR Manager", "HR — Meera · People Partner"]);
+    expect(ROLES.map((r) => `${r.label} — ${r.who}`)).toEqual(["New joiner — Sneha · Day 31", "Manager — Ananya · Manager", "HR — Meera · HR"]);
     for (const r of ROLES) expect(r.label).not.toMatch(/^…|^\.\.\./);
   });
 });

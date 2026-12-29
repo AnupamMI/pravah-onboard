@@ -10,8 +10,8 @@ export const ROLES_TITLE = "See it as";
 export const START_TAG = "Start here";
 export const ROLES = [
   { key: "joiner", href: "/joiner?as=emp_sneha", label: "New joiner", who: "Sneha · Day 31" },
-  { key: "manager", href: "/manager?as=emp_ananya", label: "Manager", who: "Ananya · HR Manager" },
-  { key: "hr", href: "/hr?as=emp_meera", label: "HR", who: "Meera · People Partner" },
+  { key: "manager", href: "/manager?as=emp_ananya", label: "Manager", who: "Ananya · Manager" },
+  { key: "hr", href: "/hr?as=emp_meera", label: "HR", who: "Meera · HR" },
 ] as const;
 
 /** Hero hotspot chips: a short label, and one line that shows on hover / focus. */
