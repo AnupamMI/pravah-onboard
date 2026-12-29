@@ -1,7 +1,8 @@
 "use client";
-// HR overview › the AI core, small: a static drawing of the core (SVG — no three.js on /hr), one line of real numbers
-// and the two things HR does with it. Numbers: the same model as the Control Room (src/lib/controlRoom.ts) from the
-// snapshot, plus today's AI-call count from the AI log (/api/ai-audit?summary=1).
+// HR overview › the AI core, small: a static drawing of the core (SVG — no three.js on /hr), one plain line
+// ("AI ready · last check 2 h ago · 7 urgent waiting") and the two things HR does with it. Run and queue facts: the
+// same model as the Control Room (src/lib/controlRoom.ts); "AI ready": the assistant's status check (no AI call).
+// AI usage numbers stay in the AI Control Room.
 import { ArrowRight, Loader2, Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -19,40 +20,40 @@ function useNow(ms: number) {
   return now;
 }
 
-/** Today's AI calls, live app vs setup scripts (null while loading or if the log can't be read). Re-read when
- *  something new happens. */
-function useCallsToday(me: Employee, version: string | undefined): { live: number; setup: number } | null {
-  const [calls, setCalls] = useState<{ live: number; setup: number } | null>(null);
+/** Is the AI on? From the assistant's status check (no AI call, no quota). null while loading or unreadable. */
+function useAiReady(): boolean | null {
+  const [ready, setReady] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;
-    fetch(`/api/ai-audit?actorId=${encodeURIComponent(me.id)}&summary=1`, { cache: "no-store" })
+    fetch("/api/assistant", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        const s = j?.result?.summary;
-        if (live) setCalls(typeof s?.calls === "number" ? { live: s.calls, setup: s.setupCalls ?? 0 } : null);
-      })
+      .then((j) => live && setReady(typeof j?.available === "boolean" ? j.available : null))
       .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [me.id, version]);
-  return calls;
+  }, []);
+  return ready;
 }
 
-/** "3 live AI calls today · 241 setup" — setup scripts (scenario:warm) never read as app traffic. */
-export function liveCallsText(live: number, setup: number): string {
-  return `${live} live AI call${live === 1 ? "" : "s"} today${setup ? ` · ${setup} setup` : ""}`;
+/** The card's one line, in plain words: "AI ready · last check 2 h ago · 7 urgent waiting". Usage numbers live in the
+ *  AI Control Room. */
+export function aiCoreLine(o: { ai: boolean | null; running: boolean; lastCheck: string | null; urgent: number }): string[] {
+  const ai = o.ai === null ? "Checking the AI…" : o.ai ? "AI ready" : "AI off — standard wording is used";
+  if (o.running) return [ai, "checking now"];
+  if (!o.lastCheck) return [ai, "no check yet — press Run agents now"];
+  return [ai, `last check ${o.lastCheck}`, o.urgent ? `${o.urgent} urgent waiting` : "nothing urgent"];
 }
 
 export function AiCoreCard({ snap, me }: { snap: Snapshot; me: Employee }) {
   const now = useNow(30_000);
   const room = useMemo(() => buildControlRoom(snap, me, [], now), [snap, me, now]);
-  const calls = useCallsToday(me, snap.events[0]?.id);
+  const ai = useAiReady();
   const { run, busy, err } = useRunAgents(me);
   const running = busy || room.run?.running === true;
   const urgent = room.waiting.urgent;
   const state = running ? "working" : urgent > 0 ? "attention" : "idle";
-  const callsText = calls === null ? "… live AI calls today" : liveCallsText(calls.live, calls.setup);
+  const parts = aiCoreLine({ ai, running, lastCheck: room.run ? ago(room.run.at, now) : null, urgent });
 
   return (
     <section aria-labelledby="ai-core-card-title" className="card flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -64,20 +65,15 @@ export function AiCoreCard({ snap, me }: { snap: Snapshot; me: Employee }) {
           <h2 id="ai-core-card-title" className="font-display text-lg leading-6 font-bold">
             AI core
           </h2>
-          <p className="text-[15px] leading-[22px] text-fg-2" aria-live="polite">
-            {running ? (
-              <span className="font-semibold text-fg">Agents running now</span>
-            ) : !room.run ? (
-              <span>No runs yet — press Run agents now</span>
-            ) : (
-              <>
-                <span className={urgent ? "font-semibold text-bad" : ""}>{urgent ? `${urgent} urgent waiting` : "Nothing urgent"}</span>
-                <span aria-hidden> · </span>
-                <span>last run {ago(room.run.at, now)}</span>
-              </>
-            )}
-            <span aria-hidden> · </span>
-            <span className="tabular-nums">{callsText}</span>
+          {/* Room for the longest line on a phone, so the line arriving doesn't push the card down. */}
+          <p className="min-h-[66px] text-[15px] leading-[22px] text-fg-2 sm:min-h-[22px]" aria-live="polite">
+            {/* Shown once the AI status is known: text appearing in reserved space doesn't move anything. */}
+            {ai !== null && parts.map((t, i) => (
+              <span key={t}>
+                {i > 0 && <span aria-hidden> · </span>}
+                <span className={running && i === 1 ? "font-semibold text-fg" : urgent > 0 && i === 2 ? "font-semibold text-bad" : ""}>{t}</span>
+              </span>
+            ))}
           </p>
           {err && (
             <p className="text-[14px] text-bad" role="alert">

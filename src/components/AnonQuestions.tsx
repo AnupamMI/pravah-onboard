@@ -1,7 +1,7 @@
 "use client";
 // "Ask HR anything, anonymously": the joiner's question box + the public FAQ, and HR's triaged queue + insights.
 // The ask request carries only the question and the department — never who is asking (src/lib/anon.ts).
-import { BookOpen, Check, EyeOff, HelpCircle, Inbox, Loader2, MessageCircleQuestion, PieChart, Search, Send, ShieldAlert, ShieldOff, Sparkles, Undo2, Users } from "lucide-react";
+import { BookOpen, Check, EyeOff, HelpCircle, Inbox, Loader2, MessageCircleQuestion, PenLine, PieChart, Search, Send, ShieldAlert, ShieldOff, Sparkles, Undo2 } from "lucide-react";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { realtimeClient } from "@/lib/client/realtime";
 import { useCallback, useEffect, useState } from "react";
@@ -13,7 +13,7 @@ import { formatDate } from "@/lib/dates";
 import type { Employee, Snapshot } from "@/lib/types";
 import { DocViewer } from "./shared";
 import { InfoButton } from "./Tip";
-import { Bar, Empty, Section, ShowAll, Skeleton } from "./ui";
+import { Bar, Collapse, Empty, Section, ShowAll, Skeleton } from "./ui";
 
 type AskResult =
   | { route: "safety"; safety: { title: string; text: string; routes: readonly { label: string; detail: string }[] } }
@@ -385,32 +385,37 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
 
             {tab === "pending" &&
               (data.pending.length === 0 ? (
-                <Empty title="Nothing needs you right now">Questions the documents can&apos;t answer land here with the AI&apos;s reason and a draft reply.</Empty>
+                <Empty title="Nothing needs you right now">Questions the documents can&apos;t answer land here with the reason and a draft reply.</Empty>
               ) : (
-                <ul className="space-y-3">
+                <ul className="space-y-2">
                   {data.pending.map((q) => {
                     const draft = drafts[q.id] ?? q.draft_reply ?? "";
                     const placeholder = /\[add [^\]]*\]/i.test(draft);
+                    const replyId = `anon-reply-${q.id}`;
                     return (
-                      <li key={q.id} className="panel space-y-2.5 p-3.5">
-                        <div className="flex flex-wrap items-start gap-2">
-                          <span className="min-w-0 flex-1 font-semibold">“{q.question}”</span>
-                          {(q.me_too ?? 1) > 1 && (
-                            <span className="chip bg-accent-soft" title="Similar questions merged into this one">
-                              <Users className="h-3 w-3" aria-hidden /> Me too ×{q.me_too}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="chip max-w-full whitespace-normal bg-warn-soft normal-case tracking-normal">Sent to HR — {q.triage_reason ?? "not covered by any document"}</span>
-                          <span className="meta">
-                            {q.triage_source === "llm" ? "Helpdesk · AI" : "Helpdesk · rules"} · asked {formatDate(q.created_at)}
-                            {q.department ? ` · ${q.department}` : " · department withheld (fewer than 3 joiners)"}
+                      <AnonRow
+                        key={q.id}
+                        q={q}
+                        meta={askedLine(q)}
+                        status={
+                          <span className="chip bg-warn-soft normal-case tracking-normal">
+                            Needs a reply{(q.me_too ?? 1) > 1 ? ` · ${q.me_too} asked` : ""}
                           </span>
-                        </div>
+                        }
+                        action={(open) => (
+                          <button type="button" className="btn-primary btn-sm" onClick={() => open(replyId)}>
+                            <PenLine className="h-4 w-4" aria-hidden /> Write reply
+                          </button>
+                        )}
+                      >
+                        <p className="text-[14px] text-fg-2">
+                          <b className="font-semibold text-fg">Why it came to you:</b> {plainReason(q.triage_reason)}
+                          {(q.me_too ?? 1) > 1 && <> · {q.me_too} joiners asked the same thing (merged)</>}
+                          {!q.department && <> · Department hidden — fewer than 3 joiners share it, so it could point to someone.</>}
+                        </p>
                         <label className="block">
                           <span className="label">{q.draft_reply ? "AI draft — edit, then approve" : "Public reply"}</span>
-                          <textarea className="input mt-1 min-h-[88px]" maxLength={1500} placeholder="Write a public reply — every joiner will see it" value={draft} onChange={(e) => setDrafts((d) => ({ ...d, [q.id]: e.target.value }))} />
+                          <textarea id={replyId} className="input mt-1 min-h-[88px]" maxLength={1500} placeholder="Write a public reply — every joiner will see it" value={draft} onChange={(e) => setDrafts((d) => ({ ...d, [q.id]: e.target.value }))} />
                         </label>
                         {placeholder && <p className="meta">Fill in the [add …] part before publishing.</p>}
                         <div className="flex flex-wrap gap-2">
@@ -424,7 +429,7 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
                             <ShieldOff className="h-4 w-4" aria-hidden /> Mark as spam
                           </button>
                         </div>
-                      </li>
+                      </AnonRow>
                     );
                   })}
                 </ul>
@@ -436,17 +441,17 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
               ) : (
                 <ul className="space-y-2">
                   {data.held.map((q) => (
-                    <li key={q.id} className="flex flex-wrap items-center gap-2 rounded-[10px] border-[1.5px] border-dashed border-line px-3 py-2">
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-fg-2">“{q.question}”</span>
-                        <span className="meta block">
-                          Held: {q.triage_reason === "spam" ? "looks like spam" : q.triage_reason === "abuse" ? "abusive language" : (q.triage_reason ?? "spam or abuse")} · {q.triage_source === "llm" ? "AI" : "rules"} · {formatDate(q.created_at)}
-                        </span>
-                      </span>
-                      <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => act(q.id, "/api/questions/moderate", { action: "restore" })}>
-                        <Undo2 className="h-4 w-4" aria-hidden /> Not spam — restore
-                      </button>
-                    </li>
+                    <AnonRow
+                      key={q.id}
+                      q={q}
+                      meta={`Held: ${q.triage_reason === "spam" ? "looks like spam" : q.triage_reason === "abuse" ? "abusive language" : (q.triage_reason ?? "spam or abuse")} · ${formatDate(q.created_at)}`}
+                      status={<span className="chip bg-neutral-soft normal-case tracking-normal">Held</span>}
+                      action={() => (
+                        <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => act(q.id, "/api/questions/moderate", { action: "restore" })}>
+                          <Undo2 className="h-4 w-4" aria-hidden /> Not spam — restore
+                        </button>
+                      )}
+                    />
                   ))}
                 </ul>
               ))}
@@ -457,16 +462,25 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
               ) : (
                 <ul className="space-y-2">
                   {data.answered.map((q) => (
-                    <li key={q.id} className="panel space-y-1 p-3">
-                      <div className="flex flex-wrap items-start gap-2">
-                        <span className="min-w-0 flex-1 font-semibold">“{q.question}”</span>
-                        {(q.me_too ?? 1) > 1 && <span className="chip bg-accent-soft">Me too ×{q.me_too}</span>}
+                    <AnonRow
+                      key={q.id}
+                      q={q}
+                      meta={askedLine(q)}
+                      status={
+                        <span className="chip bg-ok-soft normal-case tracking-normal">
+                          Answered{(q.me_too ?? 1) > 1 ? ` · ${q.me_too} asked` : ""}
+                        </span>
+                      }
+                      action={() => (
                         <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => act(q.id, "/api/questions/moderate", { action: "hide" })}>
                           <EyeOff className="h-4 w-4" aria-hidden /> Hide
                         </button>
-                      </div>
-                      <p className="text-fg-2">{q.reply}</p>
-                    </li>
+                      )}
+                    >
+                      <p className="text-fg-2">
+                        <b className="font-semibold text-fg">Public reply:</b> {q.reply}
+                      </p>
+                    </AnonRow>
                   ))}
                 </ul>
               ))}
@@ -477,12 +491,17 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
               ) : (
                 <ul className="space-y-2">
                   {data.hidden.map((q) => (
-                    <li key={q.id} className="flex flex-wrap items-center gap-2 rounded-[10px] border-[1.5px] border-dashed border-line px-3 py-2">
-                      <span className="min-w-0 flex-1 text-fg-2">“{q.question}”</span>
-                      <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => act(q.id, "/api/questions/moderate", { action: "restore" })}>
-                        <Undo2 className="h-4 w-4" aria-hidden /> Restore
-                      </button>
-                    </li>
+                    <AnonRow
+                      key={q.id}
+                      q={q}
+                      meta={askedLine(q)}
+                      status={<span className="chip bg-neutral-soft normal-case tracking-normal">Hidden</span>}
+                      action={() => (
+                        <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => act(q.id, "/api/questions/moderate", { action: "restore" })}>
+                          <Undo2 className="h-4 w-4" aria-hidden /> Restore
+                        </button>
+                      )}
+                    />
                   ))}
                 </ul>
               ))}
@@ -491,7 +510,7 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
                 {actionErr}
               </p>
             )}
-            <p className="meta">No names are ever stored. Helpdesk agent decisions appear on the agent board with the next agent run (batched, so no per-question timestamps).</p>
+            <p className="meta">No names are ever stored. Open a question to see the draft and why it came to you.</p>
           </div>
         )}
       </Section>
@@ -539,6 +558,69 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
           </div>
         )}
       </Section>
+    </>
+  );
+}
+
+/** "not covered by any document" → "not in any document" — the Helpdesk's reason, in plain words. */
+export function plainReason(r: string | null | undefined): string {
+  if (!r || r === "not covered by any document") return "not in any document";
+  if (/^ambiguous/.test(r)) return "the documents don't settle it";
+  if (r === "depends on personal situation") return "depends on the person's situation";
+  return r;
+}
+
+/** "Asked 18 Dec · not in any document · Engineering" — no tool names, no "rules". */
+export function askedLine(q: Pick<Row, "created_at" | "triage_reason" | "department" | "status">): string {
+  const reason = q.status === "pending" ? ` · ${plainReason(q.triage_reason)}` : "";
+  return `Asked ${formatDate(q.created_at)}${reason} · ${q.department ?? "department hidden"}`;
+}
+
+/** One compact row: the question on one line, its status and the main action; the rest opens below (click or Enter). */
+function AnonRow({ q, meta, status, action, children }: { q: Row; meta: string; status: React.ReactNode; action: (open: (focusId?: string) => void) => React.ReactNode; children?: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const detailsId = `anon-q-${q.id}`;
+  const openTo = (focusId?: string) => {
+    setOpen(true);
+    if (focusId) setTimeout(() => document.getElementById(focusId)?.focus(), 0);
+  };
+  const toggle = () => children && setOpen((o) => !o);
+  return (
+    <li className={`rounded-[10px] border-[1.5px] bg-raised ${open ? "border-edge" : "border-line"}`}>
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 ${children ? "cursor-pointer" : ""}`} onClick={(e) => !(e.target instanceof Element && e.target.closest("button, a, input, textarea, label")) && toggle()}>
+        {children ? (
+          <button type="button" className="flex min-w-0 flex-1 basis-60 items-start gap-2.5 rounded text-left" aria-expanded={open} aria-controls={detailsId} onClick={toggle}>
+            <AnonRowText q={q} meta={meta} open={open} />
+          </button>
+        ) : (
+          <span className="flex min-w-0 flex-1 basis-60 items-start gap-2.5">
+            <AnonRowText q={q} meta={meta} open />
+          </span>
+        )}
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          {status}
+          {action(openTo)}
+        </span>
+      </div>
+      {children && (
+        <Collapse open={open}>
+          <div id={detailsId} className="space-y-3 border-t-[1.5px] border-line px-3 pt-3 pb-3">
+            {children}
+          </div>
+        </Collapse>
+      )}
+    </li>
+  );
+}
+
+function AnonRowText({ q, meta, open }: { q: Row; meta: string; open: boolean }) {
+  return (
+    <>
+      <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" aria-hidden />
+      <span className="min-w-0">
+        <span className={`leading-snug font-semibold ${open ? "block" : "line-clamp-1"}`}>“{q.question}”</span>
+        <span className="meta mt-0.5 block">{meta}</span>
+      </span>
     </>
   );
 }

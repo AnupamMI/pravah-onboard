@@ -623,10 +623,13 @@ describe("AI calls today: live app traffic vs setup scripts", () => {
     expect(hourlySpark(rows, Date.parse(`${day}T09:30:00Z`)).reduce((a, b) => a + b, 0)).toBe(2);
     expect(SETUP_FEATURES).toEqual(["scenario_gen"]);
   });
-  it("labels: '3 live AI calls today · 241 setup' on the HR card and in the Control Room", async () => {
-    const { liveCallsText } = await import("@/components/AiCoreCard");
-    expect(liveCallsText(3, 241)).toBe("3 live AI calls today · 241 setup");
-    expect(liveCallsText(1, 0)).toBe("1 live AI call today");
+  it("the HR card says it in plain words ('AI ready · last check 2 h ago · 7 urgent waiting'); call counts stay in the Control Room", async () => {
+    const { aiCoreLine } = await import("@/components/AiCoreCard");
+    expect(aiCoreLine({ ai: true, running: false, lastCheck: "2 h ago", urgent: 7 }).join(" · ")).toBe("AI ready · last check 2 h ago · 7 urgent waiting");
+    expect(aiCoreLine({ ai: false, running: false, lastCheck: "5 min ago", urgent: 0 }).join(" · ")).toBe("AI off — standard wording is used · last check 5 min ago · nothing urgent");
+    expect(aiCoreLine({ ai: true, running: true, lastCheck: "1 h ago", urgent: 3 }).join(" · ")).toBe("AI ready · checking now");
+    expect(aiCoreLine({ ai: true, running: false, lastCheck: null, urgent: 0 })[1]).toMatch(/no check yet/);
+    expect(readFileSync("src/components/AiCoreCard.tsx", "utf8")).not.toMatch(/live AI calls|ai-audit/);
     const room = readFileSync("src/components/controlRoom/ControlRoom.tsx", "utf8");
     expect(room).toContain("Live AI calls today");
     expect(room).toMatch(/· setup <b/);

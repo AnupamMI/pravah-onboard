@@ -228,3 +228,67 @@ export function approveEffect(n: Nudge, snap: Snapshot): string {
   if (n.kind === "escalation") return `An email goes to ${toName} to follow up on ${jf}'s overdue required training ${DEMO}.`;
   return `An email goes to ${toName} ${DEMO}.`;
 }
+
+// ------------------------------------------------------------------ compact queue rows: one plain sentence + a short button
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const recipientFirst = (n: Nudge, snap: Snapshot) => {
+  const to = person(snap, n.recipient_id);
+  return to ? first(to.name) : n.recipient_role === "it" ? "IT" : n.recipient_role === "hr" ? "HR" : `the ${n.recipient_role}`;
+};
+
+/** "A 30-min buddy check-in with Pooja" — from a plan change's added task. */
+function addedTask(c: Extract<NonNullable<Nudge["proposed_changes"]>[number], { op: "add" }>, snap: Snapshot): string {
+  const mins = /\((\d+) min\)/.exec(c.task.title)?.[1];
+  const title = lowerFirst(c.task.title.replace(/\s*\(\d+ min\)$/, ""));
+  const owner = person(snap, c.task.owner_id);
+  return `a ${mins ? `${mins}-min ` : ""}${title}${owner ? ` with ${first(owner.name)}` : ""}`;
+}
+
+/**
+ * The row's one plain sentence: what approving does, to whom, with dates and day counts kept. Built from the
+ * suggestion's own fields (the stored summary stays as the agents wrote it). E.g. "Escalate Sneha's 5 overdue required
+ * trainings to HR (Meera)", "Remind Ananya: Manager & Buddy Calls for Sneha is 33 days late (+3 more)".
+ */
+export function plainTitle(n: Nudge, snap: Snapshot, me: Pick<Employee, "id">): string {
+  const joiner = person(snap, n.employee_id);
+  const jf = joiner ? first(joiner.name) : "the joiner";
+  const to = recipientFirst(n, snap);
+  if (n.kind === "escalation") {
+    const count = n.signals?.items?.length || Number(/^(\d+)/.exec(n.summary)?.[1]) || 0;
+    return `Escalate ${jf}'s ${count ? `${count} ` : ""}overdue required training${count === 1 ? "" : "s"} to ${n.recipient_role === "hr" ? `HR (${to})` : to}`;
+  }
+  if (n.kind === "plan_change" && n.proposed_changes?.length) {
+    const adds = n.proposed_changes.flatMap((c) => (c.op === "add" ? [addedTask(c, snap)] : []));
+    const moves = n.proposed_changes.flatMap((c) => (c.op === "reschedule" ? [`move ${c.title} to ${formatDate(c.to.start_date)}`] : []));
+    if (adds.length) return `Add ${listText(adds)} to ${jf}'s plan${moves.length ? `, and ${listText(moves)}` : ""}`;
+    return `${cap(listText(moves))} in ${jf}'s plan`;
+  }
+  if (n.reason === "expectations_gap") {
+    return n.recipient_id === me.id ? `Talk about role expectations with ${jf} in your next 1:1` : `Ask ${to} to talk about role expectations with ${jf} in their next 1:1`;
+  }
+  if (n.reason === "arrival_help") return `Ask ${to} to check in with ${jf} about settling in`;
+  // "<what> — reminder to <name>" (overdue, policy, manager note, milestone prep, pre-joining) → "Remind <first>: <what>"
+  const r = /^(.*?) — (?:pre-joining )?reminder to (.+)$/.exec(n.summary);
+  if (r) {
+    const what = r[1].replace(/^No /, "no ");
+    return `Remind ${n.recipient_role === "joiner" ? jf : to}: ${what}`;
+  }
+  return n.summary.replace(/ — proposing /, ": suggest ").replace(/ — drafting /, ": ");
+}
+
+/** The row's main button — short: "Send reminder", "Send to Meera", "Add to plan", "Book 1:1". */
+export function rowAction(n: Nudge, snap: Snapshot): string {
+  if (n.kind === "escalation") return `Send to ${recipientFirst(n, snap)}`;
+  if (n.kind === "plan_change") {
+    const changes = n.proposed_changes ?? [];
+    if (changes.some((c) => c.op === "add" && /\b1:1\b/.test(c.task.title))) return "Book 1:1";
+    return changes.some((c) => c.op === "add") ? "Add to plan" : "Change plan";
+  }
+  if (n.reason === "expectations_gap") return "Book 1:1";
+  if (n.kind === "learning") return "Add to HR's list";
+  if (n.kind === "reminder") return n.reason === "arrival_help" || n.reason.startsWith("pod_lunch:") ? "Send note" : "Send reminder";
+  return approveLabel(n, snap);
+}
+
+/** "Approve all reminders for <joiner>": plain reminders only — never escalations, plan changes or 1:1 bookings. */
+export const isBulkReminder = (n: Nudge) => n.kind === "reminder" && n.reason !== "expectations_gap";

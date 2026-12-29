@@ -70,6 +70,11 @@ interface DataCtx {
    * `pending[key]` = when it will run, so the card can show the countdown.
    */
   approveLater: (key: string, label: string, url: string, body: Record<string, unknown>) => void;
+  /**
+   * Several approvals with one undo window and one toast ("Approve all reminders for Sneha"). Each item is still its own
+   * write with its own conflict check — exactly as if approved one by one.
+   */
+  approveManyLater: (items: { key: string; label: string; url: string; body: Record<string, unknown> }[], label: string) => void;
   undo: (key: string) => void;
   pending: Record<string, number>;
   dismiss: (id: number) => void;
@@ -112,22 +117,29 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       delete next[key];
       return next;
     });
-    if (entry) setToasts((list) => list.filter((t) => t.id !== entry.toastId));
+    // A shared toast ("Approve all") stays while any of its approvals is still waiting.
+    if (entry && ![...deferred.current.values()].some((e) => e.toastId === entry.toastId)) setToasts((list) => list.filter((t) => t.id !== entry.toastId));
   }, []);
-  const undo = useCallback(
+  const undoQuiet = useCallback(
     (key: string) => {
       const entry = deferred.current.get(key);
-      if (!entry || !entry.d.cancel()) return;
+      if (!entry || !entry.d.cancel()) return false;
       settle(key);
-      push("Undone — nothing was sent or changed.", "info", false);
+      return true;
     },
-    [settle, push],
+    [settle],
+  );
+  const undo = useCallback(
+    (key: string) => {
+      if (undoQuiet(key)) push("Undone — nothing was sent or changed.", "info", false);
+    },
+    [undoQuiet, push],
   );
   const postRef = useRef<DataCtx["post"] | null>(null);
-  const approveLater = useCallback(
-    (key: string, label: string, url: string, body: Record<string, unknown>) => {
-      if (deferred.current.has(key)) return;
-      const toastId = ++toastSeq.current;
+  /** Starts one deferred approval; returns its end time, or null if it was already waiting. */
+  const startDeferred = useCallback(
+    (key: string, label: string, url: string, body: Record<string, unknown>, toastId: number): number | null => {
+      if (deferred.current.has(key)) return null;
       const send = (keepalive: boolean) => postRef.current!(url, body, { keepalive });
       const d = deferAction(() => send(false), {
         // Leaving the page inside the window: approve now, with a request that survives the page closing.
@@ -141,9 +153,38 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       });
       deferred.current.set(key, { d, toastId });
       setPending((p) => ({ ...p, [key]: d.until }));
-      setToasts((list) => [...list, { id: toastId, text: label, until: d.until, kind: "verified" as ToastKind, live: false, sticky: true, action: { label: "Undo", onClick: () => undo(key) } }].slice(-TOAST_MAX));
+      return d.until;
     },
-    [settle, push, undo],
+    [settle, push],
+  );
+  const approveLater = useCallback(
+    (key: string, label: string, url: string, body: Record<string, unknown>) => {
+      const toastId = ++toastSeq.current;
+      const until = startDeferred(key, label, url, body, toastId);
+      if (until === null) return;
+      setToasts((list) => [...list, { id: toastId, text: label, until, kind: "verified" as ToastKind, live: false, sticky: true, action: { label: "Undo", onClick: () => undo(key) } }].slice(-TOAST_MAX));
+    },
+    [startDeferred, undo],
+  );
+  const approveManyLater = useCallback(
+    (items: { key: string; label: string; url: string; body: Record<string, unknown> }[], label: string) => {
+      const toastId = ++toastSeq.current;
+      const keys: string[] = [];
+      let until = 0;
+      for (const it of items) {
+        const u = startDeferred(it.key, it.label, it.url, it.body, toastId);
+        if (u === null) continue;
+        keys.push(it.key);
+        until = Math.max(until, u);
+      }
+      if (!keys.length) return;
+      const undoAll = () => {
+        const n = keys.filter((k) => undoQuiet(k)).length;
+        if (n) push(`Undone — ${n === 1 ? "nothing was" : `none of the ${n} were`} sent or changed.`, "info", false);
+      };
+      setToasts((list) => [...list, { id: toastId, text: label, until, kind: "verified" as ToastKind, live: false, sticky: true, action: { label: "Undo all", onClick: undoAll } }].slice(-TOAST_MAX));
+    },
+    [startDeferred, undoQuiet, push],
   );
 
   const refresh = useCallback(async () => {
@@ -267,7 +308,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  const value = useMemo(() => ({ snap, error, toasts, notify, approveLater, undo, pending, dismiss, sync, refresh, post }), [snap, error, toasts, notify, approveLater, undo, pending, dismiss, sync, refresh, post]);
+  const value = useMemo(() => ({ snap, error, toasts, notify, approveLater, approveManyLater, undo, pending, dismiss, sync, refresh, post }), [snap, error, toasts, notify, approveLater, approveManyLater, undo, pending, dismiss, sync, refresh, post]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -60,7 +60,8 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Metric label="Need attention" value={attention.length} unit={attention.length === 1 ? "person" : "people"} sub="based on health signals" info="health" />
       </MetricStrip>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
+      {/* The AI card, then the queue full width below it (no empty column next to a long queue). */}
+      <div className="space-y-6 lg:space-y-8">
         <AgentBoard snap={snap} me={me} />
         <ApprovalQueue snap={snap} me={me} />
       </div>

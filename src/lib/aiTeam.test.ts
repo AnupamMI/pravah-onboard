@@ -1,6 +1,6 @@
 // The AI layer for non-technical users: undo window, scoped counts, plain wording, button labels.
 import { beforeEach, describe, expect, it } from "vitest";
-import { approveEffect, approveLabel, foundLines, JARGON, newInRun, plainSteps, queueGroups } from "@/lib/agents/plain";
+import { approveEffect, approveLabel, foundLines, isBulkReminder, JARGON, newInRun, plainSteps, plainTitle, queueGroups, rowAction } from "@/lib/agents/plain";
 import { queueFor, runsFor } from "@/lib/agents/view";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { deferAction, onPageLeave, UNDO_MS, type Clock } from "@/lib/client/deferred";
@@ -249,5 +249,57 @@ describe("approve buttons say what they do", () => {
       expect(effect).toMatch(/demo — not really sent/);
       expect(effect).not.toMatch(/undefined|null|NaN/);
     }
+  });
+});
+
+describe("compact queue rows: one plain sentence and a short button", () => {
+  const byReason = (r: string, to?: string) => queueFor(snap, who("emp_meera")).find((n) => n.reason === r && (!to || n.recipient_id === to))!;
+
+  it("matches the brief's examples, keeping dates and day counts", () => {
+    const meera = who("emp_meera");
+    const esc = byReason("compliance_escalation");
+    expect(plainTitle(esc, snap, meera)).toBe("Escalate Sneha's 5 overdue required trainings to HR (Meera)");
+    expect(rowAction(esc, snap)).toBe("Send to Meera");
+    const rem = byReason("overdue:emp_ananya");
+    expect(plainTitle(rem, snap, meera)).toBe("Remind Ananya: Manager & Buddy Calls for Sneha is 33 days late (+3 more)");
+    expect(rowAction(rem, snap)).toBe("Send reminder");
+    const plan = byReason("adaptive_journey");
+    expect(plainTitle(plan, snap, meera)).toBe("Add a 30-min buddy check-in with Pooja to Sneha's plan, and move Functional Business Overview to 27 Dec");
+    expect(rowAction(plan, snap)).toBe("Add to plan");
+    const gap = byReason("expectations_gap");
+    expect(plainTitle(gap, snap, meera)).toBe("Ask Ananya to talk about role expectations with Sneha in their next 1:1");
+    expect(plainTitle(gap, snap, who("emp_ananya"))).toBe("Talk about role expectations with Sneha in your next 1:1");
+    expect(rowAction(gap, snap)).toBe("Book 1:1");
+  });
+
+  it("every live suggestion: no technical or legal-sounding wording, no gaps, a short button", () => {
+    for (const me of ["emp_meera", "emp_ananya", "emp_vikram"].map(who)) {
+      for (const n of queueFor(snap, me)) {
+        const t = plainTitle(n, snap, me);
+        expect(t, `${n.reason}: ${t}`).not.toMatch(/mandatory\/compliance|more than \d+ days late —|escalation to|— reminder to|proposing|\bundefined\b|\bnull\b|\bNaN\b/i);
+        expect(JARGON.test(t), t).toBe(false);
+        expect(t.length, t).toBeLessThan(140);
+        expect(t.charAt(0), t).toMatch(/[A-Z]/);
+        const a = rowAction(n, snap);
+        expect(a.split(" ").length, a).toBeLessThanOrEqual(4);
+        expect(a).not.toMatch(/undefined|null/);
+      }
+    }
+  });
+
+  it("'Approve all reminders' takes plain reminders only — never escalations, plan changes or 1:1 bookings", () => {
+    const sneha = queueGroups(snap, who("emp_meera")).groups.find((g) => g.joiner.id === "emp_sneha")!;
+    const bulk = sneha.items.filter(isBulkReminder);
+    expect(bulk.length).toBe(4);
+    expect(bulk.every((n) => n.kind === "reminder" && n.reason !== "expectations_gap")).toBe(true);
+    expect(sneha.items.filter((n) => !isBulkReminder(n)).map((n) => n.reason).sort()).toEqual(["adaptive_journey", "compliance_escalation", "expectations_gap"]);
+  });
+
+  it("each 'Approve all' item is its own write: one approves, a conflicting second click gets 409, the others still go through", async () => {
+    const bulk = queueGroups(snap, who("emp_meera")).groups.find((g) => g.joiner.id === "emp_sneha")!.items.filter(isBulkReminder);
+    await approveNudge({ nudgeId: bulk[0].id, actorId: "emp_meera" }, store);
+    await expect(approveNudge({ nudgeId: bulk[0].id, actorId: "emp_meera" }, store)).rejects.toMatchObject({ status: 409 });
+    for (const n of bulk.slice(1)) await approveNudge({ nudgeId: n.id, actorId: "emp_meera" }, store);
+    expect(bulk.map((n) => (mem.nudges as unknown as Nudge[]).find((x) => x.id === n.id)!.status)).toEqual(["sent", "sent", "sent", "sent"]);
   });
 });
