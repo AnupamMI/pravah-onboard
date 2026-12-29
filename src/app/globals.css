@@ -760,3 +760,64 @@ h1,
     to { opacity: 1; }
   }
 }
+
+/* ------------------------------------------------------------------ landing illustrations (public/landing/) */
+/* The hero sits in a cream card with the ink border and offset shadow — in dark mode too, so the cream picture
+   doesn't clash with the dark page (fixed colours, not theme tokens). */
+.hero-art {
+  background: #f5f1e8;
+  border: 2px solid #1c1b19;
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 5px 5px 0 #1c1b19;
+}
+[data-theme="dark"] .hero-art {
+  box-shadow: 6px 6px 0 #000;
+}
+/* Hotspot chips sit on the cream picture in both themes, so their colours are fixed (ink on cream). */
+.hotspot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  border: 2px solid #1c1b19;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #1c1b19;
+  padding: 3px 10px 3px 6px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  box-shadow: 2px 2px 0 #1c1b19;
+  transition: transform 0.1s ease-out, box-shadow 0.1s ease-out;
+}
+.hotspot:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #1c1b19;
+}
+.hotspot:focus-visible {
+  outline: 3px solid #1c1b19;
+  outline-offset: 3px;
+}
+.hotspot-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 2px solid #1c1b19;
+  background: #1f5f5b;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hotspot {
+    transition: none;
+  }
+  .hotspot:hover {
+    transform: none;
+  }
+}
+.tile-art {
+  border: 1.5px solid var(--hairline);
+}
+[data-theme="dark"] .tile-art {
+  border-color: #1c1b19;
+  box-shadow: 2px 2px 0 #000;
+}
