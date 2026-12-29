@@ -1,9 +1,10 @@
 "use client";
 // "Ask Pravah" floating button. The drawer (./Assistant, with the anonymous-question box) loads on first open —
-// or a moment earlier, when the pointer or focus reaches the button.
+// or earlier: in idle time after the page has loaded, or when the pointer or focus reaches the button.
 import { Sparkles } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { whenIdle } from "@/lib/client/afterPaint";
 import type { Employee } from "@/lib/types";
 import { Tip } from "./Tip";
 
@@ -14,6 +15,7 @@ const Drawer = dynamic(() => load().then((m) => m.Drawer), { ssr: false });
 export function AssistantButton({ me }: { me: Employee }) {
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false); // mounted from the first open on, then kept (see below)
+  useEffect(() => whenIdle(warm, 5000), []);
   return (
     <>
       <Tip content={<b>Ask Pravah</b>} side="left">

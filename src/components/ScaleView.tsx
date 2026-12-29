@@ -9,9 +9,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatDate } from "@/lib/dates";
 import { BAND_LABEL, type Band } from "@/lib/health";
-import { buildScale, describePerson, fieldLayout, filterPeople, NO_FILTERS, SCALE, SCALE_DEPARTMENTS, neighbour, type FieldFilters, type FieldLayout, type ScaleData, type ScaleDept, type ScalePerson } from "@/lib/scale";
+import { describePerson, scaleFor, fieldLayout, filterPeople, NO_FILTERS, SCALE_DEPARTMENTS, neighbour, type FieldFilters, type FieldLayout, type ScaleData, type ScaleDept, type ScalePerson } from "@/lib/scale";
 import type { Phase } from "@/lib/types";
 import { PHASE_LABEL } from "@/lib/views";
+import { InfoButton } from "./Tip";
 import { Metric, MetricStrip, Section } from "./ui";
 
 const BANDS: Band[] = ["on_track", "watch", "needs_support"];
@@ -34,10 +35,15 @@ function shapePath(band: Band, x: number, y: number): string {
   return `M${x - r},${y}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`;
 }
 
-export default function ScaleView({ today }: { today: string }) {
+/** Warm-up: the HR page calls this when idle (or on hover of the switch), so opening the view is instant. */
+export function warmScale(today: string) {
+  scaleFor(today);
+}
+
+export default function ScaleView({ today, brief }: { today: string; brief: number }) {
   const params = useSearchParams();
   const pathname = usePathname();
-  const data = useMemo(() => buildScale(today), [today]);
+  const data = useMemo(() => scaleFor(today), [today]);
   const dept = params.get("dept");
   const person = params.get("person");
   const href = (patch: Record<string, string | null>) => {
@@ -53,11 +59,10 @@ export default function ScaleView({ today }: { today: string }) {
   const d = dept && SCALE_DEPARTMENTS.some((x) => x.name === dept) ? dept : null;
   return (
     <div className="space-y-6">
-      <p className="flex items-start gap-2 rounded-[10px] border-2 border-edge bg-warn-soft px-3 py-2 text-[14px]" role="note">
-        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        <span>
-          <b className="font-semibold">SYNTHETIC · {SCALE.LABEL}.</b> {SCALE.NOTE} The brief data is unchanged — switch back with “Brief data”.
-        </span>
+      <p className="flex items-center gap-2 rounded-[10px] border-2 border-edge bg-warn-soft px-3 py-2 text-[14px]" role="note">
+        <Info className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="flex-1">Made-up sample people to show Pravah at a bigger company. Your {brief} real joiners are unchanged.</span>
+        <InfoButton k="scale_demo" />
       </p>
       {p ? <ScaleProfile p={p} data={data} back={href({ person: null, dept: p.department })} /> : d ? <DeptDetail data={data} dept={d} href={href} /> : <DeptCards data={data} href={href} />}
     </div>
@@ -72,7 +77,7 @@ function DeptCards({ data, href }: { data: ScaleData; href: (p: Record<string, s
   return (
     <>
       <MetricStrip>
-        <Metric label="Joiners" value={active.length} unit="active" sub={`across ${data.departments.length} departments · synthetic`} />
+        <Metric label="Joiners" value={active.length} unit="active" sub={`across ${data.departments.length} departments · made-up sample`} />
         <Metric label="Avg progress" value={avg} unit="%" sub="computed from tasks, same rules" />
         <Metric label="Needs support" value={needs} unit={needs === 1 ? "person" : "people"} sub="health below 50" tone={needs ? "bad" : undefined} />
         <Metric label="Early exits" value={data.people.length - active.length} unit="people" sub="not joining or leaving" />
@@ -152,7 +157,7 @@ function DeptDetail({ data, dept, href }: { data: ScaleData; dept: string; href:
         <ArrowLeft className="h-4 w-4" aria-hidden /> All departments
       </Link>
       <MetricStrip>
-        <Metric label={dept} value={d.joiners} unit="joiners" sub="active · synthetic" />
+        <Metric label={dept} value={d.joiners} unit="joiners" sub="active · made-up sample" />
         <Metric label="Avg progress" value={d.avgProgress} unit="%" sub="computed from tasks" />
         <Metric label="Overdue mandatory" value={d.overdueMandatory} unit="items" sub="past due, required" tone={d.overdueMandatory ? "bad" : undefined} />
         <Metric label="Early exits" value={d.earlyExits} unit="people" sub="not on the field" />
@@ -428,8 +433,8 @@ function ScaleProfile({ p, data, back }: { p: ScalePerson; data: ScaleData; back
       <Link href={back} className="btn btn-sm w-fit">
         <ArrowLeft className="h-4 w-4" aria-hidden /> Back to {p.department}
       </Link>
-      <section className="card" aria-label={`${p.name} (synthetic profile)`}>
-        <p className="label">Synthetic profile · read-only</p>
+      <section className="card" aria-label={`${p.name} (sample profile)`}>
+        <p className="label">Made-up sample profile · read-only</p>
         <h2 className="mt-1 text-[26px] font-bold leading-8">{p.name}</h2>
         <p className="meta mt-1">
           {SCALE_DEPARTMENTS.find((d) => d.name === p.department)!.designation} · {p.department} · manager {p.manager} · {p.day < 1 ? `joins in ${1 - p.day} days` : `Day ${p.day}`} (joined {formatDate(s.joiner.joining_date!)})

@@ -292,6 +292,11 @@ export const EXPLAIN = {
     what: "Three short questions from the document, after your joiner passes a knowledge check.",
     how: "Written by the AI from the document (checked, and kept until the document changes), or from a standard template when the AI is offline. Ticking “Discussed” adds a signal to the task's evidence; it's never required.",
   },
+  scale_demo: {
+    title: "Demo scale",
+    what: "About 200 made-up joiners in 8 departments, to show how Pravah looks at a bigger company.",
+    how: "Generated in your browser from a fixed seed — not real people, not stored, and not used by the AI agents or the AI Control Room. Switch back with “Brief data”.",
+  },
   prejoin_docs: {
     title: "Documents for joining",
     what: "ID proof, PAN, address proof, education and bank details for each joiner.",

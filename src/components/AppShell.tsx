@@ -3,7 +3,7 @@ import { ArrowRight, BadgeCheck, BellRing, CalendarDays, Radio, RotateCcw } from
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_TODAY } from "@/data/constants";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { TOAST_MS, useData, type Toast } from "@/lib/client/data";
 import { dashboardFor, useEmbed } from "@/lib/client/identity";
 import { buildControlRoom } from "@/lib/controlRoom";
@@ -37,6 +37,9 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
   const { snap, error, sync } = useData();
   const embed = useEmbed();
   const pathname = usePathname();
+  // The demo-scale view has no section chips, so its loading state doesn't reserve a row for them (no jump).
+  const dataParam = useSearchParams().get("data");
+  const noChips = pathname === "/hr" && dataParam === "scale";
   // Header height → --header-h, so the sticky section menu and anchor scrolling sit just below it.
   const headerRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -98,7 +101,7 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
           ) : (
             // Same grid as the loaded page: the "On this page" column + the full-width main column.
             <div className="xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6">
-              <SectionNavPlaceholder />
+              <SectionNavPlaceholder chips={!noChips} />
               {/* At least a screen tall, so the footer isn't on screen while loading and then pushed away. */}
               <div className="min-h-[calc(100vh-var(--header-h,64px))] min-w-0">{loading ?? <LoadingSkeleton />}</div>
             </div>

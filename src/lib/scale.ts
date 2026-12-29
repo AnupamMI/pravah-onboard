@@ -91,6 +91,18 @@ function topReason(s: JoinerSummary): string | null {
 }
 
 /** Build the synthetic organisation as of `today`. Pure and deterministic: same (today, seed) → same data. */
+/** buildScale for the default seed, kept per date: the view, its hover warm-up and idle warm-up share one result. */
+const built = new Map<string, ScaleData>();
+export function scaleFor(today: string): ScaleData {
+  let d = built.get(today);
+  if (!d) {
+    d = buildScale(today);
+    if (built.size > 4) built.clear();
+    built.set(today, d);
+  }
+  return d;
+}
+
 export function buildScale(today: string, seed: number = SCALE.SEED, count: number = SCALE.JOINERS): ScaleData {
   const r = rng(seed);
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)];

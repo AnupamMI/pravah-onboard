@@ -7,7 +7,7 @@ const REPO = "https://github.com/AnupamMI/pravah-onboard";
 /** Walkthrough video — paste the URL here when it's ready; until then the link shows as "coming soon". */
 const VIDEO_URL = "";
 /** Automated checks in the repo (keep in step with `npm test`). */
-const TEST_COUNT = 476;
+const TEST_COUNT = 481;
 
 const ROLES = [
   { href: "/joiner?as=emp_sneha", icon: UserRound, label: "See it as a new joiner", who: "Sneha, Day 31" },

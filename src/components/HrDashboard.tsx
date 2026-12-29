@@ -5,7 +5,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { SCALE } from "@/lib/scaleMeta";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { whenIdle } from "@/lib/client/afterPaint";
 import { HEALTH_FILTERS, parseHealthFilter } from "@/lib/agents/plain";
 import { X } from "lucide-react";
 import { useAfterPaint } from "@/lib/client/afterPaint";
@@ -26,13 +27,16 @@ import { AppShell } from "./AppShell";
 import { DeptStackedBars, HealthGauge, OverdueTrend, statusCounts } from "./charts";
 import { GroupedPending } from "./TaskList";
 import { InfoButton, Tip, TipBody } from "./Tip";
-import { Avatar, BAND_COLOR, BandChip, Empty, mainReason, Metric, MetricStrip, PageHeader, scoreSignals, Section, SegmentedTabs, useRememberedTab, WhyList } from "./ui";
+import { Avatar, BAND_COLOR, BandChip, Empty, mainReason, Metric, MetricStrip, PageHeader, scoreSignals, Section, SectionsSkeleton, SegmentedTabs, useRememberedTab, WhyList } from "./ui";
 import type { HrTabProps } from "./hr/types";
 
 // Demo scale: ~200 synthetic joiners (src/lib/scale.ts), only loaded when HR switches to it — never on first paint.
-const ScaleView = dynamic(() => import("./ScaleView"), {
+const loadScale = () => import("./ScaleView");
+/** Loads the scale view's code and builds its data ahead of the click (idle time, or hover / focus on the switch). */
+const warmScale = (today: string) => void loadScale().then((m) => m.warmScale(today));
+const ScaleView = dynamic(loadScale, {
   ssr: false,
-  loading: () => <div className="card min-h-[720px]" aria-busy="true" aria-label="Loading the demo scale view" />,
+  loading: () => <SectionsSkeleton label="Loading the demo scale view" className="min-h-[720px]" />,
 });
 
 export function HrDashboard() {
@@ -49,7 +53,7 @@ const PHASES: { key: Phase; label: string; short: string }[] = [
 const BANDS: Band[] = ["on_track", "watch", "needs_support"];
 
 /** "Brief data (5)" ↔ "Demo scale": a URL switch (?data=scale), so a link or a reload keeps the view. */
-function DataToggle({ scale, brief }: { scale: boolean; brief: number }) {
+function DataToggle({ scale, brief, today }: { scale: boolean; brief: number; today: string }) {
   const params = useSearchParams();
   const pathname = usePathname();
   const href = (on: boolean) => {
@@ -59,8 +63,15 @@ function DataToggle({ scale, brief }: { scale: boolean; brief: number }) {
     const q = next.toString();
     return q ? `${pathname}?${q}` : pathname;
   };
+  const warm = () => warmScale(today);
+  // Idle time on the brief view: get the scale view ready, so switching shows it at once.
+  useEffect(() => {
+    if (scale || typeof requestIdleCallback !== "function") return;
+    const id = requestIdleCallback(() => warmScale(today), { timeout: 8000 });
+    return () => cancelIdleCallback(id);
+  }, [scale, today]);
   const opt = (on: boolean, label: string) => (
-    <Link href={href(on)} scroll={false} aria-current={scale === on ? "true" : undefined} className={`rounded-[8px] px-3 py-2 text-[15px] font-semibold ${scale === on ? "bg-ink text-accent-fg" : "text-fg hover:bg-muted"}`}>
+    <Link href={href(on)} scroll={false} onMouseEnter={on ? warm : undefined} onFocus={on ? warm : undefined} aria-current={scale === on ? "true" : undefined} className={`rounded-[8px] px-3 py-2 text-[15px] font-semibold ${scale === on ? "bg-ink text-accent-fg" : "text-fg hover:bg-muted"}`}>
       {label}
     </Link>
   );
@@ -79,17 +90,17 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
     return (
       <div className="space-y-8">
         <PageHeader eyebrow="HR · People Partner" title="Onboarding at scale" highlight="at scale" subtitle={`${me.name} · made-up sample data for a bigger company`} />
-        <DataToggle scale brief={briefCount} />
-        <ScaleView today={snap.today} />
+        <DataToggle scale brief={briefCount} today={snap.today} />
+        <ScaleView today={snap.today} brief={briefCount} />
       </div>
     );
-  return <BriefView snap={snap} me={me} toggle={<DataToggle scale={false} brief={briefCount} />} />;
+  return <BriefView snap={snap} me={me} toggle={<DataToggle scale={false} brief={briefCount} today={snap.today} />} />;
 }
 
 // The other tabs load only when opened (their code and their sections); Overview renders straight away.
 const tabLoading = (label: string) =>
   function TabLoading() {
-    return <div className="card min-h-[720px]" aria-busy="true" aria-label={`Loading the ${label} tab`} />;
+    return <SectionsSkeleton label={`Loading the ${label} tab`} className="min-h-[720px]" />;
   };
 const TAB_IMPORTS = {
   people: () => import("./hr/PeopleTab"),
@@ -102,10 +113,11 @@ const FeedbackTab = dynamic(TAB_IMPORTS.feedback, { ssr: false, loading: tabLoad
 const AiTab = dynamic(TAB_IMPORTS.ai, { ssr: false, loading: tabLoading("AI") });
 const ToolsTab = dynamic(TAB_IMPORTS.tools, { ssr: false, loading: tabLoading("Tools") });
 
-/** Tab row: links (?tab=people), so a reload or a shared link keeps the tab. Hover / focus starts loading it. */
+/** Tab row: links (?tab=people), so a reload or a shared link keeps the tab. Idle time, hover or focus loads a tab's code. */
 function HrTabBar({ tab }: { tab: HrTabId }) {
   const params = useSearchParams();
   const pathname = usePathname();
+  useEffect(() => whenIdle(() => Object.values(TAB_IMPORTS).forEach((load) => void load()), 6000), []);
   return (
     <nav aria-label="HR dashboard tabs" className="grid w-full grid-cols-5 gap-1 rounded-[12px] border-2 border-edge bg-surface p-1" style={{ boxShadow: "3px 3px 0 var(--shadow-ink)" }}>
       {HR_TABS.map((t) => {
@@ -185,7 +197,7 @@ function OverviewTab({ snap, me, all, everyone, heads, anyExit }: HrTabProps & {
         </div>
       </Section>
 
-      {!rest && <div className="min-h-[2400px]" aria-busy="true" aria-label="Loading the rest of the overview" />}
+      {!rest && <SectionsSkeleton label="Loading the rest of the overview" sections={4} rows={6} className="min-h-[2400px]" />}
       {rest && (
         <>
       <Section title="Risks & onboarding health" subtitle="Everyone ranked by health, lowest first — pick a person to see why" icon={AlertTriangle} info="health">

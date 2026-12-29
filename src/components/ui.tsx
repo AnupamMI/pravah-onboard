@@ -172,6 +172,28 @@ export function Skeleton({ rows = 3, className = "h-14" }: { rows?: number; clas
   );
 }
 
+/** Loading placeholder in the final layout: section cards with a title line and rows (never an empty box). */
+export function SectionsSkeleton({ label, sections = 2, rows = 4, className = "" }: { label: string; sections?: number; rows?: number; className?: string }) {
+  return (
+    <div className={`space-y-8 ${className}`} aria-busy="true" aria-label={label}>
+      {Array.from({ length: sections }, (_, i) => (
+        <div key={i} className="card">
+          <div className="mb-1 flex items-center gap-3">
+            <div className="skeleton h-9 w-9 rounded-[10px]" />
+            <div className="skeleton h-6 w-56 max-w-[60%] rounded-[8px]" />
+          </div>
+          <div className="skeleton mb-5 h-4 w-80 max-w-[80%] rounded-[6px]" />
+          <div className="space-y-2">
+            {Array.from({ length: rows }, (_, r) => (
+              <div key={r} className="skeleton h-14 rounded-[10px]" />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Bar({ pct, color = "var(--accent)", label, height = 10 }: { pct: number; color?: string; label?: string; height?: number }) {
   return (
     <div className="w-full overflow-hidden rounded-full border-[1.5px] border-edge bg-surface-2" style={{ height }} role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>

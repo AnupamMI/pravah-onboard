@@ -4,6 +4,9 @@
 // subscribed browser → each refetches /api/state → all three dashboards re-render within ~1 s.
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { realtimeClient } from "./realtime";
+import { takePrefetchedState } from "./statePrefetch";
+import { whenIdle } from "./afterPaint";
+import { usePathname } from "next/navigation";
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { formatDate } from "@/lib/dates";
 import { deferAction, onPageLeave, type Deferred } from "./deferred";
@@ -72,12 +75,17 @@ interface DataCtx {
   dismiss: (id: number) => void;
   sync: "realtime" | "polling" | "connecting";
   refresh: () => Promise<void>;
-  post: <T = unknown>(url: string, body: Record<string, unknown>, init?: { keepalive?: boolean }) => Promise<T>;
+  /** read: a POST that only reads (e.g. Joiner Circle "get") — no refetch of the shared data afterwards. */
+  post: <T = unknown>(url: string, body: Record<string, unknown>, init?: { keepalive?: boolean; read?: boolean }) => Promise<T>;
 }
 
 const Ctx = createContext<DataCtx | null>(null);
 
+/** Pages that don't show the shared data: it loads when the browser is idle (ready for the next click), with no live updates. */
+const QUIET_PATHS = new Set(["/", "/verify", "/demo"]);
+
 export function DataProvider({ children }: { children: React.ReactNode }) {
+  const quiet = QUIET_PATHS.has(usePathname() ?? "");
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const lastText = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -140,9 +148,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const res = await fetch("/api/state", { cache: "no-store" });
-      if (!res.ok) throw new Error((await res.json()).error ?? res.statusText);
-      const text = await res.text();
+      // The first load usually comes from the request the HTML already started (statePrefetch.ts).
+      let text = await takePrefetchedState();
+      if (text === null) {
+        const res = await fetch("/api/state", { cache: "no-store" });
+        if (!res.ok) throw new Error((await res.json()).error ?? res.statusText);
+        text = await res.text();
+      }
       // Unchanged (polling): keep the same snapshot object, so nothing re-renders and per-snapshot caches stay warm.
       if (text === lastText.current) {
         setError(null);
@@ -173,12 +185,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     timer.current = setTimeout(refresh, 120);
   }, [refresh]);
 
+  // First load: straight away on a dashboard; on the landing page (and /verify, /demo) when the browser is idle.
+  const loaded = snap !== null;
   useEffect(() => {
+    if (loaded) return;
+    if (quiet) {
+      const idle = typeof requestIdleCallback === "function" ? requestIdleCallback(() => void refresh(), { timeout: 3000 }) : null;
+      const t = idle === null ? setTimeout(refresh, 1500) : null;
+      return () => {
+        if (idle !== null) cancelIdleCallback(idle);
+        if (t) clearTimeout(t);
+      };
+    }
     const id = setTimeout(refresh, 0);
     return () => clearTimeout(id);
-  }, [refresh]);
+  }, [refresh, quiet, loaded]);
 
-  const mode = snap?.mode;
+  const mode = quiet ? undefined : snap?.mode;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const polling = !!mode && (mode !== "supabase" || !url || !key);
@@ -193,7 +216,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     let gone = false;
     let client: SupabaseClient | null = null;
     let channel: RealtimeChannel | null = null;
-    void realtimeClient(url, key).then((c) => {
+    // The live connection (and its ~240 KB client) starts once the page is idle; on subscribe it refetches anyway.
+    const cancelIdle = whenIdle(() => void realtimeClient(url, key).then((c) => {
       if (gone) return;
       client = c;
       let ch = c.channel("pravah-onboard");
@@ -204,15 +228,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         setRealtime(status === "SUBSCRIBED" ? "realtime" : "connecting");
         if (status === "SUBSCRIBED") scheduleRefresh();
       });
-    });
+    }), 3000);
     return () => {
       gone = true;
+      cancelIdle();
       if (client && channel) void client.removeChannel(channel);
     };
   }, [mode, polling, url, key, refresh, scheduleRefresh]);
 
   const post = useCallback(
-    async <T,>(url: string, body: Record<string, unknown>, init?: { keepalive?: boolean }): Promise<T> => {
+    async <T,>(url: string, body: Record<string, unknown>, init?: { keepalive?: boolean; read?: boolean }): Promise<T> => {
       // keepalive: the browser finishes the request even if the page closes (used when leaving during an undo window).
       const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, source: TAB_ID }), keepalive: init?.keepalive });
       const json = await res.json().catch(() => ({}));
@@ -223,7 +248,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         throw Object.assign(new Error(json.error), { conflict: true });
       }
       if (!res.ok) throw new Error(json.error ?? (json.issues ? json.issues.join("; ") : res.statusText));
-      scheduleRefresh(); // don't wait for the Realtime echo to show our own change
+      if (!init?.read) scheduleRefresh(); // don't wait for the Realtime echo to show our own change
       return json.result as T;
     },
     [scheduleRefresh, refresh, push],

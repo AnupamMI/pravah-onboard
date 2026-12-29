@@ -204,6 +204,7 @@ export default function CoreBlob({ state, className, onFail, ripple = 0, calm = 
     // Theme toggle: read the variables again; the frame loop eases to the new colours.
     const themeWatch = new MutationObserver(() => {
       pal = readPalette(host);
+      ensureCore();
       if (!raf) frame(performance.now()); // paused (hidden/off-screen): still repaint once
       if (!playing()) {
         cancelAnimationFrame(raf);
@@ -229,10 +230,18 @@ export default function CoreBlob({ state, className, onFail, ripple = 0, calm = 
     glow.renderOrder = 0;
     scene.add(glow);
 
-    // 2. The dense surface (dark mode's look; hidden in light mode, where --cr-core-mesh-opacity is 0).
-    const geo = new THREE.IcosahedronGeometry(1, 96);
+    // 2. The dense surface (dark mode's look; hidden in light mode, where --cr-core-mesh-opacity is 0). Its ~250k
+    //    vertices are built only when a theme shows it, so light mode never pays for them on the main thread.
+    let geo: THREE.BufferGeometry = new THREE.BufferGeometry();
     const coreMat = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, premultipliedAlpha: true, depthWrite: false });
     const core = new THREE.Mesh(geo, coreMat);
+    function ensureCore() {
+      if (pal.mesh <= 0.01 || geo.getAttribute("position")) return;
+      geo.dispose();
+      geo = new THREE.IcosahedronGeometry(1, 64);
+      core.geometry = geo;
+    }
+    ensureCore();
     core.renderOrder = 1;
     core.visible = pal.mesh > 0.01;
     scene.add(core);

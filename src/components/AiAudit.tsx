@@ -7,7 +7,8 @@ import { ControlRoom, ControlRoomSkeleton, tracingText } from "./controlRoom/Con
 import type { TracingStatus } from "@/lib/langfuseTrace";
 import { ScenarioBank, ScenarioBankSkeleton } from "./ScenarioBank";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { fetchJsonEarly } from "@/lib/client/statePrefetch";
 import { AUDIT_FEATURE_LABEL, AUDIT_FEATURES, AUDIT_OUTCOMES, AUDIT_ROLES, type AiCallRow, type AuditOutcome, type AuditSummary, type RunTrace } from "@/lib/aiAudit";
 import type { UsageSummary } from "@/lib/aiUsage";
 import { useData } from "@/lib/client/data";
@@ -49,18 +50,20 @@ function useAudit(me: Employee, refreshKey: unknown) {
   const [err, setErr] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {
-      const r = await fetch(`/api/ai-audit?actorId=${encodeURIComponent(me.id)}`, { cache: "no-store" });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error ?? r.statusText);
-      setData(j.result as Audit);
+      // The first load usually comes from the request the HTML already started (statePrefetch.ts).
+      const r = await fetchJsonEarly(`/api/ai-audit?actorId=${encodeURIComponent(me.id)}`);
+      if (!r.ok) throw new Error(String(r.json.error ?? r.status));
+      setData(r.json.result as Audit);
       setErr(null);
     } catch (e) {
       setErr((e as Error).message);
     }
   }, [me.id]);
+  const first = useRef(true);
   useEffect(() => {
-    // Writes land just after each response, so read again a moment after anything changes.
-    const id = setTimeout(load, 600);
+    // First load at once; writes land just after each response, so after a change read again a moment later.
+    const id = setTimeout(load, first.current ? 0 : 600);
+    first.current = false;
     return () => clearTimeout(id);
   }, [load, refreshKey]);
   return { data, err, reload: load };

@@ -1,8 +1,9 @@
 import { Suspense } from "react";
+import { StatePrefetch } from "@/components/StatePrefetch";
 import { AiAuditPage } from "@/components/AiAudit";
 import { NotAllowed } from "@/components/NotAllowed";
+import { isHrPerson } from "@/lib/server/hrAccess";
 import { getStore } from "@/lib/server/store";
-import type { Employee } from "@/lib/types";
 
 export const metadata = { title: "AI Control Room" };
 export const dynamic = "force-dynamic";
@@ -13,12 +14,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const as = (await searchParams).as;
   if (as !== undefined && !(await isHr(Array.isArray(as) ? as[0] : as))) return <NotAllowed />;
   return (
-    <Suspense>
-      <AiAuditPage />
-    </Suspense>
+    <>
+      <StatePrefetch extra={["/api/ai-audit?actorId={as}", "/api/scenarios?actorId={as}"]} />
+      <Suspense>
+        <AiAuditPage />
+      </Suspense>
+    </>
   );
 }
 
-async function isHr(id: string): Promise<boolean> {
-  return (await getStore().get<Employee>("employees", id).catch(() => null))?.role === "hr";
-}
+const isHr = (id: string) => isHrPerson(id, getStore);

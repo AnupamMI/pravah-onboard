@@ -428,7 +428,7 @@ describe("Loading states keep the final layout (C)", () => {
     const shell = readFileSync("src/components/AppShell.tsx", "utf8");
     const nav = readFileSync("src/components/PageNav.tsx", "utf8");
     expect(shell.match(/xl:grid xl:grid-cols-\[11\.5rem_minmax\(0,1fr\)\] xl:gap-6/g)?.length).toBe(2);
-    expect(shell).toContain("<SectionNavPlaceholder />");
+    expect(shell).toContain("<SectionNavPlaceholder chips={!noChips} />");
     expect(nav).toContain("return <SectionNavPlaceholder");
     expect(nav).not.toMatch(/items\.length < 4\) return null/);
   });
@@ -578,7 +578,7 @@ describe("The AI team lives inside the core (open / close)", () => {
     expect(ui).toContain("count={reduced ? 1 : ph.count}");
     expect(ui).toContain('reduced ? "cr-team-fade" : ""');
     expect(css).toMatch(/\.cr-team-fade\[data-shown\] \{/);
-    expect(readFileSync("src/components/controlRoom/ControlCore.tsx", "utf8")).toMatch(/reduced \|\| failed \? <CoreStatic/);
+    expect(readFileSync("src/components/controlRoom/ControlCore.tsx", "utf8")).toMatch(/reduced \|\| failed( \|\| !idle)? \? <CoreStatic/);
   });
 
   it("red only for urgent: the core's ring, a card's status light, and the 'N urgent waiting' text — lines and numbers stay ink", () => {

@@ -75,7 +75,7 @@ export function ExitLetters({ snap, me }: { snap: Snapshot; me: Employee }) {
   const { post } = useData();
   const [letters, setLetters] = useState<IssuedLetter[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => post<{ letters: IssuedLetter[] }>("/api/letters", { action: "list", actorId: me.id }).then((r) => setLetters(r.letters), (e) => setErr((e as Error).message)), [post, me.id]);
+  const load = useCallback(() => post<{ letters: IssuedLetter[] }>("/api/letters", { action: "list", actorId: me.id }, { read: true }).then((r) => setLetters(r.letters), (e) => setErr((e as Error).message)), [post, me.id]);
   useEffect(() => {
     void load();
   }, [load, snap.events.length]);
@@ -246,7 +246,7 @@ export function MyLetters({ snap, me }: { snap: Snapshot; me: Employee }) {
   const leaving = exitOf(snap, me.id)?.kind === "leaving";
   useEffect(() => {
     if (!leaving) return;
-    post<{ letters: IssuedLetter[] }>("/api/letters", { action: "list", actorId: me.id }).then((r) => setLetters(r.letters), () => setLetters([]));
+    post<{ letters: IssuedLetter[] }>("/api/letters", { action: "list", actorId: me.id }, { read: true }).then((r) => setLetters(r.letters), () => setLetters([]));
   }, [post, me.id, leaving, snap.events.length]);
   if (!leaving) return null;
   return (

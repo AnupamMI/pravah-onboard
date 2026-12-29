@@ -2,7 +2,8 @@
 // HR › AI Control Room › Scenario bank: the workplace scenarios used in knowledge checks. The AI wrote them once
 // (npm run scenario:warm); a joiner only ever sees APPROVED ones. HR approves, rejects or edits them here.
 import { Check, ChevronDown, ClipboardCheck, Pencil, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { fetchJsonEarly } from "@/lib/client/statePrefetch";
 import { useData } from "@/lib/client/data";
 import { formatDate } from "@/lib/dates";
 import type { ModuleCounts, ScenarioRow, ScenarioStatus } from "@/lib/scenarios";
@@ -32,18 +33,21 @@ export function ScenarioBank({ snap, me }: { snap: Snapshot; me: Employee }) {
   const [open, setOpen] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {
-      const r = await fetch(`/api/scenarios?actorId=${encodeURIComponent(me.id)}`, { cache: "no-store" });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error ?? r.statusText);
-      setBank(j.result as Bank);
+      // The first load usually comes from the request the HTML already started (statePrefetch.ts).
+      const r = await fetchJsonEarly(`/api/scenarios?actorId=${encodeURIComponent(me.id)}`);
+      if (!r.ok) throw new Error(String(r.json.error ?? r.status));
+      setBank(r.json.result as Bank);
       setErr(null);
     } catch (e) {
       setErr((e as Error).message);
     }
   }, [me.id]);
   const tick = snap.events[0]?.id;
+  const first = useRef(true);
   useEffect(() => {
-    const id = setTimeout(load, tick ? 400 : 0);
+    // First load at once; after a change, a moment later (the write lands just after its response).
+    const id = setTimeout(load, first.current ? 0 : 400);
+    first.current = false;
     return () => clearTimeout(id);
   }, [load, tick]);
 

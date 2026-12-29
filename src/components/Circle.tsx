@@ -40,10 +40,10 @@ function useCircle(snap: Snapshot, me: Employee) {
   const [data, setData] = useState<CircleData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const stamp = `${snap.today}|${snap.events[0]?.id ?? ""}`;
-  const load = useCallback(() => post<CircleData>("/api/circle", { action: "get", actorId: me.id }).then(setData, (e) => setErr((e as Error).message)), [post, me.id]);
+  const load = useCallback(() => post<CircleData>("/api/circle", { action: "get", actorId: me.id }, { read: true }).then(setData, (e) => setErr((e as Error).message)), [post, me.id]);
   useEffect(() => {
     let live = true;
-    post<CircleData>("/api/circle", { action: "get", actorId: me.id }).then(
+    post<CircleData>("/api/circle", { action: "get", actorId: me.id }, { read: true }).then(
       (d) => live && setData(d),
       (e) => live && setErr((e as Error).message),
     );
@@ -421,7 +421,7 @@ export function CircleModeration({ snap, me }: { snap: Snapshot; me: Employee })
   const stamp = `${snap.today}|${snap.events[0]?.id ?? ""}`;
   useEffect(() => {
     let live = true;
-    post<Moderation>("/api/circle", { action: "moderation", actorId: me.id }).then(
+    post<Moderation>("/api/circle", { action: "moderation", actorId: me.id }, { read: true }).then(
       (d) => live && setData(d),
       (e) => live && setErr((e as Error).message),
     );
@@ -434,7 +434,7 @@ export function CircleModeration({ snap, me }: { snap: Snapshot; me: Employee })
     setErr(null);
     try {
       await post("/api/circle", { action: "moderate", actorId: me.id, postId: id, op });
-      setData(await post<Moderation>("/api/circle", { action: "moderation", actorId: me.id }));
+      setData(await post<Moderation>("/api/circle", { action: "moderation", actorId: me.id }, { read: true }));
     } catch (e) {
       setErr((e as Error).message);
     } finally {
