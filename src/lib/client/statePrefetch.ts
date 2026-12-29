@@ -20,7 +20,7 @@ export function prefetchScript(extra: string[] = []): string {
   const paths = JSON.stringify(["/api/state", ...extra]);
   return (
     "try{var a=encodeURIComponent(new URLSearchParams(location.search).get('as')||'" + DEFAULT_AS + "'),e=window.__pravahEarly={},n=Date.now();" +
-    paths + ".forEach(function(p){var u=p.replace('{as}',a);e[u]={at:n,res:fetch(u,{cache:'no-store'}).then(function(r){return r.text().then(function(t){return{ok:r.ok,status:r.status,text:t}})}).catch(function(){return null})}})}catch(x){}"
+    paths + ".forEach(function(p){var u=p.replace('{as}',a);e[u]={at:n,res:fetch(u).then(function(r){return r.text().then(function(t){return{ok:r.ok,status:r.status,text:t}})}).catch(function(){return null})}})}catch(x){}"
   );
 }
 
