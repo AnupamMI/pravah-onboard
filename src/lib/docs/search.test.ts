@@ -44,4 +44,16 @@ describe("grounded document search (BM25)", () => {
     expect(tokenize("declare")).toEqual(tokenize("declared"));
     expect(tokenize("trainings")).toEqual(tokenize("training"));
   });
+
+  it("names a 'closest' document for a content gap only when it's clearly about the question", () => {
+    // The cab question shares a stray word or two with unrelated documents — no document is named.
+    const cab = search("Cab policy for late shifts? Is there a cab for late shift?");
+    expect(cab.grounded).toBe(false);
+    expect(cab.relevantTitle).toBeNull();
+    expect(cab.relevantTitle).not.toBe("Leave policy summary");
+    for (const q of ["Is there a gym nearby?", "How do I claim internet reimbursement for work from home?"]) expect(search(q).relevantTitle, q).toBeNull();
+    // A real match keeps its document.
+    expect(search("How many leave days do I get?").relevantTitle).toBe("Leave policy summary");
+    expect(["POSH overview", "PII & data handling"]).toContain(search("When is POSH training due?").relevantTitle); // both cover POSH training
+  });
 });

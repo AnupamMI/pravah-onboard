@@ -133,7 +133,7 @@ export const EXPLAIN = {
   },
   bands: {
     title: "Health bands",
-    what: "How many joiners are On track, on Watch, or Need support.",
+    what: "How many joiners are On track, Watch or Needs support.",
     how: `From the health score: ${HEALTH.ON_TRACK_MIN}+ On track, ${HEALTH.WATCH_MIN}–${HEALTH.ON_TRACK_MIN - 1} Watch, below ${HEALTH.WATCH_MIN} Needs support.`,
   },
   time_slider: {
@@ -172,7 +172,7 @@ export const EXPLAIN = {
   relocation: {
     title: "Relocation kit",
     what: "For joiners who are relocating, or joining from outside Delhi NCR: areas near the Gurugram office, typical rents, the nearest metro, Google Maps directions and a side-by-side compare.",
-    how: "A curated guide by HR — verify before booking. Maps links open Google Maps (no API key needed). With GOOGLE_MAPS_API_KEY set on the server, commute times and stations come live from Google Maps (shown with its attribution, not stored). Your answers are only seen by you; the Journey agent may propose a call with your buddy about accommodation, which your manager approves.",
+    how: "A curated guide by HR — verify before booking. Maps links open Google Maps (no API key needed). When Google Maps is turned on for this server, commute times and stations come live from Google Maps (shown with its attribution, not stored). Your answers are only seen by you; the Journey agent may propose a call with your buddy about accommodation, which your manager approves.",
   },
   arrival_patterns: {
     title: "Arrival support",
@@ -273,7 +273,7 @@ export const EXPLAIN = {
   recurring_questions: {
     title: "Recurring questions",
     what: "Anonymous questions that keep coming up, grouped by meaning.",
-    how: `Grouped by TF-IDF word similarity (≥ ${ANON.SIMILARITY}) — rules, no LLM. A group needs ${ANON.RECURRING_MIN}+ questions. “Possible document gap” means most of the group wasn't answered by the documents; the named document is the closest match. The Analyst agent's summary includes the top groups.`,
+    how: `Grouped by TF-IDF word similarity (≥ ${ANON.SIMILARITY}) — rules, no LLM. A group needs ${ANON.RECURRING_MIN}+ questions. “Possible document gap” means most of the group wasn't answered by the documents; the named document is the closest match, named only when it covers at least half of the question's topic words — otherwise “no document covers this”. The Analyst agent's summary includes the top groups.`,
     todo: "Answer the top question once in the FAQ, and add it to the named document.",
   },
   reading_gate: {

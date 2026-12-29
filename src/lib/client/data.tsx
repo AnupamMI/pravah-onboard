@@ -2,8 +2,9 @@
 // One shared snapshot for every dashboard, kept fresh by Supabase Realtime (or 2 s polling in memory mode).
 // Flow: a write in any tab → server route updates Postgres → Realtime pushes the row change to every
 // subscribed browser → each refetches /api/state → all three dashboards re-render within ~1 s.
-import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import { realtimeClient } from "./realtime";
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { formatDate } from "@/lib/dates";
 import { deferAction, onPageLeave, type Deferred } from "./deferred";
 import type { AppEvent, Snapshot } from "@/lib/types";
@@ -78,6 +79,7 @@ const Ctx = createContext<DataCtx | null>(null);
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
+  const lastText = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [realtime, setRealtime] = useState<"realtime" | "connecting">("connecting");
@@ -140,7 +142,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/state", { cache: "no-store" });
       if (!res.ok) throw new Error((await res.json()).error ?? res.statusText);
-      const next = (await res.json()) as Snapshot;
+      const text = await res.text();
+      // Unchanged (polling): keep the same snapshot object, so nothing re-renders and per-snapshot caches stay warm.
+      if (text === lastText.current) {
+        setError(null);
+        return;
+      }
+      lastText.current = text;
+      const next = JSON.parse(text) as Snapshot;
       // Polling mode: detect writes from other tabs by looking at the newest event.
       const newest = next.events[0];
       if (lastEventId.current && newest && newest.id !== lastEventId.current) {
@@ -151,7 +160,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         for (const ev of picked) push(describeEvent(ev, next), toastKind(ev), true);
       }
       lastEventId.current = newest?.id ?? null;
-      setSnap(next);
+      // A transition: React renders the new data in small slices, so the page stays responsive while it updates.
+      startTransition(() => setSnap(next));
       setError(null);
     } catch (e) {
       setError((e as Error).message);
@@ -180,17 +190,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const id = setInterval(refresh, 2000);
       return () => clearInterval(id);
     }
-    const client = createClient(url, key, { auth: { persistSession: false } });
-    let channel: RealtimeChannel = client.channel("pravah-onboard");
-    for (const table of REALTIME_TABLES) {
-      channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, () => scheduleRefresh());
-    }
-    channel.subscribe((status) => {
-      setRealtime(status === "SUBSCRIBED" ? "realtime" : "connecting");
-      if (status === "SUBSCRIBED") scheduleRefresh();
+    let gone = false;
+    let client: SupabaseClient | null = null;
+    let channel: RealtimeChannel | null = null;
+    void realtimeClient(url, key).then((c) => {
+      if (gone) return;
+      client = c;
+      let ch = c.channel("pravah-onboard");
+      for (const table of REALTIME_TABLES) {
+        ch = ch.on("postgres_changes", { event: "*", schema: "public", table }, () => scheduleRefresh());
+      }
+      channel = ch.subscribe((status) => {
+        setRealtime(status === "SUBSCRIBED" ? "realtime" : "connecting");
+        if (status === "SUBSCRIBED") scheduleRefresh();
+      });
     });
     return () => {
-      client.removeChannel(channel);
+      gone = true;
+      if (client && channel) void client.removeChannel(channel);
     };
   }, [mode, polling, url, key, refresh, scheduleRefresh]);
 
@@ -253,7 +270,7 @@ export function describeEvent(e: AppEvent, snap: Snapshot): string {
       return `Agents ran${n ? ` — ${n} new proposal${n === 1 ? "" : "s"} to review` : " — nothing new"}`;
     }
     case "nudge.sent_simulated":
-      return `${who} approved a message${whom ? ` about ${whom}` : ""} — sent (demo, not really sent)`;
+      return `${who} approved a message${whom ? ` about ${whom}` : ""} — sent (SIMULATED, not really sent)`;
     case "nudge.plan_change_approved":
       return `${who} approved a plan change${whom ? ` for ${whom}` : ""}`;
     case "nudge.dismissed":

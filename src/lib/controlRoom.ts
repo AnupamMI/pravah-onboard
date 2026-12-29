@@ -36,7 +36,7 @@ export interface AgentNode {
   /** When it last ran (ISO) — the latest run it took part in, even if it had nothing new to say — or null if never. */
   lastAt: string | null;
   status: NodeStatus;
-  /** One real number in words ("1 joiner needs help"), or null when there's nothing to count yet. */
+  /** One real number in words ("1 joiner needs support"), or null when there's nothing to count yet. */
   value: string | null;
   /** Open suggestions from this agent waiting for a person (the nodes add up to the approval-queue total). */
   waiting: number;
@@ -137,7 +137,7 @@ const META = Object.fromEntries(NODE_META.map((m) => [m.key, m])) as Record<Node
 
 export const DOES: Record<NodeKey | "core", string> = {
   core: "The Coordinator starts each run, wakes the other agents in order, enforces the guardrails and collects their suggestions for a person to decide.",
-  risk: "Works out every joiner's health score with fixed rules and flags anyone who needs help — it never uses the AI.",
+  risk: "Works out every joiner's health score with fixed rules and flags anyone in Needs support — it never uses the AI.",
   journey: "Suggests changes to a joiner's plan (like a buddy check-in) or a 1:1 conversation when expectations don't match.",
   nudge: "Finds late or upcoming work, picks the right person and drafts a reminder — or an escalation to HR for required training.",
   insight: "Reads all the feedback and surveys and groups what people say into themes, with quotes as evidence.",
@@ -145,7 +145,7 @@ export const DOES: Record<NodeKey | "core", string> = {
 };
 export const CTA: Record<NodeKey | "core", string> = {
   core: "Open the last run",
-  risk: "Open joiners who need help",
+  risk: "Open joiners in Needs support",
   journey: "Open plan changes",
   nudge: "Open messages & escalations",
   insight: "Open the feedback themes",
@@ -229,7 +229,7 @@ export function buildControlRoom(snap: Snapshot, me: Employee, calls: AiCallRow[
   const nudgeUrgent = queueGroups(snap, me, "messages").urgent;
   const themes = report ? report.themes.length : null;
   const face: Record<NodeKey, { hero: number | null; unit: string; breakdown: string | null; urgent: number }> = {
-    risk: { hero: needHelp, unit: needHelp === 1 ? "joiner needs help" : "joiners need help", breakdown: `${bandCount("watch")} slightly behind · ${bandCount("on_track")} on track`, urgent: needHelp },
+    risk: { hero: needHelp, unit: needHelp === 1 ? "joiner needs support" : "joiners need support", breakdown: `${bandCount("watch")} Watch · ${bandCount("on_track")} On track`, urgent: needHelp },
     journey: { hero: journeyWaiting, unit: "waiting", breakdown: journeyWaiting ? [planChanges && plural(planChanges, "plan change"), journeyNotes && plural(journeyNotes, "1:1", "1:1s")].filter(Boolean).join(" · ") : null, urgent: journeyUrgent },
     nudge: { hero: nudgeWaiting, unit: nudgeWaiting === 1 ? "draft waiting" : "drafts waiting", breakdown: nudgeWaiting ? `${nudgeUrgent} urgent · ${nudgeWaiting - nudgeUrgent} can wait` : null, urgent: nudgeUrgent },
     insight: { hero: themes, unit: themes === 1 ? "feedback theme" : "feedback themes", breakdown: report ? "with quotes as evidence" : null, urgent: 0 },
@@ -240,9 +240,9 @@ export function buildControlRoom(snap: Snapshot, me: Employee, calls: AiCallRow[
       "risk",
       latest([lastRunOf("risk"), ...own("risk")]),
       false,
-      needHelp ? `${plural(needHelp, "joiner")} ${needHelp === 1 ? "needs" : "need"} help` : "No one needs help",
+      needHelp ? `${plural(needHelp, "joiner")} ${needHelp === 1 ? "needs" : "need"} support` : "No one needs support",
       0,
-      detail("risk", { ...(inRun("risk") ? { lookedAt, found: stepsOf("risk"), added: "Adds no suggestions itself — it tells the others who needs help" } : noRun), mode: "Rules only, always", aiCalls: 0, aiNote: "Health is never decided by the AI" }),
+      detail("risk", { ...(inRun("risk") ? { lookedAt, found: stepsOf("risk"), added: "Adds no suggestions itself — it tells the others who needs support" } : noRun), mode: "Rules only, always", aiCalls: 0, aiNote: "Health is never decided by the AI" }),
     ),
     node(
       "journey",

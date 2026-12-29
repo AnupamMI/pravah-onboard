@@ -635,7 +635,7 @@ function Waiting({ room, me }: { room: Room; me: Employee }) {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4">
-            <Readout label="Urgent" value={String(w.urgent)} sub="escalations, arrivals, joiners who need help" red={w.urgent > 0} />
+            <Readout label="Urgent" value={String(w.urgent)} sub="escalations, arrivals, joiners in Needs support" red={w.urgent > 0} />
             <Readout label="Can wait" value={String(w.canWait)} sub="everything else" />
           </div>
           <Link href={`/hr?as=${me.id}#approvals`} className="btn btn-sm mt-4 w-fit">

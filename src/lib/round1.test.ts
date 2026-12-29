@@ -133,11 +133,13 @@ describe("anonymous questions: AI answer, HR queue, public FAQ, moderation", () 
   it("recurring questions are grouped, with a possible document gap, and reach the Insight agent", async () => {
     const s = buildSeed();
     const groups = recurringQuestions(s.anon_questions, s.documents);
-    expect(groups[0]).toMatchObject({ count: 4, gap: { doc: expect.any(String) } }); // 3 questions, one with a merged "Me too" (Round 2 seed)
+    // 3 questions, one with a merged "Me too" (Round 2 seed). No document is about working from home: none is named
+    // (the closest, "Leave policy summary", shares only a stray word).
+    expect(groups[0]).toMatchObject({ count: 4, gap: { doc: null } });
     expect(groups[0].sample).toMatch(/work from home/i);
     const snap = await loadSnapshot(store);
     const report = rulesReport(snap, snap.employees.filter((e) => e.role === "joiner"), groups);
-    expect(report.summary).toMatch(/Recurring anonymous questions: “Can I work from home on Fridays\?” ×4 \(possible document gap/);
+    expect(report.summary).toMatch(/Recurring anonymous questions: “Can I work from home on Fridays\?” ×4 \(possible document gap: no document covers it\)/);
     expect(report.questions?.[0].count).toBe(4);
   });
 });

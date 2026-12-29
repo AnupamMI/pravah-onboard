@@ -126,7 +126,8 @@ export interface RecurringQuestion {
   count: number;
   /** How many of them the documents could not answer. */
   unanswered: number;
-  /** Set when most of the group wasn't covered by the documents: the closest document, or null if none is close. */
+  /** Set when most of the group wasn't covered by the documents: the closest document if it's clearly about the
+   *  question (searchDocs' relevantTitle), else null — "no document covers this". */
   gap: { doc: string | null } | null;
   ids: string[];
 }
@@ -159,7 +160,7 @@ export function recurringQuestions(rows: Pick<AnonQuestion, "id" | "question" | 
       let gap: RecurringQuestion["gap"] = null;
       if (unanswered * 2 > count) {
         const r = searchDocs(approved, qs.map((q) => q.question).join(" "));
-        gap = { doc: r.closestTitle };
+        gap = { doc: r.relevantTitle };
       }
       return { sample, count, unanswered, gap, ids: qs.map((q) => q.id) };
     })

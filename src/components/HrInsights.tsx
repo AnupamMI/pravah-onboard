@@ -1,5 +1,6 @@
 "use client";
 // HR: "Content gaps" (documents that may be unclear + recurring anonymous questions) and "AI usage".
+import { plainOfflineReason } from "@/lib/offlineReason";
 import { Cpu, FileWarning, Repeat } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { RecurringQuestion } from "@/lib/anon";
@@ -100,7 +101,7 @@ export function ContentGaps({ snap, me }: { snap: Snapshot; me: Employee }) {
                       <span className="meta block">
                         {g.count} asks · {g.unanswered} not answered by the documents
                       </span>
-                      {g.gap && <span className="chip mt-1.5 max-w-full whitespace-normal bg-warn-soft normal-case tracking-normal">Possible document gap: {g.gap.doc ?? "no document covers this"}</span>}
+                      {g.gap && <span className="chip mt-1.5 max-w-full whitespace-normal bg-warn-soft normal-case tracking-normal">{g.gap.doc ? `Possible document gap: ${g.gap.doc}` : "No document covers this"}</span>}
                     </span>
                   </li>
                 ))}
@@ -121,7 +122,7 @@ export function ContentGaps({ snap, me }: { snap: Snapshot; me: Employee }) {
                     <span className="min-w-[12rem] flex-1">
                       <span className="block font-semibold">{g.line}</span>
                       <span className="meta block">Topic: {g.topic}</span>
-                      {g.gap && <span className="chip mt-1.5 max-w-full whitespace-normal bg-warn-soft normal-case tracking-normal">Possible document gap: {g.gap.doc ?? "no document covers this"}</span>}
+                      {g.gap && <span className="chip mt-1.5 max-w-full whitespace-normal bg-warn-soft normal-case tracking-normal">{g.gap.doc ? `Possible document gap: ${g.gap.doc}` : "No document covers this"}</span>}
                     </span>
                   </li>
                 ))}
@@ -160,7 +161,7 @@ export function AiUsageCard({ snap, me }: { snap: Snapshot; me: Employee }) {
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            {!data.available ? <span className="chip bg-warn-soft">AI offline · {data.reason ?? "no key"}</span> : data.exhausted ? <span className="chip bg-warn-soft">AI offline — daily limit</span> : <span className="chip bg-ok-soft">AI on</span>}
+            {!data.available ? <span className="chip bg-warn-soft">AI offline · {plainOfflineReason(data.reason)}</span> : data.exhausted ? <span className="chip bg-warn-soft">AI offline — daily limit</span> : <span className="chip bg-ok-soft">AI on</span>}
             <span className="meta">
               {data.provider} · Ask Pravah starts at {data.models.full ?? "—"} · drafts &amp; summaries at {data.models.small ?? "—"}
             </span>

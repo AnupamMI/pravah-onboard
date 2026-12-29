@@ -27,7 +27,7 @@ export function signingSecret(store: Store, env: string | undefined = process.en
   const s = env?.trim();
   if (s && s.length >= 32) return s;
   if (store.mode === "memory") return (g.__letterSecret ??= randomBytes(32).toString("hex"));
-  throw new ActionError("Letter signing isn't set up: LETTER_SIGNING_SECRET (32+ characters) must be set on the server", 503);
+  throw new ActionError("Letter signing isn't set up on this server yet, so letters can't be issued (setup: README, Documents)", 503);
 }
 
 /** 8 characters (40 bits) of HMAC-SHA256(secret, "ref|employee|issued_at"), shown as XXXX-XXXX. */

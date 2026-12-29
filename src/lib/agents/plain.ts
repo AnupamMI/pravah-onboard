@@ -2,7 +2,8 @@
 // Nothing here decides anything: health comes from the rules (health.ts), proposals from the agents; this only
 // groups, counts (always scoped to the viewer) and words them.
 import { formatDate } from "../dates";
-import { computeHealth, type Band } from "../health";
+import { BAND_LABEL, type Band } from "../health";
+import { joinerSummary } from "../views";
 import { listText } from "../overview";
 import type { Employee, Nudge, Snapshot } from "../types";
 import { content, queueFor, scopeIds, type RunView } from "./view";
@@ -11,22 +12,22 @@ const first = (name: string) => name.split(" ")[0];
 const person = (snap: Snapshot, id: string | null | undefined) => (id ? snap.employees.find((e) => e.id === id) : undefined);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** Plain words for the health bands (the rules' band, never changed here). */
-export const PLAIN_BAND: Record<Band, string> = { needs_support: "needs help", watch: "slightly behind", on_track: "on track" };
+/** The health bands' names, the same everywhere (BAND_LABEL): On track · Watch · Needs support. */
+export const PLAIN_BAND: Record<Band, string> = BAND_LABEL;
 
 export function bandsFor(snap: Snapshot, ids: Iterable<string>): Map<string, { band: Band; score: number }> {
   const out = new Map<string, { band: Band; score: number }>();
   for (const id of ids) {
     const j = person(snap, id);
     if (!j) continue;
-    const h = computeHealth(j, snap.tasks.filter((t) => t.employee_id === id), snap.feedback, snap.today, snap.quiz_attempts, snap.pulses);
+    const h = joinerSummary(snap, j).health; // cached per snapshot
     out.set(id, { band: h.band, score: h.score });
   }
   return out;
 }
 
 // ------------------------------------------------------------------ urgency (queue header + grouping)
-/** Urgent: an escalation, someone arriving within days (pre-joining), or a joiner who needs help. The rest can wait. */
+/** Urgent: an escalation, someone arriving within days (pre-joining), or a joiner in Needs support. The rest can wait. */
 export function isUrgent(n: Nudge, band: Band | undefined): boolean {
   return n.kind === "escalation" || n.reason.startsWith("prejoin:") || band === "needs_support";
 }
@@ -53,7 +54,7 @@ export const parseQueueFilter = (v: string | null | undefined): QueueFilter | nu
 export const matchesFilter = (n: Nudge, f: QueueFilter | null) => !f || n.agent === QUEUE_FILTERS[f].agent;
 
 /** Risk list filter (URL: ?health=needs-help). */
-export const HEALTH_FILTERS = { "needs-help": { label: "joiners who need help", band: "needs_support" } } as const;
+export const HEALTH_FILTERS = { "needs-help": { label: "Needs support", band: "needs_support" } } as const;
 export type HealthFilter = keyof typeof HEALTH_FILTERS;
 export const parseHealthFilter = (v: string | null | undefined): HealthFilter | null => (v && v in HEALTH_FILTERS ? (v as HealthFilter) : null);
 
@@ -96,7 +97,7 @@ export function foundLines(snap: Snapshot, me: Employee): FoundLine[] {
   const lines: FoundLine[] = attention.map((j) => {
     const b = bands.get(j.id)!;
     const n = count(j.id);
-    return { kind: "joiner", joiner: j, band: b.band, score: b.score, suggestions: n, text: `${first(j.name)} ${PLAIN_BAND[b.band] === "needs help" ? "needs help" : "is slightly behind"} · ${n ? plural(n, "suggestion") : "nothing new to suggest"}` };
+    return { kind: "joiner", joiner: j, band: b.band, score: b.score, suggestions: n, text: `${first(j.name)} · ${PLAIN_BAND[b.band]} · ${n ? plural(n, "suggestion") : "nothing new to suggest"}` };
   });
   const ok = joiners.filter((j) => bands.get(j.id)?.band === "on_track").sort((a, b) => bands.get(a.id)!.score - bands.get(b.id)!.score);
   if (ok.length) {
@@ -116,8 +117,7 @@ export function newInRun(snap: Snapshot, me: Employee, run: Pick<RunView, "run_i
 /** Words a non-technical reader shouldn't meet. Tested: no step contains them. */
 export const JARGON = /\b(band|bands|trigger|triggers|recompute|llm|proposal|proposals|coordinator|agent run)\b/i;
 
-const PLAIN_LABEL: Record<string, string> = { "Needs support": "needs help", Watch: "slightly behind", "On track": "on track" };
-const plainBand = (s: string) => PLAIN_LABEL[s] ?? s.toLowerCase();
+const plainBand = (s: string) => s; // band names stay as they are: On track · Watch · Needs support
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const trimDot = (s: string) => s.trim().replace(/\.$/, "");
 
@@ -202,7 +202,7 @@ export function approveLabel(n: Nudge, snap: Snapshot): string {
   return `Send email to ${to ? first(to.name) : n.recipient_role === "it" ? "IT" : n.recipient_role === "hr" ? "HR" : n.recipient_role}`;
 }
 
-const DEMO = "(demo — not really sent)";
+const DEMO = "(SIMULATED — not really sent)";
 
 /** "If you approve:" — exactly what happens, in one or two sentences. */
 export function approveEffect(n: Nudge, snap: Snapshot): string {

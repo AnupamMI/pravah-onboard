@@ -1,5 +1,6 @@
 "use client";
 // 90-day review pack: a one-page pack compiled from the data, an AI summary (check before use), and print → PDF.
+import { plainOfflineReason } from "@/lib/offlineReason";
 import { ArrowLeft, ClipboardCheck, Printer, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -270,7 +271,7 @@ function Summary({ state }: { state: SummaryState }) {
           </div>
         </div>
       )}
-      {state && "summary" in state && state.source === "rules" && state.reason && <p className="meta mt-3">AI offline: {state.reason}. The rules summary uses the same data.</p>}
+      {state && "summary" in state && state.source === "rules" && state.reason && <p className="meta mt-3">AI offline: {plainOfflineReason(state.reason)}. The rules summary uses the same data.</p>}
     </section>
   );
 }

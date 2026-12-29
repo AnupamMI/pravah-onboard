@@ -210,7 +210,7 @@ export async function askAnonymous(
 
 function rulesFirstFound(question: string, docs: DocumentRow[]): SearchResult {
   const o = rulesFirst(question, [], docs);
-  return "found" in o ? o.found : { query: question, hits: [], coverage: 0, grounded: false, askOwner: "your People Partner", missing: [], closestTitle: null };
+  return "found" in o ? o.found : { query: question, hits: [], coverage: 0, grounded: false, askOwner: "your People Partner", missing: [], closestTitle: null, relevantTitle: null };
 }
 
 /** "Not what I needed — send it to HR": an AI-answered question joins HR's queue (still anonymous). */

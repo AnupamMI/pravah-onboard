@@ -1,4 +1,5 @@
 "use client";
+import { plainOfflineReason } from "@/lib/offlineReason";
 import { alignment } from "@/lib/expectations";
 import { AlignmentChip, ExpectationPanel, SuccessMeasuresForm } from "./Checkins";
 import { AlertTriangle, Flag, Sparkles, ListChecks, MessageSquarePlus, MessageSquareText, TrendingUp, UserCheck, Users } from "lucide-react";
@@ -181,7 +182,7 @@ function InsightLine({ insight }: { insight: InsightState | undefined }) {
     <div className="mt-3 flex flex-col items-start gap-1.5 rounded-[10px] border-[1.5px] border-line bg-raised px-3 py-2 sm:flex-row sm:gap-2">
       <span
         className={`chip shrink-0 ${ai ? "" : "bg-warn-soft"}`}
-        title={ai ? "Phrased by AI from the rule signals below — check before use. Who and what stays rule-based." : `Written by the rules${insight.reason ? ` (AI offline: ${insight.reason})` : ""}.`}
+        title={ai ? "Phrased by AI from the rule signals below — check before use. Who and what stays rule-based." : `Written by the rules${insight.reason ? ` (AI offline: ${plainOfflineReason(insight.reason)})` : ""}.`}
       >
         {ai && <Sparkles className="h-3.5 w-3.5" aria-hidden />}
         {insightLabel(insight.source)}

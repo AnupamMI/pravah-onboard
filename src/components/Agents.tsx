@@ -4,12 +4,13 @@
 import { ArrowRight, BellRing, Bot, Check, Filter, HeartPulse, HelpCircle, Inbox, Lightbulb, Loader2, Pencil, Play, Route, Sparkles, Undo2, Workflow, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AGENT_RULES } from "@/lib/agentRules";
 import { approveEffect, approveLabel, foundLines, isUrgent, parseQueueFilter, PLAIN_BAND, plainSteps, QUEUE_FILTERS, queueGroups } from "@/lib/agents/plain";
-import { decidedFor, queueFor, runsFor } from "@/lib/agents/view";
+import { decidedFor, runsFor } from "@/lib/agents/view";
 import type { Band } from "@/lib/health";
 import { useData } from "@/lib/client/data";
+import { setInFlight } from "@/lib/client/runInFlight";
 import { formatDate } from "@/lib/dates";
 import { EXIT_STATE_LABEL, exitOf, exitState } from "@/lib/exits";
 import type { Employee, Nudge, NudgeSignal, PlanChange, Snapshot } from "@/lib/types";
@@ -61,24 +62,8 @@ export function ago(iso: string, now: number) {
 }
 
 // ------------------------------------------------------------------ run trigger
-// Runs started from this tab and still in flight — so the top nav's AI Control Room dot pulses at once for the person
-// who pressed "Run agents now" (other viewers see the run through the snapshot).
-let inFlight = 0;
-const runListeners = new Set<() => void>();
-const setInFlight = (d: number) => {
-  inFlight = Math.max(0, inFlight + d);
-  runListeners.forEach((l) => l());
-};
-export function useLocalRunInFlight(): boolean {
-  return useSyncExternalStore(
-    (l) => {
-      runListeners.add(l);
-      return () => runListeners.delete(l);
-    },
-    () => inFlight > 0,
-    () => false,
-  );
-}
+// Runs in flight from this tab: src/lib/client/runInFlight.ts (the header reads it without loading this file).
+export { useLocalRunInFlight } from "@/lib/client/runInFlight";
 
 export function useRunAgents(me: Employee) {
   const { post } = useData();
@@ -288,7 +273,7 @@ export function PlainSteps({ steps, className = "" }: { steps: string[]; classNa
 // ------------------------------------------------------------------ Approval queue
 const ROLE_LABEL: Record<string, string> = { joiner: "joiner", manager: "manager", buddy: "buddy", hr: "HR", it: "IT" };
 const KIND_PLAIN: Record<Nudge["kind"], { label: string; cls: string; tip: string }> = {
-  reminder: { label: "Reminder", cls: "bg-neutral-soft", tip: "A friendly nudge about work that's late or coming up soon." },
+  reminder: { label: "Reminder", cls: "bg-neutral-soft", tip: "A friendly reminder about work that's late or coming up soon." },
   escalation: { label: "Escalation", cls: "bg-bad-soft", tip: `Required training is more than ${AGENT_RULES.ESCALATION_DAYS} days late, so HR is asked to step in.` },
   plan_change: { label: "Plan change", cls: "bg-accent-soft", tip: "Adds a task to the joiner's plan or moves dates. Nothing changes until you approve." },
   exit_action: { label: "Exit follow-up", cls: "bg-neutral-soft", tip: "A follow-up after someone leaves or won't join. It changes nothing until you approve." },
@@ -421,7 +406,7 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
 }
 
 export function StatusLabel({ n }: { n: Nudge }) {
-  if (n.status === "sent") return <HelpChip label="Sent · demo, not really sent" tip={DEMO_TIP} cls="bg-ok-soft" />;
+  if (n.status === "sent") return <HelpChip label="Sent · SIMULATED, not really sent" tip={DEMO_TIP} cls="bg-ok-soft" />;
   if (n.status === "approved") return <span className="chip bg-accent-soft normal-case tracking-normal">{n.kind === "learning" ? "On HR's list" : n.kind === "exit_action" ? "Done" : "Plan changed"}</span>;
   if (n.status === "dismissed") return <span className="chip bg-neutral-soft normal-case tracking-normal">Not now</span>;
   return <span className="chip bg-warn-soft normal-case tracking-normal">Waiting</span>;
@@ -549,7 +534,7 @@ function ProposalCard({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; 
         <div className="mb-1.5 flex flex-wrap items-center gap-2">
           <span className="label">{n.kind === "learning" ? "Suggestion for HR" : n.kind === "exit_action" ? "What changes" : `Message to ${recipient ? recipient.name : n.recipient_role === "it" ? "IT Helpdesk" : ROLE_LABEL[n.recipient_role]}`}</span>
           <HelpChip label={src.label} tip={src.tip} cls={src.cls} />
-          {n.kind !== "learning" && n.kind !== "exit_action" && <HelpChip label="Demo · not really sent" tip={DEMO_TIP} cls="bg-warn-soft" />}
+          {n.kind !== "learning" && n.kind !== "exit_action" && <HelpChip label="SIMULATED · not really sent" tip={DEMO_TIP} cls="bg-warn-soft" />}
         </div>
         {mode === "edit" ? (
           <textarea className="input min-h-28 text-[14px] leading-5" value={text} onChange={(e) => setText(e.target.value)} aria-label="Edit the message" maxLength={1500} autoFocus />
@@ -629,17 +614,4 @@ function ProposalCard({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; 
   );
 }
 
-/** Small count for the header: open proposals the viewer can decide. */
-export function QueueBadge({ snap, me }: { snap: Snapshot; me: Employee }) {
-  const n = queueFor(snap, me).length;
-  if (me.role !== "hr" && me.role !== "manager") return null;
-  return (
-    <Tip content={<TipBody title="Approval queue" lines={[`${n} agent proposal${n === 1 ? "" : "s"} waiting for your decision.`, "Nothing is sent until you approve."]} />}>
-      <a href="#approvals" className={`chip ${n ? "bg-warn-soft" : "bg-neutral-soft"} hover:brightness-95`} aria-label={`${n} to approve — approval queue`}>
-        <Inbox className="h-3 w-3" aria-hidden />
-        <span className="num">{n}</span>{" "}
-        <span className="hidden sm:inline">to approve</span>
-      </a>
-    </Tip>
-  );
-}
+export { QueueBadge } from "./QueueBadge";

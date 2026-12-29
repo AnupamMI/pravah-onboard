@@ -14,6 +14,9 @@ export const SEARCH = {
   MIN_COVERAGE: 0.75,
   /** Hits scoring below this share of the best hit are dropped as noise. */
   RELATIVE_CUTOFF: 0.4,
+  /** "Possible document gap: <doc>" names a document only when its best passage covers at least this share of the
+   *  question's topic words (IDF-weighted) — below it the match is a stray word ("late" → a learning path). */
+  RELEVANT_COVERAGE: 0.5,
 } as const;
 
 const STOP = new Set(
@@ -90,6 +93,9 @@ export interface SearchResult {
   missing: string[];
   /** Title of the document with the best-scoring passage (even when not grounded), or null if nothing matched. */
   closestTitle: string | null;
+  /** closestTitle, but only when that passage is clearly about the question (score ≥ MIN_SCORE and it covers
+   *  ≥ RELEVANT_COVERAGE of the topic words); otherwise null — "no document covers this". */
+  relevantTitle: string | null;
 }
 
 export function searchDocs(docs: DocumentRow[], query: string, fallbackOwner = "your People Partner"): SearchResult {
@@ -129,7 +135,9 @@ export function searchDocs(docs: DocumentRow[], query: string, fallbackOwner = "
   const ranked = order.filter(({ h }) => h.score >= SEARCH.MIN_SCORE && h.score >= best * SEARCH.RELATIVE_CUTOFF).slice(0, SEARCH.TOP_K);
   const coverage = topic.length ? Math.max(0, ...ranked.map(({ i }) => coverageOf(i))) : 0;
   const grounded = ranked.length > 0 && missing.length === 0 && coverage >= SEARCH.MIN_COVERAGE;
-  const closest = order.find(({ h }) => h.score > 0)?.h;
+  const closestAt = order.find(({ h }) => h.score > 0);
+  const closest = closestAt?.h;
+  const relevant = !!closestAt && topic.length > 0 && closestAt.h.score >= SEARCH.MIN_SCORE && coverageOf(closestAt.i) >= SEARCH.RELEVANT_COVERAGE;
   return {
     query,
     hits: grounded ? ranked.map(({ h }) => h) : [],
@@ -138,6 +146,7 @@ export function searchDocs(docs: DocumentRow[], query: string, fallbackOwner = "
     askOwner: closest?.owner ?? fallbackOwner,
     missing,
     closestTitle: closest?.title ?? null,
+    relevantTitle: relevant ? closest!.title : null,
   };
 }
 

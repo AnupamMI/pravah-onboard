@@ -191,7 +191,7 @@ describe("scoped, consistent counts", () => {
     expect(q.groups[0].joiner.id).toBe("emp_sneha");
     const lines = foundLines(snap, hr);
     expect(lines[0]).toMatchObject({ kind: "joiner", band: "needs_support" });
-    expect(lines[0].text).toMatch(/^Sneha needs help · \d+ suggestions?$/);
+    expect(lines[0].text).toMatch(/^Sneha · Needs support · \d+ suggestions?$/);
     const ok = lines.find((l) => l.kind === "on_track")!;
     expect(ok.text).toMatch(/on track ✓/);
     expect(lines.at(-1)).toBe(ok);
@@ -217,7 +217,7 @@ describe("scoped, consistent counts", () => {
       for (const s of steps) expect(s, s).not.toMatch(/\bLLM\b|run_|recompute|band/i);
     }
     const hrSteps = plainSteps(runsFor(snap, who("emp_meera"))[0], snap, who("emp_meera"));
-    expect(hrSteps.some((s) => /^Sneha's health is 20 \(needs help\)$/.test(s))).toBe(true);
+    expect(hrSteps.some((s) => /^Sneha's health is 20 \(Needs support\)$/.test(s))).toBe(true);
     expect(hrSteps.some((s) => /^Read \d+ pieces of feedback and found \d+ recurring themes?$/.test(s))).toBe(true);
   });
 });
@@ -237,7 +237,7 @@ describe("approve buttons say what they do", () => {
     expect(approveLabel(base({ kind: "plan_change", proposed_changes: [{ ...add, task: { ...add.task, title: "1:1 with manager" } }] }), snap)).toBe("Book 1:1");
     const effect = approveEffect(base({ kind: "plan_change", proposed_changes: [add] }), snap);
     expect(effect).toMatch(/^A 30-min buddy check-in with Pooja is added to Sneha's plan, due 26 Dec/);
-    expect(approveEffect(base({ kind: "escalation", recipient_role: "hr", recipient_id: "emp_meera" }), snap)).toMatch(/^An email goes to Meera Joshi .*\(demo — not really sent\)\.$/);
+    expect(approveEffect(base({ kind: "escalation", recipient_role: "hr", recipient_id: "emp_meera" }), snap)).toMatch(/^An email goes to Meera Joshi .*\(SIMULATED — not really sent\)\.$/);
   });
 
   it("every live proposal gets a specific label and an 'If you approve' sentence", () => {
@@ -246,7 +246,7 @@ describe("approve buttons say what they do", () => {
       expect(label, n.reason).toMatch(/^(Send email to \S+|Add to \S+'s plan|Change \S+'s plan|Book 1:1)$/);
       expect(label).not.toMatch(/undefined|null/);
       const effect = approveEffect(n, snap);
-      expect(effect).toMatch(/demo — not really sent/);
+      expect(effect).toMatch(/SIMULATED — not really sent/);
       expect(effect).not.toMatch(/undefined|null|NaN/);
     }
   });

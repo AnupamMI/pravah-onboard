@@ -15,7 +15,19 @@ export function currentPhase(day: number): Phase | "done" {
   return "done";
 }
 
-export function joinerSummary(snap: Snapshot, joiner: Employee) {
+// One summary per joiner per snapshot: dashboards ask for the same joiner many times while rendering, and health is
+// the costly part. Snapshots are replaced, never changed in place, so the snapshot object is the cache key.
+const summaries = new WeakMap<Snapshot, Map<Employee, JoinerSummary>>();
+
+export function joinerSummary(snap: Snapshot, joiner: Employee): JoinerSummary {
+  let bySnap = summaries.get(snap);
+  if (!bySnap) summaries.set(snap, (bySnap = new Map()));
+  let s = bySnap.get(joiner);
+  if (!s) bySnap.set(joiner, (s = buildSummary(snap, joiner)));
+  return s;
+}
+
+function buildSummary(snap: Snapshot, joiner: Employee) {
   const tasks = snap.tasks.filter((t) => t.employee_id === joiner.id);
   const day = joiner.joining_date ? journeyDay(joiner.joining_date, snap.today) : 0;
   const byId = (id: string | null) => snap.employees.find((e) => e.id === id) ?? null;
@@ -44,7 +56,7 @@ export function joinerSummary(snap: Snapshot, joiner: Employee) {
     health: computeHealth(joiner, tasks, snap.feedback, snap.today, snap.quiz_attempts, snap.pulses),
   };
 }
-export type JoinerSummary = ReturnType<typeof joinerSummary>;
+export type JoinerSummary = ReturnType<typeof buildSummary>;
 
 export function joinersOf(snap: Snapshot, filter: (e: Employee) => boolean = () => true) {
   return snap.employees.filter((e) => e.role === "joiner" && filter(e)).map((j) => joinerSummary(snap, j));

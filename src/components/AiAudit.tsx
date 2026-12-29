@@ -135,7 +135,7 @@ function TodayTiles({ data }: { data: Audit }) {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {!usage.available ? <span className="chip bg-warn-soft">AI offline · {usage.reason ?? "no key"}</span> : usage.exhausted ? <span className="chip bg-warn-soft">AI offline — daily limit</span> : <span className="chip bg-ok-soft">AI on</span>}
-          <span className={`chip ${data.tracing.state === "on" ? "bg-accent-soft" : data.tracing.state === "error" ? "bg-bad-soft" : "bg-neutral-soft"}`} title={data.tracing.state === "off" ? "Set LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY (LANGFUSE_HOST optional) to also send traces to Langfuse" : data.tracing.reason ?? "Each call is also sent to Langfuse as a trace (masked previews and roles only)"}>
+          <span className={`chip ${data.tracing.state === "on" ? "bg-accent-soft" : data.tracing.state === "error" ? "bg-bad-soft" : "bg-neutral-soft"}`} title={data.tracing.state === "off" ? "Tracing is off. Whoever runs the server can turn on Langfuse tracing (setup in the README)." : data.tracing.reason ?? "Each call is also sent to Langfuse as a trace (masked previews and roles only)"}>
             {tracingText(data.tracing)}
           </span>
         </div>

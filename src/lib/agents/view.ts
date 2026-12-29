@@ -1,6 +1,6 @@
 // What each person sees of the agent team. Pure (used by the board, the queue and the header badge; tested).
 // HR sees everything. A manager sees only runs/lines/proposals about their own joiners.
-import { computeHealth } from "../health";
+import { joinerSummary } from "../views";
 import type { AgentMessage, Employee, Nudge, Snapshot } from "../types";
 import type { InsightReport, Trigger } from "./types";
 
@@ -94,7 +94,7 @@ export function queueFor(snap: Snapshot, me: Employee): Nudge[] {
   const health = new Map(
     [...ids].map((id) => {
       const j = snap.employees.find((e) => e.id === id)!;
-      return [id, computeHealth(j, snap.tasks.filter((t) => t.employee_id === id), snap.feedback, snap.today, snap.quiz_attempts, snap.pulses).score];
+      return [id, joinerSummary(snap, j).health.score]; // cached per snapshot
     }),
   );
   const biggest = (n: Nudge) => Math.max(0, ...(n.signals?.items ?? []).map((s) => s.value));

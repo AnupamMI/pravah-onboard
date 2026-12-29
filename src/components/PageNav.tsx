@@ -4,8 +4,9 @@
 // (wrapped in try/catch — private mode or blocked storage just means no memory, never an error).
 import { ArrowUpRight, Compass, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { groupItems, type NavGroup } from "@/lib/navGroups";
+import { hrTabQuery, type HrTab, type HrTabId } from "@/lib/hrTabs";
 import { pickActive, readingLine, scrollProgress, shortLabel } from "@/lib/scrollspy";
 import { describeEvent } from "@/lib/client/data";
 import type { Employee, Role, Snapshot } from "@/lib/types";
@@ -20,7 +21,17 @@ function store(key: string, value?: string): string | null {
 }
 
 // ------------------------------------------------------------------ section menu
-type Item = { id: string; title: string; label: string; count: number | null };
+type Item = { id: string; title: string; label: string; count: number | null; tab?: HrTabId };
+
+/** Runs fn once the element is in the page (a tab's sections load a moment after the tab switches); gives up after 6 s. */
+function whenPresent(id: string, fn: () => void) {
+  const start = Date.now();
+  const tick = () => {
+    if (document.getElementById(id)) fn();
+    else if (Date.now() - start < 6000) setTimeout(tick, 60);
+  };
+  tick();
+}
 
 const USER_SCROLL = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
 const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -35,9 +46,13 @@ const headerH = () => parseFloat(getComputedStyle(document.documentElement).getP
  * section heading, the hash is pushed without a jump, back / forward scroll to the section.
  */
 /** links: other pages, shown as the first chips on phones only (wider screens have them in the top nav).
- *  groups: the rail's sections under small headings (e.g. HR: Overview, People, Feedback, AI, Tools). */
-export function SectionNav({ version, links = [], groups }: { version: string; links?: { href: string; label: string }[]; groups?: NavGroup[] }) {
+ *  tabs: a tabbed page (HR: Overview, People, Feedback, AI, Tools — marked by [data-hr-tabs] on the page). The rail
+ *  lists every tab's sections under the tab's name; a click on a section in another tab switches the tab, then
+ *  scrolls. The chip row (below 1280px) shows the open tab's sections only — the page's own tab row is right there. */
+export function SectionNav({ version, links = [], tabs }: { version: string; links?: { href: string; label: string }[]; tabs?: HrTab[] }) {
+  const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
+  const [openTab, setOpenTab] = useState<HrTabId | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [hidden, setHidden] = useState(false);
@@ -56,15 +71,28 @@ export function SectionNav({ version, links = [], groups }: { version: string; l
     let sig = "";
     const collect = () => {
       const els = [...document.querySelectorAll<HTMLElement>("main [data-section]")];
-      const next = els.map((e) => {
+      const fromDom: Item[] = els.map((e) => {
         const title = e.getAttribute("aria-label") ?? e.id;
         const c = e.getAttribute("data-count");
         return { id: e.id, title, label: shortLabel(title), count: c ? Number(c) : null };
       });
-      const n = JSON.stringify(next);
+      const tabbed = tabs ? (document.querySelector<HTMLElement>("main [data-hr-tabs]")?.dataset.hrTabs as HrTabId | undefined) : undefined;
+      let next = fromDom;
+      if (tabs && tabbed) {
+        // Every tab's sections, in tab order; counts come from the sections that are on the page now.
+        const dom = new Map(fromDom.map((i) => [i.id, i]));
+        const listed = new Set(tabs.flatMap((t) => t.sections.map((x) => x.id)));
+        next = tabs.flatMap((t) => [
+          ...t.sections.map((x) => ({ id: x.id, title: x.title, label: shortLabel(x.title), count: dom.get(x.id)?.count ?? null, tab: t.id })),
+          // A section on the page that the tab list doesn't know yet: shown under the open tab, never dropped.
+          ...(t.id === tabbed ? fromDom.filter((i) => !listed.has(i.id)).map((i) => ({ ...i, tab: t.id })) : []),
+        ]);
+      }
+      const n = JSON.stringify([tabbed, next]);
       if (n !== sig) {
         sig = n;
         setItems(next);
+        setOpenTab(tabbed ?? null);
       }
     };
     const t = setTimeout(collect, 0);
@@ -74,13 +102,13 @@ export function SectionNav({ version, links = [], groups }: { version: string; l
       clearTimeout(deb);
       deb = setTimeout(collect, 250);
     });
-    if (main) mo.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-count"] });
+    if (main) mo.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-count", "data-hr-tabs"] });
     return () => {
       clearTimeout(t);
       clearTimeout(deb);
       mo.disconnect();
     };
-  }, [version]);
+  }, [version, tabs]);
 
   // Scroll-spy + progress + hide-on-scroll-down (phones only).
   useEffect(() => {
@@ -90,15 +118,17 @@ export function SectionNav({ version, links = [], groups }: { version: string; l
     const phone = window.matchMedia("(max-width: 767px)");
     const compute = () => {
       frame = 0;
+      // The chosen section left the page (another tab, or Back): stop holding it as active.
+      if (lock.current && !document.getElementById(lock.current)) lock.current = null;
       const vh = window.innerHeight;
       const y = window.scrollY;
       const sh = document.documentElement.scrollHeight;
       setProgress(scrollProgress(y, sh, vh));
       const chipH = chipNavRef.current && chipNavRef.current.offsetParent ? chipNavRef.current.offsetHeight : 0;
       const line = readingLine(headerH() + chipH, vh);
-      const rects = items.map((i) => {
+      const rects = items.flatMap((i) => {
         const r = document.getElementById(i.id)?.getBoundingClientRect();
-        return { id: i.id, top: r?.top ?? Infinity, bottom: r?.bottom ?? Infinity };
+        return r ? [{ id: i.id, top: r.top, bottom: r.bottom }] : []; // sections of other tabs aren't on the page
       });
       const id = pickActive(rects, line, y < 8, y + vh >= sh - 4);
       if (!lock.current && id) setActive(id);
@@ -180,7 +210,7 @@ export function SectionNav({ version, links = [], groups }: { version: string; l
     };
   }, [items]);
 
-  const goTo = useCallback((id: string, push: boolean, instant = false) => {
+  const scrollToSection = useCallback((id: string, push: boolean, instant = false) => {
     const el = document.getElementById(id);
     if (!el) return;
     lock.current = id;
@@ -200,6 +230,18 @@ export function SectionNav({ version, links = [], groups }: { version: string; l
     }, 0);
   }, []);
 
+  const goTo = useCallback(
+    (id: string, push: boolean, instant = false) => {
+      if (document.getElementById(id)) return scrollToSection(id, push, instant);
+      // Not on the page: on a tabbed page it's in another tab (or the tab is still loading) — open it, then scroll.
+      const tab = items.find((i) => i.id === id)?.tab;
+      if (!tab) return;
+      if (tab !== openTab) router.replace(`${location.pathname}${hrTabQuery(new URLSearchParams(location.search), tab)}#${id}`, { scroll: false });
+      whenPresent(id, () => scrollToSection(id, false, instant));
+    },
+    [items, openTab, router, scrollToSection],
+  );
+
   // Back / forward and an initial #hash.
   useEffect(() => {
     if (!items.length) return;
@@ -217,6 +259,8 @@ export function SectionNav({ version, links = [], groups }: { version: string; l
   // Not enough sections (yet): keep the rail's column (and, while nothing is scanned yet, the chip row's height),
   // so the page doesn't render squeezed and then jump when the sections appear.
   if (items.length < 4) return <SectionNavPlaceholder chips={items.length === 0} />;
+  const chips = openTab ? items.filter((i) => i.tab === openTab) : items;
+  const groups = tabs && openTab ? tabs.map((t) => ({ label: t.label, current: t.id === openTab, items: items.filter((i) => i.tab === t.id) })) : [{ label: "", current: true, items }];
 
   const click = (id: string) => (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // new tab etc.
@@ -254,11 +298,12 @@ export function SectionNav({ version, links = [], groups }: { version: string; l
             {railPill && (
               <div aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 rounded-[8px] border-2 border-edge bg-accent-soft ${pillMove}`} style={{ transform: `translateY(${railPill.y}px)`, height: railPill.h, boxShadow: "2px 2px 0 var(--shadow-ink)" }} />
             )}
-            {(groups ? groupItems(items, groups) : [{ label: "", items }]).map((g, gi) => (
+            {groups.map((g, gi) => (
               <div key={g.label || gi} className={gi ? "mt-3" : ""}>
                 {g.label && (
-                  <p id={`secnav-g-${gi}`} className="label mb-1 px-2 text-[11px]">
+                  <p id={`secnav-g-${gi}`} className={`label mb-1 px-2 text-[11px] ${g.current ? "text-fg" : ""}`}>
                     {g.label}
+                    {g.current && <span className="sr-only"> (open tab)</span>}
                   </p>
                 )}
                 <ul className="space-y-0.5" aria-labelledby={g.label ? `secnav-g-${gi}` : undefined}>
@@ -307,7 +352,7 @@ export function SectionNav({ version, links = [], groups }: { version: string; l
               </Link>
             </li>
           ))}
-          {items.map((i) => (
+          {chips.map((i) => (
             <li key={i.id} className="relative shrink-0 snap-center">
               <a
                 href={`#${i.id}`}
@@ -351,7 +396,8 @@ export function SectionNavPlaceholder({ chips = true }: { chips?: boolean }) {
 }
 
 // ------------------------------------------------------------------ guided tour
-const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string; text: string }[]> = {
+// HR steps name their tab: the tour opens it before pointing at the section.
+const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string; text: string; tab?: HrTabId }[]> = {
   joiner: [
     { target: "this-week", title: "Start here every day", text: "The most urgent things for this week. Open a task to see what proves it's done — some need a short knowledge check." },
     { target: "your-90-day-journey", title: "Your whole 90 days", text: "Every activity from pre-joining to Day 90, by phase. Hover or tap a bar for details." },
@@ -360,22 +406,23 @@ const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string
   ],
   manager: [
     { target: "who-needs-attention", title: "Who needs you", text: "Joiners with a warning signal, why, and one or two things to do. Every score shows the signals behind it." },
-    { target: "approval-queue", title: "Agents only propose", text: "Reminders, escalations and plan changes wait here. Nothing is sent or changed until you approve." },
+    { target: "approvals", title: "Agents only propose", text: "Reminders, escalations and plan changes wait here. Nothing is sent or changed until you approve." },
     { target: "my-responsibilities", title: "What only you can do", text: "KRAs, buddy calls, shadowing and feedback — plus questions to ask in your next 1:1 after a knowledge check." },
     { target: "waiting-for-your-confirmation", title: "Confirm what happened", text: "When a joiner marks a meeting done, you confirm it so it counts as Verified." },
   ],
   hr: [
-    { target: "approval-queue", title: "Decide on proposals", text: "Suggestions from the AI, most urgent first. Each card says what approving does; you get 10 s to undo. Messages are a demo — not really sent." },
-    { target: "risks-and-onboarding-health", title: "Who's at risk, and why", text: "Everyone ranked by health, lowest first. Pick a person to see the signals behind the score." },
-    { target: "anonymous-questions", title: "Anonymous questions", text: "What the documents couldn't answer. Your reply joins the public FAQ; recurring questions point to document gaps." },
-    { target: "time-slider", title: "Move through time", text: "Demo control: change the simulated date and watch every number recompute." },
+    { target: "risks-and-onboarding-health", tab: "overview", title: "Who's at risk, and why", text: "Everyone ranked by health, lowest first. Pick a person to see the signals behind the score." },
+    { target: "approvals", tab: "ai", title: "Decide on proposals", text: "Suggestions from the AI agents, most urgent first. Each card says what approving does; you get 10 s to undo. Messages are SIMULATED — not really sent." },
+    { target: "anonymous-questions", tab: "feedback", title: "Anonymous questions", text: "What the documents couldn't answer. Your reply joins the public FAQ; recurring questions point to document gaps." },
+    { target: "time-slider", tab: "tools", title: "Move through time", text: "Demo control: change the simulated date and watch every number recompute." },
   ],
 };
 
 export function GuidedTour({ role, version }: { role: Role; version: string }) {
   const key = `pravah.tour.${role === "buddy" ? "manager" : role}.v1`;
+  const router = useRouter();
   const [step, setStep] = useState<number | null>(null);
-  const steps = TOURS[role === "buddy" ? "manager" : role].filter((s) => typeof document === "undefined" || document.getElementById(s.target));
+  const steps = TOURS[role === "buddy" ? "manager" : role].filter((s) => s.tab || typeof document === "undefined" || document.getElementById(s.target));
 
   // First visit for this role on this browser: start the tour once the page has rendered.
   useEffect(() => {
@@ -393,13 +440,24 @@ export function GuidedTour({ role, version }: { role: Role; version: string }) {
   const cur = step !== null ? steps[step] : undefined;
   useEffect(() => {
     if (!cur) return;
-    const el = document.getElementById(cur.target);
-    if (!el) return;
-    el.classList.add("tour-target");
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
-    return () => el.classList.remove("tour-target");
-  }, [cur, version]);
+    let el: HTMLElement | null = null;
+    let gone = false;
+    const show = () => {
+      if (gone) return;
+      el = document.getElementById(cur.target);
+      if (!el) return;
+      el.classList.add("tour-target");
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    };
+    const shown = document.querySelector<HTMLElement>("main [data-hr-tabs]")?.dataset.hrTabs;
+    if (cur.tab && shown && shown !== cur.tab) router.replace(`${location.pathname}${hrTabQuery(new URLSearchParams(location.search), cur.tab)}`, { scroll: false });
+    whenPresent(cur.target, show);
+    return () => {
+      gone = true;
+      el?.classList.remove("tour-target");
+    };
+  }, [cur, version, router]);
 
   if (step === null || !cur) return null;
   const done = () => {

@@ -1,5 +1,5 @@
 "use client";
-// "Ask Pravah": floating button + drawer. Questions go to /api/assistant, which resolves the person on the
+// "Ask Pravah": the drawer (the floating button is ./AssistantButton). Questions go to /api/assistant, which resolves the person on the
 // server and only lets the model use that role's tools. Every answer shows what was checked, its sources,
 // and whether it came from the LLM or the rules-based fallback ("AI offline").
 import { BookOpen, Check, EyeOff, Loader2, Send, ShieldAlert, Sparkles, X } from "lucide-react";
@@ -27,28 +27,8 @@ const TOOL_LABEL: Record<string, string> = {
 type Msg = { from: "you"; text: string } | { from: "assistant"; reply: AssistantReply } | { from: "error"; text: string };
 type Status = { provider: string; model: string | null; available: boolean; reason: string | null };
 
-export function AssistantButton({ me }: { me: Employee }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Tip content={<b>Ask Pravah</b>} side="left">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Ask Pravah — open the onboarding assistant"
-          className="fixed right-4 bottom-4 z-40 grid h-14 w-14 place-items-center rounded-full border-2 border-edge bg-accent text-accent-fg transition-[transform,box-shadow] duration-100 hover:-translate-x-px hover:-translate-y-px hover:shadow-[5px_5px_0_var(--shadow-ink)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none sm:right-6 sm:bottom-6"
-          style={{ boxShadow: "4px 4px 0 var(--shadow-ink)" }}
-        >
-          <Sparkles className="h-6 w-6" aria-hidden />
-        </button>
-      </Tip>
-      {/* Kept mounted while open so the conversation survives closing and reopening within the page. */}
-      <Drawer me={me} open={open} onClose={() => setOpen(false)} />
-    </>
-  );
-}
-
-function Drawer({ me, open, onClose }: { me: Employee; open: boolean; onClose: () => void }) {
+/** The drawer — loaded the first time someone opens "Ask Pravah" (./AssistantButton). */
+export function Drawer({ me, open, onClose }: { me: Employee; open: boolean; onClose: () => void }) {
   const { snap } = useData();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");

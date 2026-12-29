@@ -8,10 +8,11 @@ import { TOAST_MS, useData, type Toast } from "@/lib/client/data";
 import { dashboardFor, useEmbed } from "@/lib/client/identity";
 import { buildControlRoom } from "@/lib/controlRoom";
 import { formatDate } from "@/lib/dates";
-import { HR_NAV_GROUPS } from "@/lib/navGroups";
+import { HR_TABS } from "@/lib/hrTabs";
 import type { Employee, Snapshot } from "@/lib/types";
-import { QueueBadge, useLocalRunInFlight } from "./Agents";
-import { AssistantButton } from "./Assistant";
+import { useLocalRunInFlight } from "@/lib/client/runInFlight";
+import { AssistantButton } from "./AssistantButton";
+import { QueueBadge } from "./QueueBadge";
 import { ThemeToggle } from "./ThemeToggle";
 import { GuidedTour, restartTour, SectionNav, SectionNavPlaceholder } from "./PageNav";
 import { RevealOnScroll } from "./Reveal";
@@ -107,7 +108,7 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
         ) : (
           <div className="xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6">
             {/* HR: grouped rail. The AI Control Room is a top-nav item; on phones (no top nav) it's the first chip. */}
-            <SectionNav version={pageKey} groups={pathname === "/hr" ? HR_NAV_GROUPS : undefined} links={pathname === "/hr" && me?.role === "hr" ? [{ href: `${AI_ROOM}?as=${me.id}`, label: "AI Control Room" }] : []} />
+            <SectionNav version={pageKey} tabs={pathname === "/hr" ? HR_TABS : undefined} links={pathname === "/hr" && me?.role === "hr" ? [{ href: `${AI_ROOM}?as=${me.id}`, label: "AI Control Room" }] : []} />
             <RevealOnScroll selector="main [data-section]" version={pageKey} />
             <div className="min-w-0">{children}</div>
           </div>

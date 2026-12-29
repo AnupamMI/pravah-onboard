@@ -76,8 +76,8 @@ describe("Letters: HMAC verification code", () => {
   });
   it("no secret with the live database → issuing is refused; a short secret doesn't count", () => {
     const live = { ...store, mode: "supabase" } as Store;
-    expect(() => signingSecret(live, "")).toThrow(/LETTER_SIGNING_SECRET/);
-    expect(() => signingSecret(live, "short")).toThrow(/LETTER_SIGNING_SECRET/);
+    expect(() => signingSecret(live, "")).toThrow(/Letter signing isn.t set up/);
+    expect(() => signingSecret(live, "short")).toThrow(/Letter signing isn.t set up/);
     expect(signingSecret(live, SECRET)).toBe(SECRET);
   });
   it("/verify: valid code → only type, date, issuer (sample) and the masked name; forged or tampered → not valid", async () => {

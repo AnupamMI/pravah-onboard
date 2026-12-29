@@ -2,7 +2,8 @@
 // "Ask HR anything, anonymously": the joiner's question box + the public FAQ, and HR's triaged queue + insights.
 // The ask request carries only the question and the department — never who is asking (src/lib/anon.ts).
 import { BookOpen, Check, EyeOff, HelpCircle, Inbox, Loader2, MessageCircleQuestion, PieChart, Search, Send, ShieldAlert, ShieldOff, Sparkles, Undo2, Users } from "lucide-react";
-import { createClient } from "@supabase/supabase-js";
+import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import { realtimeClient } from "@/lib/client/realtime";
 import { useCallback, useEffect, useState } from "react";
 import { isSafetyQuestion, type AnonQuestion, type RecurringQuestion } from "@/lib/anon";
 import { AI_LIMITS } from "@/lib/aiUsage";
@@ -307,18 +308,25 @@ function useHrQuestions(snap: Snapshot, me: Employee) {
       const id = setInterval(load, 5000);
       return () => clearInterval(id);
     }
-    const client = createClient(url!, key!, { auth: { persistSession: false } });
     let t: ReturnType<typeof setTimeout> | undefined;
-    const channel = client
-      .channel("anon-questions", { config: { private: false } })
-      .on("broadcast", { event: "changed" }, () => {
-        clearTimeout(t);
-        t = setTimeout(load, 150);
-      })
-      .subscribe();
+    let gone = false;
+    let client: SupabaseClient | null = null;
+    let channel: RealtimeChannel | null = null;
+    void realtimeClient(url!, key!).then((c) => {
+      if (gone) return;
+      client = c;
+      channel = c
+        .channel("anon-questions", { config: { private: false } })
+        .on("broadcast", { event: "changed" }, () => {
+          clearTimeout(t);
+          t = setTimeout(load, 150);
+        })
+        .subscribe();
+    });
     return () => {
+      gone = true;
       clearTimeout(t);
-      client.removeChannel(channel);
+      if (client && channel) void client.removeChannel(channel);
     };
   }, [live, url, key, load]);
   return { data, err, reload: load };
@@ -522,7 +530,7 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
                   {data.recurring.slice(0, 2).map((g) => (
                     <li key={g.ids.join()} className="text-[14px]">
                       <b>×{g.count}</b> “{g.sample}”
-                      {g.gap && <span className="meta"> — possible document gap: {g.gap.doc ?? "no document covers it"}</span>}
+                      {g.gap && <span className="meta"> — {g.gap.doc ? `possible document gap: ${g.gap.doc}` : "no document covers this"}</span>}
                     </li>
                   ))}
                 </ul>

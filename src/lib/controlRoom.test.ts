@@ -60,7 +60,7 @@ describe("AI Control Room: aggregation", () => {
 
     const by = Object.fromEntries(room.agents.map((a) => [a.key, a]));
     const open = snap.nudges.filter((n) => n.status === "proposed");
-    expect(by.risk).toMatchObject({ status: "ran", value: "1 joiner needs help", alert: true });
+    expect(by.risk).toMatchObject({ status: "ran", value: "1 joiner needs support", alert: true });
     expect(by.nudge).toMatchObject({ status: "fallback", value: `${open.filter((n) => n.agent === "nudge").length} drafts waiting` });
     expect(by.journey.value).toMatch(new RegExp(`^${open.filter((n) => n.agent === "journey").length} waiting · `));
     expect(by.insight.value).toMatch(/^\d+ feedback themes?$/);
@@ -228,7 +228,7 @@ describe("AI Control Room: popovers and links (B)", () => {
     expect(nodeHref("insight", me)).toBe("/hr?as=emp_meera#ai-summary-and-interventions");
     expect(nodeHref("triage", me)).toBe("/hr?as=emp_meera#anonymous-questions");
     // The anchors are real section ids (slug of the Section title) in the components.
-    const src = ["HrDashboard", "AnonQuestions", "Agents", "controlRoom/ControlRoom"].map((f) => readFileSync(`src/components/${f}.tsx`, "utf8")).join("\n");
+    const src = ["HrDashboard", "hr/AiTab", "AnonQuestions", "Agents", "controlRoom/ControlRoom"].map((f) => readFileSync(`src/components/${f}.tsx`, "utf8")).join("\n");
     for (const t of ["Risks & onboarding health", "AI summary & interventions", "Anonymous questions", "Last run"]) expect(src).toContain(`title="${t}"`);
     expect(slug("Risks & onboarding health")).toBe("risks-and-onboarding-health");
     expect(slug("AI summary & interventions")).toBe("ai-summary-and-interventions");
@@ -383,7 +383,7 @@ describe("Agent cards (Nothing-style face) from the same real numbers", () => {
     expect(by.nudge.breakdown).toBe(`${by.nudge.urgent} urgent · ${by.nudge.waiting - by.nudge.urgent} can wait`);
     expect(by.nudge.urgent).toBe(queueGroups(snap, me, "messages").urgent);
     expect(by.risk.hero).toBe(1);
-    expect(by.risk.unit).toBe("joiner needs help");
+    expect(by.risk.unit).toBe("joiner needs support");
     for (const a of room.agents) expect(a.alert).toBe(a.urgent > 0);
     expect(by.triage).toMatchObject({ hero: 0, unit: "sorted by AI today", breakdown: "Runs when a question or Circle post is sent · Circle: 0 posts screened, 0 flagged", value: "Runs when someone asks a question", alert: false });
   });

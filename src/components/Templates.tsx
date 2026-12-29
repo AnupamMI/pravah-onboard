@@ -68,7 +68,7 @@ export function JourneyTemplates({ snap }: { snap: Snapshot }) {
           );
         })}
       </ul>
-      <p className="meta mt-3">To add a journey: add a template and its activities (seed rows in src/data/plan.ts, or rows in journey_templates / template_activities). Matching is by department or designation; nothing else changes.</p>
+      <p className="meta mt-3">To add a journey: add a template and its activities to the journey data (see “Data model” in the README). Matching is by department or designation; nothing else changes.</p>
     </Section>
   );
 }

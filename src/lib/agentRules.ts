@@ -105,7 +105,7 @@ function reminderTemplate(tone: Tone, to: Recipient, joiner: Employee, items: st
   const things = listOf(items);
   const many = items.length > 1;
   if (tone === "friendly")
-    return `Hi ${first(to.name)}, a friendly nudge from your onboarding plan: ${things} ${many ? "are" : "is"} still open. Could you take care of ${many ? "them" : "it"} this week? If anything is blocking you, reply and we'll sort it out together.`;
+    return `Hi ${first(to.name)}, a friendly reminder from your onboarding plan: ${things} ${many ? "are" : "is"} still open. Could you take care of ${many ? "them" : "it"} this week? If anything is blocking you, reply and we'll sort it out together.`;
   if (tone === "direct")
     return `${first(to.name)}, ${items.length} onboarding item${many ? "s" : ""} for ${first(joiner.name)} ${many ? "are" : "is"} overdue: ${things}. Please complete or re-plan ${many ? "them" : "it"} by ${formatDate(addDays(today, 2))}.`;
   return `Dear ${to.name}, the following onboarding item${many ? "s" : ""} for ${joiner.name} ${many ? "are" : "is"} overdue: ${things}. Kindly action ${many ? "them" : "it"} or advise a new date.`;
