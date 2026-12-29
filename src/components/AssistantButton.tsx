@@ -1,20 +1,23 @@
 "use client";
 // "Ask Pravah" floating button. The drawer (./Assistant, with the anonymous-question box) loads on first open —
 // or earlier: in idle time after the page has loaded, or when the pointer or focus reaches the button.
+// The loaded component is kept in state and rendered directly — not through next/dynamic's Suspense, which
+// React holds back for ~300 ms on reveal even when the code is already there.
 import { Sparkles } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { whenIdle } from "@/lib/client/afterPaint";
 import type { Employee } from "@/lib/types";
 import { Tip } from "./Tip";
 
-const load = () => import("./Assistant");
-const warm = () => void load();
-const Drawer = dynamic(() => load().then((m) => m.Drawer), { ssr: false });
+type DrawerT = (typeof import("./Assistant"))["Drawer"];
+let loading: Promise<DrawerT> | null = null;
+const load = () => (loading ??= import("./Assistant").then((m) => m.Drawer));
 
 export function AssistantButton({ me }: { me: Employee }) {
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false); // mounted from the first open on, then kept (see below)
+  const [Drawer, setDrawer] = useState<DrawerT | null>(null);
+  const warm = () => void load().then((d) => setDrawer(() => d), () => (loading = null));
   useEffect(() => whenIdle(warm, 5000), []);
   return (
     <>
@@ -24,6 +27,7 @@ export function AssistantButton({ me }: { me: Employee }) {
           onClick={() => {
             setOpened(true);
             setOpen(true);
+            warm(); // no-op once loaded
           }}
           onPointerEnter={warm}
           onFocus={warm}
@@ -35,7 +39,7 @@ export function AssistantButton({ me }: { me: Employee }) {
         </button>
       </Tip>
       {/* Kept mounted while open so the conversation survives closing and reopening within the page. */}
-      {opened && <Drawer me={me} open={open} onClose={() => setOpen(false)} />}
+      {opened && Drawer && <Drawer me={me} open={open} onClose={() => setOpen(false)} />}
     </>
   );
 }
