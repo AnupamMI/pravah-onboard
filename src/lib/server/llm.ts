@@ -5,7 +5,7 @@
 //   retried; calls to one model are queued and paced under its requests/tokens per minute; all models out → the
 //   error reaches the feature, which answers from the rules ("AI offline").
 //   Setup scripts: setupLlm() — the setup model only (SETUP_MODEL, default qwen/qwen3.8-27b), never a live model,
-//   counted separately, and it stops on its own at SETUP_DEADLINE (default 30 Dec 2026 18:00 IST).
+//   counted separately, and it stops on its own at SETUP_DEADLINE (default 31 Dec 2026 12:00 IST).
 // Errors never include a key.
 import "server-only";
 import type { AiFeature } from "@/lib/aiUsage";

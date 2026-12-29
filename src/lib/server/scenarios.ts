@@ -4,7 +4,7 @@ import "server-only";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { parseJsonObject } from "@/lib/agents/insight";
 import { llmReject } from "@/lib/llmReject";
-import { gaps, moduleCounts, parseReview, piiRiskInCorrect, reviewPrompt, salvageScenarios, SCENARIO, scenarioId, scenarioProblems, scenarioPrompt, showable, validateScenarioReply, type ScenarioRow } from "@/lib/scenarios";
+import { byPriority, gaps, moduleCounts, parseReview, piiRiskInCorrect, reviewPrompt, salvageScenarios, SCENARIO, scenarioId, scenarioProblems, scenarioPrompt, showable, validateScenarioReply, type ScenarioRow } from "@/lib/scenarios";
 import type { DocumentRow, Employee, TemplateActivity } from "@/lib/types";
 import { isQuiz, materialDocs } from "@/lib/verification";
 import { seedApproved, SEED_APPROVER } from "@/data/scenarioSeed";
@@ -44,7 +44,7 @@ export async function warmScenarioBank(
   // A long wait means a daily limit (e.g. requests per day): stop here and leave the gaps for the next run, rather
   // than waiting — and rather than using up what the live app needs.
   let stopped = false;
-  for (const doc of await quizModules(store)) {
+  for (const doc of byPriority(await quizModules(store), (d) => d.id)) {
     const res: ScenarioWarmResult = { doc_id: doc.id, title: doc.title, added: 0, calls: 0, missing: 0, errors: [] };
     const bank = (await store.all<ScenarioRow>("scenario_bank")).filter((s) => s.doc_id === doc.id);
     for (const gap of gaps(bank, doc.id, opts.maxSets)) {
@@ -119,7 +119,10 @@ export async function reviewScenarioBank(
 ): Promise<{ reviewed: number; passed: number; failed: { id: string; reason: string }[]; pending: number; calls: number }> {
   const { maxTries = 5, baseDelayMs = 5000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => undefined, now = () => new Date().toISOString() } = opts;
   const docs = new Map((await quizModules(store)).map((d) => [d.id, d]));
-  const rows = (await store.all<ScenarioRow>("scenario_bank")).filter((s) => docs.has(s.doc_id) && s.status !== "rejected" && (opts.force || !s.ai_review)).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  const rows = (await store.all<ScenarioRow>("scenario_bank")).filter((s) => docs.has(s.doc_id) && s.status !== "rejected" && (opts.force || !s.ai_review));
+  // POSH, PII, the support directory and leave first (MODULE_PRIORITY), then the rest; within a module, by id.
+  const order = byPriority([...docs.keys()], (d) => d);
+  rows.sort((a, b) => order.indexOf(a.doc_id) - order.indexOf(b.doc_id) || a.id.localeCompare(b.id, undefined, { numeric: true }));
   const out = { reviewed: 0, passed: 0, failed: [] as { id: string; reason: string }[], pending: 0, calls: 0 };
   let stopped = false;
   let waits = 0; // bounded: at most 6 long waits per run
@@ -230,12 +233,12 @@ export async function reviewScenario(input: { actorId: string; id: string; actio
     // An edit is a new text: the reviewer's earlier verdict no longer applies (HR approves it themselves).
     if (row.ai_review) patch = { ...patch, ai_review: null, ai_review_reason: null, ai_reviewed_at: null, ai_review_model: null };
   } else {
+    // A person's decision: "checked by HR", with who and when. Approving one the AI reviewer failed is HR's call
+    // (they see the reason); the AI's verdict and reason are kept next to it.
     patch = { status: input.action === "approve" ? "approved" : "rejected", review_source: "person", reviewed_by: actor.id, reviewed_at: at };
-    // Only scenarios that passed the reviewer are served, so approving a failed one would do nothing: fix it first.
-    if (input.action === "approve" && row.ai_review === "fail") throw new ActionError("This scenario failed the AI review — edit it to fix what's listed (it's then checked again by the next scenario:warm), or reject it", 409);
   }
   await store.update("scenario_bank", row.id, patch as Record<string, unknown>);
-  await logEvent(store, { actor: actor.id, action: `scenario.${input.action === "edit" ? "edited" : input.action === "approve" ? "approved" : "rejected"}`, entity: "scenario", entity_id: row.id, before: { status: row.status }, after: { status: patch.status ?? row.status, doc_id: row.doc_id, set_no: row.set_no }, source: input.source });
+  await logEvent(store, { actor: actor.id, action: `scenario.${input.action === "edit" ? "edited" : input.action === "approve" ? "approved" : "rejected"}`, entity: "scenario", entity_id: row.id, before: { status: row.status }, after: { status: patch.status ?? row.status, doc_id: row.doc_id, set_no: row.set_no, ...(input.action === "edit" ? {} : { checked_by: actor.id, checked_by_name: actor.name, checked_at: at, review_source: "person", ai_review: row.ai_review ?? null, ...(row.ai_review === "fail" ? { ai_review_reason: row.ai_review_reason } : {}) }) }, source: input.source });
   return { ok: true, id: row.id, ...patch };
 }
 

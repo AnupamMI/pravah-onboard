@@ -194,9 +194,18 @@ export interface SetKey {
 const keyOf = (k: SetKey) => `${k.doc_id}#${k.set_no}`;
 
 /** The sets an attempt can use: those with at least PER_ATTEMPT approved scenarios, in a fixed order. */
-/** Shown to joiners: approved AND passed by the AI reviewer. Unreviewed (or failed) scenarios are never served;
- *  a set with fewer than PER_ATTEMPT of these is skipped, and with no usable set the check is all recall questions. */
-export const showable = (s: Pick<ScenarioRow, "status" | "ai_review">) => s.status === "approved" && s.ai_review === "pass";
+/** Shown to joiners: approved AND either passed by the AI reviewer or checked by a person in HR (who saw the AI's
+ *  reason and approved it anyway). A seed approval alone never serves an unreviewed or failed scenario; a set with
+ *  fewer than PER_ATTEMPT of these is skipped, and with no usable set the check is all recall questions. */
+export const humanChecked = (s: Pick<ScenarioRow, "status" | "review_source">) => s.status === "approved" && s.review_source === "person";
+export const showable = (s: Pick<ScenarioRow, "status" | "ai_review" | "review_source">) => s.status === "approved" && (s.ai_review === "pass" || s.review_source === "person");
+
+/** Modules handled first by scenario:warm (review and replacements), then the rest in id order. */
+export const MODULE_PRIORITY = ["doc_posh", "doc_pii", "doc_support", "doc_leave"];
+export function byPriority<T>(items: T[], id: (t: T) => string, priority: string[] = MODULE_PRIORITY): T[] {
+  const rank = (t: T) => (priority.includes(id(t)) ? priority.indexOf(id(t)) : priority.length);
+  return [...items].sort((a, b) => rank(a) - rank(b) || id(a).localeCompare(id(b), undefined, { numeric: true }));
+}
 
 export function usableSets(bank: ScenarioRow[], docIds: string[]): SetKey[] {
   const out: SetKey[] = [];
@@ -270,8 +279,9 @@ export function moduleCounts(bank: ScenarioRow[], docIds: string[]): ModuleCount
 export function gaps(bank: ScenarioRow[], docId: string, maxSets: number = SCENARIO.SETS_PER_MODULE): { set_no: number; missing: number }[] {
   const out: { set_no: number; missing: number }[] = [];
   for (let set_no = 1; set_no <= Math.min(maxSets, SCENARIO.SETS_PER_MODULE); set_no++) {
-    // Failed by the reviewer or rejected by HR → the slot is open again (a replacement is written).
-    const have = bank.filter((s) => s.doc_id === docId && s.set_no === set_no && s.ai_review !== "fail" && s.status !== "rejected").length;
+    // Failed by the reviewer or rejected by HR → the slot is open again (a replacement is written); a failed one HR
+    // approved anyway keeps its slot.
+    const have = bank.filter((s) => s.doc_id === docId && s.set_no === set_no && (s.ai_review !== "fail" || humanChecked(s)) && s.status !== "rejected").length;
     if (have < SCENARIO.PER_SET) out.push({ set_no, missing: SCENARIO.PER_SET - have });
   }
   return out;

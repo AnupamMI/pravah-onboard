@@ -15,7 +15,7 @@
 // Reviewer pass: a second call per scenario checks it is logical, has exactly one clearly correct option that follows
 // the document, shares no PII with outsiders, and has no other defensible option. Failed → draft with the reason.
 // Model: the setup model (SETUP_MODEL, default qwen/qwen3.8-27b) — never a live model, so the live quotas are left
-// alone. Stops on its own at SETUP_DEADLINE (default 30 Dec 2026 18:00 IST).
+// alone. Stops on its own at SETUP_DEADLINE (default 31 Dec 2026 12:00 IST).
 import { readFileSync, writeFileSync } from "node:fs";
 
 for (const line of (() => { try { return readFileSync(".env.local", "utf8").split(/\r?\n/); } catch { return []; } })()) {

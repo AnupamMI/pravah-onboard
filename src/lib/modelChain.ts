@@ -34,7 +34,7 @@ export const DEFAULT_MODELS = {
 } as const;
 
 /** Setup scripts stop on their own at this time, so the live quotas are fresh on send day. */
-export const SETUP_DEADLINE_DEFAULT = "2026-12-30T18:00:00+05:30";
+export const SETUP_DEADLINE_DEFAULT = "2026-12-31T12:00:00+05:30";
 export function setupDeadline(env: string | undefined = process.env.SETUP_DEADLINE): Date {
   const d = new Date(env?.trim() || SETUP_DEADLINE_DEFAULT);
   return Number.isNaN(d.getTime()) ? new Date(SETUP_DEADLINE_DEFAULT) : d;

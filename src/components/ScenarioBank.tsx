@@ -164,9 +164,10 @@ function ModuleRow({ m, rows, open, onToggle, me, onChanged }: { m: Bank["module
 }
 
 function reviewLine(s: Row): string {
-  if (s.status === "draft") return s.ai_review === "fail" ? "Failed the AI review · not shown to joiners · fix it or reject it" : "Written by the AI · waiting for HR";
+  if (s.status === "draft") return s.ai_review === "fail" ? "Failed the AI review · not shown to joiners · approve it if you disagree, edit it, or reject it" : "Written by the AI · waiting for HR";
   const who = s.reviewed_by_name ?? "HR";
-  const when = s.reviewed_at ? formatDate(s.reviewed_at.slice(0, 10)) : "";
+  const when = s.reviewed_at ? `${formatDate(s.reviewed_at.slice(0, 10))}, ${new Date(s.reviewed_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })} IST` : "";
+  if (s.review_source === "person") return `${s.status === "approved" ? "Approved" : "Rejected"} by ${who}${when ? ` · ${when}` : ""}${s.status === "approved" && s.ai_review === "fail" ? " · approved over the AI review" : ""}`;
   if (s.status === "approved" && s.ai_review !== "pass") return `Approved, waiting for the AI review · not shown to joiners yet`;
   if (s.review_source === "seed") return `Approved at demo setup (seed approval as ${who})${when ? ` · ${when}` : ""}`;
   return `${s.status === "approved" ? "Approved" : "Rejected"} by ${who}${when ? ` · ${when}` : ""}`;
@@ -194,6 +195,7 @@ function ScenarioCard({ s, me, onChanged }: { s: Row; me: Employee; onChanged: (
     <li className="panel p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className={`chip normal-case tracking-normal ${STATUS[s.status].cls}`}>{STATUS[s.status].label}</span>
+        {s.review_source === "person" && s.status === "approved" && <span className="chip bg-ok-soft normal-case tracking-normal">Checked by HR</span>}
         {s.edited && <span className="chip bg-accent-soft normal-case tracking-normal">Edited by a person{s.edited_by_name ? ` (${s.edited_by_name})` : ""}</span>}
         {s.ai_review && (
           <span className={`chip normal-case tracking-normal ${s.ai_review === "fail" ? "bg-bad-soft" : "bg-neutral-soft"}`} title={s.ai_review_model ? `Checked by ${s.ai_review_model}` : undefined}>
@@ -226,9 +228,9 @@ function ScenarioCard({ s, me, onChanged }: { s: Row; me: Employee; onChanged: (
             ))}
           </ol>
           <div className="mt-3 flex flex-wrap gap-2">
-            {s.status !== "approved" && s.ai_review !== "fail" && (
+            {s.status !== "approved" && (
               <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => act("approve")}>
-                <Check className="h-4 w-4" aria-hidden /> {busy === "approve" ? "…" : "Approve"}
+                <Check className="h-4 w-4" aria-hidden /> {busy === "approve" ? "…" : s.ai_review === "fail" ? "Approve anyway" : "Approve"}
               </button>
             )}
             {s.status !== "rejected" && (

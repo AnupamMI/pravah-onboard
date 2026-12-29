@@ -505,5 +505,5 @@ insert into app_clock (id, today) values (1, '2026-12-23');
 
 insert into events (actor, action, entity, entity_id, after) values ('system', 'seed', 'database', 'all', '{"tasks":120}'::jsonb);
 
-update scenario_bank set status = 'approved', review_source = 'seed', reviewed_by = 'emp_meera', reviewed_at = now() where ai_review is distinct from 'fail';
-update scenario_bank set status = 'draft', review_source = null, reviewed_by = null, reviewed_at = null where ai_review = 'fail';
+update scenario_bank set status = 'approved', review_source = 'seed', reviewed_by = 'emp_meera', reviewed_at = now() where ai_review is distinct from 'fail' and review_source is distinct from 'person';
+update scenario_bank set status = 'draft', review_source = null, reviewed_by = null, reviewed_at = null where ai_review = 'fail' and review_source is distinct from 'person';

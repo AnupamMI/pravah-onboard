@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ChatResult, LlmProvider } from "@/lib/assistant/llm-types";
 import { buildSeed } from "@/data/seed";
 import { seedScenarioBank } from "@/data/scenarioSeed";
-import { attemptSet, CAST, castNames, gaps, parseReview, pickPair, pickSet, piiRiskInCorrect, salvageScenarios, SCENARIO, scenarioChip, scenarioProblems, showable, usableSets, validateScenarioReply, type ScenarioRow, type SetKey } from "@/lib/scenarios";
+import { seedSql } from "@/data/seedSql";
+import { attemptSet, byPriority, CAST, castNames, gaps, parseReview, pickPair, pickSet, piiRiskInCorrect, salvageScenarios, SCENARIO, scenarioChip, scenarioProblems, showable, usableSets, validateScenarioReply, type ScenarioRow, type SetKey } from "@/lib/scenarios";
 import { trackLlm } from "@/lib/server/ai";
 import { flushAiAudit, withAudit } from "@/lib/server/audit";
 import { openMaterial, startQuiz, submitQuiz } from "@/lib/server/quiz";
@@ -242,7 +243,7 @@ describe("Scenario bank: warming (AI once, validated, retried, idempotent, audit
     const n = await seedApproveDrafts(store, "2026-12-28T10:00:00Z");
     expect(n).toBe(20);
     expect(bankRows().every((s) => s.status === "approved" && s.review_source === "seed" && s.reviewed_by === "emp_meera" && s.reviewed_at === "2026-12-28T10:00:00Z")).toBe(true);
-    expect(readFileSync("supabase/seed.sql", "utf8")).toMatch(/update scenario_bank set status = 'approved', review_source = 'seed', reviewed_by = 'emp_meera', reviewed_at = now\(\) where ai_review is distinct from 'fail';/);
+    expect(readFileSync("supabase/seed.sql", "utf8")).toMatch(/update scenario_bank set status = 'approved', review_source = 'seed', reviewed_by = 'emp_meera', reviewed_at = now\(\) where ai_review is distinct from 'fail' and review_source is distinct from 'person';/);
     for (const r of seedScenarioBank("2026-12-28T00:00:00Z").filter((x) => x.ai_review !== "fail")) expect(r).toMatchObject({ status: "approved", review_source: "seed", reviewed_by: "emp_meera" });
     const schema = readFileSync("supabase/schema.sql", "utf8");
     expect(schema).toMatch(/create table if not exists scenario_bank/); // kept across db:reset
@@ -379,7 +380,7 @@ describe("Scenario bank: AI reviewer gate (failed → draft, never shown to join
     expect(bankRows().filter((r) => r.id !== bad).every((r) => r.ai_review === "pass" && r.status === "approved")).toBe(true);
     expect(await seedApproveDrafts(store)).toBe(0); // failed drafts stay drafts
     // Even if a row somehow stays "approved" with a fail verdict, joiners never see it.
-    expect(showable({ status: "approved", ai_review: "fail" })).toBe(false);
+    expect(showable({ status: "approved", ai_review: "fail", review_source: "seed" })).toBe(false);
     // Attempts: 10 tries never include the failed scenario.
     await readAll();
     for (let i = 0; i < 10; i++) {
@@ -426,6 +427,13 @@ describe("Scenario bank: AI reviewer gate (failed → draft, never shown to join
     expect(src).toContain("Questions come from your documents");
     expect(src).toContain('"; scenarios are from a bank HR reviews."');
   });
+  it("scenario:warm reviews POSH, PII, the support directory and leave first, then the rest", async () => {
+    expect(byPriority(["doc_conduct", "doc_leave", "doc_learn_cs", "doc_support", "doc_pii", "doc_posh"], (d) => d)).toEqual(["doc_posh", "doc_pii", "doc_support", "doc_leave", "doc_conduct", "doc_learn_cs"]);
+    setBank(unreviewed(bankFor(["doc_leave", "doc_pii", "doc_posh"])));
+    const seen: string[] = [];
+    await reviewScenarioBank(store, reviewer(new Set()), { sleep: async () => undefined, log: (l) => seen.push(l.split("__")[0]) });
+    expect([...new Set(seen)]).toEqual(["doc_posh", "doc_pii", "doc_leave"]);
+  });
 });
 
 describe("Scenario reviewer: rules guard without the model", () => {
@@ -451,13 +459,31 @@ describe("Scenario gate: only reviewed + passed scenarios are served", () => {
     // One passed per set isn't enough either.
     setBank(bankFor(["doc_posh", "doc_pii"]).map((r) => ({ ...r, ai_review: r.id.endsWith("_1") ? ("pass" as const) : null })));
     expect(usableSets(bankRows(), ["doc_posh", "doc_pii"])).toEqual([]);
-    expect(showable({ status: "approved", ai_review: null })).toBe(false);
-    expect(showable({ status: "approved", ai_review: "pass" })).toBe(true);
+    expect(showable({ status: "approved", ai_review: null, review_source: "seed" })).toBe(false);
+    expect(showable({ status: "approved", ai_review: "pass", review_source: "seed" })).toBe(true);
   });
-  it("HR can't approve a failed scenario (edit it so it's reviewed again, or reject it)", async () => {
+  it("HR may approve a failed scenario after reading the reason: shown as checked by HR, logged with who and when, kept by the seed and by a reset", async () => {
     const rows = bankFor(["doc_pii"], "draft");
     rows[0].ai_review = "fail";
+    rows[0].ai_review_reason = "another option defensible";
     setBank(rows);
-    await expect(reviewScenario({ actorId: "emp_meera", id: rows[0].id, action: "approve" }, store)).rejects.toMatchObject({ status: 409 });
+    expect(showable(bankRows()[0])).toBe(false);
+    const res = await reviewScenario({ actorId: "emp_meera", id: rows[0].id, action: "approve" }, store);
+    const row = bankRows().find((r) => r.id === rows[0].id)!;
+    expect(row).toMatchObject({ status: "approved", review_source: "person", reviewed_by: "emp_meera", ai_review: "fail", ai_review_reason: "another option defensible" });
+    expect(Date.parse(row.reviewed_at!)).toBeGreaterThan(Date.now() - 60_000);
+    expect(res.ok).toBe(true);
+    expect(showable(row)).toBe(true);
+    expect(scenarioChip(row.review_source ?? undefined)).toBe("Scenario · written by AI, checked by HR");
+    // Logged: who and when, and that it was approved over a failed AI review.
+    const ev = (await store.all<{ action: string; actor: string; entity_id: string; after: Record<string, unknown> }>("events")).filter((e) => e.action === "scenario.approved" && e.entity_id === row.id);
+    expect(ev).toHaveLength(1);
+    expect(ev[0]).toMatchObject({ actor: "emp_meera", after: { checked_by: "emp_meera", checked_by_name: "Meera Joshi", review_source: "person", ai_review: "fail", ai_review_reason: "another option defensible" } });
+    expect(ev[0].after.checked_at).toBe(row.reviewed_at);
+    // Its slot stays filled (no replacement written), the seed approval leaves it alone, and so does db:reset.
+    expect(gaps(bankRows(), "doc_pii", 1).find((g) => g.set_no === 1)?.missing ?? 0).toBe(0);
+    expect(await seedApproveDrafts(store)).toBe(0);
+    expect(seedSql()).toMatch(/where ai_review = 'fail' and review_source is distinct from 'person'/);
+    expect(seedSql()).toMatch(/where ai_review is distinct from 'fail' and review_source is distinct from 'person'/);
   });
 });

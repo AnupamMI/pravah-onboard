@@ -1,4 +1,4 @@
-// Setup scripts stop on their own at SETUP_DEADLINE (default 30 Dec 2026 18:00 IST) so the live AI quotas are fully
+// Setup scripts stop on their own at SETUP_DEADLINE (default 31 Dec 2026 12:00 IST) so the live AI quotas are fully
 // fresh on send day. Before the deadline: a timer ends the process at it (mid-run is fine — every write is complete
 // or not made). After it: the script refuses to start.
 import { setupDeadline, setupDeadlinePassed } from "../src/lib/modelChain";

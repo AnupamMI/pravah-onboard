@@ -216,15 +216,15 @@ describe("Setup model kept apart, closed at its deadline", () => {
       else process.env.SETUP_MODEL = prev;
     }
   });
-  it("stops on its own at 30 Dec 2026 18:00 IST (before: works; after: closed, mid-run calls refused)", async () => {
-    expect(setupDeadline().toISOString()).toBe("2026-12-30T12:30:00.000Z");
-    expect(setupDeadlinePassed(new Date("2026-12-30T12:29:59Z"))).toBe(false);
-    expect(setupDeadlinePassed(new Date("2026-12-30T12:30:00Z"))).toBe(true);
+  it("stops on its own at 31 Dec 2026 12:00 IST (before: works; after: closed, mid-run calls refused)", async () => {
+    expect(setupDeadline().toISOString()).toBe("2026-12-31T06:30:00.000Z");
+    expect(setupDeadlinePassed(new Date("2026-12-31T06:29:59Z"))).toBe(false);
+    expect(setupDeadlinePassed(new Date("2026-12-31T06:30:00Z"))).toBe(true);
     const f = fakes({ [QWEN]: [text("x")] });
-    t = Date.parse("2026-12-30T12:29:00Z");
+    t = Date.parse("2026-12-31T06:29:00Z");
     const s = setupLlm({ store, now, make: f.make });
     expect(s.available).toBe(true);
-    t = Date.parse("2026-12-30T12:31:00Z");
+    t = Date.parse("2026-12-31T06:31:00Z");
     await expect(s.chat([{ role: "user", content: "x" }], [])).rejects.toMatchObject({ stopped: true });
     expect(setupLlm({ store, now, make: f.make }).available).toBe(false);
     for (const file of ["scripts/scenario-warm.ts", "scripts/quiz-warm.ts", "scripts/chips-warm.ts"]) expect(readFileSync(file, "utf8")).toMatch(/stopAtDeadline\(/);
