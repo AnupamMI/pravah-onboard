@@ -31,6 +31,6 @@ describe("landing illustrations", () => {
     expect(page).toMatch(/const HERO_ALT =\s*"Illustration of an open-plan office/);
     expect(page).toContain('alt=""');
     // Four keyboard-reachable hotspots, each with its own accessible name.
-    expect(page.match(/aria: "/g)).toHaveLength(4);
+    expect(copy.match(/aria: "/g)).toHaveLength(4);
   });
 });

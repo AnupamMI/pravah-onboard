@@ -2,7 +2,7 @@
 // Compact, click-to-expand task rows and per-joiner grouped lists.
 // Collapsed: status chip · title · due/overdue · owner · chevron. Expanded: description, tags, resources, status control.
 import { podOf, podsOf } from "@/lib/pods";
-import { BookOpen, Route, Users } from "lucide-react";
+import { BookOpen, Check, Circle, CircleDot, Route, Users } from "lucide-react";
 import { useState } from "react";
 import { diffDays, formatDate } from "@/lib/dates";
 import type { Health } from "@/lib/health";
@@ -22,6 +22,41 @@ export function dueText(t: Task, today: string): string {
   if (isOverdue(t, today)) return `Was due ${formatDate(t.due_date)}`;
   const d = diffDays(today, t.due_date);
   return d === 0 ? "Due today" : d === 1 ? "Due tomorrow" : `Due ${formatDate(t.due_date)}`;
+}
+
+/** Short plain status text for compact rows: "30 days late" / "Done 16 Oct" / "Due 27 Dec". */
+export function shortDue(t: Task, today: string): string {
+  if (isOverdue(t, today)) {
+    const d = daysOverdue(t, today);
+    return d === 1 ? "1 day late" : `${d} days late`;
+  }
+  return dueText(t, today);
+}
+
+/** Status as an icon (no all-caps chip): ✓ done · ● late · ◉ in progress · ○ open. The words are for screen readers. */
+export function StatusIcon({ task, today }: { task: Task; today: string }) {
+  if (task.status === "completed" || task.status === "not_needed")
+    return (
+      <span className="inline-flex text-ok" title="Done">
+        <Check className="h-4 w-4" strokeWidth={3} aria-hidden />
+        <span className="sr-only">Done:</span>
+      </span>
+    );
+  if (isOverdue(task, today))
+    return (
+      <span className="inline-flex text-bad" title="Late">
+        <span className="m-[3px] h-2.5 w-2.5 rounded-full bg-current" aria-hidden />
+        <span className="sr-only">Late:</span>
+      </span>
+    );
+  const busy = task.status === "in_progress" || task.status === "awaiting_verification";
+  const Icon = busy ? CircleDot : Circle;
+  return (
+    <span className="inline-flex text-fg-2" title={busy ? "In progress" : "Not started"}>
+      <Icon className="h-4 w-4" strokeWidth={2.2} aria-hidden />
+      <span className="sr-only">{busy ? "In progress:" : "Not started:"}</span>
+    </span>
+  );
 }
 
 export function TaskTags({ task }: { task: Task }) {
@@ -47,7 +82,7 @@ export function AdaptedTag({ task, compact = false }: { task: Task; compact?: bo
   );
 }
 
-export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { task: Task; snap: Snapshot; me: Employee; showJoiner?: boolean; onOpenDoc?: (id: string) => void }) {
+export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc, compact = false }: { task: Task; snap: Snapshot; me: Employee; showJoiner?: boolean; onOpenDoc?: (id: string) => void; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const joiner = snap.employees.find((e) => e.id === task.employee_id)!;
   const activity = snap.activities.find((a) => a.id === task.activity_id);
@@ -55,8 +90,33 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { tas
   const owner = task.owner_id === me.id ? "You" : ownerName(snap, task);
   const late = isOverdue(task, snap.today);
 
+  const ownerShort = owner === "You" || owner === "IT Helpdesk" ? owner : owner.split(" ")[0];
+
   return (
     <li className={`border-t-[1.5px] border-line first:border-t-0 ${open ? "bg-raised" : ""}`}>
+      {compact ? (
+        // Compact row (Pending & overdue): icon · title (up to 2 lines) · "30 days late" · owner's first name · arrow.
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-start gap-2.5 px-3 py-2 text-left transition-colors hover:bg-raised">
+          <span className="mt-[3px] shrink-0">
+            <StatusIcon task={task} today={snap.today} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="line-clamp-2 font-medium break-words">
+              {showJoiner && <span className="text-fg-2">{joiner.name.split(" ")[0]} · </span>}
+              {task.title}
+            </span>
+            <span className="block text-[13px] sm:hidden">
+              <span className={late ? "font-semibold text-bad" : "text-fg-2"}>{shortDue(task, snap.today)}</span>
+              <span className="text-fg-2"> · {ownerShort}</span>
+            </span>
+          </span>
+          <span className={`mt-px hidden shrink-0 text-[14px] sm:inline ${late ? "font-semibold text-bad" : "text-fg-2"}`}>{shortDue(task, snap.today)}</span>
+          <span className="mt-px hidden w-20 shrink-0 truncate text-right text-[14px] text-fg-2 sm:inline">{ownerShort}</span>
+          <span className="mt-[2px] shrink-0">
+            <Chevron open={open} />
+          </span>
+        </button>
+      ) : (
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-raised">
         <StatusChip task={task} today={snap.today} />
         <span className="min-w-0 flex-1 truncate">
@@ -74,6 +134,7 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { tas
         <span className="hidden w-28 shrink-0 truncate text-right text-[14px] text-fg-2 md:inline">{owner}</span>
         <Chevron open={open} />
       </button>
+      )}
       <Collapse open={open}>
         <div className="space-y-3 px-3 pt-1 pb-4">
           {activity?.what_to_expect && <p className="text-fg-2">{activity.what_to_expect}</p>}
@@ -112,7 +173,7 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc }: { tas
   );
 }
 
-export function TaskList({ tasks, snap, me, showJoiner, onOpenDoc, limit, emptyTitle = "Nothing here", emptyText }: { tasks: Task[]; snap: Snapshot; me: Employee; showJoiner?: boolean; onOpenDoc?: (id: string) => void; limit?: number; emptyTitle?: string; emptyText?: string }) {
+export function TaskList({ tasks, snap, me, showJoiner, onOpenDoc, limit, emptyTitle = "Nothing here", emptyText, compact }: { tasks: Task[]; snap: Snapshot; me: Employee; showJoiner?: boolean; onOpenDoc?: (id: string) => void; limit?: number; emptyTitle?: string; emptyText?: string; compact?: boolean }) {
   const [all, setAll] = useState(false);
   if (tasks.length === 0) return <Empty title={emptyTitle}>{emptyText}</Empty>;
   const shown = limit && !all ? tasks.slice(0, limit) : tasks;
@@ -120,7 +181,7 @@ export function TaskList({ tasks, snap, me, showJoiner, onOpenDoc, limit, emptyT
     <div>
       <ul className="overflow-hidden rounded-[10px] border-2 border-edge bg-surface">
         {shown.map((t) => (
-          <TaskRow key={t.id} task={t} snap={snap} me={me} showJoiner={showJoiner} onOpenDoc={onOpenDoc} />
+          <TaskRow key={t.id} task={t} snap={snap} me={me} showJoiner={showJoiner} onOpenDoc={onOpenDoc} compact={compact} />
         ))}
       </ul>
       {limit && <ShowAll total={tasks.length} shown={limit} open={all} onToggle={() => setAll((a) => !a)} />}
@@ -128,7 +189,7 @@ export function TaskList({ tasks, snap, me, showJoiner, onOpenDoc, limit, emptyT
   );
 }
 
-/** Pending work grouped by joiner, top 3 most urgent each. */
+/** Pending work grouped by joiner, top 3 most urgent each, as compact rows (manager and HR). */
 export function GroupedPending({ snap, me, groups }: { snap: Snapshot; me: Employee; groups: { joiner: Employee; tasks: Task[]; health: Health }[] }) {
   const withWork = groups.filter((g) => g.tasks.length > 0);
   if (withWork.length === 0) return <Empty title="Nothing pending">No open tasks are due in the next 7 days, and nothing is late.</Empty>;
@@ -143,13 +204,13 @@ export function GroupedPending({ snap, me, groups }: { snap: Snapshot; me: Emplo
               <Avatar person={g.joiner} size={28} />
               <span className="font-semibold">{g.joiner.name}</span>
               <span className="meta">
-                {sorted.length} open{late > 0 && <> · <b className="font-semibold text-bad">{late} overdue</b></>}
+                {sorted.length} open{late > 0 && <>, <b className="font-semibold text-bad">{late} late</b></>}
               </span>
               <span className="ml-auto">
                 <HealthBadge health={g.health} name={g.joiner.name} />
               </span>
             </div>
-            <TaskList tasks={sorted} snap={snap} me={me} limit={3} />
+            <TaskList tasks={sorted} snap={snap} me={me} limit={3} compact />
           </div>
         );
       })}

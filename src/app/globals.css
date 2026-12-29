@@ -797,43 +797,129 @@ h1,
 [data-theme="dark"] .hero-art {
   box-shadow: 6px 6px 0 #000;
 }
-/* Hotspot chips sit on the cream picture in both themes, so their colours are fixed (ink on cream). */
+/* Hotspot chips sit on the cream picture in both themes, so their colours are fixed (ink on cream). Each sits next
+   to its object with a short tail pointing at it (a rotated square whose two ink edges form the tip). */
 .hotspot {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   white-space: nowrap;
-  border: 2px solid #1c1b19;
-  border-radius: 999px;
+  border: 1.5px solid #1c1b19;
+  border-radius: 8px;
   background: #fffdf8;
   color: #1c1b19;
-  padding: 3px 10px 3px 6px;
-  font-size: 13px;
+  padding: 2px 8px;
+  font-size: 12px;
   line-height: 18px;
-  font-weight: 700;
+  font-weight: 500;
   box-shadow: 2px 2px 0 #1c1b19;
-  transition: transform 0.1s ease-out, box-shadow 0.1s ease-out;
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
 }
-.hotspot:hover {
-  transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0 #1c1b19;
+.hotspot::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  background: #fffdf8;
+  transform: rotate(45deg);
+}
+.hotspot[data-side="right"]::before {
+  left: -5px;
+  border-left: 1.5px solid #1c1b19;
+  border-bottom: 1.5px solid #1c1b19;
+}
+.hotspot[data-side="left"]::before {
+  right: -5px;
+  border-top: 1.5px solid #1c1b19;
+  border-right: 1.5px solid #1c1b19;
+}
+.hotspot:hover,
+.hotspot:focus-visible {
+  transform: translate(-1px, -2px);
+  box-shadow: 3px 4px 0 #1c1b19;
 }
 .hotspot:focus-visible {
   outline: 3px solid #1c1b19;
   outline-offset: 3px;
 }
-.hotspot-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  border: 2px solid #1c1b19;
-  background: #1f5f5b;
+.hotspot-more {
+  position: absolute;
+  top: calc(100% + 6px);
+  border: 1.5px solid #1c1b19;
+  border-radius: 6px;
+  background: #1c1b19;
+  color: #fffdf8;
+  padding: 1px 7px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-3px);
+  pointer-events: none;
+  transition: opacity 0.12s ease-out, transform 0.12s ease-out;
+}
+.hotspot[data-side="right"] .hotspot-more {
+  left: -1.5px;
+}
+.hotspot[data-side="left"] .hotspot-more {
+  right: -1.5px;
+}
+.hotspot:hover .hotspot-more,
+.hotspot:focus-visible .hotspot-more {
+  opacity: 1;
+  transform: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .hotspot {
+  .hotspot,
+  .hotspot-more {
     transition: none;
   }
-  .hotspot:hover {
+  .hotspot:hover,
+  .hotspot:focus-visible {
+    transform: none;
+  }
+}
+/* Landing "See it as" cards: one neo-brutal style for all three; the teal fill comes only on hover / focus. */
+.role-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--fg);
+  padding: 12px 14px;
+  box-shadow: 3px 3px 0 var(--shadow-ink);
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out, background-color 0.12s ease-out, color 0.12s ease-out;
+}
+.role-card:hover,
+.role-card:focus-visible {
+  background: var(--accent);
+  color: var(--accent-fg);
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--shadow-ink);
+}
+.role-card:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--shadow-ink);
+}
+.role-tag {
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  padding: 0 7px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .role-card {
+    transition: none;
+  }
+  .role-card:hover,
+  .role-card:focus-visible,
+  .role-card:active {
     transform: none;
   }
 }

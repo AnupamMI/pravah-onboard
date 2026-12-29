@@ -165,7 +165,9 @@ describe("landing page stays short", () => {
     const lines = [
       // SUBLINE is the one exception: the agreed wording is 9 words, and it is pinned word for word below.
       L.EYEBROW, L.TRY_TITLE, L.INSIDE_TITLE, L.HOW_TITLE, L.TEAM_TITLE, L.TEAM_SUB, L.CREDIT, L.trustChecks(999),
+      L.ROLES_TITLE, L.START_TAG,
       ...L.ROLES.flatMap((r) => [r.label, r.who]),
+      ...Object.values(L.HOTSPOT_COPY).flatMap((h) => [h.label, h.more]),
       ...L.SCENARIOS.map((x) => x.title), ...L.INSIDE.map((t) => t.title), ...L.STEPS.map((s) => s.title), ...L.TRUST,
     ];
     expect(over(lines, 8)).toEqual([]);

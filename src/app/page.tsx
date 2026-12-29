@@ -5,26 +5,27 @@ import { RevealOnScroll } from "@/components/Reveal";
 import { ThemeToggle } from "@/components/ThemeToggle";
 // Imported (not a /landing/ URL string) so the URL carries a content hash: a re-cropped picture is never served stale.
 import officeHero from "../../public/landing/office-hero.webp";
-import { AGENT_COPY, COORDINATOR, CREDIT, EYEBROW, HEADLINE, HOW_TITLE, INSIDE, INSIDE_TITLE, ROLES, SCENARIOS, STEPS, SUBLINE, TEAM_SUB, TEAM_TITLE, TRUST, TRY_TITLE, trustChecks } from "@/lib/landingCopy";
+import { AGENT_COPY, COORDINATOR, CREDIT, EYEBROW, HEADLINE, HOTSPOT_COPY, HOW_TITLE, INSIDE, INSIDE_TITLE, ROLES, ROLES_TITLE, SCENARIOS, START_TAG, STEPS, SUBLINE, TEAM_SUB, TEAM_TITLE, TRUST, TRY_TITLE, trustChecks } from "@/lib/landingCopy";
 
 const REPO = "https://github.com/AnupamMI/pravah-onboard";
 /** Walkthrough video — paste the URL here when it's ready; until then the link shows as "coming soon". */
 const VIDEO_URL = "";
 /** Automated checks in the repo (keep in step with `npm test`). */
-const TEST_COUNT = 504;
+const TEST_COUNT = 507;
 
 // The words live in src/lib/landingCopy.ts (their length limits are tested); this file maps them to icons and layout.
 const ROLE_ICON: Record<(typeof ROLES)[number]["key"], LucideIcon> = { joiner: UserRound, manager: Users, hr: Building2 };
 const INSIDE_ICON: Record<(typeof INSIDE)[number]["key"], LucideIcon> = { journey: Route, ai: Inbox, checks: ClipboardCheck, exit: LogOut, relocation: MapPin, circle: Users };
 const STEP_ICON: Record<(typeof STEPS)[number]["key"], LucideIcon> = { rules: Calculator, ai: Sparkles, person: UserCheck };
 
-/** Hero hotspots: the dot sits on its spot (% of the 905 × 732 illustration — the office, cropped from the original
- *  1344 × 756 at x 439, y 24 — so it stays aligned as the picture scales); the label runs to `side`, into open floor. */
-const HOTSPOTS: { href: string; label: string; aria: string; x: number; y: number; side: "left" | "right" }[] = [
-  { href: "/joiner?as=emp_sneha#your-90-day-journey", label: "90-day timeline", aria: "90-day timeline — open Sneha's 90-day journey", x: 59.9, y: 21.4, side: "right" },
-  { href: "/hr/ai?as=emp_meera", label: "AI helper", aria: "AI helper — open the AI Control Room (HR)", x: 39.9, y: 38, side: "left" },
-  { href: "/joiner?as=emp_sneha", label: "New joiner & buddy", aria: "New joiner and buddy — open Sneha's page", x: 40.5, y: 58.7, side: "left" },
-  { href: "/manager?as=emp_ananya#approvals", label: "Manager & HR review", aria: "Manager and HR review — open the approval queue", x: 59.5, y: 69, side: "right" },
+/** Hero hotspots: chips that sit NEXT TO their object, a short tail pointing at it. (x, y) is the tail's tip, in % of
+ *  the 905 × 732 illustration (the office, cropped from the original 1344 × 756 at x 439, y 24), so it stays aligned
+ *  as the picture scales; `side` is where the chip sits relative to that point. */
+const HOTSPOTS: { key: keyof typeof HOTSPOT_COPY; href: string; x: number; y: number; side: "left" | "right" }[] = [
+  { key: "timeline", href: "/joiner?as=emp_sneha#your-90-day-journey", x: 67.5, y: 19, side: "right" },
+  { key: "ai", href: "/hr/ai?as=emp_meera", x: 37.5, y: 36, side: "left" },
+  { key: "buddy", href: "/joiner?as=emp_sneha", x: 35.5, y: 58, side: "left" },
+  { key: "review", href: "/manager?as=emp_ananya#approvals", x: 70.5, y: 62, side: "right" },
 ];
 const HERO_ALT =
   "Illustration of an open-plan office: two colleagues reviewing a 90-day timeline on a wall screen, a small glowing AI helper on a desk, a new joiner and their buddy looking at a tablet, and a meeting pod.";
@@ -46,14 +47,20 @@ function HeroArt() {
         />
         {/* Hidden on small phones, where four labels would cover the picture. */}
         <ul className="hidden sm:block" aria-label="Explore the picture">
-          {HOTSPOTS.map((h) => (
-            <li key={h.label} className="absolute" style={{ left: `${h.x}%`, top: `${h.y}%`, transform: h.side === "left" ? "translate(calc(-100% + 13px), -50%)" : "translate(-13px, -50%)" }}>
-              <Link href={h.href} aria-label={h.aria} className={`hotspot ${h.side === "left" ? "flex-row-reverse pl-2.5 pr-1.5" : ""}`}>
-                <span className="hotspot-dot" aria-hidden />
-                {h.label}
-              </Link>
-            </li>
-          ))}
+          {HOTSPOTS.map((h) => {
+            const c = HOTSPOT_COPY[h.key];
+            return (
+              <li key={h.key} className="absolute" style={{ left: `${h.x}%`, top: `${h.y}%`, transform: h.side === "left" ? "translate(calc(-100% - 9px), -50%)" : "translate(9px, -50%)" }}>
+                <Link href={h.href} aria-label={c.aria} className="hotspot" data-side={h.side}>
+                  {c.label}
+                  {/* One short line under the chip on hover / focus (absolutely placed: nothing moves). */}
+                  <span className="hotspot-more" aria-hidden>
+                    {c.more}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </div>
@@ -139,19 +146,29 @@ export default function Home() {
             {HEADLINE.before} <span className="hl">{HEADLINE.highlight}</span>
           </h1>
           <p className="mt-4 text-[18px] leading-[1.5] text-fg-2 2xl:text-[20px]">{SUBLINE}</p>
-          <div className="mt-6 flex flex-wrap items-stretch gap-3">
-            {ROLES.map((r, i) => {
-              const Icon = ROLE_ICON[r.key];
-              return (
-                <Link key={r.href} href={r.href} className={`${i === 0 ? "btn-primary" : "btn"} min-h-12 flex-col items-start gap-0 px-5 py-2 text-[17px]`}>
-                  <span className="flex items-center gap-2">
-                    <Icon className="h-4 w-4" aria-hidden /> {r.label}
-                  </span>
-                  <span className={`text-[13px] font-semibold ${i === 0 ? "" : "opacity-80"}`}>{r.who}</span>
-                </Link>
-              );
-            })}
-          </div>
+          <section aria-labelledby="roles-title" className="mt-6">
+            <h2 id="roles-title" className="label">{ROLES_TITLE}</h2>
+            {/* Three equal cards, one style; teal only on hover / focus, and a small "Start here" tag on the first. */}
+            <ul className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {ROLES.map((r, i) => {
+                const Icon = ROLE_ICON[r.key];
+                return (
+                  <li key={r.href} className="flex">
+                    <Link href={r.href} className="role-card group">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] border-2 border-current" aria-hidden>
+                          <Icon className="h-4 w-4" strokeWidth={2.2} />
+                        </span>
+                        {i === 0 && <span className="role-tag">{START_TAG}</span>}
+                      </span>
+                      <span className="mt-2 block text-[17px] leading-[22px] font-bold">{r.label}</span>
+                      <span className="block text-[14px] leading-[20px]">{r.who}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
           <section aria-labelledby="try-title" className="mt-8">
             <h2 id="try-title" className="text-[22px] leading-[28px] font-bold">{TRY_TITLE}</h2>
             <ul className="mt-3 space-y-2.5">

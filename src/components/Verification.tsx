@@ -580,7 +580,7 @@ export function OneOnOnePrompts({ me, joiner, tasks }: { me: Employee; joiner: E
   const [busy, setBusy] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const withPrompts = tasks.filter((t) => t.status === "completed" && t.talk_prompts?.length).sort((a, b) => String(b.completed_at).localeCompare(String(a.completed_at)));
-  if (!withPrompts.length) return <p className="meta mt-3">1:1 prompts appear here after {joiner.name.split(" ")[0]} passes a knowledge check.</p>;
+  if (!withPrompts.length) return <p className="mt-2 truncate text-[13px] leading-[18px] text-fg-2">1:1 prompts appear after {joiner.name.split(" ")[0]} passes a check.</p>;
   const open = withPrompts.filter((t) => !t.discussed_by);
   const shown = all ? withPrompts : (open.length ? open : withPrompts).slice(0, 1);
   const toggle = async (t: Task) => {

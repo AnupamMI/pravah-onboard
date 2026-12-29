@@ -6,11 +6,21 @@ export const EYEBROW = "Pravah Onboard · 90-day onboarding";
 export const HEADLINE = { before: "90-day onboarding, kept", highlight: "in sync" };
 export const SUBLINE = "AI suggests. People decide. Everyone sees the same plan.";
 
+export const ROLES_TITLE = "See it as";
+export const START_TAG = "Start here";
 export const ROLES = [
-  { key: "joiner", href: "/joiner?as=emp_sneha", label: "See it as a new joiner", who: "Sneha, Day 31" },
-  { key: "manager", href: "/manager?as=emp_ananya", label: "…as a manager", who: "Ananya, HR Manager" },
-  { key: "hr", href: "/hr?as=emp_meera", label: "…as HR", who: "Meera, People Partner" },
+  { key: "joiner", href: "/joiner?as=emp_sneha", label: "New joiner", who: "Sneha · Day 31" },
+  { key: "manager", href: "/manager?as=emp_ananya", label: "Manager", who: "Ananya · HR Manager" },
+  { key: "hr", href: "/hr?as=emp_meera", label: "HR", who: "Meera · People Partner" },
 ] as const;
+
+/** Hero hotspot chips: a short label, and one line that shows on hover / focus. */
+export const HOTSPOT_COPY = {
+  timeline: { label: "90-day timeline", more: "See Sneha's 90-day plan →", aria: "90-day timeline — see Sneha's 90-day plan" },
+  ai: { label: "AI helper", more: "Open the AI Control Room →", aria: "AI helper — open the AI Control Room (HR)" },
+  buddy: { label: "New joiner & buddy", more: "Open Sneha's page →", aria: "New joiner and buddy — open Sneha's page" },
+  review: { label: "Manager & HR review", more: "Open the approval queue →", aria: "Manager and HR review — open the approval queue" },
+} as const;
 
 export const TRY_TITLE = "Try it in 2 minutes";
 export const SCENARIOS = [

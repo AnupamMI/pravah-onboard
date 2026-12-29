@@ -2,7 +2,7 @@
 import { plainOfflineReason } from "@/lib/offlineReason";
 import { alignment } from "@/lib/expectations";
 import { AlignmentChip, ExpectationPanel, SuccessMeasuresForm } from "./Checkins";
-import { AlertTriangle, Flag, Sparkles, ListChecks, MessageSquarePlus, MessageSquareText, TrendingUp, UserCheck, Users } from "lucide-react";
+import { AlertTriangle, Check, Circle, Flag, Sparkles, ListChecks, MessageSquarePlus, MessageSquareText, TrendingUp, UserCheck, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { whoNeedsAttention, type Attention } from "@/lib/attention";
 import { insightFacts, insightFingerprint, insightLabel, rulesInsight, type AttentionInsightsResult } from "@/lib/attentionInsight";
@@ -10,7 +10,7 @@ import { useData } from "@/lib/client/data";
 import { useIdentity } from "@/lib/client/identity";
 import { addDays, diffDays, formatDate } from "@/lib/dates";
 import { HEALTH } from "@/lib/health";
-import { overdueTrend } from "@/lib/rules";
+import { isOverdue, overdueTrend } from "@/lib/rules";
 import type { Employee, Snapshot, Task, TaskStatus } from "@/lib/types";
 import { joinersOf, type JoinerSummary } from "@/lib/views";
 import { AgentBoard, ApprovalQueue } from "./Agents";
@@ -25,9 +25,9 @@ import { PrepareReviewButton, ReviewsDue } from "./ReviewPack";
 import { OneOnOnePrompts, VerifyQueue } from "./Verification";
 import { OverdueTrend } from "./charts";
 import { ActivityPanel, FeedbackForm, FeedbackList } from "./shared";
-import { dueText, GroupedPending } from "./TaskList";
+import { GroupedPending, shortDue } from "./TaskList";
 import { InfoButton, Tip, TipBody } from "./Tip";
-import { Avatar, Bar, Empty, HealthBadge, mainReason, Metric, MetricStrip, Modal, PageHeader, Section, Skeleton, StatusChip, Tag } from "./ui";
+import { Avatar, Bar, Chevron, Collapse, Empty, HealthBadge, mainReason, Metric, MetricStrip, Modal, PageHeader, Section, Skeleton, Tag } from "./ui";
 
 export function ManagerDashboard() {
   const { snap } = useData();
@@ -117,7 +117,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
 
       <Section title="My responsibilities" subtitle="Four things only you can do for each joiner" icon={UserCheck} info="responsibilities">
         {mine.length === 0 && <Empty title="Nothing to do yet">Your four responsibilities per joiner show up here when someone joins your team.</Empty>}
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
           {mine.map((s) => (
             <Responsibilities key={s.joiner.id} s={s} snap={snap} me={me} onFeedback={() => setFeedbackFor(s.joiner)} />
           ))}
@@ -280,71 +280,122 @@ const NEXT: Record<TaskStatus, { to: TaskStatus; label: string }> = {
   not_needed: { to: "not_needed", label: "Not needed" },
 };
 
+type RespRow = { key: string; label: string; state: "done" | "late" | "open" | "none"; when: string; action?: { label: string; aria: string; run: () => void; busy?: boolean } };
+
+/**
+ * One card per joiner: a one-line summary first ("Rohan · all 4 done ✓", "Sneha · 3 late"), collapsed when
+ * everything is done and open when something needs action. Rows are single lines: status icon · name · short date ·
+ * one small text action. Same data and actions as before (task status step, manager note).
+ */
 function Responsibilities({ s, snap, me, onFeedback }: { s: JoinerSummary; snap: Snapshot; me: Employee; onFeedback: () => void }) {
   const { post } = useData();
   const [busy, setBusy] = useState<string | null>(null);
   const find = (key: string) => s.tasks.find((t) => t.id.endsWith(`__${key}`));
-  const rows: { label: string; task?: Task }[] = [
-    { label: "Goal setting (KRA)", task: find("kra") },
-    { label: "Buddy coordination", task: find("mgr_buddy_calls") },
-    { label: "Role shadowing", task: find("role_shadowing") },
-  ];
+  const first = s.joiner.name.split(" ")[0];
+  const step = async (task: Task) => {
+    setBusy(task.id);
+    try {
+      await post("/api/tasks", { actorId: me.id, taskId: task.id, status: NEXT[task.status].to, expectedStatus: task.status });
+    } catch {
+      /* shown as a toast (conflict) or by the next refresh */
+    } finally {
+      setBusy(null);
+    }
+  };
+  const taskRow = (key: string, label: string): RespRow => {
+    const task = find(key);
+    if (!task) return { key, label, state: "none", when: "Not part of this plan" };
+    const state = task.status === "completed" ? "done" : isOverdue(task, snap.today) ? "late" : "open";
+    const next = NEXT[task.status];
+    return {
+      key,
+      label,
+      state,
+      when: shortDue(task, snap.today),
+      action: task.status === "not_needed" ? undefined : { label: next.label, aria: `${next.label}: ${label}, ${s.joiner.name}`, run: () => void step(task), busy: busy === task.id },
+    };
+  };
   const note = s.feedback.find((f) => f.kind === "manager_note");
   const feedbackDue = s.joiner.joining_date ? formatDate(addDays(s.joiner.joining_date, HEALTH.MANAGER_FEEDBACK_DUE_DAY)) : "";
   const feedbackLate = !note && s.day >= HEALTH.MANAGER_FEEDBACK_DUE_DAY;
+  const lateBy = s.day - HEALTH.MANAGER_FEEDBACK_DUE_DAY;
+  const rows: RespRow[] = [
+    taskRow("kra", "Goal setting (KRA)"),
+    taskRow("mgr_buddy_calls", "Buddy coordination"),
+    taskRow("role_shadowing", "Role shadowing"),
+    {
+      key: "feedback",
+      label: "Feedback",
+      state: note ? "done" : feedbackLate ? "late" : "open",
+      when: note ? `Given ${formatDate(note.created_at.slice(0, 10))}` : feedbackLate ? (lateBy === 0 ? `Due today (Day ${HEALTH.MANAGER_FEEDBACK_DUE_DAY})` : `${lateBy} day${lateBy === 1 ? "" : "s"} late`) : `Due ${feedbackDue}`,
+      action: { label: "Add note", aria: `Add note: feedback for ${s.joiner.name}`, run: onFeedback },
+    },
+  ];
+  const counted = rows.filter((r) => r.state !== "none");
+  const late = counted.filter((r) => r.state === "late").length;
+  const open = counted.filter((r) => r.state === "open").length;
+  const allDone = counted.length > 0 && counted.every((r) => r.state === "done");
+  const summary = allDone ? `all ${counted.length} done ✓` : late ? `${late} late` : `${open} to do`;
+  const [expanded, setExpanded] = useState(!allDone);
+  const panelId = `resp-${s.joiner.id}`;
 
   return (
-    <div className="panel border-2 border-edge p-4">
-      <div className="mb-2 flex items-center gap-2">
-        <Avatar person={s.joiner} size={28} />
-        <span className="text-[19px] leading-[26px] font-semibold">{s.joiner.name}</span>
-        <span className="ml-auto">
-          <InfoButton k="responsibilities" />
-        </span>
+    <div className="panel border-2 border-edge p-3">
+      <div className="flex items-center gap-2">
+        <button type="button" aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpanded((o) => !o)} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-[8px] text-left">
+          <Avatar person={s.joiner} size={28} />
+          <span className="min-w-0 truncate text-[17px] leading-[24px]">
+            <b className="font-semibold">{first}</b>
+            <span className={allDone ? "text-fg-2" : late ? "font-semibold text-bad" : "text-fg-2"}> · {summary}</span>
+          </span>
+          <span className="ml-auto">
+            <Chevron open={expanded} />
+          </span>
+        </button>
+        <InfoButton k="responsibilities" />
       </div>
-      <ul className="divide-y-[1.5px] divide-line">
-        {rows.map(({ label, task }) => (
-          <li key={label} className="flex flex-wrap items-center gap-x-2 gap-y-2 py-3">
-            <div className="min-w-[10rem] flex-1">
-              <div className="font-semibold">{label}</div>
-              <div className="meta">{task ? dueText(task, snap.today) : "Not part of this plan"}</div>
-            </div>
-            {task && (
-              <>
-                <StatusChip task={task} today={snap.today} />
-                <button
-                  type="button"
-                  className="btn btn-sm w-[6.75rem] whitespace-nowrap"
-                  disabled={busy === task.id}
-                  onClick={async () => {
-                    setBusy(task.id);
-                    try {
-                      await post("/api/tasks", { actorId: me.id, taskId: task.id, status: NEXT[task.status].to, expectedStatus: task.status });
-                    } catch {
-                      /* shown as a toast (conflict) or by the next refresh */
-                    } finally {
-                      setBusy(null);
-                    }
-                  }}
-                >
-                  {busy === task.id ? "…" : NEXT[task.status].label}
-                </button>
-              </>
-            )}
-          </li>
-        ))}
-        <li className="flex flex-wrap items-center gap-x-2 gap-y-2 py-3">
-          <div className="min-w-[10rem] flex-1">
-            <div className="font-semibold">Feedback</div>
-            <div className={`meta ${feedbackLate ? "font-semibold text-bad" : ""}`}>{note ? `Last note ${formatDate(note.created_at.slice(0, 10))}` : `Due ${feedbackDue} (Day ${HEALTH.MANAGER_FEEDBACK_DUE_DAY})`}</div>
-          </div>
-          <span className={`chip ${note ? "bg-ok-soft" : feedbackLate ? "bg-bad-soft" : "bg-neutral-soft"}`}>{note ? "Given" : feedbackLate ? "Late" : "Not yet"}</span>
-          <button type="button" className="btn btn-sm w-[6.75rem] whitespace-nowrap" onClick={onFeedback}>
-            Add
-          </button>
-        </li>
-      </ul>
-      <OneOnOnePrompts me={me} joiner={s.joiner} tasks={s.tasks} />
+      <div id={panelId}>
+        <Collapse open={expanded}>
+          <ul className="mt-1 divide-y-[1.5px] divide-line">
+            {rows.map((r) => (
+              <li key={r.key} className="flex min-h-10 items-center gap-2.5 py-1.5">
+                <RespIcon state={r.state} />
+                <span className="min-w-0 flex-1 text-[15px] leading-[20px] font-medium">{r.label}</span>
+                <span className={`shrink-0 text-[13px] ${r.state === "late" ? "font-semibold text-bad" : "text-fg-2"}`}>{r.when}</span>
+                {r.action && (
+                  <button type="button" className="min-h-8 shrink-0 rounded-[6px] px-1.5 text-[14px] font-semibold text-accent-text underline-offset-2 hover:underline disabled:opacity-60" aria-label={r.action.aria} disabled={r.action.busy} onClick={r.action.run}>
+                    {r.action.busy ? "…" : r.action.label}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <OneOnOnePrompts me={me} joiner={s.joiner} tasks={s.tasks} />
+        </Collapse>
+      </div>
     </div>
+  );
+}
+
+function RespIcon({ state }: { state: RespRow["state"] }) {
+  if (state === "done")
+    return (
+      <span className="inline-flex w-4 shrink-0 text-ok" title="Done">
+        <Check className="h-4 w-4" strokeWidth={3} aria-hidden />
+        <span className="sr-only">Done:</span>
+      </span>
+    );
+  if (state === "late")
+    return (
+      <span className="inline-flex w-4 shrink-0 justify-center text-bad" title="Late">
+        <span className="h-2.5 w-2.5 rounded-full bg-current" aria-hidden />
+        <span className="sr-only">Late:</span>
+      </span>
+    );
+  return (
+    <span className="inline-flex w-4 shrink-0 text-fg-2" title={state === "none" ? "Not in this plan" : "Open"}>
+      <Circle className="h-4 w-4" strokeWidth={2.2} aria-hidden />
+      <span className="sr-only">{state === "none" ? "Not in this plan:" : "Open:"}</span>
+    </span>
   );
 }
