@@ -6,6 +6,7 @@ import Link from "next/link";
 import { SCALE } from "@/lib/scaleMeta";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { GlidePill } from "./Motion";
 import { whenIdle } from "@/lib/client/afterPaint";
 import { HEALTH_FILTERS, parseHealthFilter } from "@/lib/agents/plain";
 import { X } from "lucide-react";
@@ -52,6 +53,9 @@ const PHASES: { key: Phase; label: string; short: string }[] = [
 ];
 const BANDS: Band[] = ["on_track", "watch", "needs_support"];
 
+/** The selected option's own ink background, until the gliding pill (GlidePill) has measured and takes over. */
+const PILL_OWN = "bg-ink [[data-glide=ready]_&]:bg-transparent";
+
 /** "Brief data (5)" ↔ "Demo scale": a URL switch (?data=scale), so a link or a reload keeps the view. */
 function DataToggle({ scale, brief, today }: { scale: boolean; brief: number; today: string }) {
   const params = useSearchParams();
@@ -71,12 +75,13 @@ function DataToggle({ scale, brief, today }: { scale: boolean; brief: number; to
     return () => cancelIdleCallback(id);
   }, [scale, today]);
   const opt = (on: boolean, label: string) => (
-    <Link href={href(on)} scroll={false} onMouseEnter={on ? warm : undefined} onFocus={on ? warm : undefined} aria-current={scale === on ? "true" : undefined} className={`rounded-[8px] px-3 py-2 text-[15px] font-semibold ${scale === on ? "bg-ink text-accent-fg" : "text-fg hover:bg-muted"}`}>
+    <Link href={href(on)} scroll={false} data-glide-key={String(on)} onMouseEnter={on ? warm : undefined} onFocus={on ? warm : undefined} aria-current={scale === on ? "true" : undefined} className={`relative z-[1] rounded-[8px] px-3 py-2 text-[15px] font-semibold transition-colors ${scale === on ? `text-accent-fg ${PILL_OWN}` : "text-fg hover:bg-muted"}`}>
       {label}
     </Link>
   );
   return (
-    <nav aria-label="Which data to show" className="-mt-3 flex w-fit flex-wrap gap-1 rounded-[10px] border-2 border-edge bg-surface p-1">
+    <nav aria-label="Which data to show" className="relative -mt-3 flex w-fit flex-wrap gap-1 rounded-[10px] border-2 border-edge bg-surface p-1">
+      <GlidePill active={String(scale)} className="rounded-[8px] bg-ink" />
       {opt(false, `Brief data (${brief})`)}
       {opt(true, SCALE.LABEL)}
     </nav>
@@ -119,7 +124,8 @@ function HrTabBar({ tab }: { tab: HrTabId }) {
   const pathname = usePathname();
   useEffect(() => whenIdle(() => Object.values(TAB_IMPORTS).forEach((load) => void load()), 6000), []);
   return (
-    <nav aria-label="HR dashboard tabs" className="grid w-full grid-cols-5 gap-1 rounded-[12px] border-2 border-edge bg-surface p-1" style={{ boxShadow: "3px 3px 0 var(--shadow-ink)" }}>
+    <nav aria-label="HR dashboard tabs" className="relative grid w-full grid-cols-5 gap-1 rounded-[12px] border-2 border-edge bg-surface p-1" style={{ boxShadow: "3px 3px 0 var(--shadow-ink)" }}>
+      <GlidePill active={tab} className="rounded-[8px] bg-ink" />
       {HR_TABS.map((t) => {
         const on = t.id === tab;
         const id = t.id;
@@ -133,7 +139,8 @@ function HrTabBar({ tab }: { tab: HrTabId }) {
             onMouseEnter={warm}
             onFocus={warm}
             aria-current={on ? "page" : undefined}
-            className={`flex min-h-11 items-center justify-center rounded-[8px] px-1 py-2 text-center text-[14px] font-semibold whitespace-nowrap sm:px-3 sm:text-[15px] ${on ? "bg-ink text-accent-fg" : "text-fg hover:bg-muted"}`}
+            data-glide-key={t.id}
+            className={`relative z-[1] flex min-h-11 items-center justify-center rounded-[8px] px-1 py-2 text-center text-[14px] font-semibold whitespace-nowrap transition-colors sm:px-3 sm:text-[15px] ${on ? `text-accent-fg ${PILL_OWN}` : "text-fg hover:bg-muted"}`}
           >
             {t.label}
           </Link>

@@ -1,12 +1,14 @@
 "use client";
 // Design-system primitives (soft neo-brutalism). Every dashboard is built from these.
 import { ChevronDown, HelpCircle, X, type LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { m } from "motion/react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ExplainKey } from "@/lib/explain";
 import { BAND_LABEL, HEALTH, type Band, type Health } from "@/lib/health";
 import { daysOverdue, isOverdue } from "@/lib/rules";
 import type { Employee, Task, TaskStatus } from "@/lib/types";
+import { GlidePill } from "./Motion";
 import { InfoButton, Pop } from "./Tip";
 
 // ------------------------------------------------------------------ status (one visual language everywhere)
@@ -414,6 +416,20 @@ export function HealthBadge({ health, name }: { health: Health; name: string }) 
 }
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  // Origin-aware: the panel grows out of the button that opened it (the focused element at mount).
+  const panel = useRef<HTMLDivElement>(null);
+  const [origin] = useState(() => {
+    if (typeof document === "undefined") return null;
+    const a = document.activeElement as HTMLElement | null;
+    if (!a || a === document.body) return null;
+    const r = a.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  useLayoutEffect(() => {
+    const el = panel.current;
+    // offsetLeft/Top: the panel's untransformed spot inside the fixed overlay (= the viewport).
+    if (el && origin) el.style.transformOrigin = `${origin.x - el.offsetLeft}px ${origin.y - el.offsetTop}px`;
+  }, [origin]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -422,7 +438,15 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
-      <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-[14px] border-2 border-edge bg-raised p-6 sm:rounded-[14px]" style={{ boxShadow: "6px 6px 0 var(--shadow-ink)" }} onClick={(e) => e.stopPropagation()}>
+      <m.div
+        ref={panel}
+        initial={{ opacity: 0, scale: 0.92 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.18, ease: [0.2, 0.9, 0.3, 1] }}
+        className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-[14px] border-2 border-edge bg-raised p-6 sm:rounded-[14px]"
+        style={{ boxShadow: "6px 6px 0 var(--shadow-ink)" }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="mb-4 flex items-start justify-between gap-3">
           <h3 className="text-[19px] leading-[26px] font-bold">{title}</h3>
           <button type="button" className="btn btn-sm min-w-10 px-1.5" onClick={onClose} aria-label="Close">
@@ -430,7 +454,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
           </button>
         </div>
         {children}
-      </div>
+      </m.div>
     </div>,
     document.body,
   );
@@ -472,7 +496,8 @@ export function SegmentedTabs<T extends string>({ id, label, tabs, value, onChan
   };
   return (
     <div>
-      <div role="tablist" aria-label={label} className="flex rounded-[12px] border-2 border-edge bg-surface-2 p-1" onKeyDown={move}>
+      <div role="tablist" aria-label={label} className="relative flex rounded-[12px] border-2 border-edge bg-surface-2 p-1" onKeyDown={move}>
+        <GlidePill active={tabs[i].id} className="rounded-[8px] border-2 border-edge bg-raised shadow-[2px_2px_0_var(--shadow-ink)]" />
         {tabs.map((t) => {
           const on = t.id === tabs[i].id;
           return (
@@ -485,8 +510,9 @@ export function SegmentedTabs<T extends string>({ id, label, tabs, value, onChan
               aria-controls={`${id}-panel`}
               tabIndex={on ? 0 : -1}
               onClick={() => onChange(t.id)}
-              className={`min-h-10 flex-1 rounded-[8px] border-2 px-2 text-[14px] font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-[15px] ${on ? "border-edge bg-raised text-fg" : "border-transparent text-fg-2 hover:text-fg"}`}
-              style={on ? { boxShadow: "2px 2px 0 var(--shadow-ink)" } : undefined}
+              data-glide-key={t.id}
+              // Until the gliding pill has measured (data-glide="ready"), the selected tab draws its own highlight.
+              className={`relative z-[1] min-h-10 flex-1 rounded-[8px] border-2 px-2 text-[14px] font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-[15px] ${on ? "border-edge bg-raised text-fg shadow-[2px_2px_0_var(--shadow-ink)] [[data-glide=ready]_&]:border-transparent [[data-glide=ready]_&]:bg-transparent [[data-glide=ready]_&]:shadow-none" : "border-transparent text-fg-2 hover:text-fg"}`}
             >
               {t.label}
             </button>

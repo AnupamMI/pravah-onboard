@@ -2,7 +2,7 @@
 // HR › AI Control Room: the AI core (Coordinator) with the AI team inside it — click the core to open the team.
 // Every number: src/lib/controlRoom.ts (agent runs, approvals, ai_calls). Nothing here invents activity —
 // the core pulses only while a run is really in progress.
-import { Activity, ArrowRight, ArrowUpRight, BarChart3, Cpu, Hourglass, Loader2, MessageCircleQuestion, Play, Route, Send, ShieldCheck, Sparkles, X, type LucideIcon } from "lucide-react";
+import { Activity, ArrowRight, ArrowUpRight, BarChart3, Cpu, Hourglass, MessageCircleQuestion, Play, Route, Send, ShieldCheck, Sparkles, X, type LucideIcon } from "lucide-react";
 import { animate } from "motion";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -14,6 +14,7 @@ import { useData } from "@/lib/client/data";
 import { buildControlRoom, runAgentsIn, CTA, DOES, GUARDRAILS, NODE_META, type AgentNode, type ControlRoom as Room, type CoreState, type NodeDetail, type RunMode, type TeamCard } from "@/lib/controlRoom";
 import type { Employee, Snapshot } from "@/lib/types";
 import { ago, PlainSteps, useRunAgents } from "../Agents";
+import { ProgressButton } from "../Motion";
 import { Empty, Section } from "../ui";
 import { ControlCore, useMedia } from "./ControlCore";
 
@@ -218,10 +219,9 @@ function CorePanel({ room, state, label, now, onRun, running, err, phases = {}, 
           </span>
           <span className="cr-label hidden sm:inline">{skeleton ? "Loading…" : last ? `Last run ${last}` : "No runs yet"}</span>
         </span>
-        <button type="button" className="btn-primary btn-sm" onClick={onRun} disabled={running || skeleton}>
-          {running ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
-          {running ? "Working…" : "Run agents now"}
-        </button>
+        <ProgressButton className="btn-primary btn-sm" busy={running} failed={!!err} disabled={skeleton} onClick={onRun} icon={<Play className="h-4 w-4" aria-hidden />} srDone="Done — the agents have looked">
+          Run agents now
+        </ProgressButton>
       </div>
       {err && (
         <p className="px-4 pt-3 text-[14px] font-semibold text-[var(--cr-red)]" role="alert">
@@ -678,9 +678,9 @@ function TestTrace({ me, onTraced }: { me: Employee; onTraced?: () => void }) {
   };
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <button type="button" className="btn btn-sm" onClick={run} disabled={busy} aria-describedby={result ? "trace-test-result" : undefined}>
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />} Send test trace
-      </button>
+      <ProgressButton className="btn btn-sm" busy={busy} failed={!!result && !result.ok} onClick={run} icon={<Send className="h-4 w-4" aria-hidden />} aria-describedby={result ? "trace-test-result" : undefined} srDone="Test trace sent">
+        Send test trace
+      </ProgressButton>
       <span id="trace-test-result" role="status" className={`meta ${result && !result.ok ? "text-bad" : ""}`}>
         {result?.text ?? ""}
       </span>

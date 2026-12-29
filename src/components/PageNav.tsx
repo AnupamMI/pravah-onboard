@@ -537,6 +537,8 @@ export function GuidedTour({ role, version }: { role: Role; version: string }) {
 
 // ------------------------------------------------------------------ since your last visit
 /** "Since your last visit: …" — events newer than this person's last visit on this browser, scoped to their joiners. */
+const SLV_LINE = "meta min-h-10 sm:min-h-5";
+
 export function SinceLastVisit({ snap, me, joinerIds }: { snap: Snapshot; me: Employee; joinerIds: string[] }) {
   const key = `pravah.lastVisit.${me.id}`;
   const [since, setSince] = useState<string | null>(null);
@@ -552,18 +554,19 @@ export function SinceLastVisit({ snap, me, joinerIds }: { snap: Snapshot; me: Em
       window.removeEventListener("pagehide", save);
     };
   }, [key]);
-  // Before localStorage is read: keep the line's space, so the page doesn't jump down when it appears.
-  if (since === null) return <p className="meta" aria-hidden>&nbsp;</p>;
-  if (!since) return <p className="meta">Welcome — this is your first visit on this browser. The short tour shows you around.</p>;
+  // Before localStorage is read: keep the line's space, so the page doesn't jump down when it appears — two lines on
+  // phones, where the welcome and the update lines wrap (SLV_LINE).
+  if (since === null) return <p className={SLV_LINE} aria-hidden>&nbsp;</p>;
+  if (!since) return <p className={SLV_LINE}>Welcome — this is your first visit on this browser. The short tour shows you around.</p>;
   const ids = new Set(joinerIds);
   const fresh = snap.events.filter((e) => e.at > since && e.actor !== me.id && e.action !== "seed").filter((e) => {
     const a = (e.after ?? {}) as { employee_id?: string };
     return me.role === "hr" || (a.employee_id ? ids.has(a.employee_id) : ids.has(e.entity_id.split("__")[0]) || e.action.startsWith("anon."));
   });
   const when = timeSince(since);
-  if (!fresh.length) return <p className="meta">Since your last visit ({when}): nothing new.</p>;
+  if (!fresh.length) return <p className={SLV_LINE}>Since your last visit ({when}): nothing new.</p>;
   return (
-    <p className="meta">
+    <p className={SLV_LINE}>
       <b className="font-semibold text-fg">Since your last visit ({when}):</b> {fresh.length} update{fresh.length === 1 ? "" : "s"} — {fresh.slice(0, 2).map((e) => describeEvent(e, snap)).join("; ")}
       {fresh.length > 2 ? "; …" : ""}
     </p>

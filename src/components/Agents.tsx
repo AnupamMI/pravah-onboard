@@ -5,7 +5,7 @@ import { ArrowRight, ArrowUpRight, BellRing, Bot, CalendarPlus, Check, CheckChec
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { approveEffect, approveLabel, foundLines, isBulkReminder, isUrgent, parseQueueFilter, PLAIN_BAND, plainSteps, plainTitle, QUEUE_FILTERS, queueGroups, rowAction, type QueueGroup } from "@/lib/agents/plain";
+import { approveEffect, approveLabel, foundLines, isBulkReminder, isUrgent, parseQueueFilter, PLAIN_BAND, plainSteps, plainTitle, QUEUE_FILTERS, queueGroups, rowAction, type QueueFilter, type QueueGroup } from "@/lib/agents/plain";
 import { decidedFor, runsFor } from "@/lib/agents/view";
 import type { Band } from "@/lib/health";
 import { useData } from "@/lib/client/data";
@@ -14,6 +14,7 @@ import { UNDO_MS } from "@/lib/client/deferred";
 import { formatDate } from "@/lib/dates";
 import { EXIT_STATE_LABEL, exitOf, exitState } from "@/lib/exits";
 import type { Employee, Nudge, NudgeSignal, PlanChange, Snapshot } from "@/lib/types";
+import { GlidePill, ProgressButton } from "./Motion";
 import { Tip, TipBody } from "./Tip";
 import { Avatar, Chevron, Collapse, Empty, Section } from "./ui";
 
@@ -174,10 +175,9 @@ export function AgentBoard({ snap, me, className = "" }: { snap: Snapshot; me: E
         </button>
       }
       action={
-        <button type="button" className="btn-primary btn-sm" onClick={() => start("manual")} disabled={working}>
-          {working ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
-          {working ? "Working…" : "Run agents now"}
-        </button>
+        <ProgressButton className="btn-primary btn-sm" busy={working} failed={!!err} onClick={() => start("manual")} icon={<Play className="h-4 w-4" aria-hidden />} srDone="Done — the agents have looked">
+          Run agents now
+        </ProgressButton>
       }
     >
       {explainer.open && <AiExplainer onClose={explainer.close} />}
@@ -277,6 +277,9 @@ const SOURCE_TEXT: Record<Nudge["draft_source"], string> = {
 };
 const AI_TIP = "The AI wrote this message from facts the rules picked. Read it before approving — you can edit it.";
 const DEMO_TIP = "Demo — not really sent. Approving records the message in the activity feed. No real email, Slack message or call goes out.";
+const FILTER_KEYS = Object.keys(QUEUE_FILTERS) as QueueFilter[];
+const FILTER_SHORT: Record<QueueFilter, string> = { "plan-change": "Plan changes", messages: "Messages", future: "Future joiners" };
+
 /** The demo note is said once, at the top of the queue — not on every row. */
 const noDemo = (s: string) => s.replace(/ \(demo — not really sent\)/g, "");
 const LONG_MESSAGE = 150;
@@ -294,6 +297,17 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
     router.replace(`${pathname}?${next.toString()}#approvals`, { scroll: false });
   };
   const q = useMemo(() => queueGroups(snap, me, filter), [snap, me, filter]);
+  const counts = useMemo(() => Object.fromEntries(FILTER_KEYS.map((f) => [f, queueGroups(snap, me, f).total])) as Record<QueueFilter, number>, [snap, me]);
+  const filterHref = (f: QueueFilter | null) => {
+    const next = new URLSearchParams(params.toString());
+    next.delete("type");
+    if (f) next.set("type", f);
+    const qs = next.toString();
+    return `${pathname}${qs ? `?${qs}` : ""}#approvals`;
+  };
+  // Only kinds that have something waiting (and the current one), and only when there's a choice to make.
+  const filterOptions = [null, ...FILTER_KEYS.filter((f) => counts[f] > 0 || f === filter)];
+
   const decided = useMemo(() => decidedFor(snap, me), [snap, me]);
   const { run: startRun, busy: runBusy } = useRunAgents(me);
   const neverRan = snap.agent_messages.length === 0;
@@ -328,15 +342,34 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
         </span>
       }
     >
-      {filter && (
-        <p className="mb-4 flex flex-wrap items-center gap-2 text-[14px]" role="status">
-          <span className="chip bg-accent-soft normal-case tracking-normal">
-            Showing: {QUEUE_FILTERS[filter].label} ({q.total} of {q.all})
-          </span>
-          <button type="button" className="btn btn-sm" onClick={clearFilter}>
-            <X className="h-4 w-4" aria-hidden /> Clear
-          </button>
-        </p>
+      {q.all > 0 && filterOptions.length > 2 && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <nav aria-label="Filter the suggestions" className="relative flex flex-wrap gap-1 rounded-[10px] border-2 border-edge bg-surface p-1">
+            <GlidePill active={filter ?? "all"} className="rounded-[8px] bg-ink" />
+            {filterOptions.map((f) => {
+              const key = f ?? "all";
+              const on = (filter ?? "all") === key;
+              return (
+                <Link
+                  key={key}
+                  href={filterHref(f)}
+                  replace
+                  scroll={false}
+                  data-glide-key={key}
+                  aria-current={on ? "true" : undefined}
+                  className={`relative z-[1] rounded-[8px] px-3 py-1.5 text-[14px] font-semibold transition-colors ${on ? "bg-ink text-accent-fg [[data-glide=ready]_&]:bg-transparent" : "text-fg hover:bg-muted"}`}
+                >
+                  {f ? FILTER_SHORT[f] : "All"} <span className="font-normal">{f ? counts[f] : q.all}</span>
+                </Link>
+              );
+            })}
+          </nav>
+          {filter && (
+            <span className="meta" role="status">
+              Showing: {QUEUE_FILTERS[filter].label} ({q.total} of {q.all})
+            </span>
+          )}
+        </div>
       )}
       {q.total === 0 ? (
         <Empty
@@ -597,8 +630,10 @@ function ProposalRow({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; m
           )}
           {until ? (
             <>
-              <span className="text-[14px] font-semibold whitespace-nowrap" role="status">
+              {/* The approve button turns into its own countdown; the bar along its bottom drains to zero. */}
+              <span className="relative inline-flex min-h-9 items-center overflow-hidden rounded-[10px] border-2 border-edge bg-accent-soft px-3 text-[14px] font-semibold whitespace-nowrap" role="status">
                 Approving in {secs}s…
+                <span className="countdown-bar absolute inset-x-0 bottom-0 h-[3px] origin-left bg-edge" style={{ transform: `scaleX(${secs / (UNDO_MS / 1000)})` }} aria-hidden />
               </span>
               <button type="button" className="btn btn-sm" onClick={() => undo(n.id)}>
                 <Undo2 className="h-4 w-4" aria-hidden /> Undo

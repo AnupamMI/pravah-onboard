@@ -3,13 +3,14 @@
 // ("AI ready · last check 2 h ago · 7 urgent waiting") and the two things HR does with it. Run and queue facts: the
 // same model as the Control Room (src/lib/controlRoom.ts); "AI ready": the assistant's status check (no AI call).
 // AI usage numbers stay in the AI Control Room.
-import { ArrowRight, Loader2, Play } from "lucide-react";
+import { ArrowRight, Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { buildControlRoom } from "@/lib/controlRoom";
 import type { Employee, Snapshot } from "@/lib/types";
 import { ago, useRunAgents } from "./Agents";
 import { CoreStatic } from "./controlRoom/CoreStatic";
+import { ProgressButton } from "./Motion";
 
 function useNow(ms: number) {
   const [now, setNow] = useState(() => Date.now());
@@ -86,10 +87,9 @@ export function AiCoreCard({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Link href={`/hr/ai?as=${me.id}`} className="btn btn-sm">
           Open AI Control Room <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
-        <button type="button" className="btn-primary btn-sm" onClick={() => run("manual")} disabled={running}>
-          {running ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
-          {running ? "Working…" : "Run agents now"}
-        </button>
+        <ProgressButton className="btn-primary btn-sm" busy={running} failed={!!err} onClick={() => run("manual")} icon={<Play className="h-4 w-4" aria-hidden />} srDone="Done — the agents have looked">
+          Run agents now
+        </ProgressButton>
       </div>
     </section>
   );

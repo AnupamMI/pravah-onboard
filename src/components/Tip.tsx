@@ -51,7 +51,7 @@ export function Pop({ trigger, children, label, align = "start" }: { trigger: Re
         {trigger}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align={align} sideOffset={8} collisionPadding={12} className="pop-content">
+        <Popover.Content align={align} sideOffset={8} collisionPadding={12} className="pop-content" aria-label={label}>
           {children}
           <Popover.Arrow width={14} height={7} style={{ fill: "var(--edge)" }} />
         </Popover.Content>

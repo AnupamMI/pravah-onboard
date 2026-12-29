@@ -27,6 +27,7 @@ import {
 import { journeyDay } from "@/lib/dates";
 import type { Employee, ExitKind, ExitReason, ExitRecord, Snapshot, Task } from "@/lib/types";
 import { joinerSummary } from "@/lib/views";
+import { HoldButton } from "./Motion";
 import { TaskList } from "./TaskList";
 import { Empty, Metric, MetricStrip, PageHeader, PersonRow, Section } from "./ui";
 
@@ -71,8 +72,7 @@ export function ExitDesk({ snap, me }: { snap: Snapshot; me: Employee }) {
       setBusy(null);
     }
   };
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async () => {
     if (!joiner || !kind) return;
     const ok = await run("raise", "/api/exits", { action: "raise", actorId: me.id, employeeId: joiner.id, kind, reason, note: note.trim() || null, lastDay: kind === "leaving" ? lastDay : null }, `${first(joiner)} is marked “${EXIT_KIND_LABEL[kind]}”. The follow-ups (simulated) are in the approval queue.`);
     if (ok) {
@@ -98,7 +98,8 @@ export function ExitDesk({ snap, me }: { snap: Snapshot; me: Employee }) {
 
   return (
     <Section title="Leaving or not joining" subtitle={me.role === "hr" ? "Record an early exit — the plan switches, and the follow-ups go to the approval queue" : "Record that one of your joiners is leaving or won't join"} icon={DoorOpen} info="exits" id="exits">
-      <form onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {/* Marking someone as leaving is hard to take back: only the hold-to-confirm button submits (Enter in a field doesn't). */}
+      <form onSubmit={(e) => e.preventDefault()} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className={field}>
           <span className="label">Joiner</span>
           <select className="select w-full" value={who} onChange={(e) => setWho(e.target.value)}>
@@ -129,10 +130,9 @@ export function ExitDesk({ snap, me }: { snap: Snapshot; me: Employee }) {
           <input className="input" value={note} maxLength={EXIT.NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Accepted a counter-offer" />
         </label>
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-          <button type="submit" className="btn-primary btn-sm" disabled={!joiner || !!busy}>
-            {busy === "raise" ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <LogOut className="h-4 w-4" aria-hidden />}
+          <HoldButton onConfirm={() => void submit()} disabled={!joiner || (!!busy && busy !== "raise")} busy={busy === "raise"} failed={!!err} icon={<LogOut className="h-4 w-4" aria-hidden />}>
             {kind ? `Mark “${EXIT_KIND_LABEL[kind]}”` : "Mark leaving / not joining"}
-          </button>
+          </HoldButton>
           {joiner && kind && (
             <span className="meta">
               {kind === "leaving" ? "Open onboarding tasks close as “Not needed — leaving”; exit tasks are added." : "Pre-joining tasks close as “Not needed — not joining”."} Nothing is sent without approval.

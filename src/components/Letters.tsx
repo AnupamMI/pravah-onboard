@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/dates";
 import { exitOf } from "@/lib/exits";
 import { DEFAULT_LETTER_TEMPLATES, LETTER_LABEL, LETTER_TYPES, letterParts, PLACEHOLDERS, type IssuedLetter, type LetterParts, type LetterType } from "@/lib/letters";
 import type { Employee, Snapshot } from "@/lib/types";
+import { HoldButton } from "./Motion";
 import { Section } from "./ui";
 
 async function download(p: LetterParts) {
@@ -19,9 +20,8 @@ async function download(p: LetterParts) {
 export function LetterPaper({ p }: { p: LetterParts }) {
   return (
     <article className="relative overflow-hidden rounded-[6px] border-2 border-edge bg-raised p-5 text-[14px] leading-[1.6] text-fg sm:p-7" aria-label={`${p.title} preview`}>
-      <span className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[32deg] text-[64px] font-black tracking-widest text-bad opacity-[0.07] select-none" aria-hidden>
-        SAMPLE
-      </span>
+      {/* Faint "SAMPLE" watermark, drawn by CSS (::after) so it's decoration only — not text to read or contrast-check. */}
+      <span className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[32deg] text-[64px] font-black tracking-widest text-bad opacity-[0.07] select-none after:content-['SAMPLE']" aria-hidden />
       <div className="h-1.5 bg-accent" aria-hidden />
       <p className="mt-3 text-[20px] font-bold leading-7">{p.company}</p>
       <p className="meta text-[12px]">{p.note}</p>
@@ -217,9 +217,9 @@ function LetterEditor({ joiner, type, me, onIssued }: { joiner: Employee; type: 
           <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => refresh(body)}>
             {busy === "preview" ? "Updating…" : "Update preview"}
           </button>
-          <button type="button" className="btn-primary btn-sm" disabled={busy !== null || blocked} onClick={issue}>
-            <ShieldCheck className="h-4 w-4" aria-hidden /> {busy === "issue" ? "Issuing…" : "Approve & issue"}
-          </button>
+          <HoldButton onConfirm={() => void issue()} disabled={(busy !== null && busy !== "issue") || blocked} busy={busy === "issue"} failed={!!err} icon={<ShieldCheck className="h-4 w-4" aria-hidden />} srDone="Letter issued">
+            Approve &amp; issue
+          </HoldButton>
         </div>
         <div aria-live="polite" className="mt-2 space-y-1 text-[14px]">
           {preview?.problem && <p className="font-medium text-bad">{preview.problem}</p>}

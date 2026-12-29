@@ -1,9 +1,10 @@
 "use client";
-import { ArrowRight, BadgeCheck, BellRing, CalendarDays, Radio, RotateCcw } from "lucide-react";
+import * as Popover from "@radix-ui/react-popover";
+import { ArrowRight, BadgeCheck, BellRing, CalendarDays, Check, ChevronDown, Radio, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_TODAY } from "@/data/constants";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { TOAST_MS, useData, type Toast } from "@/lib/client/data";
 import { dashboardFor, useEmbed } from "@/lib/client/identity";
 import { buildControlRoom } from "@/lib/controlRoom";
@@ -12,6 +13,7 @@ import { HR_TABS } from "@/lib/hrTabs";
 import type { Employee, Snapshot } from "@/lib/types";
 import { useLocalRunInFlight } from "@/lib/client/runInFlight";
 import { AssistantButton } from "./AssistantButton";
+import { MotionRoot } from "./Motion";
 import { QueueBadge } from "./QueueBadge";
 import { ThemeToggle } from "./ThemeToggle";
 import { GuidedTour, restartTour, SectionNav, SectionNavPlaceholder } from "./PageNav";
@@ -53,6 +55,7 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
   const pageKey = `${pathname}|${me?.id ?? ""}`;
 
   return (
+    <MotionRoot>
     <div className="flex min-h-screen flex-col">
       <header ref={headerRef} className="no-print sticky top-0 z-30 border-b-2 border-edge bg-surface">
         <div className={`mx-auto flex flex-wrap items-center gap-x-4 gap-y-2 ${embed ? "max-w-7xl px-3 py-2" : `${CONTAINER} px-4 py-3 sm:px-6`}`}>
@@ -146,6 +149,7 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
         </footer>
       )}
     </div>
+    </MotionRoot>
   );
 }
 
@@ -192,37 +196,80 @@ function AiRoomLink({ snap, me, active }: { snap: Snapshot | null; me: Employee 
   );
 }
 
+/**
+ * "View as" person switcher: a button that opens a menu of people (links, grouped by role) growing out of the
+ * button. ↑/↓, Home/End move through the people; Esc closes and returns focus to the button. Same width as before.
+ */
 function RoleSwitcher({ me, people }: { me: Employee; people: Employee[] }) {
-  const router = useRouter();
   const embed = useEmbed();
+  const [open, setOpen] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
   const groups: [string, Employee[]][] = [
     ["New joiners", people.filter((p) => p.role === "joiner")],
     ["Hiring managers", people.filter((p) => p.role === "manager")],
     ["Buddies", people.filter((p) => p.role === "buddy")],
     ["HR", people.filter((p) => p.role === "hr")],
   ];
+  const links = () => [...(listRef.current?.querySelectorAll<HTMLAnchorElement>("a[data-person]") ?? [])];
+  const onKey = (e: React.KeyboardEvent) => {
+    const all = links();
+    const i = all.indexOf(document.activeElement as HTMLAnchorElement);
+    const n = e.key === "ArrowDown" ? i + 1 : e.key === "ArrowUp" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : null;
+    if (n === null || !all.length) return;
+    e.preventDefault();
+    all[(n + all.length) % all.length].focus();
+  };
   return (
-    <label className="flex min-w-0 items-center gap-1.5">
-      <span className="sr-only">View as</span>
-      <select
-        className={`select max-w-full min-w-0 ${embed ? "w-[8.5rem]" : "w-[10.5rem]"}`}
-        value={me.id}
-        onChange={(e) => {
-          const next = people.find((p) => p.id === e.target.value);
-          if (next) router.push(dashboardFor(next) + (embed ? "&embed=1" : ""));
-        }}
-      >
-        {groups.map(([label, list]) => (
-          <optgroup key={label} label={label}>
-            {list.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button type="button" className={`select flex max-w-full min-w-0 items-center justify-between gap-1 text-left ${embed ? "w-[8.5rem]" : "w-[10.5rem]"}`} aria-label={`View as ${me.name} — switch person`}>
+          <span className="truncate">{me.name}</span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-fg-2" aria-hidden />
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="end"
+          sideOffset={8}
+          collisionPadding={12}
+          className="pop-content"
+          aria-label="View as"
+          style={{ width: "min(250px, calc(100vw - 24px))", padding: 6 }}
+          onOpenAutoFocus={(e) => {
+            // Focus the current person, not the first link.
+            e.preventDefault();
+            (links().find((a) => a.getAttribute("aria-current")) ?? links()[0])?.focus();
+          }}
+        >
+          <div ref={listRef} role="navigation" aria-label="View as" onKeyDown={onKey}>
+            {groups.map(([label, list]) => (
+              <div key={label}>
+                <div className="label px-2 pt-2 pb-1">{label}</div>
+                <ul>
+                  {list.map((p) => {
+                    const on = p.id === me.id;
+                    return (
+                      <li key={p.id}>
+                        <Link
+                          href={dashboardFor(p) + (embed ? "&embed=1" : "")}
+                          data-person
+                          aria-current={on ? "true" : undefined}
+                          onClick={() => setOpen(false)}
+                          className={`flex min-h-9 items-center justify-between gap-2 rounded-[8px] px-2 py-1.5 text-[15px] outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-edge ${on ? "font-bold" : "font-medium"}`}
+                        >
+                          {p.name}
+                          {on && <Check className="h-4 w-4 shrink-0" aria-hidden />}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             ))}
-          </optgroup>
-        ))}
-      </select>
-    </label>
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 

@@ -11,6 +11,7 @@ import { browserStorage, countOne, remainingToday } from "@/lib/client/anonLimit
 import { useData } from "@/lib/client/data";
 import { formatDate } from "@/lib/dates";
 import type { Employee, Snapshot } from "@/lib/types";
+import { ProgressButton } from "./Motion";
 import { DocViewer } from "./shared";
 import { InfoButton } from "./Tip";
 import { Bar, Collapse, Empty, Section, ShowAll, Skeleton } from "./ui";
@@ -419,9 +420,9 @@ export function HrAnonQuestions({ snap, me }: { snap: Snapshot; me: Employee }) 
                         </label>
                         {placeholder && <p className="meta">Fill in the [add …] part before publishing.</p>}
                         <div className="flex flex-wrap gap-2">
-                          <button type="button" className="btn-primary btn-sm" disabled={busy !== null || draft.trim().length < 10 || placeholder} onClick={() => act(q.id, "/api/questions/reply", { reply: draft })}>
-                            <Check className="h-4 w-4" aria-hidden /> {busy === q.id ? "Publishing…" : "Approve & publish"}
-                          </button>
+                          <ProgressButton className="btn-primary btn-sm" busy={busy === q.id} failed={!!err} disabled={busy !== null || draft.trim().length < 10 || placeholder} onClick={() => act(q.id, "/api/questions/reply", { reply: draft })} icon={<Check className="h-4 w-4" aria-hidden />} srDone="Reply published">
+                            Approve &amp; publish
+                          </ProgressButton>
                           <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => act(q.id, "/api/questions/moderate", { action: "hide" })}>
                             <EyeOff className="h-4 w-4" aria-hidden /> Hide
                           </button>
