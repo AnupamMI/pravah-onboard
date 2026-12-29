@@ -49,7 +49,8 @@ const headerH = () => parseFloat(getComputedStyle(document.documentElement).getP
  *  tabs: a tabbed page (HR: Overview, People, Feedback, AI, Tools — marked by [data-hr-tabs] on the page). The rail
  *  lists every tab's sections under the tab's name; a click on a section in another tab switches the tab, then
  *  scrolls. The chip row (below 1280px) shows the open tab's sections only — the page's own tab row is right there. */
-export function SectionNav({ version, links = [], tabs }: { version: string; links?: { href: string; label: string }[]; tabs?: HrTab[] }) {
+/** noChips: a page known to have no section chips (the demo-scale view) — no chip row is reserved before the scan. */
+export function SectionNav({ version, links = [], tabs, noChips = false }: { version: string; links?: { href: string; label: string }[]; tabs?: HrTab[]; noChips?: boolean }) {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
   const [openTab, setOpenTab] = useState<HrTabId | null>(null);
@@ -258,7 +259,7 @@ export function SectionNav({ version, links = [], tabs }: { version: string; lin
 
   // Not enough sections (yet): keep the rail's column (and, while nothing is scanned yet, the chip row's height),
   // so the page doesn't render squeezed and then jump when the sections appear.
-  if (items.length < 4) return <SectionNavPlaceholder chips={items.length === 0} />;
+  if (items.length < 4) return <SectionNavPlaceholder chips={items.length === 0 && !noChips} />;
   const chips = openTab ? items.filter((i) => i.tab === openTab) : items;
   const groups = tabs && openTab ? tabs.map((t) => ({ label: t.label, current: t.id === openTab, items: items.filter((i) => i.tab === t.id) })) : [{ label: "", current: true, items }];
 

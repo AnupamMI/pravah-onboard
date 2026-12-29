@@ -111,7 +111,7 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
         ) : (
           <div className="xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6">
             {/* HR: grouped rail. The AI Control Room is a top-nav item; on phones (no top nav) it's the first chip. */}
-            <SectionNav version={pageKey} tabs={pathname === "/hr" ? HR_TABS : undefined} links={pathname === "/hr" && me?.role === "hr" ? [{ href: `${AI_ROOM}?as=${me.id}`, label: "AI Control Room" }] : []} />
+            <SectionNav version={pageKey} noChips={noChips} tabs={pathname === "/hr" ? HR_TABS : undefined} links={pathname === "/hr" && me?.role === "hr" ? [{ href: `${AI_ROOM}?as=${me.id}`, label: "AI Control Room" }] : []} />
             <RevealOnScroll selector="main [data-section]" version={pageKey} />
             <div className="min-w-0">{children}</div>
           </div>
