@@ -64,6 +64,12 @@ describe("manager page navigation (sidebar groups → one section at a time)", (
     expect(readFileSync("src/components/HrNav.tsx", "utf8")).toContain("if (!me) return <SectionSidebarPlaceholder compact={compact} />;");
   });
 
+  it("the closed drawer leaves nothing at the screen's left edge (border + 4px hard shadow moved off too)", () => {
+    const nav = readFileSync("src/components/SectionSidebar.tsx", "utf8");
+    expect(nav).toContain('${open ? "translate-x-0" : "-translate-x-[calc(100%+8px)]"}');
+    expect(nav).not.toContain('"-translate-x-full"');
+  });
+
   it("deep links into the manager page use ?section= (landing hotspot and tile, approvals badge)", () => {
     for (const f of ["src/app/page.tsx", "src/lib/landingCopy.ts", "src/components/QueueBadge.tsx"]) {
       expect(readFileSync(f, "utf8"), f).not.toMatch(/\/manager\?[^"'`\s]*#/);

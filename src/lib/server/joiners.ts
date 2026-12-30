@@ -1,11 +1,11 @@
 // HR "Add new joiner": the Journey agent's template choice turns into a dated, owned task list.
 // "Remove demo joiner" undoes it (only for joiners added through the form), so rehearsals need no db:reset.
-import { meetingsFor } from "@/lib/meetings";
+import { meetingsFor, placeWithoutClashes } from "@/lib/meetings";
 import { simulatedCheckins } from "@/data/arrivalSeed";
 import "server-only";
 import { addDays } from "@/lib/dates";
 import { fitToToday, generateTasks, matchTemplate } from "@/lib/journey";
-import type { Employee, JourneyTemplate, TemplateActivity } from "@/lib/types";
+import type { Employee, JourneyTemplate, Meeting, TemplateActivity } from "@/lib/types";
 import { ActionError, getToday, logEvent } from "./actions";
 import { getStore, type Store } from "./store";
 
@@ -72,7 +72,10 @@ export async function addJoiner(input: NewJoiner, store: Store = getStore()) {
   await store.insert("employees", [joiner as unknown as Record<string, unknown>]);
   await store.insert("tasks", tasks as unknown as Record<string, unknown>[]);
   // Their first-90-day meetings (HR session, buddy lunch, 1:1s, check-ins), created today.
-  await store.insert("meetings", meetingsFor(joiner, tasks, [...employees, joiner], today, today) as unknown as Record<string, unknown>[]);
+  // Placed so nobody ends up double-booked (also their own day-0 / day-1 meetings when they join on a Friday or weekend).
+  const people = [...employees, joiner];
+  const booked = await store.all<Meeting>("meetings");
+  await store.insert("meetings", placeWithoutClashes(meetingsFor(joiner, tasks, people, today, today), booked, people) as unknown as Record<string, unknown>[]);
   // A demo joiner who "started" earlier also gets SIMULATED on-time check-ins (the HRMS feed in real life).
   if (started) {
     const rows = simulatedCheckins(joiner.id, joiner.joining_date!, today);

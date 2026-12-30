@@ -133,10 +133,19 @@ export function meetingsFor(joiner: Employee, tasks: Task[], people: Employee[],
 
 /** Buddy coffee (seed only): one upcoming 30-minute coffee per buddy–joiner pair within the next two weeks, at the
  *  first weekday slot from 16:30 where neither of them has another meeting. No plan task — progress is unchanged. */
-const COFFEE = { START: "16:30", WITHIN_DAYS: 14, HOLIDAYS: ["2026-12-25", "2027-01-01"] } as const;
+/** Office holidays in the demo window (fictional company calendar). */
+export const HOLIDAYS: readonly string[] = ["2026-12-25", "2027-01-01"];
+export const isWorkingDay = (date: string) => !isWeekend(date) && !HOLIDAYS.includes(date);
+/** The first working day after `date` (no weekends, no holidays). */
+export function nextWorkingDay(date: string): string {
+  let d = addDays(date, 1);
+  while (!isWorkingDay(d)) d = addDays(d, 1);
+  return d;
+}
+const COFFEE = { START: "16:30", WITHIN_DAYS: 14 } as const;
 /** Working days (no weekends, no listed holidays) from tomorrow, within the coffee window. */
 const coffeeDays = (today: string) =>
-  Array.from({ length: COFFEE.WITHIN_DAYS }, (_, i) => addDays(today, i + 1)).filter((d) => !isWeekend(d) && !(COFFEE.HOLIDAYS as readonly string[]).includes(d));
+  Array.from({ length: COFFEE.WITHIN_DAYS }, (_, i) => addDays(today, i + 1)).filter(isWorkingDay);
 function coffeeFor(joiner: Employee, buddy: Employee, offset: number, booked: Meeting[], today: string): Meeting | null {
   const id = `mt_${joiner.id.replace(/^emp_/, "")}_buddy_coffee`;
   const days = coffeeDays(today);
@@ -276,6 +285,21 @@ export function nextFreeSlot(m: Meeting, meetings: Meeting[], today: string, peo
     date = toWeekday(addDays(date, 1));
   }
   return null;
+}
+
+/** A joiner added later: their new meetings must not land on anything already booked, nor on each other (joining on a
+ *  Friday or a weekend puts day 0 and day 1 on the same weekday). A clashing meeting moves to the first free slot from
+ *  its own planned day on (its own time first, then the standard times). Past or done meetings stay as they are. */
+export function placeWithoutClashes(fresh: Meeting[], booked: Meeting[], people: Employee[] = []): Meeting[] {
+  const placed: Meeting[] = [];
+  for (const m of fresh) {
+    const taken = [...booked, ...placed];
+    if (m.status === "scheduled" && clashesFor(m.attendee_ids, slotOf(m), taken, m.id).length) {
+      const slot = nextFreeSlot(m, taken, addDays(m.date, -1), people);
+      placed.push(slot ? { ...m, date: slot.date, start_time: slot.start, end_time: slot.end } : m);
+    } else placed.push(m);
+  }
+  return placed;
 }
 
 // ------------------------------------------------------------------ scoping (what /api/state sends each person)

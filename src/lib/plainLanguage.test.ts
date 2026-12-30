@@ -157,6 +157,9 @@ describe("plain language in what people see", () => {
 // The landing page is read in seconds: a short headline, and every other line within 8 words. Descriptions are
 // tighter still (6 words; 4 for each AI helper). Arrows and dashes don't count as words.
 describe("landing page stays short", () => {
+  it("each hero chip's accessible name starts with its exact visible text (voice control: “click Manager & HR review”)", () => {
+    for (const h of Object.values(L.HOTSPOT_COPY)) expect(h.aria.startsWith(`${h.label} — `), h.label).toBe(true);
+  });
   const words = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
   const over = (lines: string[], max: number) => lines.filter((t) => words(t) > max).map((t) => `${words(t)}: ${t}`);
 

@@ -18,8 +18,8 @@ export const ROLES = [
 export const HOTSPOT_COPY = {
   timeline: { label: "90-day timeline", more: "See Sneha's 90-day plan →", aria: "90-day timeline — see Sneha's 90-day plan" },
   ai: { label: "AI helper", more: "Open the AI Control Room →", aria: "AI helper — open the AI Control Room (HR)" },
-  buddy: { label: "New joiner & buddy", more: "Open Sneha's page →", aria: "New joiner and buddy — open Sneha's page" },
-  review: { label: "Manager & HR review", more: "Open the approval queue →", aria: "Manager and HR review — open the approval queue" },
+  buddy: { label: "New joiner & buddy", more: "Open Sneha's page →", aria: "New joiner & buddy — open Sneha's page" },
+  review: { label: "Manager & HR review", more: "Open the approval queue →", aria: "Manager & HR review — open the approval queue" },
 } as const;
 
 export const TRY_TITLE = "Try it in 2 minutes";

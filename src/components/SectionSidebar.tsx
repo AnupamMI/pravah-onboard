@@ -330,7 +330,8 @@ function Drawer({ cfg, section, counts, compact, phoneLink, warm }: { cfg: NavCo
           role="dialog"
           aria-modal="true"
           aria-labelledby={`${drawerId}-title`}
-          className={`absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col border-r-2 border-edge bg-surface transition-transform duration-200 ease-out motion-reduce:transition-none ${open ? "translate-x-0" : "-translate-x-full"}`}
+          className={`absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col border-r-2 border-edge bg-surface transition-transform duration-200 ease-out motion-reduce:transition-none ${open ? "translate-x-0" : "-translate-x-[calc(100%+8px)]"}`}
+          // Closed: moved past its own width plus the border and hard shadow, so no sliver shows at the screen's edge.
           style={{ boxShadow: "4px 0 0 var(--shadow-ink)" }}
         >
           <div className="flex items-center gap-2 border-b-2 border-edge px-4 py-3">
