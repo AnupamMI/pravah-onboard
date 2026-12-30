@@ -1,6 +1,7 @@
 -- Real login + per-role database security (branch feat/auth-rls; NOT applied to the live database).
 -- Deliberately outside supabase/migrations/: `npm run db:migrate` must never apply it by accident. Apply it by hand
 -- (Supabase SQL Editor) as step 4 of docs/SECURITY.md › Rollout.
+-- Needs supabase/migrations/021_meetings.sql applied first (the meetings table).
 -- Apply only together with DEMO_MODE=false and Supabase Auth configured (docs/SECURITY.md › Rollout): it removes every
 -- anon read, so the public demo's browser reads and Realtime stop working for signed-out visitors.
 --
@@ -12,6 +13,7 @@
 --      manager → their joiners' rows (+ tasks they own)
 --      buddy   → their buddy joiners' rows (+ tasks they own)
 --      hr      → everything
+--    meetings: a joiner those they attend; a manager / buddy their joiners' + those they attend; HR all.
 -- 3. anon reads nothing. authenticated may only SELECT, and only what the policies allow. Writes stay in the server
 --    routes (service role, which bypasses RLS) — no INSERT / UPDATE / DELETE policy exists for anyone.
 -- 4. Sensitive tables stay server-only (RLS on, no grant, no policy): quiz_cache, scenario_bank, anon_questions,
@@ -55,7 +57,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['employees', 'journey_templates', 'template_activities', 'tasks', 'feedback', 'nudges',
-                           'agent_messages', 'events', 'documents', 'app_clock', 'pulses'] loop
+                           'agent_messages', 'events', 'documents', 'app_clock', 'pulses', 'meetings'] loop
     execute format('drop policy if exists %I on %I', t || '_read', t);
   end loop;
   for t in select tablename from pg_tables where schemaname = 'public' loop
@@ -110,3 +112,11 @@ create policy nudges_by_role on nudges for select to authenticated using (
 grant select on agent_messages, events to authenticated;
 create policy agent_messages_hr on agent_messages for select to authenticated using (app_role() = 'hr');
 create policy events_hr on events for select to authenticated using (app_role() = 'hr');
+
+-- Meetings: a joiner only the meetings they attend; a manager or buddy their joiners' (app_can_see) plus any meeting
+-- they attend themselves; HR all (app_can_see is true for HR). Rescheduling stays in the server (decide_reschedule).
+grant select on meetings to authenticated;
+create policy meetings_by_role on meetings for select to authenticated using (
+  app_employee_id() = any (attendee_ids)
+  or (app_role() in ('manager', 'buddy', 'hr') and app_can_see(joiner_id))
+);

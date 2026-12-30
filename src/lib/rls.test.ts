@@ -29,6 +29,10 @@ beforeAll(async () => {
       ('n_to_rohan', 'emp_rohan', 'followup', 'reminder', 'joiner', 'emp_rohan', 'overdue:d', 'x'),
       ('n_to_aarav', 'emp_aarav', 'followup', 'reminder', 'joiner', 'emp_aarav', 'overdue:e', 'x');
     insert into agent_messages (id, run_id, from_agent, to_agent, content) values ('m1', 'r1', 'risk', 'all', '{}');
+    -- Two meetings of Aarav (not Ananya's or Pooja's joiner): one Ananya and Pooja attend, one Sneha attends.
+    insert into meetings (id, title, kind, joiner_id, attendee_ids, date, start_time, end_time, location) values
+      ('mt_x_aarav_staff', 'Cross-team intro', 'team_intro', 'emp_aarav', array['emp_aarav','emp_ananya','emp_pooja'], '2027-01-05', '10:00', '10:30', 'Room 2'),
+      ('mt_x_aarav_sneha', 'Peer intro', 'team_intro', 'emp_aarav', array['emp_aarav','emp_sneha'], '2027-01-06', '10:00', '10:30', 'Room 2');
     insert into events (actor, action, entity, entity_id) values ('emp_meera', 'task.verified', 'task', 't1');
     insert into issued_documents (id, employee_id, type, ref_no, verification_code, title, body, issued_at, issued_by, issuer, signer) values
       ('emp_sneha__relieving_letter', 'emp_sneha', 'relieving_letter', 'R1', 'V1', 'Relieving letter', 'This letter confirms the relieving.', now(), 'emp_meera', 'AceVector', 'Meera'),
@@ -74,6 +78,46 @@ describe("joiner (Sneha)", () => {
   });
 });
 
+const meetingIds = async (who: keyof typeof UID) => (await as<{ id: string }>(who, "select id from meetings")).map((r) => r.id);
+const attended = async (emp: string) => (await db.query<{ id: string }>("select id from meetings where $1 = any (attendee_ids)", [emp])).rows.map((r) => r.id).sort();
+const ofJoiners = async (...emps: string[]) => (await db.query<{ id: string }>("select id from meetings where joiner_id = any ($1)", [emps])).rows.map((r) => r.id);
+
+describe("meetings", () => {
+  it("a joiner reads exactly the meetings she attends — her own, plus another joiner's she is invited to", async () => {
+    const mine = (await meetingIds("sneha")).sort();
+    expect(mine).toEqual(await attended("emp_sneha"));
+    expect(mine).toContain("mt_x_aarav_sneha");
+    expect(mine).toEqual(expect.arrayContaining(await ofJoiners("emp_sneha")));
+    expect(mine.filter((id) => id.startsWith("mt_rohan_") || id.startsWith("mt_aarav_"))).toEqual([]);
+  });
+  it("a manager reads her joiners' meetings plus the ones she attends — not other joiners' otherwise", async () => {
+    const want = [...new Set([...(await ofJoiners("emp_sneha", "emp_rohan", "emp_ananya")), ...(await attended("emp_ananya"))])].sort();
+    const got = (await meetingIds("ananya")).sort();
+    expect(got).toEqual(want);
+    expect(got).toContain("mt_x_aarav_staff");
+    expect(got).not.toContain("mt_x_aarav_sneha");
+    expect(got.some((id) => id.startsWith("mt_aarav_") || id.startsWith("mt_priya_") || id.startsWith("mt_kabir_"))).toBe(false);
+  });
+  it("a buddy reads her buddy joiners' meetings plus the ones she attends", async () => {
+    const want = [...new Set([...(await ofJoiners("emp_sneha", "emp_rohan", "emp_pooja")), ...(await attended("emp_pooja"))])].sort();
+    const got = (await meetingIds("pooja")).sort();
+    expect(got).toEqual(want);
+    expect(got).toContain("mt_x_aarav_staff");
+    expect(got).not.toContain("mt_x_aarav_sneha");
+  });
+  it("HR reads every meeting; a signed-in stranger none; anon is refused", async () => {
+    expect(await count("meera", "meetings")).toBe(await total("meetings"));
+    expect(await total("meetings")).toBeGreaterThan(60);
+    expect(await count("stranger", "meetings")).toBe(0);
+    await expect(as("anon", "select * from meetings")).rejects.toThrow(/permission denied/);
+  });
+  it("nobody moves a meeting directly — only the server's decide_reschedule / meeting_write", async () => {
+    await expect(as("ananya", "update meetings set date = '2027-02-01'")).rejects.toThrow(/permission denied/);
+    await expect(as("meera", "delete from meetings")).rejects.toThrow(/permission denied/);
+    await expect(as("ananya", "select meeting_write('mt_sneha_check_in_30', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb)")).rejects.toThrow(/permission denied/);
+  });
+});
+
 describe("manager (Ananya)", () => {
   it("reads her joiners' rows only (Sneha and Rohan, not Aarav)", async () => {
     for (const t of ["feedback", "pulses", "quiz_attempts", "nudges"]) {
@@ -109,7 +153,7 @@ describe("buddy (Pooja)", () => {
 
 describe("HR (Meera)", () => {
   it("reads everything in the readable tables", async () => {
-    for (const t of ["tasks", "feedback", "pulses", "nudges", "agent_messages", "events", "issued_documents", "employees", "quiz_attempts"]) expect(await count("meera", t), t).toBe(await total(t));
+    for (const t of ["tasks", "feedback", "pulses", "nudges", "agent_messages", "events", "issued_documents", "employees", "quiz_attempts", "meetings"]) expect(await count("meera", t), t).toBe(await total(t));
   });
 });
 
@@ -119,7 +163,7 @@ describe("everyone", () => {
     await expect(as("meera", `select * from ${t}`)).rejects.toThrow(/permission denied/);
   });
   it("anon reads nothing at all", async () => {
-    for (const t of ["employees", "tasks", "feedback", "nudges", "events", "documents", "app_clock", "pulses", "journey_templates"]) {
+    for (const t of ["employees", "tasks", "feedback", "nudges", "events", "documents", "app_clock", "pulses", "journey_templates", "meetings"]) {
       await expect(as("anon", `select * from ${t}`), t).rejects.toThrow(/permission denied/);
     }
   });

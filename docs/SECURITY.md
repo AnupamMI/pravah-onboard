@@ -13,7 +13,7 @@ The demo has no login by design: all people and data are fictional, and anyone c
 | What an attacker can do today | Why |
 |---|---|
 | Act as anyone, including HR, in every API call | The server takes the person from `?as=` (pages, GET routes) or `actorId` (request bodies). Permission checks are real, but they check the *claimed* person. |
-| Read every row of the broadly readable tables directly, bypassing the app | The browser's publishable ("anon") key is public by nature, and the tables `employees`, `journey_templates`, `template_activities`, `tasks`, `feedback`, `nudges`, `agent_messages`, `events`, `documents`, `app_clock` and `pulses` have an RLS policy `for select to anon using (true)`. Anyone with the key can call the Supabase REST API and read them all, including other joiners' feedback and pulse answers. |
+| Read every row of the broadly readable tables directly, bypassing the app | The browser's publishable ("anon") key is public by nature, and the tables `employees`, `journey_templates`, `template_activities`, `tasks`, `feedback`, `nudges`, `agent_messages`, `events`, `documents`, `app_clock`, `pulses` and `meetings` have an RLS policy `for select to anon using (true)`. Anyone with the key can call the Supabase REST API and read them all, including other joiners' feedback and pulse answers. |
 | See other people's data in the browser | `/api/state` filters the snapshot per viewer for **display** only; since the viewer is chosen by `?as=`, it is not access control. |
 | Write to the database directly | **Not possible**: anon and authenticated have no write grants and no write policies; every write goes through server routes with the server-only key. |
 | Read the sensitive tables | **Not possible**: answer keys (`quiz_cache`, `scenario_bank`, quiz questions), anonymous questions, AI audit and usage, exits, relocation and arrival data, pre-joining documents, policy versions and the peer circle are RLS-on with no grant and no policy. |
@@ -64,6 +64,7 @@ employee data it is not. The design below closes the first three rows.
 | `quiz_attempts` (scores only; never questions or answers) | own | their joiners' | their buddy joiners' | all |
 | `issued_documents` (letters) | own | — | — | all |
 | `nudges` (proposals) | addressed to them about themselves | their joiners' | — | all |
+| `meetings` | those they attend | their joiners' + those they attend | their buddy joiners' + those they attend | all |
 | `employees` | self, own manager and buddy, staff | + their joiners | + their buddy joiners | all |
 | `documents`, `journey_templates`, `template_activities`, `app_clock` | all (signed in) | all | all | all |
 | `agent_messages`, `events` | — (scoped view via the server) | — (scoped view via the server) | — | all |
@@ -119,7 +120,7 @@ Do these in order on a staging project first. None of them has been done.
 All run offline: the database tests use PGlite (real Postgres in memory) with a stubbed `auth.uid()`; the Supabase
 session is mocked. Nothing touches the live database.
 
-- `src/lib/rls.test.ts` (31 tests): every role's reads, table by table; joiners never see other joiners or the
+- `src/lib/rls.test.ts` (36 tests): every role's reads, table by table (meetings included); joiners never see other joiners or the
   proposals about them addressed to their manager or HR; answer keys and auth ids are not readable; server-only tables
   stay closed even for HR; anon reads nothing; a signed-in user without an employee reads nothing; nobody writes directly.
 - `src/lib/auth.test.ts` (17 tests): the `DEMO_MODE` switch; session → employee linking (verified email only, no
