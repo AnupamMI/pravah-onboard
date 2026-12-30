@@ -24,6 +24,7 @@ export const HR_TABS: HrTab[] = [
     sections: [
       { id: "waiting-for-your-confirmation", title: "Waiting for your confirmation" },
       { id: "evidence-and-knowledge-checks", title: "Evidence & knowledge checks" },
+      { id: "meetings", title: "Meetings" },
       { id: "add-joiner", title: "Add new joiner" },
       { id: "journey-templates", title: "Journey templates" },
       { id: "exits", title: "Leaving or not joining" },

@@ -6,10 +6,12 @@
 //   manager → the same for their own joiners (+ tasks they own); proposals about their joiners; agent-board lines the
 //             board would show them (src/lib/agents/view.ts canSee).
 //   buddy   → the joiners they buddy (+ tasks they own); no proposals or agent lines.
+//   meetings: a joiner only their own; a manager or buddy their joiners'; HR all (src/lib/meetings.ts).
 //   hr      → everything.
 // Shared reference data stays for everyone: people directory, templates, documents, policy versions, the public FAQ.
 import { canSee, scopeIds } from "./agents/view";
 import { visibleEvents } from "./eventScope";
+import { visibleMeetings } from "./meetings";
 import { visibleJoiners } from "./permissions";
 import type { Snapshot } from "./types";
 
@@ -47,6 +49,7 @@ export function scopeSnapshot(full: Snapshot, viewerId: string): ScopedSnapshot 
       return full.agent_messages.filter((m) => canSee(m, me, ids));
     })() : [],
     circle_screens: [],
+    meetings: visibleMeetings(full, viewerId),
     events: me ? visibleEvents(full, me.id) : [],
   };
 }

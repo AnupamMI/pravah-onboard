@@ -1,6 +1,7 @@
 // The agent board and approval queue in plain words, for people who don't care how agents work (pure, tested).
 // Nothing here decides anything: health comes from the rules (health.ts), proposals from the agents; this only
 // groups, counts (always scoped to the viewer) and words them.
+import { slotLabel } from "@/lib/meetings";
 import { formatDate } from "../dates";
 import { BAND_LABEL, type Band } from "../health";
 import { joinerSummary } from "../views";
@@ -198,6 +199,7 @@ export function approveLabel(n: Nudge, snap: Snapshot): string {
   if (n.reason === "expectations_gap") return "Book 1:1";
   if (n.kind === "learning") return "Add to HR's action list";
   if (n.kind === "exit_action") return "Release pod seat";
+  if (n.kind === "reschedule") return "Reschedule & send notices";
   const to = person(snap, n.recipient_id);
   return `Send email to ${to ? first(to.name) : n.recipient_role === "it" ? "IT" : n.recipient_role === "hr" ? "HR" : n.recipient_role}`;
 }
@@ -218,9 +220,16 @@ export function approveEffect(n: Nudge, snap: Snapshot): string {
         const mins = /\((\d+) min\)/.exec(c.task.title)?.[1];
         return `A ${mins ? `${mins}-min ` : ""}${title.charAt(0).toLowerCase()}${title.slice(1)}${owner ? ` with ${first(owner.name)}` : ""} is added to ${jf}'s plan, due ${formatDate(c.task.due_date)}`;
       }
-      return `${c.title} moves to ${formatDate(c.to.start_date)} – ${formatDate(c.to.due_date)}`;
+      if (c.op === "reschedule") return `${c.title} moves to ${formatDate(c.to.start_date)} – ${formatDate(c.to.due_date)}`;
+      return `${c.title} moves to ${slotLabel(c.to)}`;
     });
     return `${parts.join(". ")}. ${jf} gets a note about it ${DEMO}.`;
+  }
+  if (n.kind === "reschedule") {
+    const mt = meetingChange(n);
+    const task = (n.proposed_changes ?? []).find((c) => c.op === "reschedule");
+    if (!mt) return `A notice goes to each attendee ${DEMO}.`;
+    return `The meeting moves to ${slotLabel(mt.to)}.${task && task.op === "reschedule" ? ` “${task.title}” is now due ${formatDate(task.to.due_date)}.` : ""} A notice goes to each of the ${mt.notify.length} attendees ${DEMO}.`;
   }
   if (n.kind === "learning") return "The fix goes on HR's action list for future joiners. Nothing is sent, and no person is named or flagged.";
   if (n.kind === "exit_action") return `${jf} is removed from their onboarding pod, so the seat can go to the next joiner from that week. Nothing is sent.`;
@@ -263,6 +272,7 @@ export function plainTitle(n: Nudge, snap: Snapshot, me: Pick<Employee, "id">): 
     if (adds.length) return `Add ${listText(adds)} to ${jf}'s plan${moves.length ? `, and ${listText(moves)}` : ""}`;
     return `${cap(listText(moves))} in ${jf}'s plan`;
   }
+  if (n.kind === "reschedule") return n.summary;
   if (n.reason === "expectations_gap") {
     return n.recipient_id === me.id ? `Talk about role expectations with ${jf} in your next 1:1` : `Ask ${to} to talk about role expectations with ${jf} in their next 1:1`;
   }
@@ -286,9 +296,16 @@ export function rowAction(n: Nudge, snap: Snapshot): string {
   }
   if (n.reason === "expectations_gap") return "Book 1:1";
   if (n.kind === "learning") return "Add to HR's list";
+  if (n.kind === "reschedule") return "Reschedule";
   if (n.kind === "reminder") return n.reason === "arrival_help" || n.reason.startsWith("pod_lunch:") ? "Send note" : "Send reminder";
   return approveLabel(n, snap);
 }
 
 /** "Approve all reminders for <joiner>": plain reminders only — never escalations, plan changes or 1:1 bookings. */
 export const isBulkReminder = (n: Nudge) => n.kind === "reminder" && n.reason !== "expectations_gap";
+
+/** The meeting move inside a reschedule proposal. */
+export function meetingChange(n: Pick<Nudge, "proposed_changes">) {
+  const c = (n.proposed_changes ?? []).find((x) => x.op === "meeting");
+  return c && c.op === "meeting" ? c : null;
+}

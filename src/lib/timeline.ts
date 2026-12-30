@@ -15,6 +15,7 @@
 //   anon_questions.replied_at                  an HR reply from later isn't in the public FAQ yet
 //   exits.raised_on / withdrawn_on             an exit raised later isn't there yet; a later withdrawal hasn't happened
 //   tasks.closed_on (+ exit_prev)              tasks an exit closed later are open again; exit tasks added later are hidden
+import { meetingsAsOf } from "./meetings";
 import { exitsAsOf } from "./exits";
 import type { AgentMessage, AppEvent, Feedback, Nudge, QuizAttemptSummary, Snapshot, Task } from "./types";
 
@@ -70,6 +71,7 @@ export function asOf(snap: Snapshot): Snapshot {
     exits: exitsAsOf(snap.exits ?? [], today),
     policy_versions: (snap.policy_versions ?? []).filter((v) => !after(day(v.published_on), today)),
     circle_screens: (snap.circle_screens ?? []).filter((c) => !after(c.on, today)),
+    meetings: meetingsAsOf(snap.meetings ?? [], today),
     prejoin_docs: (snap.prejoin_docs ?? []).filter((d) => !after(day(d.submitted_on), today)).map((d) => (after(day(d.checked_on), today) ? { ...d, status: "submitted" as const, checked_by: null, checked_on: null } : d)),
   };
 }

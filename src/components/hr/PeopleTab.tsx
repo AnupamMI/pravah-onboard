@@ -1,5 +1,6 @@
 "use client";
-// HR · People tab: verification, adding joiners, templates, exits and letters, arrival, documents, pods.
+// HR · People tab: verification, meetings, adding joiners, templates, exits and letters, arrival, documents, pods.
+import { MeetingsSection } from "../Meetings";
 import { AddJoiner } from "../AddJoiner";
 import { ArrivalPatterns } from "../Arrival";
 import { ExitDesk } from "../ExitFlow";
@@ -18,6 +19,7 @@ export default function PeopleTab({ snap, me, all }: HrTabProps) {
         <VerifyQueue snap={snap} me={me} />
         <EvidenceOverview snap={snap} joiners={all.map((s) => s.joiner)} />
       </div>
+      <MeetingsSection snap={snap} me={me} mode="hr" />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
         <AddJoiner snap={snap} me={me} />
         <JourneyTemplates snap={snap} />

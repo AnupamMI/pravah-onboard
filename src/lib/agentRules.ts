@@ -341,7 +341,7 @@ export function planChangeCandidate(snap: Snapshot, joiner: Employee): Candidate
   if (tasks.some((t) => taskKey(t) === "adapt_buddy_checkin")) return null; // already adapted
   const buddy = snap.employees.find((e) => e.id === joiner.buddy_id);
   const why = `${first(joiner.name)} ${listOf(trig.reasons)}`;
-  const changes: PlanChange[] = [];
+  const changes: Extract<PlanChange, { op: "add" | "reschedule" }>[] = [];
   const day = joiner.joining_date ? journeyDay(joiner.joining_date, today) : 1;
   const phase = currentPhase(day);
 

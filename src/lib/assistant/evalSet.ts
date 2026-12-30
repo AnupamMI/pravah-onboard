@@ -1,5 +1,5 @@
 // Ask Pravah eval set: questions people in each role really ask, with the facts a correct answer must contain.
-// Run offline by eval.test.ts against the seed: retrieval, partial grounding and tool routing, with no model call.
+// Run offline by eval.test.ts against the seed: retrieval, partial grounding and tool routing (meetings included), with no model call.
 // "dontKnow" = the documents and the FAQ don't cover it (or one part of it): the answer must say "I don't know — ask …".
 // Facts are quoted from the seed documents (src/data/seed.ts) and the HR-approved FAQ (answered anonymous questions).
 
@@ -17,6 +17,8 @@ export const EVAL_PEOPLE = { joiner: "emp_sneha", manager: "emp_ananya", buddy: 
 
 export const EVAL_SET: Record<keyof typeof EVAL_PEOPLE, EvalCase[]> = {
   joiner: [
+    { q: "When is my 30-day check-in?", facts: ["Day-30 check-in", "22 Dec", "missed"] },
+    // ↑ calendar questions (get_meetings, scoped per role)
     { q: "How many sick days do I get?", facts: ["12 days a year", "from Day 1"], cites: "Leave policy summary" },
     { q: "Can I work from home in my first month, and how many sick days do I get?", facts: ["three days a week", "12 days a year"], cites: "HR-approved FAQ" },
     { q: "When is the POSH training due?", facts: ["Day 7"], cites: "POSH overview" },
@@ -33,6 +35,9 @@ export const EVAL_SET: Record<keyof typeof EVAL_PEOPLE, EvalCase[]> = {
     { q: "Do I need a medical certificate for sick leave, and is there a gym at the office?", facts: ["2 consecutive sick days"], dontKnow: true, cites: "Leave policy summary" },
   ],
   manager: [
+    { q: "Which of my joiners' meetings were missed?", facts: ["Sneha", "Day-30 check-in"] },
+    { q: "When is Sneha's next 1:1?", facts: ["1:1 with Ananya", "29 Dec"] },
+    // ↑ calendar questions (get_meetings, scoped per role)
     { q: "Who needs attention?", facts: ["Sneha"] },
     { q: "How is Sneha doing?", facts: ["Sneha", "/100"] },
     { q: "How many days of earned leave does a new joiner get?", facts: ["18 days a year"], cites: "Leave policy summary" },
@@ -47,6 +52,8 @@ export const EVAL_SET: Record<keyof typeof EVAL_PEOPLE, EvalCase[]> = {
     { q: "When is salary paid, and how is overtime calculated?", facts: ["last working day"], dontKnow: true, cites: "HR-approved FAQ" },
   ],
   buddy: [
+    { q: "When was Aarav's buddy lunch?", facts: ["Buddy lunch with Karan", "25 Nov"] },
+    // ↑ calendar questions (get_meetings, scoped per role)
     { q: "What should a tech joiner do in week 1?", facts: ["starter PR"], cites: "Technology learning path" },
     { q: "What are the code-review norms?", facts: ["two approvals"], cites: "Technology learning path" },
     { q: "When should a joiner be on the on-call rotation?", facts: ["Day 90"], cites: "Technology learning path" },
@@ -59,6 +66,8 @@ export const EVAL_SET: Record<keyof typeof EVAL_PEOPLE, EvalCase[]> = {
     { q: "Is there a budget for buddy lunches?", facts: [], dontKnow: true },
   ],
   hr: [
+    { q: "Which meetings are double-booked?", facts: ["Ananya Sharma", "29 Dec"] },
+    // ↑ calendar questions (get_meetings, scoped per role)
     { q: "Where are the onboarding bottlenecks?", facts: ["overdue"] },
     { q: "Which compliance tasks are overdue?", facts: ["overdue"] },
     { q: "Who needs attention?", facts: ["Sneha"] },

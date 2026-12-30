@@ -7,7 +7,9 @@ import "server-only";
 import { canDecideNudge } from "@/lib/permissions";
 import { applyPlanChanges } from "@/lib/planChange";
 import { tasksAsOf } from "@/lib/timeline";
-import type { Employee, Nudge, Task } from "@/lib/types";
+import { meetingChange } from "@/lib/agents/plain";
+import { noticeFor } from "@/lib/agents/meetings";
+import type { Employee, Meeting, Nudge, Task } from "@/lib/types";
 import { ActionError, afterTaskChange, atomically, eventRow } from "./actions";
 import { getStore, type EventRow, type Store } from "./store";
 
@@ -37,7 +39,7 @@ export async function approveNudge(input: { actorId: string; nudgeId: string; te
   const taskUpdates: { id: string; expected: string; patch: Record<string, unknown> }[] = [];
   const events: EventRow[] = [];
 
-  if (nudge.kind === "plan_change") {
+  if (nudge.kind === "plan_change" || nudge.kind === "reschedule") {
     const raw = await store.all<Task>("tasks");
     const stored = new Map(raw.map((t) => [t.id, t]));
     const tasks = tasksAsOf(raw, today).filter((t) => t.employee_id === joiner.id);
@@ -47,6 +49,46 @@ export async function approveNudge(input: { actorId: string; nudgeId: string; te
     applied = { added: plan.inserts.map((t) => t.id), moved: plan.updates.map((u) => u.id) };
     for (const t of plan.inserts) events.push(eventRow({ actor: actor.id, action: "task.added_by_plan_change", entity: "task", entity_id: t.id, after: { title: t.title, due_date: t.due_date, nudge_id: nudge.id }, source: input.source }, today));
     for (const u of plan.updates) events.push(eventRow({ actor: actor.id, action: "task.rescheduled_by_plan_change", entity: "task", entity_id: u.id, before: u.before, after: { ...u.patch, nudge_id: nudge.id }, source: input.source }, today));
+  }
+
+  if (nudge.kind === "reschedule") {
+    // Move the meeting (only if it's still where the proposal found it) and send one notice per attendee —
+    // simulated, logged as events. Who / when / what come from the proposal's rules; the body is the approved draft.
+    const change = meetingChange(nudge);
+    const meeting = change ? (await store.all<Meeting>("meetings")).find((m) => m.id === change.meeting_id) : undefined;
+    if (!change || !meeting) throw new ActionError("This meeting no longer exists — refreshed", 409, true);
+    const employees = await store.all<Employee>("employees");
+    const body = edited ? input.text!.trim() : nudge.draft_text;
+    const notices = change.notify.flatMap((id) => {
+      const person = employees.find((e) => e.id === id);
+      if (!person) return [];
+      const n = noticeFor(person, body, meeting, change.from, change.to);
+      return [eventRow({ actor: actor.id, action: "meeting.notice_sent_simulated", entity: "meeting", entity_id: meeting.id, after: { employee_id: joiner.id, to: person.id, to_name: person.name, subject: n.subject, text: n.text, simulated: true, nudge_id: nudge.id }, source: input.source }, today)];
+    });
+    events.push(
+      eventRow({ actor: actor.id, action: "meeting.rescheduled", entity: "meeting", entity_id: meeting.id, before: { slot: change.from }, after: { employee_id: joiner.id, title: meeting.title, from: change.from, to: change.to, why: change.why, notices: notices.length, nudge_id: nudge.id, simulated: true }, source: input.source }, today),
+      ...notices,
+    );
+    const patch = { status: "sent", decided_by: actor.id, decided_at: now, decided_on: today, updated_at: now, ...(edited ? { draft_text: input.text!.trim(), draft_source: "edited" } : {}) };
+    events.push(eventRow({ actor: actor.id, action: "nudge.sent_simulated", entity: "nudge", entity_id: nudge.id, before: { status: "proposed" }, after: { status: "sent", kind: nudge.kind, employee_id: joiner.id, recipient: "attendees", edited, applied, simulated: true }, source: input.source }, today));
+    await atomically(
+      () =>
+        store.decideReschedule({
+          nudgeId: nudge.id,
+          expected: "proposed",
+          patch,
+          taskUpdates,
+          events,
+          meeting: {
+            id: meeting.id,
+            expected: change.from,
+            patch: { date: change.to.date, start_time: change.to.start, end_time: change.to.end, status: "postponed", prev_slot: change.from, reschedule_reason: change.why.slice(0, 200), rescheduled_on: today, request: null, done_on: null },
+          },
+        }),
+      DECIDED,
+    );
+    if (taskUpdates.length) await afterTaskChange(store, today);
+    return { id: nudge.id, status: "sent", applied, employee_id: joiner.id, notices: notices.length };
   }
 
   // exit_action (release the pod seat) and learning (accepted as an action item for HR) change state, not messages.
@@ -91,6 +133,14 @@ export async function dismissNudge(input: { actorId: string; nudgeId: string; re
   const now = new Date().toISOString();
   const reason = input.reason?.trim() || null;
   const event = eventRow({ actor: actor.id, action: "nudge.dismissed", entity: "nudge", entity_id: nudge.id, before: { status: "proposed" }, after: { status: "dismissed", reason }, source: input.source }, today);
+  const patch = { status: "dismissed", dismiss_reason: reason, decided_by: actor.id, decided_at: now, decided_on: today, updated_at: now };
+  // A dismissed reschedule also clears the postpone request it came from (the meeting keeps its time).
+  const change = nudge.kind === "reschedule" ? meetingChange(nudge) : null;
+  const meeting = change ? (await store.all<Meeting>("meetings")).find((m) => m.id === change.meeting_id) : undefined;
+  if (change && meeting?.request) {
+    await atomically(() => store.decideReschedule({ nudgeId: nudge.id, expected: "proposed", patch, events: [event], meeting: { id: meeting.id, expected: change.from, patch: { request: null } } }), DECIDED);
+    return { id: nudge.id, status: "dismissed" };
+  }
   await atomically(() => store.decideNudge({ nudgeId: nudge.id, expected: "proposed", patch: { status: "dismissed", dismiss_reason: reason, decided_by: actor.id, decided_at: now, decided_on: today, updated_at: now }, events: [event] }), DECIDED);
   return { id: nudge.id, status: "dismissed" };
 }

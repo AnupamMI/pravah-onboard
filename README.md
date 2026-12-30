@@ -11,6 +11,7 @@ AI-native 90-day onboarding, built for the AceVector challenge: three connected 
 2. Open **Ask Pravah** (bottom right): "What should I complete this week?", or "Can I work from home in my first month, and how many sick days do I get?" — each part is answered from its source, with citations.
 3. On `/hr`: the agents' findings, the approval queue (approve → 10-second undo), and every score's "Why?".
 4. HR › Tools › **Time slider**: jump Sneha to Day 8 or Day 89 and watch every number recompute.
+5. **Meetings** (on every dashboard): Sneha's Day-30 check-in was missed and Ananya is double-booked on 29 Dec. Postpone a meeting, or approve the Follow-up agent's reschedule, and the notices appear as "Demo — not really sent". "Add to calendar" downloads a real .ics file.
 
 The demo is shared — the time slider is per browser, so use it freely; please try write actions on Aarav or Kabir.
 
@@ -24,7 +25,7 @@ The demo is shared — the time slider is per browser, so use it freely; please 
 npm install
 cp .env.example .env.local   # optional: leave it empty → in-memory store, AI offline, every feature still works
 npm run dev                  # http://localhost:3000 · /demo for three panes
-npm test                     # 558 tests · npm run lint · npm run typecheck
+npm test                     # 588 tests · npm run lint · npm run typecheck
 ```
 
 With Supabase: fill in the Supabase variables, then `npm run db:reset` (schema + seed). More in [Setup](docs/ARCHITECTURE.md#setup).

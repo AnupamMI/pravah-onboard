@@ -19,7 +19,7 @@ const MEERA = "emp_meera"; // HR
 
 describe("tool permissions (server-side)", () => {
   it("a joiner is offered only joiner tools", () => {
-    expect(toolsFor("joiner")).toEqual(["get_my_tasks", "get_my_journey", "get_overdue", "search_docs"]);
+    expect(toolsFor("joiner")).toEqual(["get_my_tasks", "get_my_journey", "get_overdue", "get_meetings", "search_docs"]);
     expect(toolDefinitions("joiner").map((d) => d.function.name)).not.toContain("get_bottlenecks");
   });
 

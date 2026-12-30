@@ -1,5 +1,6 @@
 // HR "Add new joiner": the Journey agent's template choice turns into a dated, owned task list.
 // "Remove demo joiner" undoes it (only for joiners added through the form), so rehearsals need no db:reset.
+import { meetingsFor } from "@/lib/meetings";
 import { simulatedCheckins } from "@/data/arrivalSeed";
 import "server-only";
 import { addDays } from "@/lib/dates";
@@ -70,6 +71,8 @@ export async function addJoiner(input: NewJoiner, store: Store = getStore()) {
 
   await store.insert("employees", [joiner as unknown as Record<string, unknown>]);
   await store.insert("tasks", tasks as unknown as Record<string, unknown>[]);
+  // Their first-90-day meetings (HR session, buddy lunch, 1:1s, check-ins), created today.
+  await store.insert("meetings", meetingsFor(joiner, tasks, [...employees, joiner], today, today) as unknown as Record<string, unknown>[]);
   // A demo joiner who "started" earlier also gets SIMULATED on-time check-ins (the HRMS feed in real life).
   if (started) {
     const rows = simulatedCheckins(joiner.id, joiner.joining_date!, today);

@@ -101,10 +101,11 @@ describe("nightly demo reset", () => {
   });
 
   it("the SQL keeps the same tables as schema.sql's reset, and only the service role can run it", () => {
-    const m = readFileSync("supabase/migrations/019_demo_reset.sql", "utf8");
+    // The newest demo_reset (021 adds meetings); 019 still holds the helper and its revoke.
+    const m = readFileSync("supabase/migrations/021_meetings.sql", "utf8") + readFileSync("supabase/migrations/019_demo_reset.sql", "utf8");
     const schema = readFileSync("supabase/schema.sql", "utf8").replace(/\r\n/g, "\n");
     const dropped = /drop table if exists ([^;]+?) cascade;/.exec(schema)![1].split(",").map((t) => t.trim()).sort();
-    const truncated = /truncate ([^;]+);/.exec(m)![1].split(",").map((t) => t.trim()).sort();
+    const truncated = /truncate ([^;]+);/.exec(m.slice(m.indexOf("create or replace function demo_reset")))![1].split(",").map((t) => t.trim()).sort();
     expect(truncated).toEqual(dropped);
     for (const keep of RESET_KEEPS) expect(truncated).not.toContain(keep);
     expect(m).toMatch(/revoke all on function demo_reset\(jsonb\) from public, anon, authenticated;/);

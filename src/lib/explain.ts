@@ -111,6 +111,11 @@ export const EXPLAIN = {
     how: `Each row is the matching task in the joiner's plan; feedback is due by Day ${HEALTH.MANAGER_FEEDBACK_DUE_DAY}.`,
     todo: "One click moves a task to its next step: Start → Mark done.",
   },
+  meetings: {
+    title: "Meetings",
+    what: "First-90-day meetings: the HR session, buddy lunch, 1:1s and the Day-30, 60 and 90 check-ins — with who, when and where.",
+    how: "A manager, buddy or HR can postpone one: the Follow-up agent drafts the new time and a notice to each attendee, and nothing changes until someone approves it. A meeting whose day passed without “Done” is proposed again the same way. “Add to calendar” downloads a real .ics file.",
+  },
   pending: {
     title: "Pending & overdue",
     what: "Open tasks due in the next 7 days or already late, grouped by joiner.",
