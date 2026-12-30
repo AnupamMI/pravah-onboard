@@ -17,7 +17,7 @@ import { MotionRoot } from "./Motion";
 import { QueueBadge } from "./QueueBadge";
 import { ThemeToggle } from "./ThemeToggle";
 import { GuidedTour, restartTour, SectionNav, SectionNavPlaceholder } from "./PageNav";
-import { HrNav } from "./HrNav";
+import { HrNav, ManagerNav } from "./HrNav";
 import { RevealOnScroll } from "./Reveal";
 import { QuizHost } from "./Verification";
 
@@ -36,7 +36,8 @@ const navCls = (on: boolean) => `rounded-[8px] border-2 px-2 py-1 text-sm font-s
 const CONTAINER = "max-w-7xl xl:max-w-[1480px]";
 /** Page grid: the left column (section rail, or HR's wider sidebar) + the main column. Loading and loaded use the same. */
 const PAGE_GRID = "xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6";
-const HR_GRID = "xl:grid xl:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8";
+/** HR and manager pages: the wider sidebar (groups + sections) + the main column. */
+const SIDEBAR_GRID = "xl:grid xl:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8";
 
 /** plain: no section menu and no tour (single-purpose pages such as the 90-day review pack). */
 export function AppShell({ me, children, plain = false, loading }: { me: Employee | null; children: React.ReactNode; plain?: boolean; /** Page-shaped skeleton while the data loads. */ loading?: React.ReactNode }) {
@@ -46,8 +47,10 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
   // The demo-scale view has no section chips, so its loading state doesn't reserve a row for them (no jump).
   const dataParam = useSearchParams().get("data");
   const noChips = pathname === "/hr" && dataParam === "scale";
-  // HR (brief data): one left sidebar with the groups and their sections (HrNav) instead of the "On this page" rail.
-  const hrNav = pathname === "/hr" && !noChips;
+  // HR (brief data) and manager / buddy: one left sidebar with the groups and their sections instead of the
+  // "On this page" rail.
+  const sideNav = pathname === "/hr" && !noChips ? "hr" : pathname === "/manager" ? "manager" : null;
+  const Side = sideNav === "manager" ? ManagerNav : HrNav;
   // Header height → --header-h, so the sticky section menu and anchor scrolling sit just below it.
   const headerRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -106,13 +109,19 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
         {error && <div className="card mb-6 bg-bad-soft font-medium" role="alert">Couldn&apos;t load data: {error}</div>}
         {snap?.preview && me && <PreviewBanner today={snap.today} clock={snap.preview.clock} me={me} />}
         {!snap ? (
-          embed || plain ? (
+          plain ? (
             (loading ?? <LoadingSkeleton />)
+          ) : embed ? (
+            // /demo panes: the "Sections" bar is there while loading too (no jump when the page arrives).
+            <>
+              {sideNav && <Side snap={null} me={me} compact />}
+              {loading ?? <LoadingSkeleton />}
+            </>
           ) : (
             // Same grid as the loaded page: the left column + the full-width main column. HR's sidebar needs no data,
-            // so it is already the real one (counts appear when the data arrives).
-            <div className={hrNav ? HR_GRID : PAGE_GRID}>
-              {hrNav ? <HrNav snap={null} me={me} /> : <SectionNavPlaceholder chips={!noChips} />}
+            // so it is already the real one (counts appear when the data arrives); the manager page holds its place.
+            <div className={sideNav ? SIDEBAR_GRID : PAGE_GRID}>
+              {sideNav ? <Side snap={null} me={me} /> : <SectionNavPlaceholder chips={!noChips} />}
               {/* At least a screen tall, so the footer isn't on screen while loading and then pushed away. */}
               <div className="min-h-[calc(100vh-var(--header-h,64px))] min-w-0">{loading ?? <LoadingSkeleton />}</div>
             </div>
@@ -120,19 +129,19 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
         ) : plain ? (
           children
         ) : embed ? (
-          // /demo panes are narrow: HR gets its sections from the "Sections" drawer.
-          hrNav ? (
+          // /demo panes are narrow: HR and manager get their sections from the "Sections" drawer.
+          sideNav ? (
             <>
-              <HrNav snap={snap} me={me} compact />
+              <Side snap={snap} me={me} compact />
               {children}
             </>
           ) : (
             children
           )
-        ) : hrNav ? (
-          <div className={HR_GRID}>
+        ) : sideNav ? (
+          <div className={SIDEBAR_GRID}>
             {/* The AI Control Room is a top-nav item; on phones (no top nav) it's the first link in the drawer. */}
-            <HrNav snap={snap} me={me} />
+            <Side snap={snap} me={me} />
             <RevealOnScroll selector="main [data-section]" version={pageKey} />
             <div className="min-w-0">{children}</div>
           </div>

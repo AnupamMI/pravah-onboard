@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { SCALE } from "@/lib/scaleMeta";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { GlidePill } from "./Motion";
 import { whenIdle } from "@/lib/client/afterPaint";
 import { HEALTH_FILTERS, parseHealthFilter } from "@/lib/agents/plain";
@@ -15,8 +15,9 @@ import { useData } from "@/lib/client/data";
 import { useIdentity } from "@/lib/client/identity";
 import { diffDays } from "@/lib/dates";
 import { BAND_LABEL, type Band } from "@/lib/health";
-import { HR_DEFAULT_SECTION, HR_TABS, hrSectionQuery, hrSectionTitle, isLegacyHrUrl, tabOfSection } from "@/lib/hrTabs";
+import { HR_DEFAULT_SECTION, HR_NAV, tabOfSection } from "@/lib/hrTabs";
 import { useHrSection } from "./HrNav";
+import { OneSection } from "./SectionSidebar";
 import { TAB_IMPORTS } from "./hr/tabImports";
 import { overdueTrend } from "@/lib/rules";
 import type { Employee, Phase, Snapshot } from "@/lib/types";
@@ -110,7 +111,7 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
 const tabLoading = (label: string) =>
   function TabLoading() {
     return (
-      <div data-hr-loading>
+      <div data-one-loading>
         <SectionsSkeleton label={`Loading ${label}`} sections={1} rows={6} className="min-h-[480px]" />
       </div>
     );
@@ -120,37 +121,9 @@ const FeedbackTab = dynamic(TAB_IMPORTS.feedback, { ssr: false, loading: tabLoad
 const AiTab = dynamic(TAB_IMPORTS.ai, { ssr: false, loading: tabLoading("AI") });
 const ToolsTab = dynamic(TAB_IMPORTS.tools, { ssr: false, loading: tabLoading("Tools") });
 
-/** Show ONE section of the group's module: every other section card (and any wrapper that doesn't hold it) is hidden,
- *  and the wrappers around it lose their grid columns, so it gets the full width. Pieces that belong with a section
- *  (the headline numbers with Organisation overview) carry data-hr-with="<section id>". */
-function oneSectionCss(id: string): string {
-  const s = `[data-hr-one="${id}"]`;
-  return [
-    // (:has() looks only inside an element, so the section itself, as a direct child, is excluded by its id.)
-    `${s} > :not(#${id}):not(:has(#${id})):not([data-hr-with~="${id}"]):not([data-hr-loading]){display:none!important}`,
-    `${s} [data-section]:not(#${id}){display:none!important}`,
-    `${s} :has(#${id}):not([data-section]){display:block!important}`,
-  ].join("\n");
-}
-
 function BriefView({ snap, me, toggle }: { snap: Snapshot; me: Employee; toggle: React.ReactNode }) {
-  const router = useRouter();
-  const pathname = usePathname();
   const section = useHrSection();
   const group = tabOfSection(section) ?? "overview";
-  // An old link (?tab=people, #anonymous-questions): rewrite it to ?section= once, so refresh and back/forward agree.
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (isLegacyHrUrl(params, location.hash)) router.replace(`${pathname}${hrSectionQuery(params, section)}`, { scroll: false });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  // A new section starts at the top of the page (not on the first render, which keeps the browser's own position).
-  const shown = useRef(section);
-  useEffect(() => {
-    if (shown.current === section) return;
-    shown.current = section;
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [section]);
   // Idle time: load the other groups' code, so opening one is instant.
   useEffect(() => whenIdle(() => Object.values(TAB_IMPORTS).forEach((load) => void load()), 6000), []);
   // Exit flow: people leaving or not joining are left out of every average and count below (LEAVERS_NOTE).
@@ -159,25 +132,20 @@ function BriefView({ snap, me, toggle }: { snap: Snapshot; me: Employee; toggle:
   const heads = headcount(everyone.map((j) => j.joiner.id), snap.exits ?? [], snap.today);
   const anyExit = all.length !== everyone.length;
   const props = { snap, me, all };
-  const groupLabel = HR_TABS.find((t) => t.id === group)!.label;
 
   return (
-    <div className="space-y-8" data-hr-section={section}>
+    <div className="space-y-8">
       <PageHeader eyebrow="HR · People Partner" title="Onboarding overview" highlight="overview" subtitle={`${me.name} · all departments · ${anyExit ? headcountText(heads) : `${all.length} joiners in their first 90 days`}`} />
       {toggle}
       {anyExit && <p className="meta -mt-5">{LEAVERS_NOTE}</p>}
       <SinceLastVisit snap={snap} me={me} joinerIds={all.map((j) => j.joiner.id)} />
-      <p className="sr-only" aria-live="polite">
-        Showing {groupLabel}: {hrSectionTitle(section)}
-      </p>
-      <style>{oneSectionCss(section)}</style>
-      <div className="space-y-8" data-hr-one={section}>
+      <OneSection cfg={HR_NAV} section={section}>
         {group === "overview" && <OverviewTab everyone={everyone} heads={heads} anyExit={anyExit} section={section} {...props} />}
         {group === "people" && <PeopleTab {...props} />}
         {group === "feedback" && <FeedbackTab {...props} />}
         {group === "ai" && <AiTab {...props} />}
         {group === "tools" && <ToolsTab {...props} />}
-      </div>
+      </OneSection>
     </div>
   );
 }
@@ -193,7 +161,7 @@ function OverviewTab({ snap, me, all, everyone, heads, anyExit, section }: HrTab
   return (
     <>
       {/* The headline numbers belong to Overview › Organisation overview (the default section). */}
-      <div className="space-y-8" data-hr-with={HR_DEFAULT_SECTION}>
+      <div className="space-y-8" data-with={HR_DEFAULT_SECTION}>
       <ReviewsDue snap={snap} viewer={me} joiners={all.map((j) => j.joiner)} />
 
       <MetricStrip>
@@ -212,7 +180,7 @@ function OverviewTab({ snap, me, all, everyone, heads, anyExit, section }: HrTab
       </Section>
 
       {!rest && section !== HR_DEFAULT_SECTION && (
-        <div data-hr-loading>
+        <div data-one-loading>
           <SectionsSkeleton label="Loading this section" sections={1} rows={6} className="min-h-[480px]" />
         </div>
       )}

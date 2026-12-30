@@ -18,7 +18,7 @@ export default function AiTab({ snap, me, all }: HrTabProps) {
   return (
     <>
       {/* The AI team's intro card shows with "What your AI team found" (one section at a time). */}
-      <div data-hr-with="agents">
+      <div data-with="agents">
         <AiCoreCard snap={snap} me={me} />
       </div>
       {/* The AI card, then the queue full width below it (no empty column next to a long queue). */}

@@ -12,8 +12,8 @@ export function QueueBadge({ snap, me }: { snap: Snapshot; me: Employee }) {
   if (me.role !== "hr" && me.role !== "manager") return null;
   return (
     <Tip content={<TipBody title="Approval queue" lines={[`${n} agent proposal${n === 1 ? "" : "s"} waiting for your decision.`, "Nothing is sent until you approve."]} />}>
-      {/* HR: the queue is a section of the dashboard (AI › Approval queue (also from the AI Control Room); managers: on their own page. */}
-      <Link href={me.role === "hr" ? `/hr?as=${me.id}&section=approvals` : "#approvals"} scroll={me.role !== "hr"} className={`chip ${n ? "bg-warn-soft" : "bg-neutral-soft"} hover:brightness-95`} aria-label={`${n} to approve — approval queue`}>
+      {/* The queue is a section of the dashboard: HR › AI › Approval queue (also from the AI Control Room); manager › Approvals › Approval queue. */}
+      <Link href={`/${me.role === "hr" ? "hr" : "manager"}?as=${me.id}&section=approvals`} scroll={false} className={`chip ${n ? "bg-warn-soft" : "bg-neutral-soft"} hover:brightness-95`} aria-label={`${n} to approve — approval queue`}>
         <Inbox className="h-3 w-3" aria-hidden />
         <span className="num">{n}</span>{" "}
         <span className="hidden sm:inline">to approve</span>

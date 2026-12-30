@@ -6,7 +6,9 @@ import { ArrowUpRight, Compass, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { hrSectionQuery } from "@/lib/hrTabs";
+import { HR_NAV } from "@/lib/hrTabs";
+import { BUDDY_NAV, MANAGER_NAV } from "@/lib/managerNav";
+import { sectionIds, sectionQuery } from "@/lib/sectionNav";
 import { pickActive, readingLine, scrollProgress, shortLabel } from "@/lib/scrollspy";
 import { describeEvent } from "@/lib/client/data";
 import type { Employee, Role, Snapshot } from "@/lib/types";
@@ -375,8 +377,9 @@ export function SectionNavPlaceholder({ chips = true }: { chips?: boolean }) {
 }
 
 // ------------------------------------------------------------------ guided tour
-// HR steps are sections of the HR page (one shown at a time): the tour opens the section before pointing at it.
-const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string; text: string; hr?: boolean }[]> = {
+// HR and manager steps are sections of a sidebar page (one shown at a time): the tour opens the section before
+// pointing at it. Buddies take the manager tour, without the sections their page doesn't have.
+const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string; text: string; nav?: boolean }[]> = {
   joiner: [
     { target: "this-week", title: "Start here every day", text: "The most urgent things for this week. Open a task to see what proves it's done — some need a short knowledge check." },
     { target: "your-90-day-journey", title: "Your whole 90 days", text: "Every activity from pre-joining to Day 90, by phase. Hover or tap a bar for details." },
@@ -384,32 +387,36 @@ const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string
     { target: "ask-hr", title: "Ask anything, anonymously", text: "No name is stored. The documents answer first; HR answers the rest publicly for everyone." },
   ],
   manager: [
-    { target: "who-needs-attention", title: "Who needs you", text: "Joiners with a warning signal, why, and one or two things to do. Every score shows the signals behind it." },
-    { target: "approvals", title: "Agents only propose", text: "Reminders, escalations and plan changes wait here. Nothing is sent or changed until you approve." },
-    { target: "my-responsibilities", title: "What only you can do", text: "KRAs, buddy calls, shadowing and feedback — plus questions to ask in your next 1:1 after a knowledge check." },
-    { target: "waiting-for-your-confirmation", title: "Confirm what happened", text: "When a joiner marks a meeting done, you confirm it so it counts as Verified." },
+    { target: "who-needs-attention", nav: true, title: "Who needs you", text: "Joiners with a warning signal, why, and one or two things to do. Every score shows the signals behind it." },
+    { target: "approvals", nav: true, title: "Agents only propose", text: "Reminders, escalations and plan changes wait here. Nothing is sent or changed until you approve." },
+    { target: "my-responsibilities", nav: true, title: "What only you can do", text: "KRAs, buddy calls, shadowing and feedback — plus questions to ask in your next 1:1 after a knowledge check." },
+    { target: "waiting-for-your-confirmation", nav: true, title: "Confirm what happened", text: "When a joiner marks a meeting done, you confirm it so it counts as Verified." },
   ],
   hr: [
-    { target: "risks-and-onboarding-health", hr: true, title: "Who's at risk, and why", text: "Everyone ranked by health, lowest first. Pick a person to see the signals behind the score." },
-    { target: "approvals", hr: true, title: "Decide on proposals", text: "Suggestions from the AI agents, most urgent first. Each card says what approving does; you get 10 s to undo. Messages are a demo — not really sent." },
-    { target: "anonymous-questions", hr: true, title: "Anonymous questions", text: "What the documents couldn't answer. Your reply joins the public FAQ; recurring questions point to document gaps." },
-    { target: "time-slider", hr: true, title: "Move through time", text: "Preview another date — in your browser only — and watch every number recompute. Write actions are off while you preview." },
+    { target: "risks-and-onboarding-health", nav: true, title: "Who's at risk, and why", text: "Everyone ranked by health, lowest first. Pick a person to see the signals behind the score." },
+    { target: "approvals", nav: true, title: "Decide on proposals", text: "Suggestions from the AI agents, most urgent first. Each card says what approving does; you get 10 s to undo. Messages are a demo — not really sent." },
+    { target: "anonymous-questions", nav: true, title: "Anonymous questions", text: "What the documents couldn't answer. Your reply joins the public FAQ; recurring questions point to document gaps." },
+    { target: "time-slider", nav: true, title: "Move through time", text: "Preview another date — in your browser only — and watch every number recompute. Write actions are off while you preview." },
   ],
 };
 
 // First visit: three plain bullets per role, then "Show me around" (the tour) or "Got it".
 const WELCOME: Record<"joiner" | "manager" | "hr", string[]> = {
   joiner: ["Start with “This week” — it shows what to do next.", "Your 90-day plan, documents and short knowledge checks are below.", "Questions? Ask HR anonymously — no name is kept."],
-  manager: ["The top shows who needs you this week, and why.", "The AI suggests reminders and plan changes. Nothing happens until you approve.", "Below: the four things only you can do for each joiner."],
+  manager: ["Overview shows who needs you this week, and why.", "Approvals holds the AI's suggestions and what joiners marked done. Nothing happens until you approve.", "The menu on the left opens one section at a time — your joiners, meetings and feedback."],
   hr: ["Overview shows who may need support, and why.", "AI › Approval queue holds suggestions waiting for your approval.", "The menu on the left opens People, Feedback, AI and Tools — one section at a time."],
 };
+
+// Buddies use the manager page with only their own sections (src/lib/managerNav.ts).
+const BUDDY_WELCOME = ["Approvals › To confirm: when your joiner marks a meeting done, you confirm what happened.", "The menu on the left opens one section at a time — your items, meetings and activity."];
 
 export function GuidedTour({ role, version }: { role: Role; version: string }) {
   const key = `pravah.tour.${role === "buddy" ? "manager" : role}.v1`;
   const router = useRouter();
   const [step, setStep] = useState<number | null>(null);
   const [welcome, setWelcome] = useState(false);
-  const steps = TOURS[role === "buddy" ? "manager" : role].filter((s) => s.hr || typeof document === "undefined" || document.getElementById(s.target));
+  const nav = role === "hr" ? HR_NAV : role === "manager" ? MANAGER_NAV : role === "buddy" ? BUDDY_NAV : null;
+  const steps = TOURS[role === "buddy" ? "manager" : role].filter((s) => (s.nav ? !!nav && sectionIds(nav.groups).includes(s.target) : typeof document === "undefined" || document.getElementById(s.target)));
 
   // First visit for this role on this browser: start the tour once the page has rendered.
   useEffect(() => {
@@ -432,16 +439,19 @@ export function GuidedTour({ role, version }: { role: Role; version: string }) {
     if (!cur) return;
     let el: HTMLElement | null = null;
     let gone = false;
+    const start = Date.now();
     const show = () => {
       if (gone) return;
       el = document.getElementById(cur.target);
       if (!el) return;
+      // A sidebar page shows its sections one at a time: wait until this one is on screen.
+      if (!el.getClientRects().length) return void (Date.now() - start < 6000 && setTimeout(show, 80));
       el.classList.add("tour-target");
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
     };
-    const shown = document.querySelector<HTMLElement>("main [data-hr-section]")?.dataset.hrSection;
-    if (cur.hr && shown && shown !== cur.target) router.replace(`${location.pathname}${hrSectionQuery(new URLSearchParams(location.search), cur.target)}`, { scroll: false });
+    const shown = document.querySelector<HTMLElement>("main [data-shown-section]")?.dataset.shownSection;
+    if (cur.nav && shown && shown !== cur.target) router.replace(`${location.pathname}${sectionQuery(new URLSearchParams(location.search), cur.target)}`, { scroll: false });
     whenPresent(cur.target, show);
     return () => {
       gone = true;
@@ -465,7 +475,7 @@ export function GuidedTour({ role, version }: { role: Role; version: string }) {
           </button>
         </div>
         <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-fg-2">
-          {WELCOME[role === "buddy" ? "manager" : role].map((b) => (
+          {(role === "buddy" ? BUDDY_WELCOME : WELCOME[role]).map((b) => (
             <li key={b}>{b}</li>
           ))}
         </ul>

@@ -57,12 +57,12 @@ describe("HR navigation (sidebar groups → one section at a time)", () => {
     expect(moveFocus(0, "ArrowDown", 0)).toBeNull();
   });
   it("the sidebar: aria-expanded headings, aria-current sub-items, badges, a 'Sections' drawer, and links that use ?section=", () => {
-    const nav = readFileSync("src/components/HrNav.tsx", "utf8");
+    const nav = readFileSync("src/components/SectionSidebar.tsx", "utf8");
     expect(nav).toContain("aria-expanded={isOpen}");
     expect(nav).toContain("aria-controls={panelId}");
     expect(nav).toContain('aria-current={on ? "page" : undefined}');
     expect(nav).toContain("<Collapse open={isOpen}>"); // the existing height animation (instant with reduced motion)
-    expect(nav).toMatch(/hrSectionQuery\(new URLSearchParams\(params\.toString\(\)\), s\.id\)/);
+    expect(nav).toMatch(/sectionQuery\(new URLSearchParams\(params\.toString\(\)\), s\.id\)/);
     expect(nav).toContain("out.approvals = queueFor(snap, me).length");
     expect(nav).toContain('out["waiting-for-your-confirmation"]');
     expect(nav).toMatch(/<span className="shrink-0">Sections<\/span>/);
@@ -72,7 +72,8 @@ describe("HR navigation (sidebar groups → one section at a time)", () => {
     // The dashboard shows one section and has no tab row any more.
     const hr = readFileSync("src/components/HrDashboard.tsx", "utf8");
     expect(hr).not.toContain("HrTabBar");
-    expect(hr).toContain("data-hr-one={section}");
+    expect(hr).toContain("<OneSection cfg={HR_NAV} section={section}>");
+    expect(nav).toContain("data-one={section} data-shown-section={section}");
     expect(hr).toContain("whenIdle(() => Object.values(TAB_IMPORTS)"); // idle prefetch of the groups stays
   });
   it("every deep link into HR uses ?section= (landing tiles, approvals badge, Control Room, empty state)", () => {
@@ -86,8 +87,8 @@ describe("HR navigation (sidebar groups → one section at a time)", () => {
     for (const id of ["approvals", "add-joiner", "agents", "exit-letters"]) expect(landing).toContain(`section=${id}"`);
     // The guided tour opens each HR step's section first.
     const tour = readFileSync("src/components/PageNav.tsx", "utf8");
-    expect(tour).toMatch(/cur\.hr && shown && shown !== cur\.target/);
-    for (const id of ["risks-and-onboarding-health", "approvals", "anonymous-questions", "time-slider"]) expect(tour).toContain(`{ target: "${id}", hr: true,`);
+    expect(tour).toMatch(/cur\.nav && shown && shown !== cur\.target/);
+    for (const id of ["risks-and-onboarding-health", "approvals", "anonymous-questions", "time-slider"]) expect(tour).toContain(`{ target: "${id}", nav: true,`);
   });
   it("every listed section title is rendered by the HR page or one of its tab modules", () => {
     const src = ["src/components/HrDashboard.tsx", ...["PeopleTab", "FeedbackTab", "AiTab", "ToolsTab"].map((f) => `src/components/hr/${f}.tsx`)].map((f) => readFileSync(f, "utf8")).join("\n");
@@ -96,8 +97,10 @@ describe("HR navigation (sidebar groups → one section at a time)", () => {
     for (const t of HR_TABS) for (const s of t.sections) expect(src.includes(`title="${s.title}"`) || src.includes(`<${owners[s.title]} `), s.title).toBe(true);
   });
   it("the AI Control Room: a top-nav item after HR; on phones (no top nav) the first link in the HR sections drawer", () => {
-    const nav = readFileSync("src/components/HrNav.tsx", "utf8");
-    expect(nav).toMatch(/me\?\.role === "hr" && \([\s\S]*?href=\{`\$\{AI_ROOM\}\?as=\$\{me\.id\}`\}[\s\S]*?md:hidden/);
+    const hrNav = readFileSync("src/components/HrNav.tsx", "utf8");
+    expect(hrNav).toContain('phoneLink={me?.role === "hr" ? { href: `${AI_ROOM}?as=${me.id}`, label: "AI Control Room" } : null}');
+    const nav = readFileSync("src/components/SectionSidebar.tsx", "utf8");
+    expect(nav).toMatch(/\{phoneLink && \([\s\S]*?href=\{phoneLink\.href\}[\s\S]*?md:hidden/);
   });
   it("top nav: AI Control Room is HR-only, after HR, with its state in the accessible name; header and page share one container", () => {
     const shell = readFileSync("src/components/AppShell.tsx", "utf8");

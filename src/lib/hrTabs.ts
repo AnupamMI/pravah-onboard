@@ -3,8 +3,10 @@
 // shows ONE section: /hr?section=meetings. Old links still work: ?tab=people (→ that group's first section),
 // ?tab=people#add-joiner and /hr#anonymous-questions (→ that section) — pickHrSection().
 
+import { findSection, isLegacyUrl, moveFocus, nextOpenGroup, parseSection, pickSection, sectionIds, sectionQuery, type NavConfig, type NavGroup } from "./sectionNav";
+
 export type HrTabId = "overview" | "people" | "feedback" | "ai" | "tools";
-export type HrTab = { id: HrTabId; label: string; sections: { id: string; title: string }[] };
+export type HrTab = NavGroup<HrTabId>;
 
 export const HR_TABS: HrTab[] = [
   {
@@ -73,48 +75,16 @@ export function tabOfSection(id: string): HrTabId | null {
 }
 
 // ------------------------------------------------------------------ one section at a time (?section=)
+// The shared logic is in src/lib/sectionNav.ts; these are the HR page's names for it.
 /** What /hr shows with no section in the URL: Overview › Organisation overview (with the headline numbers). */
 export const HR_DEFAULT_SECTION = "organisation-overview";
-export const HR_SECTION_IDS = HR_TABS.flatMap((t) => t.sections.map((s) => s.id));
+export const HR_SECTION_IDS = sectionIds(HR_TABS);
+export const HR_NAV: NavConfig = { name: "HR", groups: HR_TABS, defaultSection: HR_DEFAULT_SECTION };
 
-export function parseHrSection(v: string | null | undefined): string | null {
-  return v && HR_SECTION_IDS.includes(v) ? v : null;
-}
-
+export const parseHrSection = (v: string | null | undefined) => parseSection(HR_TABS, v);
 /** ?section= wins; then an old #hash section; then an old ?tab= (its first section); otherwise the default. */
-export function pickHrSection(section: string | null, tab: string | null, hash: string): string {
-  const fromHash = parseHrSection(decodeURIComponent(hash.replace(/^#/, "")));
-  const group = parseHrTab(tab);
-  return parseHrSection(section) ?? fromHash ?? (group ? HR_TABS.find((t) => t.id === group)!.sections[0].id : HR_DEFAULT_SECTION);
-}
-
-/** True when the URL still uses an old form (?tab= or a #section) and should be rewritten to ?section=. */
-export function isLegacyHrUrl(params: URLSearchParams, hash: string): boolean {
-  return params.has("tab") || (!params.get("section") && !!parseHrSection(decodeURIComponent(hash.replace(/^#/, ""))));
-}
-
-/** The query string for a section, keeping the other parameters (?as=, ?health=, ?type=…) and dropping ?tab=. */
-export function hrSectionQuery(params: URLSearchParams, section: string): string {
-  const next = new URLSearchParams(params.toString());
-  next.delete("tab");
-  next.set("section", section);
-  return `?${next.toString()}`;
-}
-
-export const hrSectionTitle = (id: string) => HR_TABS.flatMap((t) => t.sections).find((s) => s.id === id)?.title ?? id;
-
-/** Accordion: clicking a group heading opens it (only one open at a time). Clicking the open group closes it — except
- *  the group of the section on screen, which stays open; closing another group falls back to that active group. */
-export function nextOpenGroup(open: HrTabId | null, clicked: HrTabId, active: HrTabId): HrTabId {
-  return clicked !== open ? clicked : active;
-}
-
-/** Arrow-key movement through the sidebar's visible items (wraps around); Home / End jump to the ends. */
-export function moveFocus(index: number, key: string, count: number): number | null {
-  if (count <= 0) return null;
-  if (key === "ArrowDown") return (index + 1) % count;
-  if (key === "ArrowUp") return (index - 1 + count) % count;
-  if (key === "Home") return 0;
-  if (key === "End") return count - 1;
-  return null;
-}
+export const pickHrSection = (section: string | null, tab: string | null, hash: string) => pickSection(HR_NAV, section, tab, hash);
+export const isLegacyHrUrl = (params: URLSearchParams, hash: string) => isLegacyUrl(HR_TABS, params, hash);
+export const hrSectionQuery = sectionQuery;
+export const hrSectionTitle = (id: string) => findSection(HR_TABS, id)?.title ?? id;
+export { moveFocus, nextOpenGroup };

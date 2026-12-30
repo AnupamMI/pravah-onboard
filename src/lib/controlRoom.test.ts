@@ -429,11 +429,13 @@ describe("Loading states keep the final layout (C)", () => {
     const nav = readFileSync("src/components/PageNav.tsx", "utf8");
     // One grid constant per layout, used by both the loading and the loaded shell.
     expect(shell).toContain('const PAGE_GRID = "xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6";');
-    expect(shell.match(/className=\{PAGE_GRID\}|hrNav \? HR_GRID : PAGE_GRID/g)?.length).toBe(2);
+    expect(shell.match(/className=\{PAGE_GRID\}|sideNav \? SIDEBAR_GRID : PAGE_GRID/g)?.length).toBe(2);
     expect(shell).toContain("<SectionNavPlaceholder chips={!noChips} />");
-    // HR: the loading state already shows the real sidebar (same column width as the loaded page).
-    expect(shell).toContain("{hrNav ? <HrNav snap={null} me={me} /> : <SectionNavPlaceholder chips={!noChips} />}");
-    expect(shell.match(/className=\{HR_GRID\}/g)?.length).toBe(1);
+    // HR / manager: the loading state already shows the sidebar column (same width as the loaded page), and /demo
+    // panes the "Sections" bar.
+    expect(shell).toContain("{sideNav ? <Side snap={null} me={me} /> : <SectionNavPlaceholder chips={!noChips} />}");
+    expect(shell).toContain("{sideNav && <Side snap={null} me={me} compact />}");
+    expect(shell.match(/className=\{SIDEBAR_GRID\}/g)?.length).toBe(1);
     expect(nav).toContain("return <SectionNavPlaceholder");
     expect(nav).not.toMatch(/items\.length < 4\) return null/);
   });

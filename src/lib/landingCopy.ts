@@ -25,7 +25,7 @@ export const HOTSPOT_COPY = {
 export const TRY_TITLE = "Try it in 2 minutes";
 export const SCENARIOS = [
   { href: "/hr?as=emp_meera&type=messages&section=approvals", tint: "bg-bad-soft", title: "Missed POSH → escalation", body: "HR approves the follow-up" },
-  { href: "/manager?as=emp_ananya&type=plan-change#approvals", tint: "bg-warn-soft", title: "Bad Day-30 survey → buddy check-in", body: "Manager approves a check-in" },
+  { href: "/manager?as=emp_ananya&type=plan-change&section=approvals", tint: "bg-warn-soft", title: "Bad Day-30 survey → buddy check-in", body: "Manager approves a check-in" },
   { href: "/hr?as=emp_meera&section=add-joiner", tint: "bg-ok-soft", title: "New Product joiner → plan built", body: "A 90-day plan in seconds" },
 ] as const;
 
