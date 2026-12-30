@@ -380,6 +380,14 @@ export function describeEvent(e: AppEvent, snap: Snapshot): string {
       const n = Number(after.created ?? 0);
       return `Agents ran${n ? ` — ${n} new proposal${n === 1 ? "" : "s"} to review` : " — nothing new"}`;
     }
+    case "meeting.postpone_requested":
+      return `${who} asked to move ${whom ? `${whom.split(" ")[0]}'s ` : ""}“${String(after.title)}” — the Follow-up agent is drafting the notices`;
+    case "meeting.rescheduled":
+      return `${who} approved moving ${whom ? `${whom.split(" ")[0]}'s ` : ""}“${String(after.title)}” — ${Number(after.notices ?? 0)} notices (demo — not really sent)`;
+    case "meeting.notice_sent_simulated":
+      return `Notice to ${String(after.to_name ?? "an attendee")}: ${String(after.subject ?? "meeting moved")} (demo — not really sent)`;
+    case "meeting.done":
+      return `${who} marked ${whom ? `${whom.split(" ")[0]}'s ` : ""}“${String(after.title)}” done`;
     case "nudge.sent_simulated":
       return `${who} approved a message${whom ? ` about ${whom}` : ""} — sent (demo, not really sent)`;
     case "nudge.plan_change_approved":

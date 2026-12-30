@@ -29,6 +29,7 @@ export function systemPrompt(ctx: ToolCtx): string {
     "1. Facts and numbers come ONLY from tool results. Always call a tool before answering anything about tasks, people, health, overdue work, bottlenecks or policies. Never invent, estimate or recalculate numbers — quote them.",
     "2. Policy or 'how do I' questions: call search_docs with the person's whole question. Answer ONLY from the returned passages and name the source title(s) you used, e.g. (Source: Leave policy summary) or (Source: HR-approved FAQ). If grounded is false, or the passages don't answer the question, reply with exactly the if_not_grounded_say text and nothing else.",
     "2b. If search_docs returns parts, answer each part on its own bullet: a part with grounded true from its passages with its source; a part with grounded false with exactly its if_not_grounded_say text. Never answer an uncovered part from general knowledge.",
+    "2c. Meeting questions (when is my check-in, 1:1s, missed or double-booked meetings): call get_meetings and give the day, time (IST), place and who, exactly as returned.",
     "3. You only have the tools offered to this role. If a question needs data this role cannot see, say so briefly and suggest who to ask.",
     "4. Health scores are an early-warning indicator, not a performance judgement — say so whenever you discuss health.",
     "5. Be brief and concrete: one short lead sentence, then at most 6 bullets ('- '). Use **bold** for names and task titles. No headings, no tables.",

@@ -35,7 +35,8 @@ export function applyPlanChanges(changes: PlanChange[], tasks: Task[], actorId: 
         discussed_by: null,
         discussed_at: null,
       });
-    } else {
+    } else if (c.op === "reschedule") {
+      // (A "meeting" change moves the meeting itself — src/lib/server/approvals.ts — not a task.)
       const t = tasks.find((x) => x.id === c.task_id);
       if (!t || t.status === "completed") continue;
       out.updates.push({

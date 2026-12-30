@@ -11,6 +11,7 @@ AI-native 90-day onboarding, built for the AceVector challenge: three connected 
 2. Open **Ask Pravah** (bottom right): "What should I complete this week?", or "Can I work from home in my first month, and how many sick days do I get?" — each part is answered from its source, with citations.
 3. On `/hr`: the agents' findings, the approval queue (approve → 10-second undo), and every score's "Why?".
 4. HR › Tools › **Time slider**: jump Sneha to Day 8 or Day 89 and watch every number recompute.
+5. **Meetings** (on every dashboard): Sneha's Day-30 check-in was missed and Ananya is double-booked on 29 Dec. Postpone a meeting, or approve the Follow-up agent's reschedule, and the notices appear as "Demo — not really sent". "Add to calendar" downloads a real .ics file.
 
 The demo is shared — the time slider is per browser, so use it freely; please try write actions on Aarav or Kabir.
 
@@ -24,12 +25,12 @@ The demo is shared — the time slider is per browser, so use it freely; please 
 npm install
 cp .env.example .env.local   # optional: leave it empty → in-memory store, AI offline, every feature still works
 npm run dev                  # http://localhost:3000 · /demo for three panes
-npm test                     # 558 tests · npm run lint · npm run typecheck
+npm test                     # 588 tests · npm run lint · npm run typecheck
 ```
 
 With Supabase: fill in the Supabase variables, then `npm run db:reset` (schema + seed). More in [Setup](docs/ARCHITECTURE.md#setup).
 
-**Known limitations, in short:** no real login yet; each role's view is filtered on the server for display, and this is not access control until real login exists · health thresholds are assumptions to calibrate · keyword (BM25) retrieval misses some paraphrases · single tenant · nothing is really sent. [Details and next steps](#known-limitations--next-steps).
+**Known limitations, in short:** no real login yet; each role's view is filtered on the server for display, and this is not access control until real login exists ([draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1)) · health thresholds are assumptions to calibrate · keyword (BM25) retrieval misses some paraphrases · single tenant · nothing is really sent. [Details and next steps](#known-limitations--next-steps).
 
 **More:** [Architecture & features](docs/ARCHITECTURE.md) · [AI: assistant, agents, limits, audit](docs/AI.md) · [Testing](docs/TESTING.md)
 
@@ -37,8 +38,9 @@ With Supabase: fill in the Supabase variables, then `npm run db:reset` (schema +
 
 | Limitation | Next step |
 |---|---|
-| **Demo identity, no real auth.** The person switcher (`?as=`) decides who you are. Every write and every assistant tool is permission-checked on the server, and `/api/state` sends each person only their own rows, but anyone can pick any person. | Supabase Auth (magic link) or company SSO; identity from the session, not the URL. |
-| **Each role's view is filtered on the server for display; this is not access control until real login exists.** The public (anon) Supabase key can read the demo tables the browser uses for live sync (people, plans, tasks, feedback, proposals, agent messages, activity, documents, pulses). Sensitive tables are server-only: letters, exits and exit surveys, anonymous questions, Joiner Circle, AI logs and usage, knowledge-check attempts, pods, relocation and pre-joining documents. | Real auth + per-role RLS policies (a joiner reads their own rows, a manager their joiners'), and Realtime on those policies. |
+| **Demo identity, no real auth.** The person switcher (`?as=`) decides who you are. Every write and every assistant tool is permission-checked on the server for the person chosen. Each role's view (`/api/state`) is filtered on the server for display; this is not access control until real login exists, because anyone can pick any person. | Real login with identity from the session, not the URL — built in [draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1), not merged. |
+| **Each role's view is filtered on the server for display; this is not access control until real login exists.** The public (anon) Supabase key can read the demo tables the browser uses for live sync (people, plans, tasks, feedback, proposals, agent messages, activity, documents, pulses). Sensitive tables are server-only: letters, exits and exit surveys, anonymous questions, Joiner Circle, AI logs and usage, knowledge-check attempts, pods, relocation and pre-joining documents. | Real auth + per-role RLS policies (a joiner reads their own rows, a manager their joiners'), and Realtime on those policies — built in [draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1), not merged. |
+| **Real login and per-role database security are built but not merged.** | [Draft pull request #1](https://github.com/AnupamMI/pravah-onboard/pull/1) (branch `feat/auth-rls`): Supabase Auth with Google / Microsoft, the server takes the person only from the session, per-role RLS keyed to `auth.uid()`, all tested offline; not deployed, migration not applied. Design and rollout in its `docs/SECURITY.md`. |
 | **The demo is shared.** Writes are visible to everyone until the nightly reset; the time slider is a per-browser preview with writes off. | Real accounts (above), or one sandbox per visitor. |
 | **Health thresholds are assumptions.** Points per signal and the bands (`HEALTH` in `src/lib/health.ts`) are configurable defaults, not fitted to data. | Calibrate on real outcomes (who left early, who struggled at Day 90); review the bands with HR. |
 | **Document retrieval is BM25** with a grounding check, part by part, over the documents and the HR-approved FAQ (`src/lib/docs/`). Fine for a small policy set; misses paraphrases (the eval set's 2 misses out of 47). | Hybrid search: BM25 + embeddings in pgvector, measured on the same eval set. |

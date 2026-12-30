@@ -8,7 +8,8 @@ import { groundQuestion } from "../docs/grounding";
 import { HEALTH } from "../health";
 import { visibleJoiners } from "../permissions";
 import { byUrgency, daysOverdue, dueSoon, isOverdue, outcomeProgress, overdueTasks, SURVEY_ACTIVITY, surveyOpen, thisWeek } from "../rules";
-import type { Employee, Role, Snapshot, Task } from "../types";
+import { MEETING_KIND_LABEL, MEETING_STATUS_LABEL, findConflicts, isMissed, slotLabel, slotOf, visibleMeetings } from "../meetings";
+import type { Employee, MeetingKind, Role, Snapshot, Task } from "../types";
 import { joinerSummary, ownerName, PHASE_LABEL } from "../views";
 
 export interface ToolCtx {
@@ -55,6 +56,15 @@ export const TOOL_SPECS = {
     description: "Where onboarding is stuck across the organisation: overdue work by department, by owner role, by activity and by phase, overdue compliance items, and low survey ratings with quotes.",
     params: z.object({}),
     roles: ["hr"] as Role[],
+  },
+  get_meetings: {
+    description: "Meetings from the calendar (HR session, buddy lunch, team intro, 1:1s, Day-30/60/90 check-ins) the asking person may see: a joiner their own; a manager or buddy their joiners'; HR everyone's. focus 'upcoming' (from today), 'all', 'missed' (day passed, not marked done) or 'conflicts' (someone double-booked). Optional: one joiner by name, one kind.",
+    params: z.object({
+      focus: z.enum(["upcoming", "all", "missed", "conflicts"]).default("upcoming"),
+      employee: z.string().optional().describe("A joiner's name or first name"),
+      kind: z.enum(["hr_session", "manager_1on1", "buddy_lunch", "team_intro", "check_in_30", "check_in_60", "check_in_90"]).optional(),
+    }),
+    roles: ["joiner", "manager", "buddy", "hr"] as Role[],
   },
   search_docs: {
     description: "Search the company documents (policies, joining guides, learning paths) and the HR-approved FAQ. A question with several parts is searched part by part: each part has grounded true (with passages and their document titles) or false (with the exact if_not_grounded_say line). Answer ONLY from returned passages.",
@@ -105,6 +115,40 @@ const taskView = (snap: Snapshot, t: Task) => ({
 const firstName = (e: Employee) => e.name.split(" ")[0];
 
 const HANDLERS: { [K in ToolName]: (ctx: ToolCtx, args: z.infer<(typeof TOOL_SPECS)[K]["params"]>) => unknown } = {
+  get_meetings({ snap, me }, { focus, employee, kind }) {
+    // Scoped exactly like /api/state: never a meeting of someone the person may not see.
+    let mine = visibleMeetings(snap, me.id);
+    if (employee) {
+      const q = employee.trim().toLowerCase();
+      const who = snap.employees.find((e) => e.role === "joiner" && (e.id === employee || e.name.toLowerCase() === q || firstName(e).toLowerCase() === q));
+      if (!who || !mine.some((m) => m.joiner_id === who.id)) throw new ToolDenied(`No meetings of ${employee} that you can see`);
+      mine = mine.filter((m) => m.joiner_id === who.id);
+    }
+    if (kind) mine = mine.filter((m) => m.kind === (kind as MeetingKind));
+    const name = (id: string) => snap.employees.find((e) => e.id === id)?.name ?? id;
+    const view = (m: (typeof mine)[number]) => ({
+      joiner: name(m.joiner_id),
+      title: m.title,
+      kind: MEETING_KIND_LABEL[m.kind],
+      when: `${slotLabel(slotOf(m))} IST`,
+      where: m.link ? `${m.location} (${m.link})` : m.location,
+      with: m.attendee_ids.map(name),
+      status: isMissed(m, snap.today) ? "missed (not marked done)" : MEETING_STATUS_LABEL[m.status].toLowerCase(),
+      pending_move: m.request ? `${slotLabel(m.request.slot)} — waiting for approval` : undefined,
+      was: m.prev_slot ? slotLabel(m.prev_slot) : undefined,
+    });
+    const conflicts = findConflicts(me.role === "hr" ? snap.meetings ?? [] : mine).filter((c) => me.role === "hr" || c.person === me.id || mine.some((m) => c.meeting_ids.includes(m.id)));
+    const list = focus === "missed" ? mine.filter((m) => isMissed(m, snap.today)) : focus === "upcoming" ? mine.filter((m) => m.date >= snap.today && m.status !== "cancelled") : mine;
+    return {
+      today: formatDate(snap.today),
+      focus,
+      meetings: (focus === "conflicts" ? [] : list).slice(0, 8).map(view),
+      total: list.length,
+      missed: mine.filter((m) => isMissed(m, snap.today)).map(view),
+      conflicts: conflicts.map((c) => ({ person: name(c.person), when: slotLabel(c.slot), meetings: c.meeting_ids.map((id) => (snap.meetings ?? []).find((m) => m.id === id)?.title ?? id) })),
+    };
+  },
+
   get_my_tasks({ snap, me }, { week }) {
     if (me.role === "joiner") {
       const mine = snap.tasks.filter((t) => t.employee_id === me.id && t.status !== "completed");

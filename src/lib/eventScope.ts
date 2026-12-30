@@ -1,7 +1,8 @@
 // Who sees which activity events. Pure and tested; /api/state applies it on the server, so other people's events
 // never reach a browser that shouldn't have them (the Activity panel and "since your last visit" just show what came).
 //   joiner  → only events about their own journey, from an allow-list (their tasks, checks, surveys, pulses, documents,
-//             letters, their own Circle actions, approved changes to their plan). Never agent runs, proposals, HR/admin
+//             letters, their own Circle actions, approved changes to their plan, approved meeting moves and the notice
+//             addressed to them — never a postpone request still waiting for approval). Never agent runs, proposals, HR/admin
 //             actions, other people or Circle moderation.
 //   manager → events about their own joiners, their own actions, and agent runs that touched their joiners.
 //   buddy   → events about the joiners they buddy, and their own actions.
@@ -66,6 +67,9 @@ const JOINER_ACTIONS = new Set([
   "letter.issued",
   "relocation.answered",
   "pod.milestone",
+  "meeting.rescheduled",
+  "meeting.done",
+  "meeting.notice_sent_simulated",
 ]);
 /** Circle actions a joiner made themselves (moderation — hide / restore — is HR's and never shown). */
 const JOINER_CIRCLE = new Set(["circle.profile", "circle.intro", "circle.intro_answered", "circle.post", "circle.report"]);
@@ -74,6 +78,8 @@ const OWN_ONLY = new Set(["feedback.added", "pulse.given", "relocation.answered"
 
 export function joinerSees(e: AppEvent, me: string, ctx: Ctx): boolean {
   if (JOINER_CIRCLE.has(e.action)) return e.actor === me;
+  // Meeting notices: a joiner sees the one addressed to them (not the copies to their manager or HR).
+  if (e.action === "meeting.notice_sent_simulated") return after(e).to === me;
   if (!JOINER_ACTIONS.has(e.action)) return false;
   if (OWN_ONLY.has(e.action) && e.actor !== me) return false;
   return eventSubjects(e, ctx).includes(me);

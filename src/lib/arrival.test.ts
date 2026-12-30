@@ -154,7 +154,9 @@ describe("Arrival support (weeks 1–4, SIMULATED check-ins)", () => {
     await runAgents({ trigger: "manual", actorId: "emp_meera" }, store);
     const snap = await loadSnapshot(store);
     const json = JSON.stringify(snap);
-    expect(json).not.toContain("check_in");
+    // No arrival check-in rows or times (meeting kinds such as "check_in_30" are a different thing).
+    expect(json).not.toMatch(/"check_in"\s*:/);
+    expect(json).not.toContain("arrival_checkins");
     expect(json).not.toContain("simulated_hrms");
     expect(json).not.toContain('"Lucknow"'); // where a joiner lives isn't in the shared snapshot either
     await expect(myArrivals("emp_vikram", store)).rejects.toMatchObject({ status: 403 });

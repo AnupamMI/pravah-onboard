@@ -1,6 +1,7 @@
 "use client";
 // Buddies have no dashboard of their own in the brief; this slim view (manager page, ?as=<buddy>) lets them confirm
 // the meetings their joiners mark done and see the tasks they own.
+import { MeetingsSection } from "./Meetings";
 import { ListChecks } from "lucide-react";
 import { byUrgency } from "@/lib/rules";
 import type { Employee, Snapshot } from "@/lib/types";
@@ -22,6 +23,7 @@ export function BuddyView({ snap, me }: { snap: Snapshot; me: Employee }) {
           <TaskList tasks={owned} snap={snap} me={me} showJoiner limit={5} emptyTitle="Nothing open" emptyText="You have no open activities for your joiners." />
         </Section>
       </div>
+      <MeetingsSection snap={snap} me={me} mode="team" />
       <ActivityPanel snap={snap} me={me} />
     </div>
   );

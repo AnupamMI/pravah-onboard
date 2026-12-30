@@ -1,4 +1,5 @@
 "use client";
+import { MeetingsSection } from "./Meetings";
 import { BookOpen, CalendarRange, ClipboardList, FileText, MessageSquareText, Search, Target, Users } from "lucide-react";
 import { useState } from "react";
 import { useData } from "@/lib/client/data";
@@ -93,6 +94,8 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
           </div>
         </Section>
       </div>
+
+      <MeetingsSection snap={snap} me={me} mode="joiner" />
 
       <Section title="Your 90-day journey" subtitle="Every step from before Day 1 to Day 90" icon={CalendarRange} info="journey">
         <Gantt snap={snap} tasks={s.tasks} joining={me.joining_date!} />

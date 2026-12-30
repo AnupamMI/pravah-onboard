@@ -17,7 +17,7 @@ export type FeedbackKind =
 export type Answers = Record<string, string | number | null>;
 /** exit_action: an exit follow-up that changes data on approval (release a pod seat). learning: an Analyst suggestion
  *  "for future joiners" from anonymous exit surveys — addressed to HR, about no one in particular. */
-export type NudgeKind = "reminder" | "escalation" | "plan_change" | "exit_action" | "learning";
+export type NudgeKind = "reminder" | "escalation" | "plan_change" | "exit_action" | "learning" | "reschedule";
 export type NudgeStatus = "proposed" | "approved" | "dismissed" | "sent";
 
 export interface Employee {
@@ -162,7 +162,46 @@ export interface NudgeSignal {
 
 export type PlanChange =
   | { op: "add"; task: Pick<Task, "id" | "title" | "phase" | "owner_role" | "owner_id" | "mandatory" | "tags" | "start_date" | "due_date">; why: string }
-  | { op: "reschedule"; task_id: string; title: string; from: { start_date: string; due_date: string }; to: { start_date: string; due_date: string }; why: string };
+  | { op: "reschedule"; task_id: string; title: string; from: { start_date: string; due_date: string }; to: { start_date: string; due_date: string }; why: string }
+  /** A meeting moves (Follow-up agent, kind "reschedule"); `notify` = everyone who gets a notice. */
+  | { op: "meeting"; meeting_id: string; title: string; from: MeetingSlot; to: MeetingSlot; why: string; notify: string[] };
+
+/** A meeting's time: the day and India wall-clock times (IST). */
+export interface MeetingSlot {
+  date: string; // YYYY-MM-DD
+  start: string; // HH:MM
+  end: string; // HH:MM
+}
+
+export type MeetingKind = "hr_session" | "manager_1on1" | "buddy_lunch" | "team_intro" | "check_in_30" | "check_in_60" | "check_in_90";
+export type MeetingStatus = "scheduled" | "postponed" | "cancelled" | "done";
+
+/** A first-90-day meeting (fictional places and links). Times are India time (IST). */
+export interface Meeting {
+  id: string;
+  title: string;
+  kind: MeetingKind;
+  joiner_id: string;
+  attendee_ids: string[];
+  date: string;
+  start_time: string;
+  end_time: string;
+  location: string;
+  /** Fictional video-room name for video calls (text, never a URL).*/
+  link: string | null;
+  status: MeetingStatus;
+  /** The plan task that depends on this meeting, if any. */
+  task_id: string | null;
+  /** The time before the last approved reschedule (and the simulated day it was approved). */
+  prev_slot: MeetingSlot | null;
+  reschedule_reason: string | null;
+  rescheduled_on: string | null;
+  /** A postpone request waiting for the Follow-up agent's proposal and a person's approval. */
+  request: { slot: MeetingSlot; reason: string; by: string; on: string } | null;
+  done_on: string | null;
+  /** Simulated day the meeting was created (null = always existed in the demo). */
+  created_on: string | null;
+};
 
 export interface Nudge {
   id: string;
@@ -330,6 +369,8 @@ export interface Snapshot {
   prejoin_docs: PrejoinDoc[];
   /** Joiner Circle screening, as counts only: the day and whether it was flagged — no ids, no text. */
   circle_screens: { on: string; flagged: boolean }[];
+  /** First-90-day meetings, as of the simulated date (scoped per role by /api/state). */
+  meetings: Meeting[];
 }
 
 export interface PolicyVersion {

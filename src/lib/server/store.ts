@@ -10,16 +10,30 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildSeed } from "@/data/seed";
 import { seedScenarioBank } from "@/data/scenarioSeed";
 import type { DemoSeed } from "@/data/seedPayload";
-import type { ExitRecord, PodMember, PolicyVersion, PrejoinDoc, Pulse, QuizAttemptSummary, Snapshot } from "@/lib/types";
+import type { ExitRecord, Meeting, PodMember, PolicyVersion, PrejoinDoc, Pulse, QuizAttemptSummary, Snapshot } from "@/lib/types";
+
+/** Postgres returns dates as full timestamps and times as HH:MM:SS: keep YYYY-MM-DD and HH:MM like the seed. */
+const normaliseMeeting = (m: Meeting): Meeting => ({
+  ...m,
+  date: String(m.date).slice(0, 10),
+  start_time: String(m.start_time).slice(0, 5),
+  end_time: String(m.end_time).slice(0, 5),
+  done_on: m.done_on ? String(m.done_on).slice(0, 10) : null,
+  rescheduled_on: m.rescheduled_on ? String(m.rescheduled_on).slice(0, 10) : null,
+  created_on: m.created_on ? String(m.created_on).slice(0, 10) : null,
+  attendee_ids: m.attendee_ids ?? [],
+});
 
 export type Table =
   | "employees" | "journey_templates" | "template_activities" | "tasks" | "feedback"
   | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "scenario_bank" | "anon_questions"
   | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members" | "exits" | "exit_surveys" | "relocations" | "arrival_checkins"
   | "issued_documents" | "policy_versions" | "prejoin_documents"
-  | "circle_profiles" | "circle_intros" | "circle_posts" | "circle_reports";
+  | "circle_profiles" | "circle_intros" | "circle_posts" | "circle_reports" | "meetings";
 
 type Row = Record<string, unknown> & { id?: string | number };
+/** Where a meeting must still be for a write to go ahead (its slot, and optionally its status). */
+export type MeetingExpect = { date: string; start: string; end: string; status?: string };
 
 /** AI audit rows: the newest this many are read (the audit page and its tiles); memory mode keeps a few more. */
 export const AI_CALLS_READ = 500;
@@ -52,6 +66,10 @@ export interface Store {
   /** Approval decision: nudge patch (if still `expected`) + plan-change task inserts and moves + all their events.
    *  podRelease: an approved "release the pod seat" removes that joiner's pod membership in the same transaction. */
   decideNudge(input: { nudgeId: string; expected: string; patch: Row; taskInserts?: Row[]; taskUpdates?: { id: string; expected: string; patch: Row }[]; events: EventRow[]; podRelease?: string | null }): Promise<void>;
+  /** Reschedule decision (approve or dismiss): decideNudge + the meeting patch, if the meeting is still at `meeting.expected`. */
+  decideReschedule(input: { nudgeId: string; expected: string; patch: Row; taskUpdates?: { id: string; expected: string; patch: Row }[]; events: EventRow[]; meeting: { id: string; expected: MeetingExpect; patch: Row } }): Promise<void>;
+  /** A meeting change (postpone request, mark done) + its event, if the meeting is still at `expected`. */
+  writeMeeting(input: { id: string; expected: MeetingExpect; patch: Row; event: EventRow }): Promise<void>;
   /** Exit raised or withdrawn: the exit row (if its status is still `expected`: "none" = no active exit) + task closes /
    *  restores (each still at its expected status) + exit-task inserts / deletes + events. */
   writeExit(input: { employeeId: string; expected: "none" | "active"; exit: Row; taskUpdates: { id: string; expected: string; patch: Row }[]; taskInserts: Row[]; taskDeletes: string[]; events: EventRow[] }): Promise<void>;
@@ -175,6 +193,24 @@ function supabaseStore(client: SupabaseClient): Store {
         "decide proposal",
       );
     },
+    async decideReschedule({ nudgeId, expected, patch, taskUpdates = [], events, meeting }) {
+      rpcCheck(
+        await client.rpc("decide_reschedule", {
+          p_nudge_id: nudgeId,
+          p_expected_status: expected,
+          p_patch: patch,
+          p_task_updates: taskUpdates.map((u) => ({ id: u.id, expected_status: u.expected, patch: u.patch })),
+          p_events: events,
+          p_meeting_id: meeting.id,
+          p_meeting_expected: meeting.expected,
+          p_meeting_patch: meeting.patch,
+        }),
+        "decide reschedule",
+      );
+    },
+    async writeMeeting({ id, expected, patch, event }) {
+      rpcCheck(await client.rpc("meeting_write", { p_id: id, p_expected: expected, p_patch: patch, p_event: event }), "meeting");
+    },
     async writeExit({ employeeId, expected, exit, taskUpdates, taskInserts, taskDeletes, events }) {
       rpcCheck(
         await client.rpc("exit_write", { p_employee_id: employeeId, p_expected: expected, p_exit: exit, p_task_updates: taskUpdates.map((u) => ({ id: u.id, expected_status: u.expected, patch: u.patch })), p_task_inserts: taskInserts, p_task_deletes: taskDeletes, p_events: events }),
@@ -237,6 +273,7 @@ export function freshMemory(): Mem {
     exit_surveys: [],
     relocations: clone(s.relocations) as unknown as Row[],
     arrival_checkins: clone(s.arrival_checkins) as unknown as Row[],
+    meetings: clone(s.meetings) as unknown as Row[],
     issued_documents: [],
     policy_versions: [],
     prejoin_documents: [],
@@ -290,6 +327,7 @@ export function memoryStore(mem: Mem): Store {
       if (table === "employees") {
         // Same as the Postgres ON DELETE CASCADE rules.
         for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses", "pod_members", "exits", "relocations", "arrival_checkins", "issued_documents", "prejoin_documents", "circle_profiles"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
+        mem.meetings = mem.meetings.filter((r) => r.joiner_id !== id);
         mem.circle_intros = mem.circle_intros.filter((r) => r.from_id !== id && r.to_id !== id);
         const gone = new Set(mem.circle_posts.filter((r) => r.author_id === id).map((r) => r.id));
         mem.circle_posts = mem.circle_posts.filter((r) => !gone.has(r.id as string) && !gone.has(r.parent_id as string));
@@ -372,6 +410,24 @@ export function memoryStore(mem: Mem): Store {
       for (const [t, p] of moved) Object.assign(t, structuredClone(p));
       if (podRelease) mem.pod_members = mem.pod_members.filter((m) => m.employee_id !== podRelease);
       appendEvents(events);
+    },
+    async decideReschedule({ nudgeId, expected, patch, taskUpdates = [], events, meeting }) {
+      const nudge = mem.nudges.find((n) => n.id === nudgeId);
+      if (!nudge) throw new Error(`proposal not found: ${nudgeId}`);
+      const m = expectMeeting(meeting.id, meeting.expected);
+      if (nudge.status !== expected) throw new StoreConflict(`conflict: proposal ${nudgeId} is ${String(nudge.status)}, expected ${expected}`);
+      const moved = taskUpdates.map((u) => [expectTask(u.id, u.expected), u.patch] as const);
+      events.forEach(checkEvent);
+      Object.assign(nudge, structuredClone(patch));
+      for (const [t, p] of moved) Object.assign(t, structuredClone(p));
+      Object.assign(m, structuredClone(meeting.patch));
+      appendEvents(events);
+    },
+    async writeMeeting({ id, expected, patch, event }) {
+      const m = expectMeeting(id, expected);
+      checkEvent(event);
+      Object.assign(m, structuredClone(patch));
+      appendEvents([event]);
     },
     async writeExit({ employeeId, expected, exit, taskUpdates, taskInserts, taskDeletes, events }) {
       const cur = mem.exits.find((x) => x.id === employeeId);
@@ -507,6 +563,12 @@ export function memoryStore(mem: Mem): Store {
     if (n.status !== "proposed") throw new StoreConflict(`conflict: proposal ${id} is ${String(n.status)}, expected proposed`);
     return n;
   }
+  function expectMeeting(id: string, expected: MeetingExpect): Row {
+    const m = mem.meetings.find((r) => r.id === id);
+    if (!m) throw new Error(`meeting not found: ${id}`);
+    if (m.date !== expected.date || m.start_time !== expected.start || m.end_time !== expected.end || (expected.status !== undefined && m.status !== expected.status)) throw new StoreConflict(`conflict: meeting ${id} changed since it was read`);
+    return m;
+  }
   function expectTask(id: string, expected: string): Row {
     const task = mem.tasks.find((t) => t.id === id);
     if (!task) throw new Error(`task not found: ${id}`);
@@ -543,7 +605,7 @@ export function getStore(): Store {
  */
 export async function loadSnapshot(store: Store = getStore(), opts: { today?: string | null } = {}): Promise<Snapshot> {
   const wanted = opts.today === undefined ? requestPreview() : Promise.resolve(opts.today);
-  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses, pods, exits, policyVersions, prejoin, circlePosts] = await Promise.all([
+  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses, pods, exits, policyVersions, prejoin, circlePosts, meetings] = await Promise.all([
     store.all<Snapshot["employees"][number]>("employees"),
     store.all<Snapshot["templates"][number]>("journey_templates"),
     store.all<Snapshot["activities"][number]>("template_activities"),
@@ -562,6 +624,7 @@ export async function loadSnapshot(store: Store = getStore(), opts: { today?: st
     store.all<PolicyVersion>("policy_versions"),
     store.all<PrejoinDoc>("prejoin_documents"),
     store.all<{ created_on: string; status: string; reports: number }>("circle_posts"),
+    store.all<Meeting>("meetings"),
   ]);
   const clockDay = String(clock[0]?.today ?? "").slice(0, 10);
   const previewDay = await wanted;
@@ -599,6 +662,7 @@ export async function loadSnapshot(store: Store = getStore(), opts: { today?: st
     exits: exits.map((x) => ({ ...x, note: undefined })),
     policy_versions: policyVersions.map((v) => ({ ...v, published_on: String(v.published_on).slice(0, 10) })),
     circle_screens: circlePosts.map((p) => ({ on: String(p.created_on).slice(0, 10), flagged: p.status !== "visible" || Number(p.reports) > 0 })),
+    meetings: meetings.map(normaliseMeeting),
     prejoin_docs: prejoin.map((d) => ({ ...d, submitted_on: d.submitted_on ? String(d.submitted_on).slice(0, 10) : null, checked_on: d.checked_on ? String(d.checked_on).slice(0, 10) : null })),
   });
 }

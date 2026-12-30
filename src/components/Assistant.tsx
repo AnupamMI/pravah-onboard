@@ -23,6 +23,7 @@ const TOOL_LABEL: Record<string, string> = {
   get_overdue: "overdue work",
   get_health: "health score",
   get_bottlenecks: "bottlenecks",
+  get_meetings: "meetings calendar",
   search_docs: "company documents",
 };
 

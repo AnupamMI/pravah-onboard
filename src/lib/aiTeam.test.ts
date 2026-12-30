@@ -243,7 +243,7 @@ describe("approve buttons say what they do", () => {
   it("every live proposal gets a specific label and an 'If you approve' sentence", () => {
     for (const n of queueFor(snap, who("emp_meera"))) {
       const label = approveLabel(n, snap);
-      expect(label, n.reason).toMatch(/^(Send email to \S+|Add to \S+'s plan|Change \S+'s plan|Book 1:1)$/);
+      expect(label, n.reason).toMatch(/^(Send email to \S+|Add to \S+'s plan|Change \S+'s plan|Book 1:1|Reschedule & send notices)$/);
       expect(label).not.toMatch(/undefined|null/);
       const effect = approveEffect(n, snap);
       expect(effect).toMatch(/demo — not really sent/);
@@ -292,7 +292,7 @@ describe("compact queue rows: one plain sentence and a short button", () => {
     const bulk = sneha.items.filter(isBulkReminder);
     expect(bulk.length).toBe(4);
     expect(bulk.every((n) => n.kind === "reminder" && n.reason !== "expectations_gap")).toBe(true);
-    expect(sneha.items.filter((n) => !isBulkReminder(n)).map((n) => n.reason).sort()).toEqual(["adaptive_journey", "compliance_escalation", "expectations_gap"]);
+    expect(sneha.items.filter((n) => !isBulkReminder(n)).map((n) => n.reason).sort()).toEqual(["adaptive_journey", "compliance_escalation", "expectations_gap", "reschedule:mt_sneha_check_in_30"]);
   });
 
   it("each 'Approve all' item is its own write: one approves, a conflicting second click gets 409, the others still go through", async () => {

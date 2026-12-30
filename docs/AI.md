@@ -177,7 +177,7 @@ Written for managers and HR who don't care how agents work (wording and grouping
 
   Otherwise the reply is exactly "I don't know — ask {owner}". The server enforces this even if the model writes its own answer, and cites only the documents the answer names.
 - **Partial grounding** (`src/lib/docs/grounding.ts`): a question with several parts ("Can I work from home in my first month, and how many sick days do I get?") is searched part by part. Each part the sources cover is answered with its citation; only an uncovered part gets "I don't know — ask {owner}" — and if the model leaves that line out, the server adds it.
-- **HR-approved FAQ as a source:** answers HR wrote and approved for anonymous questions are searched with the documents and cited as **HR-approved FAQ** (a joiner sees only their department's and company-wide ones). A new FAQ answer changes the answer-cache key.
+- **HR-approved FAQ as a source:** answers HR wrote and approved for anonymous questions are searched with the documents and cited as **HR-approved FAQ** (a joiner's view shows only their department's and company-wide ones). A new FAQ answer changes the answer-cache key.
 - **Guardrails** (`src/lib/assistant/run.ts`):
   - An answer that didn't check any data is replaced by the standard (rules) answer.
   - At most 4 tool rounds.

@@ -13,7 +13,7 @@ npm run typecheck   # tsc --noEmit
 All tests live next to the code (`src/**/*.test.ts`) and run on the in-memory store or a throwaway Postgres; none touch the live Supabase or call an LLM (models are faked where a test needs one).
 
 - **Rules:** progress, health and its "Why?" sum, overdue, phases, survey windows, outcomes; the brief's progress figures at the demo date (75 / 45 / 90 / 35 / 60).
-- **Permissions:** every assistant tool per role, HR-only pages and routes, `/api/state` scoped per role (a joiner never receives other joiners' rows, proposals about them, agent runs or admin events).
+- **Permissions:** every assistant tool per role, HR-only pages and routes, `/api/state` filtered per role for display (a joiner's view leaves out other joiners' rows, proposals about them, agent runs and admin events). This filtering is not access control until real login exists: in the demo anyone can pick any person ([draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1) adds sessions and per-role database security).
 - **Agents:** idempotent runs, guards, approvals with undo, plan changes, time-travel consistency (`timeline.test.ts`, including live-change playbook (b)).
 - **Atomic writes:** every write is all-or-nothing, and a stale write gets a 409 with nothing written.
 - **AI layer:** the model fallback chain (rate limits, pacing, skip-when-exhausted), the empty / invalid reply retry on the next model, the AI audit rows and masking, Langfuse wiring, daily limits as atomic counter rows.

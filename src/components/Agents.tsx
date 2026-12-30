@@ -1,7 +1,8 @@
 "use client";
 // "What your AI team found" (the agent board, in plain words) and the approval queue (people decide on suggestions).
 // Wording and grouping: src/lib/agents/plain.ts. Approve waits 10 s for Undo: src/lib/client/deferred.ts.
-import { ArrowRight, ArrowUpRight, BellRing, Bot, CalendarPlus, Check, CheckCheck, Filter, HeartPulse, HelpCircle, Inbox, Info, Lightbulb, Loader2, LogOut, Pencil, Play, Route, Sparkles, Undo2, Workflow, X, type LucideIcon } from "lucide-react";
+import { slotLabel } from "@/lib/meetings";
+import { ArrowRight, ArrowUpRight, BellRing, Bot, CalendarClock, CalendarPlus, Check, CheckCheck, Filter, HeartPulse, HelpCircle, Inbox, Info, Lightbulb, Loader2, LogOut, Pencil, Play, Route, Sparkles, Undo2, Workflow, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -269,6 +270,7 @@ const KIND_ROW: Record<Nudge["kind"], { label: string; icon: LucideIcon }> = {
   plan_change: { label: "Plan change", icon: CalendarPlus },
   exit_action: { label: "Exit follow-up", icon: LogOut },
   learning: { label: "For future joiners", icon: Sparkles },
+  reschedule: { label: "Reschedule", icon: CalendarClock },
 };
 const SOURCE_TEXT: Record<Nudge["draft_source"], string> = {
   llm: "Written by AI — please check",
@@ -534,6 +536,19 @@ function Changes({ changes, snap }: { changes: PlanChange[]; snap: Snapshot }) {
               {" "}
               · with {snap.employees.find((e) => e.id === c.task.owner_id)?.name ?? c.task.owner_role} ({ROLE_LABEL[c.task.owner_role]}) · due {formatDate(c.task.due_date)}
             </span>
+          </li>
+        ) : c.op === "meeting" ? (
+          <li key={c.meeting_id} className="rounded-[10px] border-[1.5px] border-line bg-raised px-3 py-2 text-[14px]">
+            <span className="chip mr-1.5 bg-warn-soft">Move meeting</span>
+            <b className="font-semibold">{c.title}</b>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-fg-2">
+              <span className="line-through decoration-2">{slotLabel(c.from)}</span>
+              <ArrowRight className="h-4 w-4" aria-label="becomes" />
+              <span className="font-semibold text-fg">{slotLabel(c.to)}</span>
+            </div>
+            <div className="meta mt-1">
+              Notices to {c.notify.map((id) => snap.employees.find((e) => e.id === id)?.name ?? id).join(", ")} · {c.why}
+            </div>
           </li>
         ) : (
           <li key={c.task_id} className="rounded-[10px] border-[1.5px] border-line bg-raised px-3 py-2 text-[14px]">

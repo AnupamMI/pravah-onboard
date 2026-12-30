@@ -19,6 +19,7 @@ export interface DemoSeed {
   quiz_attempts: Row[];
   relocations: Row[];
   arrival_checkins: Row[];
+  meetings: Row[];
   today: string;
   approver: string;
 }
@@ -40,6 +41,7 @@ export function demoSeed(s = buildSeed()): DemoSeed {
     quiz_attempts: rows(s.quiz_attempts),
     relocations: rows(s.relocations),
     arrival_checkins: rows(s.arrival_checkins),
+    meetings: rows(s.meetings),
     today: s.today,
     approver: SEED_APPROVER,
   };

@@ -1,4 +1,5 @@
 "use client";
+import { MeetingsSection } from "./Meetings";
 import { plainOfflineReason } from "@/lib/offlineReason";
 import { alignment } from "@/lib/expectations";
 import { AlignmentChip, ExpectationPanel, SuccessMeasuresForm } from "./Checkins";
@@ -112,6 +113,8 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
           </div>
         )}
       </Section>
+
+      <MeetingsSection snap={snap} me={me} mode="team" />
 
       <ExitDesk snap={snap} me={me} />
 
