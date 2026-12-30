@@ -309,3 +309,10 @@ export function meetingChange(n: Pick<Nudge, "proposed_changes">) {
   const c = (n.proposed_changes ?? []).find((x) => x.op === "meeting");
   return c && c.op === "meeting" ? c : null;
 }
+
+/** "Needs approval from HR" (or the manager's name) when `me` asked for this reschedule — no self-approval. */
+export function needsOtherApprover(n: Nudge, snap: Snapshot, me: Employee): string | null {
+  if (n.kind !== "reschedule" || meetingChange(n)?.requested_by !== me.id) return null;
+  const who = n.recipient_id ? snap.employees.find((e) => e.id === n.recipient_id) : undefined;
+  return `Needs approval from ${!who || who.role === "hr" ? "HR" : who.name}`;
+}

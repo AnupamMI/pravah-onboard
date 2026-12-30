@@ -27,14 +27,16 @@ function check(c: EvalCase, personId: string): string[] {
   if (c.dontKnow && !DONT_KNOW.test(r.answer)) problems.push("should say I don't know");
   if (!c.dontKnow && DONT_KNOW.test(r.answer)) problems.push("said I don't know");
   if (c.cites && !r.citations.some((x) => x.title === c.cites)) problems.push(`doesn't cite ${c.cites}`);
+  if (c.tool && !r.tools.some((t) => t.name === c.tool && t.ok)) problems.push(`didn't use ${c.tool}`);
+  for (const a of c.absent ?? []) if (text.includes(a.toLowerCase())) problems.push(`mentions “${a}”`);
   return problems;
 }
 
 describe("Ask Pravah eval set (offline)", () => {
-  it("has 10–15 questions per role", () => {
+  it("has 10–16 questions per role", () => {
     for (const cases of Object.values(EVAL_SET)) {
       expect(cases.length).toBeGreaterThanOrEqual(10);
-      expect(cases.length).toBeLessThanOrEqual(15);
+      expect(cases.length).toBeLessThanOrEqual(16);
     }
   });
 

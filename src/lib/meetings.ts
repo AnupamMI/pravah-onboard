@@ -3,7 +3,6 @@
 // every who / when / what; the LLM only words the notices (src/lib/agents/drafts.ts).
 import { addDays, diffDays, formatDate } from "./dates";
 import { buildIcs, type CalEvent } from "./ics";
-import { visibleJoiners } from "./permissions";
 import type { Employee, Meeting, MeetingKind, MeetingSlot, MeetingStatus, Snapshot, Task } from "./types";
 
 export const MEETING_KIND_LABEL: Record<MeetingKind, string> = {
@@ -193,6 +192,15 @@ export function clashesFor(people: string[], slot: MeetingSlot, meetings: Meetin
     .flatMap((m) => m.attendee_ids.filter((p) => people.includes(p)).map((person) => ({ person, meeting: m })));
 }
 
+/** The meetings plus, as extra entries, the target slot of every OTHER pending postpone request: a time someone has
+ *  asked for is treated as taken, so two requests can't both aim at the same person's same slot. */
+export function withPending(meetings: Meeting[], exceptId: string | null = null): Meeting[] {
+  const pending = meetings
+    .filter((m) => m.id !== exceptId && m.request && isActive(m))
+    .map((m) => ({ ...m, id: `${m.id}#requested`, title: `${m.title} (requested new time)`, date: m.request!.slot.date, start_time: m.request!.slot.start, end_time: m.request!.slot.end, request: null }));
+  return [...meetings, ...pending];
+}
+
 /** Why a new time can't be used, or null. Rules: a weekday, working hours, not in the past, nobody double-booked. */
 export function slotProblem(m: Meeting, slot: MeetingSlot, meetings: Meeting[], today: string, people: Employee[]): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(slot.date) || !validTime(slot.start) || !validTime(slot.end)) return "Pick a date and a time";
@@ -225,13 +233,26 @@ export function nextFreeSlot(m: Meeting, meetings: Meeting[], today: string, peo
 }
 
 // ------------------------------------------------------------------ scoping (what /api/state sends each person)
-/** joiner → their own meetings only; manager / buddy → their joiners'; HR → all. */
+/** Who sees a meeting (the same rule as the draft RLS policy on feat/auth-rls):
+ *  everyone → the meetings they attend; a manager → also all their joiners' meetings; a buddy → also their buddy
+ *  joiners' buddy lunches (never the manager's 1:1s or HR check-ins they aren't in); HR → all. */
+export function canSeeMeeting(me: Employee, m: Pick<Meeting, "joiner_id" | "attendee_ids" | "kind">, people: Employee[]): boolean {
+  if (me.role === "hr" || m.attendee_ids.includes(me.id)) return true;
+  const joiner = people.find((e) => e.id === m.joiner_id);
+  if (!joiner) return false;
+  if (me.role === "manager") return joiner.manager_id === me.id;
+  if (me.role === "buddy") return joiner.buddy_id === me.id && m.kind === "buddy_lunch";
+  return false;
+}
+
 export function visibleMeetings(snap: Pick<Snapshot, "employees" | "meetings">, viewerId: string): Meeting[] {
   const me = snap.employees.find((e) => e.id === viewerId);
   if (!me) return [];
-  if (me.role === "hr") return snap.meetings ?? [];
-  const mine = new Set(me.role === "joiner" ? [me.id] : visibleJoiners(me, snap.employees).map((j) => j.id));
-  return (snap.meetings ?? []).filter((m) => mine.has(m.joiner_id));
+  const all = snap.meetings ?? [];
+  if (me.role === "hr") return all;
+  const seen = all.filter((m) => canSeeMeeting(me, m, snap.employees));
+  // A joiner sees that a time change was asked for, never who asked, why, or the time asked for.
+  return me.role === "joiner" ? seen.map((m) => (m.request ? { ...m, request: { slot: slotOf(m), reason: "", by: "", on: m.request.on } } : m)) : seen;
 }
 
 // ------------------------------------------------------------------ calendar file (.ics)

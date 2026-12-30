@@ -114,17 +114,30 @@ const taskView = (snap: Snapshot, t: Task) => ({
 
 const firstName = (e: Employee) => e.name.split(" ")[0];
 
+/** The role-appropriate "that's not yours to see" line for a meeting question about someone else. */
+export function outOfScope(me: Employee, who: Employee): string {
+  const them = `${firstName(who)}'s`;
+  if (me.role === "joiner") return `I can only see your own meetings — for ${them}, ask HR.`;
+  if (me.role === "buddy") return `I can only see the meetings you attend (like your buddy lunches) — for ${them} other meetings, ask their manager or HR.`;
+  if (me.role === "manager") return `I can only see your joiners' meetings and the ones you attend — for ${them}, ask HR or their manager.`;
+  return `I can't see ${them} meetings.`;
+}
+
 const HANDLERS: { [K in ToolName]: (ctx: ToolCtx, args: z.infer<(typeof TOOL_SPECS)[K]["params"]>) => unknown } = {
   get_meetings({ snap, me }, { focus, employee, kind }) {
     // Scoped exactly like /api/state: never a meeting of someone the person may not see.
     let mine = visibleMeetings(snap, me.id);
+    if (kind) mine = mine.filter((m) => m.kind === (kind as MeetingKind));
     if (employee) {
       const q = employee.trim().toLowerCase();
       const who = snap.employees.find((e) => e.role === "joiner" && (e.id === employee || e.name.toLowerCase() === q || firstName(e).toLowerCase() === q));
-      if (!who || !mine.some((m) => m.joiner_id === who.id)) throw new ToolDenied(`No meetings of ${employee} that you can see`);
-      mine = mine.filter((m) => m.joiner_id === who.id);
+      const empty = { today: formatDate(snap.today), focus, meetings: [], total: 0, missed: [], conflicts: [] };
+      if (!who) return { ...empty, out_of_scope: true, say: `I couldn't find a joiner called ${employee}.` };
+      const theirs = mine.filter((m) => m.joiner_id === who.id);
+      // Meetings exist but this person may not see them: say so — never answer with a different meeting.
+      if (!theirs.length && (snap.meetings ?? []).some((m) => m.joiner_id === who.id && (!kind || m.kind === kind))) return { ...empty, out_of_scope: true, say: outOfScope(me, who) };
+      mine = theirs;
     }
-    if (kind) mine = mine.filter((m) => m.kind === (kind as MeetingKind));
     const name = (id: string) => snap.employees.find((e) => e.id === id)?.name ?? id;
     const view = (m: (typeof mine)[number]) => ({
       joiner: name(m.joiner_id),
@@ -134,7 +147,8 @@ const HANDLERS: { [K in ToolName]: (ctx: ToolCtx, args: z.infer<(typeof TOOL_SPE
       where: m.link ? `${m.location} (${m.link})` : m.location,
       with: m.attendee_ids.map(name),
       status: isMissed(m, snap.today) ? "missed (not marked done)" : MEETING_STATUS_LABEL[m.status].toLowerCase(),
-      pending_move: m.request ? `${slotLabel(m.request.slot)} — waiting for approval` : undefined,
+      // A joiner learns only that a change was asked for (visibleMeetings strips who, why and the time asked for).
+      pending_move: m.request ? (me.role === "joiner" ? "time change requested — waiting for approval" : `${slotLabel(m.request.slot)} — waiting for approval`) : undefined,
       was: m.prev_slot ? slotLabel(m.prev_slot) : undefined,
     });
     const conflicts = findConflicts(me.role === "hr" ? snap.meetings ?? [] : mine).filter((c) => me.role === "hr" || c.person === me.id || mine.some((m) => c.meeting_ids.includes(m.id)));

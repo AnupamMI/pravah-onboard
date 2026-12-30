@@ -23,7 +23,9 @@ import {
   upcoming,
   weekDays,
   weekStart,
+  withPending,
 } from "@/lib/meetings";
+import { rescheduleApprover } from "@/lib/agents/meetings";
 import { canMarkMeetingDone, canPostponeMeeting, visibleJoiners } from "@/lib/permissions";
 import { PREVIEW_NOTE } from "@/lib/preview";
 import type { AppEvent, Employee, Meeting, Snapshot } from "@/lib/types";
@@ -47,7 +49,7 @@ export function MeetingsSection({ snap, me, mode }: { snap: Snapshot; me: Employ
   const missed = meetings.filter((m) => isMissed(m, snap.today));
   const next = upcoming(meetings, snap.today);
   const title = mode === "joiner" ? "My meetings" : mode === "hr" ? "Meetings" : "Meetings";
-  const subtitle = mode === "joiner" ? "Who, when and where — add any of them to your calendar" : mode === "hr" ? "Every joiner's meetings, with double-bookings flagged" : "Your joiners' meetings — postpone one and approve the new time";
+  const subtitle = mode === "joiner" ? "Who, when and where — add any of them to your calendar" : mode === "hr" ? "Every joiner's meetings, with double-bookings flagged" : me.role === "buddy" ? "The meetings you're in with your buddy joiners" : "Your joiners' meetings — postpone one, or approve a new time someone else asked for";
 
   return (
     <Section title={title} subtitle={subtitle} icon={CalendarDays} info="meetings" id="meetings" count={next.length}>
@@ -192,7 +194,9 @@ function MeetingRow({ m, snap, me, mode, clash }: { m: Meeting; snap: Snapshot; 
   const joiner = people.find((e) => e.id === m.joiner_id);
   const names = m.attendee_ids.map((id) => people.find((e) => e.id === id)?.name ?? id);
   const preview = !!snap.preview;
-  const canMove = !!joiner && canPostponeMeeting(me, joiner) && isActive(m);
+  const canMove = !!joiner && canPostponeMeeting(me, joiner, m.attendee_ids) && isActive(m);
+  // Who approves a change I asked for (never me): "HR" or the manager's name.
+  const approver = joiner && m.request?.by === me.id ? rescheduleApprover(joiner, me.id, people) : undefined;
   const canDone = !!joiner && canMarkMeetingDone(me, joiner, m.attendee_ids) && isActive(m) && m.date <= snap.today;
   const download = () => {
     // A real calendar file, built in the browser — nothing is sent anywhere.
@@ -244,7 +248,15 @@ function MeetingRow({ m, snap, me, mode, clash }: { m: Meeting; snap: Snapshot; 
             <span className="chip">{MEETING_KIND_LABEL[m.kind]}</span>
             {m.status !== "scheduled" && <span className={`chip ${m.status === "done" ? "bg-ok-soft" : "bg-warn-soft"}`}>{MEETING_STATUS_LABEL[m.status]}</span>}
             {m.prev_slot && <span className="meta">was {slotLabel(m.prev_slot)}</span>}
-            {m.request && <span className="chip bg-warn-soft">Move to {slotLabel(m.request.slot)} — waiting for approval</span>}
+            {m.request &&
+              (mode === "joiner" ? (
+                // The joiner sees that a change was asked for — not who asked, why, or the time asked for.
+                <span className="chip bg-warn-soft">Time change requested — waiting for approval</span>
+              ) : (
+                <span className="chip bg-warn-soft">
+                  Move to {slotLabel(m.request.slot)} — {approver ? `needs approval from ${approver.role === "hr" ? "HR" : approver.name}` : "waiting for approval"}
+                </span>
+              ))}
             {clash && (
               <span className="chip bg-bad-soft">
                 <AlertTriangle className="mr-1 inline h-3.5 w-3.5" aria-hidden />
@@ -298,7 +310,10 @@ function PostponeDialog({ m, snap, me, onClose }: { m: Meeting; snap: Snapshot; 
   const [error, setError] = useState<string | null>(null);
   const slot = slotAt(m, date, start);
   // The same rules the server applies (it checks again with everyone's meetings).
-  const problem = slotProblem(m, slot, snap.meetings ?? [], snap.today, snap.employees);
+  const problem = slotProblem(m, slot, withPending(snap.meetings ?? [], m.id), snap.today, snap.employees);
+  const joiner = snap.employees.find((e) => e.id === m.joiner_id);
+  const approver = joiner ? rescheduleApprover(joiner, me.id, snap.employees) : undefined;
+  const approverName = approver ? (approver.role === "hr" ? "HR" : approver.name) : "someone else";
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (problem || reason.trim().length < 3) return;
@@ -306,7 +321,7 @@ function PostponeDialog({ m, snap, me, onClose }: { m: Meeting; snap: Snapshot; 
     setError(null);
     try {
       const res = await post<{ proposal: string | null }>("/api/meetings", { action: "postpone", actorId: me.id, meetingId: m.id, date, start, reason: reason.trim() });
-      notify(res.proposal ? `Reschedule drafted — waiting for approval in the queue` : "Postpone saved — the Follow-up agent drafts it on its next run", "info");
+      notify(res.proposal ? `Reschedule drafted — needs approval from ${approverName}` : "Postpone saved — the Follow-up agent drafts it on its next run", "info");
       onClose();
     } catch (err) {
       setError((err as Error).message);
@@ -318,7 +333,7 @@ function PostponeDialog({ m, snap, me, onClose }: { m: Meeting; snap: Snapshot; 
     <Modal title={`Postpone “${m.title}”`} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <p className="text-fg-2">
-          Now: {slotLabel({ date: m.date, start: m.start_time, end: m.end_time })}. Pick a new time — the Follow-up agent drafts a notice to each of the {m.attendee_ids.length} attendees, and nothing changes until it&apos;s approved.
+          Now: {slotLabel({ date: m.date, start: m.start_time, end: m.end_time })}. Pick a new time — the Follow-up agent drafts a notice to each of the {m.attendee_ids.length} attendees, and nothing changes until {approverName} approves it (you can’t approve your own request).
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">

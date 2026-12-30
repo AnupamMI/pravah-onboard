@@ -64,7 +64,8 @@ export function routeIntent(question: string, role: Role, ctx: ToolCtx): Intent 
   if (meetingQ) {
     const kind = /\b(30)[- ]?day|day[- ]?30\b/.test(q) ? "check_in_30" : /\b60[- ]?day|day[- ]?60\b/.test(q) ? "check_in_60" : /\b90[- ]?day|day[- ]?90\b/.test(q) ? "check_in_90" : /\b1:1|one[- ]on[- ]one/.test(q) ? "manager_1on1" : /buddy lunch/.test(q) ? "buddy_lunch" : /team intro/.test(q) ? "team_intro" : /orientation|hr session/.test(q) ? "hr_session" : undefined;
     const focus = /double[- ]booked|conflict|clash/.test(q) ? "conflicts" : /\bmissed\b|didn'?t happen/.test(q) ? "missed" : /\bnext\b|upcoming|this week|coming up/.test(q) || !kind ? "upcoming" : "all";
-    return { tool: "get_meetings", args: { focus, ...(kind ? { kind } : {}), ...(named && role !== "joiner" ? { employee: named.name } : {}) } };
+    // A named joiner other than the asker is passed on, so the tool can refuse instead of answering about someone else.
+    return { tool: "get_meetings", args: { focus, ...(kind ? { kind } : {}), ...(named && named.id !== ctx.me.id ? { employee: named.name } : {}) } };
   }
   if (/\b(overdue|late|missed|past due)\b/.test(q)) return { tool: "get_overdue", args: { scope: role === "hr" ? "org" : role === "manager" ? "team" : "mine" } };
   if (/(this|next) week|should i (do|complete|finish)|to ?do|my tasks|what('s| is) (due|next)|what (do|should) i (still )?(need to )?complete/.test(q)) return { tool: "get_my_tasks", args: { week: true } };
@@ -116,8 +117,9 @@ const FORMAT: Record<ToolName, (r: R, ctx: ToolCtx) => string> = {
     return tasks.length ? `Your open tasks this week:\n${list(tasks.map((t) => tv(t, true)), "")}` : "You have no open tasks due this week.";
   },
   get_meetings(r) {
+    if (r.out_of_scope) return String(r.say);
     type MV = { joiner: string; title: string; when: string; where: string; with: string[]; status: string; pending_move?: string; was?: string };
-    const one = (m: MV, withJoiner: boolean) => `${withJoiner ? `**${m.joiner.split(" ")[0]}** · ` : ""}**${m.title}** — ${m.when} · ${m.status}${m.pending_move ? ` · move to ${m.pending_move}` : ""}${m.was ? ` (was ${m.was})` : ""} · ${m.where} · with ${m.with.join(", ")}`;
+    const one = (m: MV, withJoiner: boolean) => `${withJoiner ? `**${m.joiner.split(" ")[0]}** · ` : ""}**${m.title}** — ${m.when} · ${m.status}${m.pending_move ? ` · ${m.pending_move.startsWith("time change") ? m.pending_move : `move to ${m.pending_move}`}` : ""}${m.was ? ` (was ${m.was})` : ""} · ${m.where} · with ${m.with.join(", ")}`;
     const conflicts = r.conflicts as unknown as { person: string; when: string; meetings: string[] }[];
     const meetings = r.meetings as unknown as MV[];
     const missed = r.missed as unknown as MV[];
