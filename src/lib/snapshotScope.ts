@@ -5,7 +5,8 @@
 //             to their manager or HR about them, nothing about other joiners.
 //   manager → the same for their own joiners (+ tasks they own); proposals about their joiners; agent-board lines the
 //             board would show them (src/lib/agents/view.ts canSee).
-//   buddy   → the joiners they buddy (+ tasks they own); no proposals or agent lines.
+//   buddy   → the joiners they buddy (+ tasks they own); no proposals or agent lines, and never pulses: the pulse card
+//             promises "Your manager and People Partner see it" (the buddy page shows no health number).
 //   meetings: a joiner only their own; a manager or buddy their joiners'; HR all (src/lib/meetings.ts).
 //   hr      → everything.
 // Shared reference data stays for everyone: people directory, templates, documents, policy versions, the public FAQ.
@@ -33,7 +34,7 @@ export function scopeSnapshot(full: Snapshot, viewerId: string): ScopedSnapshot 
     tasks: full.tasks.filter((t) => mine.has(t.employee_id) || (!!me && !isJoiner && t.owner_id === me.id)),
     feedback: about(full.feedback),
     quiz_attempts: about(full.quiz_attempts),
-    pulses: about(full.pulses),
+    pulses: me?.role === "buddy" ? [] : about(full.pulses),
     prejoin_docs: about(full.prejoin_docs ?? []),
     exits: about(full.exits ?? []),
     pods: (full.pods ?? []).filter((p) => podIds.has(p.pod_id)),

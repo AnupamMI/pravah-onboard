@@ -3,7 +3,7 @@
 // required question still gets a correct answer — just in plainer words.
 import { FAQ_DOC_ID, FAQ_TITLE, type PartResult } from "../docs/grounding";
 import type { Role } from "../types";
-import { runTool, ToolDenied, type ToolCtx, type ToolName } from "./tools";
+import { personScopeRefusal, runTool, ToolDenied, type ToolCtx, type ToolName } from "./tools";
 
 export interface ToolCall {
   name: string;
@@ -78,6 +78,9 @@ export function answerOffline(question: string, ctx: ToolCtx, reason: string, pr
   const tools: ToolCall[] = [];
   const intent = routeIntent(question, ctx.me.role, ctx);
   const base = { mode: "offline" as const, reason, provider, tools };
+  // Another joiner's personal data outside the asker's scope: the fixed, role-worded refusal (no document search).
+  const refusal = personScopeRefusal(question, ctx);
+  if (refusal) return { ...base, answer: refusal, citations: [] };
   if (!intent) return { ...base, answer: "I can help with your tasks, your journey, your team and company policies. Try one of the suggested questions.", citations: [] };
 
   const res = callTool(intent.tool, intent.args, ctx, tools);

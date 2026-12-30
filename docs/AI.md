@@ -191,7 +191,7 @@ Written for managers and HR who don't care how agents work (wording and grouping
   - joiner: "What should I complete this week?"
   - manager: "Who needs attention?"
   - HR: "Where are the onboarding bottlenecks?"
-- **Eval set** (`src/lib/assistant/evalSet.ts`, run by `eval.test.ts` offline, no model calls): 47 real questions (10–14 per role) with the facts a correct answer must contain, its citation, and whether it must say "I don't know". On 30 Dec 2026: 45 / 47 pass (96%); the two misses are paraphrases keyword retrieval can't bridge ("PF contribution", "IT helpdesk open"). See [TESTING.md](TESTING.md#ask-pravah-eval-set).
+- **Eval set** (`src/lib/assistant/evalSet.ts`, run by `eval.test.ts` offline, no model calls): 57 real questions (12–16 per role) with the facts a correct answer must contain, its citation, and whether it must say "I don't know" (or the role-worded refusal for someone outside the asker's scope). On 30 Dec 2026: 55 / 57 pass (96%); the two misses are paraphrases keyword retrieval can't bridge ("PF contribution", "IT helpdesk open"). See [TESTING.md](TESTING.md#ask-pravah-eval-set).
 
 ## Ask HR anything, anonymously
 

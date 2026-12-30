@@ -8,6 +8,7 @@ import { AI_LIMITS, BUDGET_REASON } from "@/lib/aiUsage";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import type { AssistantReply } from "@/lib/assistant/offline";
 import { runAssistant } from "@/lib/assistant/run";
+import { personScopeRefusal } from "@/lib/assistant/tools";
 import { answerKey, chipEntry, chipHit, chipKey, isSuggested, type ChipEntry } from "@/lib/assistant/suggested";
 import { ActionError } from "@/lib/server/actions";
 import { budgetExhausted, cacheGet, cachePeek, cacheSet, countCacheHit, takeUserQuota } from "@/lib/server/ai";
@@ -36,9 +37,11 @@ export async function POST(req: Request) {
     // Document answers are the same for everyone with this role while the documents don't change: cache them 24 h.
     // Suggested questions (chips) are cached per person, served only while the data behind them is unchanged
     // (src/lib/assistant/suggested.ts). Other personal answers and follow-ups (with history) are never cached.
-    const key = b.history.length ? null : answerKey(me.role, snap.documents, b.question, snap.faq);
-    const chip = !b.history.length && isSuggested(me.role, b.question) ? chipKey(me.id, b.question) : null;
     const ctx = { snap, me };
+    // Another joiner's data outside this person's scope: the fixed refusal from runAssistant, never a cached answer or quota.
+    const refused = personScopeRefusal(b.question, ctx) !== null;
+    const key = b.history.length || refused ? null : answerKey(me.role, snap.documents, b.question, snap.faq);
+    const chip = !b.history.length && !refused && isSuggested(me.role, b.question) ? chipKey(me.id, b.question) : null;
     // One Langfuse trace per question: its calls share this key; the final (masked) answer closes it.
     const traceKey = `ask_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
     const turn = (r: AssistantReply, cached = false) => recordAssistantTurn({ traceKey, question: b.question, answer: r.answer, mode: r.mode === "offline" ? "offline" : "ai", reason: r.mode === "offline" ? (r.reason ?? null) : null, cached });
@@ -59,7 +62,7 @@ export async function POST(req: Request) {
       }
     }
 
-    if (llm.available) {
+    if (llm.available && !refused) {
       if (await budgetExhausted()) llm = offline(llm, BUDGET_REASON);
       else {
         const quota = await takeUserQuota(me.id, "assistant", AI_LIMITS.ASSISTANT_PER_USER);

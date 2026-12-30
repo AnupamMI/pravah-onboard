@@ -3,7 +3,7 @@
 [← README](../README.md) · [Architecture & features](ARCHITECTURE.md) · [AI](AI.md) · [Testing](TESTING.md)
 
 ```bash
-npm test            # 619 Vitest tests, no network, no live database, no model calls
+npm test            # 625 Vitest tests, no network, no live database, no model calls
 npm run lint        # ESLint, zero warnings (--max-warnings 0 in CI-style runs)
 npm run typecheck   # tsc --noEmit
 ```
@@ -23,15 +23,15 @@ All tests live next to the code (`src/**/*.test.ts`) and run on the in-memory st
 
 ## Ask Pravah eval set
 
-`src/lib/assistant/evalSet.ts`: 47 questions people in each role really ask (joiner 14, manager 12, buddy 10, HR 11), each with the facts a correct answer must contain, the source it must cite, and whether it must say "I don't know — ask …" (including multi-part questions where only one part is covered). `eval.test.ts` answers them offline — retrieval, partial grounding and tool routing, with the rules-based wording and no model call — and prints the pass rate.
+`src/lib/assistant/evalSet.ts`: 57 questions people in each role really ask (joiner 16, manager 16, buddy 13, HR 12), each with the facts a correct answer must contain, the source it must cite, and whether it must say "I don't know — ask …" (including multi-part questions where only one part is covered). It includes calendar questions and questions about another person outside the asker's scope, which must get the role-worded refusal ("I can only answer about you — for Rohan, ask your manager or HR."). `eval.test.ts` answers them offline — retrieval, partial grounding and tool routing, with the rules-based wording and no model call — and prints the pass rate.
 
 | Role | Passed |
 |---|---|
-| Joiner | 14 / 14 |
-| Manager | 11 / 12 |
-| Buddy | 9 / 10 |
-| HR | 11 / 11 |
-| **All** | **45 / 47 (96%)**, measured on 30 Dec 2026 |
+| Joiner | 16 / 16 |
+| Manager | 15 / 16 |
+| Buddy | 12 / 13 |
+| HR | 12 / 12 |
+| **All** | **55 / 57 (96%)**, measured on 30 Dec 2026 |
 
 The two misses are paraphrases keyword retrieval can't bridge: "What is the PF contribution?" (the document says "12% of basic salary … matched by the employer") and "When is the IT helpdesk open?" (the hours line says "Help: … 9 am–7 pm"). The test requires at least 90% and fails on any new miss; every "I don't know" case must pass (the assistant must never answer what the sources don't cover).
 

@@ -43,6 +43,7 @@ export const EVAL_SET: Record<keyof typeof EVAL_PEOPLE, EvalCase[]> = {
     { q: "Which of my joiners' meetings were missed?", facts: ["Sneha", "Day-30 check-in"] },
     { q: "When is Sneha's next 1:1?", facts: ["1:1 with Ananya", "29 Dec"], tool: "get_meetings" },
     { q: "When is Aarav's 30-day check-in?", facts: ["I can only see your joiners' meetings and the ones you attend"], tool: "get_meetings", absent: ["25 Dec"] },
+    { q: "What is Aarav's health score?", facts: ["I can only answer about your own joiners — for Aarav, ask HR or their manager."], absent: ["Security team", "85"] },
     // ↑ calendar questions (get_meetings, scoped per role)
     { q: "Who needs attention?", facts: ["Sneha"] },
     { q: "How is Sneha doing?", facts: ["Sneha", "/100"] },
@@ -60,6 +61,7 @@ export const EVAL_SET: Record<keyof typeof EVAL_PEOPLE, EvalCase[]> = {
   buddy: [
     { q: "When was Aarav's buddy lunch?", facts: ["Buddy lunch with Karan", "25 Nov"], tool: "get_meetings" },
     { q: "When is Aarav's 30-day check-in?", facts: ["I can only see the meetings you attend"], tool: "get_meetings", absent: ["25 Dec"] },
+    { q: "How is Sneha doing with her tasks and feedback?", facts: ["I can only answer about the joiners you buddy — for Sneha, ask their manager or HR."], absent: ["Security team", "35%"] },
     // ↑ calendar questions (get_meetings, scoped per role)
     { q: "What should a tech joiner do in week 1?", facts: ["starter PR"], cites: "Technology learning path" },
     { q: "What are the code-review norms?", facts: ["two approvals"], cites: "Technology learning path" },
