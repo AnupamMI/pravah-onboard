@@ -5,7 +5,8 @@
 //             addressed to them — never a postpone request still waiting for approval). Never agent runs, proposals, HR/admin
 //             actions, other people or Circle moderation.
 //   manager → events about their own joiners, their own actions, and agent runs that touched their joiners.
-//   buddy   → events about the joiners they buddy, and their own actions — never pulse events (manager and HR only).
+//   buddy   → events about the joiners they buddy, and their own actions — never pulses, knowledge-check results or
+//             feedback others gave (scores and ratings are for the manager and HR; src/lib/snapshotScope.ts).
 //   hr      → everything.
 import { visibleJoiners } from "./permissions";
 import { PREJOIN_LABEL, PREJOIN_STATUS_LABEL } from "./prejoin";
@@ -95,6 +96,9 @@ function runTouches(e: AppEvent, joinerIds: Set<string>, ctx: Ctx): boolean {
 }
 
 /** The events this person may see, newest first (unknown person → none). */
+/** Pulses, knowledge-check results and feedback written by others: for the joiner, their manager and HR — not the buddy. */
+const buddyNeverSees = (e: AppEvent, buddyId: string) => e.entity === "pulse" || e.action.startsWith("quiz.") || (e.action === "feedback.added" && e.actor !== buddyId);
+
 export function visibleEvents(snap: Pick<Snapshot, "events" | "employees" | "tasks" | "nudges">, viewerId: string): AppEvent[] {
   const me = snap.employees.find((e) => e.id === viewerId);
   if (!me) return [];
@@ -104,7 +108,7 @@ export function visibleEvents(snap: Pick<Snapshot, "events" | "employees" | "tas
   return snap.events.filter((e) => {
     if (e.action === "seed") return false;
     if (e.action === "agents.run") return me.role === "manager" && runTouches(e, mine, snap);
-    if (me.role === "buddy" && e.entity === "pulse") return false; // pulses are for the manager and HR, not the buddy
+    if (me.role === "buddy" && buddyNeverSees(e, me.id)) return false;
     if (e.actor === me.id) return true;
     return eventSubjects(e, snap).some((id) => mine.has(id));
   });

@@ -58,7 +58,7 @@ export const TOOL_SPECS = {
     roles: ["hr"] as Role[],
   },
   get_meetings: {
-    description: "Meetings from the calendar (HR session, buddy lunch, team intro, 1:1s, Day-30/60/90 check-ins) the asking person may see: a joiner their own; a manager or buddy their joiners'; HR everyone's. focus 'upcoming' (from today), 'all', 'missed' (day passed, not marked done) or 'conflicts' (someone double-booked). Optional: one joiner by name, one kind.",
+    description: "Meetings from the calendar (HR session, buddy lunch, team intro, 1:1s, Day-30/60/90 check-ins) the asking person may see: everyone the ones they attend; a manager also all their joiners'; a buddy also their buddy joiners' buddy lunches; HR everyone's. focus 'upcoming' (from today), 'all', 'missed' (day passed, not marked done) or 'conflicts' (someone double-booked). Optional: one joiner by name, one kind.",
     params: z.object({
       focus: z.enum(["upcoming", "all", "missed", "conflicts"]).default("upcoming"),
       employee: z.string().optional().describe("A joiner's name or first name"),
@@ -161,8 +161,11 @@ const HANDLERS: { [K in ToolName]: (ctx: ToolCtx, args: z.infer<(typeof TOOL_SPE
       const empty = { today: formatDate(snap.today), focus, meetings: [], total: 0, missed: [], conflicts: [] };
       if (!who) return { ...empty, out_of_scope: true, say: `I couldn't find a joiner called ${employee}.` };
       const theirs = mine.filter((m) => m.joiner_id === who.id);
-      // Meetings exist but this person may not see them: say so — never answer with a different meeting.
-      if (!theirs.length && (snap.meetings ?? []).some((m) => m.joiner_id === who.id && (!kind || m.kind === kind))) return { ...empty, out_of_scope: true, say: outOfScope(me, who) };
+      // Nothing visible and this person isn't entitled to all of that joiner's meetings: say so — never answer with a
+      // different meeting. Decided by who may see what (canSeeMeeting's rule), not by which rows the snapshot holds,
+      // so the answer is the same from the scoped /api/state snapshot the route passes as from the full database.
+      const entitled = me.role === "hr" || who.id === me.id || (me.role === "manager" && who.manager_id === me.id) || (me.role === "buddy" && who.buddy_id === me.id && kind === "buddy_lunch");
+      if (!theirs.length && !entitled) return { ...empty, out_of_scope: true, say: outOfScope(me, who) };
       mine = theirs;
     }
     const name = (id: string) => snap.employees.find((e) => e.id === id)?.name ?? id;

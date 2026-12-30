@@ -48,7 +48,7 @@ export interface TurnForTrace {
   at: string;
   question: string;
   answer: string;
-  mode: "ai" | "offline";
+  mode: "ai" | "offline" | "rules";
   reason?: string | null;
   cached?: boolean;
   calls: AiCallRow[];
@@ -132,7 +132,7 @@ export function langfuseEvents(rows: AiCallRow[], runs: RunForTrace[], turns: Tu
       startTime: start,
       endTime: end,
       attributes: { input: t.question, output: t.answer, metadata: { mode: t.mode, cached: !!t.cached, model_calls: calls.filter((c) => !c.cache_hit).length, models: [...new Set(calls.map((c) => c.model).filter(Boolean))].join(", ") || null, ...(t.reason ? { fallback_reason: t.reason } : {}) } },
-      trace: { name: traceName("assistant"), tags: ["assistant", role, fallback ? "fallback" : "ai", ...(t.cached ? ["cache_hit"] : [])], metadata: { actor_role: role, mode: t.mode } },
+      trace: { name: traceName("assistant"), tags: ["assistant", role, t.mode === "rules" ? "rules" : fallback ? "fallback" : "ai", ...(t.cached ? ["cache_hit"] : [])], metadata: { actor_role: role, mode: t.mode } },
     });
     const okCalls = calls.filter((c) => c.outcome === "ok" || c.outcome === "validated_reject");
     const last = okCalls[okCalls.length - 1];

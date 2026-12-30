@@ -192,7 +192,10 @@ describe("questions about another person outside the asker's scope get the role-
       expect(r.citations).toEqual([]);
       expect((await runAssistant(q, [], ctx(SNEHA), neverCalled)).answer, q).toBe("I can only answer about you — for Rohan, ask your manager or HR.");
     }
-    expect((await runAssistant("What is Rohan's health score?", [], ctx(SNEHA), offlineLlm)).mode).toBe("offline");
+    // A fixed rule answered on purpose: mode "rules", whether the AI is on or off (no "AI offline" badge).
+    expect((await runAssistant("What is Rohan's health score?", [], ctx(SNEHA), offlineLlm)).mode).toBe("rules");
+    expect((await runAssistant("What is Rohan's health score?", [], ctx(SNEHA), neverCalled)).mode).toBe("rules");
+    expect(answerOffline("What is Rohan's health score?", ctx(SNEHA), "off").mode).toBe("rules");
   });
   it("manager → own joiners only; buddy → never health, pulses or feedback, and only the joiners they buddy", () => {
     expect(answerOffline("What is Aarav's health score?", ctx(ANANYA), "off").answer).toBe("I can only answer about your own joiners — for Aarav, ask HR or their manager.");
