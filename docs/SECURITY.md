@@ -177,9 +177,11 @@ through the REST API). Keep that window short, and do step 1 to 6 in one sitting
 All run offline: the database tests use PGlite (real Postgres in memory) with a stubbed `auth.uid()`; the Supabase
 session is mocked. Nothing touches the live database.
 
-- `src/lib/rls.test.ts` (37 tests): every role's reads, table by table (meetings included); joiners never see other joiners or the
+- `src/lib/rls.test.ts` (40 tests): every role's reads, table by table (meetings included); joiners never see other joiners or the
   proposals about them addressed to their manager or HR; answer keys and auth ids are not readable; server-only tables
-  stay closed even for HR; anon reads nothing; a signed-in user without an employee reads nothing; nobody writes directly.
+  stay closed even for HR; anon reads nothing; a signed-in user without an employee reads nothing; nobody writes directly; buddies read only
+  the buddy notes they wrote and no pulses or knowledge-check attempts; the rollback SQL in section 4 restores the demo's
+  reads (without the `auth_user_id` column).
 - `src/lib/auth.test.ts` (17 tests): the `DEMO_MODE` switch; session → employee linking (verified email only, no
   takeover of a linked record); `?as=` and `actorId` ignored with real login (`/api/state`, a write route, a GET route);
   401 without a session; the proxy's redirects, 401s, public paths and HR gate; the login callback (code exchange,
