@@ -14,8 +14,8 @@ AI-native 90-day onboarding for the AceVector challenge: three connected dashboa
 | **Architecture** | Next.js 16 App Router + React 19 + Tailwind v4 · Postgres on Supabase (RLS: browser read-only) + Realtime · every write through a zod-validated server route · pure, unit-tested rules in `src/lib/` · [details](#architecture) |
 | **AI layer** | Groq (gpt-oss-120b / 20b, qwen backup) → optional Gemini → deterministic rules. The LLM only explains, summarises, answers and drafts; it never decides a number. Every call is audited (HR › AI Control Room, optional Langfuse) · [details](#rules-vs-llm) |
 | **Guardrails** | Every score shows its signals ("Why?"). Agents only propose; messages, escalations and plan changes need a human approval click. Document answers are grounded or "I don't know — ask {owner}". No key or a failed call → the same feature with an "AI offline" badge |
-| **Simulated** | Sending: approved reminders, escalations and letters are marked **"Demo — not really sent"**. Also the date, the HRMS check-in times and the documents' content · [full table](#built-vs-simulated) |
-| **Tests** | 514 Vitest tests (`npm test`): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
+| **Simulated** | Sending: approved reminders, escalations and letters are marked **"Demo — not really sent"**. Also the date, the HRMS check-in times and the documents' content · [full table](#built-vs-simulated) · [known limitations](#known-limitations--next-steps) |
+| **Tests** | 527 Vitest tests (`npm test`): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
 
 ### Run locally
 
@@ -23,19 +23,25 @@ AI-native 90-day onboarding for the AceVector challenge: three connected dashboa
 npm install
 cp .env.example .env.local   # optional: leave everything empty → in-memory store, AI offline, every feature works
 npm run dev                  # http://localhost:3000 (pick a person in the header; /demo for three panes)
-npm test                     # 514 tests · npm run lint · npm run typecheck
+npm test                     # 527 tests · npm run lint · npm run typecheck
 ```
 
 With Supabase: fill the Supabase variables in `.env.local`, then `npm run db:reset` (schema + seed). More in [Setup](#setup).
 
-### Honest limitations
+### Known limitations & next steps
 
-- **No real login.** The person switcher decides who you are; permissions are checked on the server for every write and every assistant tool, but not by database role.
-- **Nothing is actually sent.** No email, Slack or call; approved items are logged and labelled as demo.
-- **Free-tier AI.** Groq and Gemini free limits apply; when a model is used up the app moves down the chain and finally to rules, so wording quality can drop on a busy day. The `anthropic` provider is not wired.
-- **The in-memory store isn't shared** between serverless instances; production uses Supabase.
-- **Fictional content.** Policy documents are short fictional summaries; the company on letters is fictional and the PDF says SAMPLE.
-- See also [What I'd do with 2 more days](#what-id-do-with-2-more-days).
+| Limitation | Next step |
+|---|---|
+| **Demo identity, no real auth.** The person switcher (`?as=`) decides who you are. Every write and every assistant tool is permission-checked on the server, and `/api/state` sends each person only their own rows, but anyone can pick any person. | Supabase Auth (magic link) or company SSO; identity from the session, not the URL. |
+| **Without login, role scoping is filtering, not security.** The public (anon) Supabase key can read the demo tables the browser uses for live sync (people, plans, tasks, feedback, proposals, agent messages, activity, documents, pulses). Sensitive tables are server-only: letters, exits and exit surveys, anonymous questions, Joiner Circle, AI logs and usage, knowledge-check attempts, pods, relocation and pre-joining documents. | Real auth + per-role RLS policies (a joiner reads their own rows, a manager their joiners'), and Realtime on those policies. |
+| **Health thresholds are assumptions.** Points per signal and the bands (`HEALTH` in `src/lib/health.ts`) are configurable defaults, not fitted to data. | Calibrate on real outcomes (who left early, who struggled at Day 90); review the bands with HR. |
+| **Document retrieval is BM25** with a grounding check (`src/lib/docs/search.ts`). Fine for a small policy set; misses paraphrases. | Hybrid search: BM25 + embeddings in pgvector, measured on an eval set of real questions. |
+| **Single tenant.** One company, one set of templates and policies. | A tenant id on every table, enforced by RLS. |
+| **Nothing is actually sent.** No email, Slack or call; approved items are logged and labelled as demo. | Slack / email delivery behind a flag, with receipts in `events`. |
+| **Free-tier AI.** When a model's free limit is used up the app moves down the chain and finally to rules, so wording can be plainer on a busy day. The `anthropic` provider is not wired. | Paid tier or a self-hosted model for production traffic. |
+| **Fictional content.** Policy documents are short fictional summaries; the company on letters is fictional and the PDF says SAMPLE. | Load the real handbook and templates. |
+
+The in-memory store (no Supabase variables) is for local runs only; it isn't shared between serverless instances. Daily AI limits (Ask Pravah per person, anonymous questions per network address) are atomic counter rows in the database, so they hold across instances. More in [What I'd do with 2 more days](#what-id-do-with-2-more-days).
 
 ## Problem and users
 
@@ -219,7 +225,7 @@ New joiners are already anxious about measuring up; a leaderboard would turn onb
 | Rules first | Spam, gibberish, too-short, vague and duplicate checks run before any LLM call; documents answer what they can. Only what's left reaches the model |
 | Answer cache | Normalised question + role + document versions → cached answer for 24 h (`ai_cache`). A hit makes no LLM call and shows a "cached" chip. Helpdesk agent decisions, review summaries and document fixes are cached too |
 | Model by feature | Ask Pravah, the helpdesk and the review pack start at `LLM_MODEL` (default `openai/gpt-oss-120b`); agent drafts, Analyst wording, content gaps, summaries and the rest start at `LLM_MODEL_SMALL` (default `openai/gpt-oss-20b`); each then falls back down the chain (see "AI capacity on free tiers") |
-| Per-user limits | Assistant 20 questions per person per day (server); anonymous 3 per browser per day (client) + 10 per hashed address (server, in memory). Friendly message, rules answers still work |
+| Per-user limits | Assistant 20 questions per person per day (server); anonymous 3 per browser per day (client) + 10 per hashed address (server). Both server limits are atomic counter rows in the database (`ai_usage_take`), so they hold across serverless instances. Friendly message, rules answers still work |
 | Batching | One call per agent run for all drafts; Helpdesk agent board lines are batched into agent runs |
 | Global budget | `AI_DAILY_CALL_LIMIT` (default 600) per real UTC day. When reached, every feature falls back to rules with an **"AI offline — daily limit"** badge |
 | Visibility | HR › AI Control Room (`/hr/ai`) › "AI usage": calls today vs limit, cache hit rate, tokens in / out, fallbacks, and a per-feature table (assistant, anonymous answers, Helpdesk agent, agents, knowledge checks, review pack, document fixes, 2-minute summaries, expectation check, attention insights) |
@@ -281,7 +287,7 @@ HR › **AI Control Room** (`/hr/ai`) shows the AI layer's internals. It's a top
 
 A joiner can ask HR a question with no name attached — from a card on their dashboard or the "Ask anonymously" tab in the Ask Pravah drawer. Rules in `src/lib/anon.ts`, server in `src/lib/server/anon.ts`.
 
-- **Nothing identifying is stored.** The browser sends only `{ question, department }` — a plain `fetch` without the tab id other writes carry, with `referrerPolicy: "no-referrer"` (the page URL holds `?as=`, which a default Referer header would send) and no credentials; the zod schema drops any other key. The row holds the text, the simulated **day** (no time of day), the department **only if 3+ joiners share it** (otherwise null), a status and HR's reply. Asking writes no event. **What the app can't promise:** like every HTTP request, the question reaches the server with the network address. The app reads it only for the spam throttle below (hashed, in memory, never stored), but Vercel's platform request logs record the address, time and path of every request, this one included, outside the app's control. A production version would issue an anonymous token at the edge and keep addresses out of logs.
+- **Nothing identifying is stored.** The browser sends only `{ question, department }` — a plain `fetch` without the tab id other writes carry, with `referrerPolicy: "no-referrer"` (the page URL holds `?as=`, which a default Referer header would send) and no credentials; the zod schema drops any other key. The row holds the text, the simulated **day** (no time of day), the department **only if 3+ joiners share it** (otherwise null), a status and HR's reply. Asking writes no event. **What the app can't promise:** like every HTTP request, the question reaches the server with the network address. The app reads it only for the spam throttle below (HMAC'd with a daily salt; the address is never stored), but Vercel's platform request logs record the address, time and path of every request, this one included, outside the app's control. A production version would issue an anonymous token at the edge and keep addresses out of logs.
 - **AI-first triage** (`src/lib/triage.ts`, `src/lib/server/anon.ts`). Every question goes through the same pipeline; rules run first and only what's left reaches the model:
 
   ```
@@ -297,7 +303,7 @@ A joiner can ask HR a question with no name attached — from a card on their da
   ```
 - **HR approves, AI drafts.** HR › "Anonymous questions" has four tabs: **Needs HR** (sorted by Me-too count, each with the AI's reason and a drafted reply to approve, edit or replace), **Held**, **Answered** and **Hidden**. Actions: *Approve & publish*, *Hide*, *Mark as spam*. A draft with an `[add …]` placeholder can't be published. **Nothing enters the public "Answered questions" FAQ without an HR approval click** — answers from documents are private to the asker.
 - **Live HR queue.** The queue updates through a Supabase Realtime **broadcast** on the `anon-questions` channel, sent by a statement-level trigger on `anon_questions` (`anon_questions_ping`). The message is only `{op}` — no row, no text, no identity — and the HR view refetches through the server. (Making the table itself readable to the browser would expose pending and held text to anyone with the publishable key.) Asking still writes no event row. In memory mode it polls every 5 s.
-- **Spam and quality guards, still anonymous.** 3 questions per day per browser (a `localStorage` counter, wrapped in try/catch) plus an in-memory server throttle of 10 per day keyed by a SHA-256 of the address and a random salt that is regenerated daily and never stored. *In production* this would be a daily-rotating salted token issued at the edge, so even the throttle never sees an address.
+- **Spam and quality guards, still anonymous.** 3 questions per day per browser (a `localStorage` counter, wrapped in try/catch) plus a server throttle of 10 per day: an atomic counter row in `ai_usage` (`ai_usage_take`, migration `018_limits.sql`), so it holds across serverless instances. The row key is an HMAC of the address with a salt that changes every day and is derived from a server-only secret that never goes into the database, so the table holds no address. *In production* this would be a daily-rotating salted token issued at the edge, so even the throttle never sees an address.
 - **Question insights.** HR › "Question insights": topic counts for **all** questions — including those the documents answered — top recurring questions and document gaps. HR › "Content gaps" combines recurring questions with knowledge-check misses.
 - **Agent board.** Helpdesk agent decisions appear in plain English on the next agent run ("Helpdesk: answered from Leave policy summary", "Helpdesk: sent to HR — depends on personal situation"), batched, so there are no per-question timestamps.
 - **Safety.** A question mentioning harassment, POSH, abuse, threats or self-harm is **never stored, queued or shown in the FAQ**. The person sees a respectful message with the Internal Committee route (ic@acevector.example), Meera Joshi, the ethics line and emergency / Tele-MANAS support.
@@ -636,14 +642,14 @@ Status key: ✅ built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 514 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
+| Tests (40+) | ✅ 527 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
 | Vercel deploy | ✅ | Live at https://pravah-onboard.vercel.app (auto-deploys from `main`) |
 
 ## What I'd do with 2 more days
 
 1. **Real login** (Supabase Auth with magic links) and RLS policies per role, so the server checks become database checks too.
 2. **Real delivery** of approved nudges (Slack webhook / email) behind a feature flag, with delivery receipts in `events`.
-3. **Anonymous token at the edge:** a daily-rotating salted token issued by middleware, replacing the in-memory throttle, so rate limits survive serverless restarts without ever seeing an address.
+3. **Anonymous token at the edge:** a daily-rotating salted token issued by middleware, so the anonymous throttle never sees a network address at all.
 4. **Evaluation set** for the LLM parts: recorded assistant questions, Helpdesk agent examples and review packs, checked in CI for grounding, routing accuracy and tone.
 5. **Template editor** in HR with versioning, so a running joiner's plan isn't changed by a template edit.
 6. **Weekly manager digest:** one email-style page each Monday per manager — each joiner's pulse trend, expectation check, what's late, and the 1:1 prompts — so nothing depends on opening the dashboard.

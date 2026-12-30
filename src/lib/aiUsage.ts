@@ -20,9 +20,9 @@ export const AI_LIMITS = {
   DAILY_CALLS: 600,
   /** Per person per day. */
   ASSISTANT_PER_USER: 20,
-  /** Per browser per day (localStorage), plus a server-side in-memory throttle. */
+  /** Per browser per day (localStorage), plus the server-side throttle below. */
   ANON_PER_BROWSER: 3,
-  /** Server throttle per network address per day (in memory only; offices share addresses, so it's higher). */
+  /** Server throttle per network address per day (database counter, address HMAC'd with a daily salt; offices share addresses, so it's higher). */
   ANON_SERVER_PER_DAY: 10,
   /** Cached document answers live this long. */
   ANSWER_TTL_HOURS: 24,

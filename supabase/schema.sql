@@ -285,6 +285,19 @@ returns void language sql as $$
     fallbacks = ai_usage.fallbacks + excluded.fallbacks;
 $$;
 revoke all on function ai_usage_bump(date, text, int, int, int, int, int) from public, anon, authenticated;
+-- Daily limits (per person, anonymous): take one if under the limit, atomically (migrations/018_limits.sql).
+-- Returns the new count, or null when the limit was already reached (nothing is counted then).
+create or replace function ai_usage_take(p_day date, p_key text, p_limit int)
+returns int language plpgsql as $$
+declare n int;
+begin
+  if p_limit <= 0 then return null; end if;
+  insert into ai_usage (id, day, key, calls) values (p_day::text || '|' || p_key, p_day, p_key, 1)
+  on conflict (id) do update set calls = ai_usage.calls + 1 where ai_usage.calls < p_limit
+  returning calls into n;
+  return n;
+end $$;
+revoke all on function ai_usage_take(date, text, int) from public, anon, authenticated;
 create table if not exists ai_cache (
   id text primary key,              -- feature:hash
   feature text not null,

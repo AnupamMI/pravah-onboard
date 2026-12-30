@@ -36,6 +36,8 @@ export interface Store {
   upsert(table: Table, row: Row): Promise<void>;
   /** Atomically add to today's AI usage counters (one row per day + key). */
   bumpUsage(day: string, key: string, delta: UsageDelta): Promise<void>;
+  /** Atomically count one use of a daily limit: the new count, or null if `limit` was already reached (nothing counted). */
+  takeUsage(day: string, key: string, limit: number): Promise<number | null>;
   // Atomic writes (one transaction each; see supabase/migrations/010_atomic_writes.sql). A row that changed since the
   // caller read it → StoreConflict, and nothing is written.
   /** Task status change + its event, if the task's status is still `expected`. */
@@ -132,6 +134,11 @@ function supabaseStore(client: SupabaseClient): Store {
     async bumpUsage(day, key, d) {
       const { error } = await client.rpc("ai_usage_bump", { p_day: day, p_key: key, p_calls: d.calls ?? 0, p_hits: d.cache_hits ?? 0, p_in: d.tokens_in ?? 0, p_out: d.tokens_out ?? 0, p_fallbacks: d.fallbacks ?? 0 });
       check(error, "bump ai_usage");
+    },
+    async takeUsage(day, key, limit) {
+      const { data, error } = await client.rpc("ai_usage_take", { p_day: day, p_key: key, p_limit: limit });
+      check(error, "take ai_usage");
+      return data === null || data === undefined ? null : Number(data);
     },
     async updateTaskStatus(taskId, expected, patch, event) {
       rpcCheck(await client.rpc("update_task_status", { p_task_id: taskId, p_expected_status: expected, p_patch: patch, p_event: event }), "update task");
@@ -292,6 +299,18 @@ export function memoryStore(mem: Mem): Store {
         mem.ai_usage.push(row);
       }
       for (const k of ["calls", "cache_hits", "tokens_in", "tokens_out", "fallbacks"] as const) row[k] = Number(row[k] ?? 0) + (d[k] ?? 0);
+    },
+    // Check and count with no await in between, like the Postgres function.
+    async takeUsage(day, key, limit) {
+      const id = `${day}|${key}`;
+      let row = mem.ai_usage.find((r) => r.id === id);
+      if (limit <= 0 || Number(row?.calls ?? 0) >= limit) return null;
+      if (!row) {
+        row = { id, day, key, calls: 0, cache_hits: 0, tokens_in: 0, tokens_out: 0, fallbacks: 0 };
+        mem.ai_usage.push(row);
+      }
+      row.calls = Number(row.calls ?? 0) + 1;
+      return Number(row.calls);
     },
     // The atomic writes: every check runs first, then every write, with no await in between — so, like the Postgres
     // functions, either all rows are written or none, and no other request can slip in between check and write.

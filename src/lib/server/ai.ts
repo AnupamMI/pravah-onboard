@@ -1,7 +1,7 @@
 // AI usage controls (server): daily budget, usage counters, answer cache, per-person limits, anonymous throttle.
 // Rules decide what reaches the model; this module decides whether it may, and counts what it cost.
 import "server-only";
-import { createHash, randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { AUDIT_FEATURE_OF, classifyFailure } from "@/lib/aiAudit";
 import { AI_LIMITS, BUDGET_REASON, dailyLimit, isFeatureKey, summariseUsage, type AiFeature, type UsageRow, type UsageSummary } from "@/lib/aiUsage";
 import type { ChatMessage, ChatOptions, ChatResult, LlmProvider, ToolDef } from "@/lib/assistant/llm-types";
@@ -122,37 +122,52 @@ export async function cacheSet<T>(key: string, feature: AiFeature, value: T, ttl
 }
 
 // ------------------------------------------------------------------ per-person limits
-/** Uses one of the person's daily calls for `feature`. ok:false once the limit is reached (nothing is counted then). */
+/**
+ * Uses one of the person's daily calls for `feature`. ok:false once the limit is reached (nothing is counted then).
+ * One atomic counter row in the database (ai_usage_take), so the limit holds across serverless instances.
+ */
 export async function takeUserQuota(actorId: string, feature: AiFeature, limit: number, store: Store = getStore()): Promise<{ ok: boolean; used: number; limit: number }> {
-  const key = `user:${actorId}:${feature}` as const;
-  const row = await store.get<UsageRow>("ai_usage", `${realDay()}|${key}`).catch(() => null);
-  const used = Number(row?.calls ?? 0);
-  if (used >= limit) return { ok: false, used, limit };
-  await recordUsage(key, { calls: 1 }, store);
-  return { ok: true, used: used + 1, limit };
-}
-
-// ------------------------------------------------------------------ anonymous throttle (in memory, nothing stored)
-// Keyed by a hash of the network address with a random salt that is regenerated every day and never leaves this
-// process. Nothing is written anywhere; a restart forgets it. (Production: a daily-rotating salted token instead.)
-const throttle = { day: "", salt: "", counts: new Map<string, number>() };
-
-export function anonThrottle(address: string | null, limit: number = AI_LIMITS.ANON_SERVER_PER_DAY, now: Date = new Date()): { ok: boolean } {
-  const day = realDay(now);
-  if (throttle.day !== day) {
-    throttle.day = day;
-    throttle.salt = randomBytes(16).toString("hex");
-    throttle.counts.clear();
+  const key = `user:${actorId}:${feature}`;
+  try {
+    const n = await store.takeUsage(realDay(), key, limit);
+    return n === null ? { ok: false, used: limit, limit } : { ok: true, used: n, limit };
+  } catch (e) {
+    // Database function not there yet (before migration 018) or unreachable: the older read-then-count path.
+    console.error("ai limit:", (e as Error).message);
+    const row = await store.get<UsageRow>("ai_usage", `${realDay()}|${key}`).catch(() => null);
+    const used = Number(row?.calls ?? 0);
+    if (used >= limit) return { ok: false, used, limit };
+    await recordUsage(key as `user:${string}`, { calls: 1 }, store);
+    return { ok: true, used: used + 1, limit };
   }
-  const key = createHash("sha256").update(`${throttle.salt}|${address ?? "unknown"}`).digest("hex").slice(0, 16);
-  const n = throttle.counts.get(key) ?? 0;
-  if (n >= limit) return { ok: false };
-  throttle.counts.set(key, n + 1);
-  return { ok: true };
 }
 
-/** Tests only. */
-export function resetAnonThrottle() {
-  throttle.day = "";
-  throttle.counts.clear();
+// ------------------------------------------------------------------ anonymous throttle (database counter, no address stored)
+// A daily counter row per network address, in ai_usage (server only), so the limit holds across serverless instances.
+// The row key is an HMAC of the address with a salt that changes every day; the salt is derived from a server-only
+// secret (never stored in the database), so the table holds no addresses and nothing that maps back to one without
+// that secret. Without a server secret (memory mode, one process) the salt is random per process.
+const PROCESS_SECRET = randomBytes(32).toString("hex");
+const throttleSecret = () => process.env.SUPABASE_SERVICE_ROLE_KEY || PROCESS_SECRET;
+const daySalt = (day: string) => createHmac("sha256", throttleSecret()).update(`pravah-anon-throttle|${day}`).digest();
+export const anonKey = (address: string | null, day: string) => `anon:${createHmac("sha256", daySalt(day)).update(address ?? "unknown").digest("hex").slice(0, 16)}`;
+const fallback = { day: "", counts: new Map<string, number>() };
+
+export async function anonThrottle(address: string | null, limit: number = AI_LIMITS.ANON_SERVER_PER_DAY, now: Date = new Date(), store: Store = getStore()): Promise<{ ok: boolean }> {
+  const day = realDay(now);
+  const key = anonKey(address, day);
+  try {
+    return { ok: (await store.takeUsage(day, key, limit)) !== null };
+  } catch (e) {
+    // Database unreachable (or before migration 018): this instance's own count, as before.
+    console.error("anon limit:", (e as Error).message);
+    if (fallback.day !== day) {
+      fallback.day = day;
+      fallback.counts.clear();
+    }
+    const n = fallback.counts.get(key) ?? 0;
+    if (n >= limit) return { ok: false };
+    fallback.counts.set(key, n + 1);
+    return { ok: true };
+  }
 }

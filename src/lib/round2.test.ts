@@ -14,7 +14,7 @@ import { findDuplicate, isVague, rulesFirst } from "@/lib/triage";
 import type { Employee, Pulse } from "@/lib/types";
 import { minReadSeconds, VERIFY } from "@/lib/verification";
 import { joinerSummary } from "@/lib/views";
-import { anonThrottle, budgetExhausted, cacheGet, cacheSet, resetAnonThrottle, takeUserQuota, trackLlm, usageSummary } from "@/lib/server/ai";
+import { anonKey, anonThrottle, budgetExhausted, cacheGet, cacheSet, takeUserQuota, trackLlm, usageSummary } from "@/lib/server/ai";
 import { askAnonymous, askAnonymousThrottled, classifyRest, hrQuestions, moderateAnonymous, questionInsights, replyAnonymous } from "@/lib/server/anon";
 import { submitPulse } from "@/lib/server/pulse";
 import { reviewSummary } from "@/lib/server/review";
@@ -41,7 +41,6 @@ let store: Store;
 beforeEach(() => {
   mem = freshMemory();
   store = memoryStore(mem);
-  resetAnonThrottle();
 });
 const rows = () => mem.anon_questions as unknown as AnonQuestion[];
 const ask = (question: string, llm: LlmProvider = OFFLINE, small: LlmProvider = OFFLINE) => askAnonymous({ question, department: "HR" }, store, llm, small);
@@ -230,8 +229,8 @@ describe("anonymous triage: each class", () => {
   it("ic_route: harassment questions are never stored or queued — even past every limit", async () => {
     const before = rows().length;
     expect((await ask("My colleague keeps harassing me after work, what do I do?")).route).toBe("safety");
-    for (let i = 0; i < AI_LIMITS.ANON_SERVER_PER_DAY + 2; i++) anonThrottle("10.0.0.9");
-    expect((await askAnonymousThrottled({ question: "Someone is threatening me", department: null }, "10.0.0.9")).route).toBe("safety");
+    for (let i = 0; i < AI_LIMITS.ANON_SERVER_PER_DAY + 2; i++) await anonThrottle("10.0.0.9", undefined, undefined, store);
+    expect((await askAnonymousThrottled({ question: "Someone is threatening me", department: null }, "10.0.0.9", store)).route).toBe("safety");
     expect(rows().length).toBe(before);
     expect(isSafetyQuestion("POSH complaint")).toBe(true);
   });
@@ -302,11 +301,16 @@ describe("anonymous rate limits", () => {
     expect(remainingToday(broken, 3)).toBe(3);
   });
 
-  it("the server throttle (in memory, hashed address) stops normal questions past its limit", async () => {
-    for (let i = 0; i < AI_LIMITS.ANON_SERVER_PER_DAY; i++) expect(anonThrottle("10.1.1.1").ok).toBe(true);
-    expect(anonThrottle("10.1.1.1").ok).toBe(false);
-    expect(anonThrottle("10.1.1.2").ok).toBe(true);
-    await expect(askAnonymousThrottled({ question: "Where do I park my bike at the office?", department: null }, "10.1.1.1")).rejects.toMatchObject({ status: 429 });
+  it("the server throttle (database counter, hashed address) stops normal questions past its limit", async () => {
+    const take = (ip: string) => anonThrottle(ip, undefined, undefined, store);
+    for (let i = 0; i < AI_LIMITS.ANON_SERVER_PER_DAY; i++) expect((await take("10.1.1.1")).ok).toBe(true);
+    expect((await take("10.1.1.1")).ok).toBe(false);
+    expect((await take("10.1.1.2")).ok).toBe(true);
+    await expect(askAnonymousThrottled({ question: "Where do I park my bike at the office?", department: null }, "10.1.1.1", store)).rejects.toMatchObject({ status: 429 });
+    // The counter row holds no address: only a daily-salted HMAC.
+    const ids = (mem.ai_usage as { id: string }[]).map((r) => r.id).join(" ");
+    expect(ids).not.toContain("10.1.1");
+    expect(ids).toContain(anonKey("10.1.1.1", new Date().toISOString().slice(0, 10)));
   });
 });
 

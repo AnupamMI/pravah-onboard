@@ -4,8 +4,8 @@
 // can't be matched against someone's activity), the department only if at least ANON.MIN_DEPT_GROUP joiners share
 // it, a status, and HR's public reply. The request body carries only the question and department — no user id,
 // email, session or browser-tab id, and no Referer (the page URL holds ?as=). Nothing identifying is stored. The
-// network address arrives with every HTTP request: the app reads it only for the in-memory throttle (hashed with a
-// daily random salt, never stored); the hosting platform's own request logs are outside the app.
+// network address arrives with every HTTP request: the app reads it only for the daily throttle (a database counter
+// keyed by a daily-salted HMAC of it; the address is never stored); the hosting platform's own request logs are outside the app.
 //
 // Safety: a question about harassment, POSH, abuse, threats or self-harm is never stored or queued as a normal
 // question and never reaches the public FAQ. The person sees the Internal Committee route and support instead.

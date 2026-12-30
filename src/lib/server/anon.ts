@@ -333,12 +333,13 @@ export async function takeBoardQueue(store: Store, day: string): Promise<string[
 }
 
 /**
- * The route's entry point: the in-memory throttle (per hashed network address, nothing stored) applies to normal
- * questions only — a safety question always gets the Internal Committee route, whatever the count.
+ * The route's entry point: the daily throttle (a database counter per network address, keyed by a daily-salted HMAC —
+ * no address is stored) applies to normal questions only — a safety question always gets the Internal Committee
+ * route, whatever the count.
  */
-export async function askAnonymousThrottled(input: { question: string; department?: string | null }, address: string | null) {
-  if (!isSafetyQuestion(input.question) && !anonThrottle(address).ok) {
+export async function askAnonymousThrottled(input: { question: string; department?: string | null }, address: string | null, store: Store = getStore()) {
+  if (!isSafetyQuestion(input.question) && !(await anonThrottle(address, undefined, undefined, store)).ok) {
     throw new ActionError("That's a lot of questions from this network today — please try again tomorrow, or write to meera@acevector.example.", 429);
   }
-  return askAnonymous(input);
+  return askAnonymous(input, store);
 }
