@@ -80,7 +80,7 @@ employee data it is not. The design below closes the first three rows.
 
 ## 3. Rollout steps
 
-Do these in order on a staging project first. None of them has been done.
+One-time setup, on a staging project first. None of it has been done, and none of it changes the live app by itself.
 
 1. **Create OAuth clients** (free):
    - Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web). Authorised redirect URI:
@@ -91,21 +91,77 @@ Do these in order on a staging project first. None of them has been done.
    and secret there; they never go in this repo or in Vercel). Keep Email enabled for magic links. Authentication → URL
    Configuration: Site URL = the app's URL; add `https://<app>/auth/callback` (and `http://localhost:3000/auth/callback`
    for local testing) to the redirect allow-list.
-3. **Map users to employees**: make sure each employee's `email` in `employees` is the address they sign in with.
-   Linking happens automatically on first login (verified email). To pre-link or fix one, set
-   `employees.auth_user_id` to the user's id from Authentication → Users.
-4. **Apply the migration**: run `supabase/auth/020_auth_rls.sql` in the Supabase SQL Editor. It is deliberately
-   **outside** `supabase/migrations/`, so `npm run db:migrate` never applies it by accident. From this moment the
-   anon key reads nothing, so do step 5 straight after.
-5. **Set `DEMO_MODE=false`** in the deployment's environment variables and redeploy. Turn off the nightly demo reset
-   (remove the cron from `vercel.json` and `CRON_SECRET`) — it wipes data, which is right for a demo only.
-6. **Check**: sign in as a joiner, a manager, a buddy and HR, and confirm each sees only their rows; confirm
-   `/hr/ai` is refused for non-HR; confirm the REST API with the anon key returns permission denied.
 
-**To roll back**: set `DEMO_MODE=true` and re-run the read policies from `supabase/schema.sql`
-(the `*_read` block); `auth_user_id` can stay.
+Then switch over in the order in [section 4](#4-switching-on-real-login-what-changes).
 
-## 4. Out of scope
+## 4. Switching on real login: what changes
+
+### What breaks or changes when `DEMO_MODE=false`
+
+| Area | Today (demo) | With real login |
+|---|---|---|
+| **Who you are** | The person switcher (`?as=`, `actorId`) | Only the verified session's employee. The switcher is gone from the header (your name + **Sign out** instead); `?as=` in a link and `actorId` in a request body are ignored, so an old deep link opens as *you*. |
+| **Pages and APIs** | Open | Every page except `/`, `/login`, `/auth/*` and `/verify` redirects to `/login`; APIs answer 401 without a session. |
+| **Live sync (Realtime)** | The browser subscribes with the anon key | The browser's Supabase client must carry the session (`@supabase/ssr` cookies). Once the migration is applied, Realtime delivers only changes to rows that person may read, and a signed-out browser gets nothing. Data still always comes from `/api/state`. |
+| **`/demo` split screen** | Joiner, manager and HR side by side, each pane its own `?as=` | Needs a login, and all three panes become the signed-in person (`?as=` is ignored), so the three-role view stops making sense. Take it out of the navigation for a real deployment. |
+| **Nightly reset (cron)** | `/api/cron/demo-reset` re-seeds the demo data every night | **Must be removed before real data exists**: it wipes the database. Delete the `crons` entry in `vercel.json` and the `CRON_SECRET` env var. Without `CRON_SECRET` the route refuses to run (503). |
+| **Anon key** | Reads the 12 demo tables (`*_read` policies) | Reads nothing: the migration drops those policies and revokes every anon grant. The REST API answers "permission denied" without a session. |
+| **Time slider** | Per-browser preview | Unchanged (preview only, writes off). |
+
+**Linking existing employees to logins.** Nothing is imported. On first sign-in the server matches the session's
+**verified** email to `employees.email` (case-insensitive) and stores the user's id in `employees.auth_user_id`; from
+then on it matches by that id. An unverified or unknown email, or an employee already linked to another user, never
+matches: the person is signed out with a plain message. Before switching, make sure every `employees.email` is the
+address people sign in with. To fix one by hand, set `employees.auth_user_id` to the user's id from
+Authentication → Users.
+
+### Order of steps (no downtime)
+
+The demo's read policies are granted to `anon, authenticated`, so signed-in browsers keep reading and receiving live
+updates until the migration narrows them. That allows switching the app first and tightening the database second:
+
+1. **Add the link column** (additive, harmless to the running demo):
+   `alter table employees add column if not exists auth_user_id uuid unique;`
+2. **Stop the nightly reset**: remove the cron from `vercel.json` and delete `CRON_SECRET`.
+3. **Set `DEMO_MODE=false`** in the Vercel environment, then merge and deploy the branch. From here everyone signs in;
+   reads still work under the old policies, so nothing goes dark.
+4. **Sign in once as a joiner, a manager, a buddy and HR**: this links them, and checks each sees only their own data
+   in the app and `/hr/ai` is refused for non-HR.
+5. **Apply `supabase/auth/020_auth_rls.sql`** in the SQL Editor (it is outside `supabase/migrations/`, so
+   `npm run db:migrate` never applies it by accident). Browsers already hold sessions, so live sync carries on, now
+   scoped per role.
+6. **Check the database**: the REST API with the anon key returns permission denied; signed in, each role reads only
+   the rows in the table above.
+
+Between steps 3 and 5 the database is still as open as today's demo (signed-in users can read every demo table
+through the REST API). Keep that window short, and do step 1 to 6 in one sitting.
+
+### Rollback
+
+- **App only** (before step 5): set `DEMO_MODE=true` and redeploy. The person switcher is back; `auth_user_id` can stay.
+- **After the migration** (step 5): also restore the demo reads in the SQL Editor. The migration revoked every anon
+  grant, so recreate both the grant and the policy for each demo table:
+
+  ```sql
+  do $$
+  declare t text;
+  begin
+    -- employees: every column except auth_user_id (never readable by browsers).
+    grant select (id, name, department, designation, manager_id, buddy_id, joining_date, role, email, demo_added) on employees to anon;
+    foreach t in array array['employees', 'journey_templates', 'template_activities', 'tasks', 'feedback', 'nudges',
+                             'agent_messages', 'events', 'documents', 'app_clock', 'pulses', 'meetings'] loop
+      if t <> 'employees' then execute format('grant select on %I to anon', t); end if;
+      execute format('drop policy if exists %I on %I', t || '_read', t);
+      execute format('create policy %I on %I for select to anon, authenticated using (true)', t || '_read', t);
+    end loop;
+  end $$;
+  ```
+
+  The per-role policies can stay: policies add up, so the broad `*_read` ones make the demo readable again.
+- **Nightly reset**: put the cron back in `vercel.json` and set a new `CRON_SECRET`. Only for a demo, never with real
+  data.
+
+## 5. Out of scope
 
 - **SAML SSO** (Okta, Entra SAML, Google Workspace SAML) needs a paid Supabase plan. It would be a configuration step in
   Supabase (Authentication → SSO) plus `signInWithSSO({ domain })` on the login page; **it is not built or claimed
@@ -116,7 +172,7 @@ Do these in order on a staging project first. None of them has been done.
   not *what* each role may do.
 - Rate limiting of the login endpoints is left to Supabase Auth's built-in limits.
 
-## 5. Tests
+## 6. Tests
 
 All run offline: the database tests use PGlite (real Postgres in memory) with a stubbed `auth.uid()`; the Supabase
 session is mocked. Nothing touches the live database.

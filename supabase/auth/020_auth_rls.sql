@@ -1,8 +1,8 @@
 -- Real login + per-role database security (branch feat/auth-rls; NOT applied to the live database).
 -- Deliberately outside supabase/migrations/: `npm run db:migrate` must never apply it by accident. Apply it by hand
--- (Supabase SQL Editor) as step 4 of docs/SECURITY.md › Rollout.
+-- (Supabase SQL Editor) as step 5 of docs/SECURITY.md › "Switching on real login: what changes".
 -- Needs supabase/migrations/021_meetings.sql applied first (the meetings table).
--- Apply only together with DEMO_MODE=false and Supabase Auth configured (docs/SECURITY.md › Rollout): it removes every
+-- Apply only after DEMO_MODE=false is deployed and Supabase Auth is configured (same section, steps 1-4): it removes every
 -- anon read, so the public demo's browser reads and Realtime stop working for signed-out visitors.
 --
 -- 1. employees.auth_user_id links a Supabase Auth user to the HRMS record (set by the server on first login when the

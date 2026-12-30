@@ -1,5 +1,6 @@
 // Per-role database security (supabase/auth/020_auth_rls.sql) in real Postgres (PGlite, in memory — never the live
 // database): what each signed-in role can and can't read, table by table; anon reads nothing; nobody writes directly.
+import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import { testDb } from "@/test/pgHarness";
@@ -207,5 +208,30 @@ describe("everyone", () => {
     await expect(as("meera", "update tasks set status = 'completed'")).rejects.toThrow(/permission denied/);
     await expect(as("sneha", "insert into feedback (id, employee_id, author_id, kind, rating, text) values ('f', 'emp_sneha', 'emp_sneha', 'manager_note', 5, 'x')")).rejects.toThrow(/permission denied/);
     await expect(as("ananya", "delete from nudges")).rejects.toThrow(/permission denied/);
+  });
+});
+
+// The rollback in docs/SECURITY.md › "Switching on real login" must really bring the demo's reads back — run the SQL
+// exactly as the document prints it, on a fresh database with the migration applied.
+describe("rollback SQL from docs/SECURITY.md", () => {
+  it("restores the demo's anon reads on every demo table, but never the auth_user_id column", async () => {
+    const doc = readFileSync("docs/SECURITY.md", "utf8");
+    const sql = doc.slice(doc.indexOf("### Rollback")).match(/```sql\n([\s\S]*?)```/)![1];
+    const fresh = await testDb(["supabase/schema.sql", "supabase/seed.sql", "supabase/auth/020_auth_rls.sql"]);
+    const anon = async (q: string) => {
+      await fresh.exec("reset role; set role anon;");
+      try {
+        return (await fresh.query<Record<string, unknown>>(q)).rows;
+      } finally {
+        await fresh.exec("reset role;");
+      }
+    };
+    await expect(anon("select id from tasks")).rejects.toThrow(/permission denied/); // the migration closed it
+    await fresh.exec(sql);
+    for (const t of ["journey_templates", "template_activities", "tasks", "feedback", "documents", "app_clock", "pulses", "meetings"]) expect((await anon(`select * from ${t}`)).length, t).toBeGreaterThan(0);
+    for (const t of ["nudges", "agent_messages", "events"]) await expect(anon(`select * from ${t}`), t).resolves.toBeDefined(); // readable (empty in the seed)
+    expect((await anon("select id, name, role from employees")).length).toBeGreaterThan(5);
+    await expect(anon("select auth_user_id from employees")).rejects.toThrow(/permission denied/);
+    await expect(anon("insert into app_clock (today) values ('2027-01-01')")).rejects.toThrow(/permission denied/);
   });
 });
