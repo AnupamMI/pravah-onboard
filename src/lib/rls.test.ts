@@ -1,0 +1,137 @@
+// Per-role database security (supabase/auth/020_auth_rls.sql) in real Postgres (PGlite, in memory — never the live
+// database): what each signed-in role can and can't read, table by table; anon reads nothing; nobody writes directly.
+import type { PGlite } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+import { testDb } from "@/test/pgHarness";
+
+const UID = {
+  sneha: "00000000-0000-4000-8000-000000000001", // joiner (manager Ananya, buddy Pooja)
+  rohan: "00000000-0000-4000-8000-000000000002", // joiner (manager Ananya, buddy Pooja)
+  ananya: "00000000-0000-4000-8000-000000000003", // manager of Sneha + Rohan
+  pooja: "00000000-0000-4000-8000-000000000004", // buddy of Sneha + Rohan
+  meera: "00000000-0000-4000-8000-000000000005", // HR
+  stranger: "00000000-0000-4000-8000-000000000009", // signed in, but no employee record
+};
+let db: PGlite;
+
+beforeAll(async () => {
+  db = await testDb(["supabase/schema.sql", "supabase/seed.sql", "supabase/auth/020_auth_rls.sql"]);
+  await db.exec(`
+    update employees set auth_user_id = '${UID.sneha}' where id = 'emp_sneha';
+    update employees set auth_user_id = '${UID.rohan}' where id = 'emp_rohan';
+    update employees set auth_user_id = '${UID.ananya}' where id = 'emp_ananya';
+    update employees set auth_user_id = '${UID.pooja}' where id = 'emp_pooja';
+    update employees set auth_user_id = '${UID.meera}' where id = 'emp_meera';
+    insert into nudges (id, employee_id, agent, kind, recipient_role, recipient_id, reason, draft_text) values
+      ('n_to_sneha', 'emp_sneha', 'followup', 'reminder', 'joiner', 'emp_sneha', 'overdue:a', 'x'),
+      ('n_to_manager_about_sneha', 'emp_sneha', 'followup', 'escalation', 'manager', 'emp_ananya', 'overdue:b', 'x'),
+      ('n_to_hr_about_sneha', 'emp_sneha', 'followup', 'escalation', 'hr', 'emp_meera', 'overdue:c', 'x'),
+      ('n_to_rohan', 'emp_rohan', 'followup', 'reminder', 'joiner', 'emp_rohan', 'overdue:d', 'x'),
+      ('n_to_aarav', 'emp_aarav', 'followup', 'reminder', 'joiner', 'emp_aarav', 'overdue:e', 'x');
+    insert into agent_messages (id, run_id, from_agent, to_agent, content) values ('m1', 'r1', 'risk', 'all', '{}');
+    insert into events (actor, action, entity, entity_id) values ('emp_meera', 'task.verified', 'task', 't1');
+    insert into issued_documents (id, employee_id, type, ref_no, verification_code, title, body, issued_at, issued_by, issuer, signer) values
+      ('emp_sneha__relieving_letter', 'emp_sneha', 'relieving_letter', 'R1', 'V1', 'Relieving letter', 'This letter confirms the relieving.', now(), 'emp_meera', 'AceVector', 'Meera'),
+      ('emp_rohan__relieving_letter', 'emp_rohan', 'relieving_letter', 'R2', 'V2', 'Relieving letter', 'This letter confirms the relieving.', now(), 'emp_meera', 'AceVector', 'Meera');
+    insert into quiz_attempts (id, task_id, employee_id, questions, total, source, on_date)
+      select 'qa_' || e, (select id from tasks where employee_id = e limit 1), e, '[{"answer":1}]', 4, 'bank', '2026-12-20' from unnest(array['emp_sneha','emp_rohan','emp_aarav']) e;
+  `);
+}, 120_000);
+
+/** Run `sql` as `who` (a signed-in user, or anon) and return the rows. */
+async function as<T = Record<string, unknown>>(who: keyof typeof UID | "anon", sql: string): Promise<T[]> {
+  await db.exec(who === "anon" ? "set role anon; select set_config('request.jwt.claim.sub', '', false);" : `set role authenticated; select set_config('request.jwt.claim.sub', '${UID[who]}', false);`);
+  try {
+    return (await db.query<T>(sql)).rows;
+  } finally {
+    await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false);");
+  }
+}
+const ids = async (who: keyof typeof UID, table: string, col = "employee_id") => [...new Set((await as<Record<string, string>>(who, `select ${col} as v from ${table}`)).map((r) => r.v))].sort();
+const count = async (who: keyof typeof UID, table: string) => (await as<{ n: number }>(who, `select count(*)::int n from ${table}`))[0].n;
+const total = async (table: string) => (await db.query<{ n: number }>(`select count(*)::int n from ${table}`)).rows[0].n;
+
+describe("joiner (Sneha)", () => {
+  it("reads only her own tasks, feedback, pulses, quiz attempts and letters", async () => {
+    for (const t of ["tasks", "feedback", "pulses", "quiz_attempts", "issued_documents"]) expect(await ids("sneha", t), t).toEqual(["emp_sneha"]);
+  });
+  it("sees only proposals addressed to her about herself — never ones to her manager or HR about her", async () => {
+    expect((await as<{ id: string }>("sneha", "select id from nudges")).map((r) => r.id)).toEqual(["n_to_sneha"]);
+  });
+  it("sees herself, her manager and buddy, and staff — no other joiner", async () => {
+    const people = await ids("sneha", "employees", "id");
+    expect(people).toEqual(expect.arrayContaining(["emp_sneha", "emp_ananya", "emp_pooja", "emp_meera"]));
+    for (const other of ["emp_rohan", "emp_aarav", "emp_priya", "emp_kabir"]) expect(people).not.toContain(other);
+  });
+  it("can't read agent messages or the activity log directly", async () => {
+    expect(await count("sneha", "agent_messages")).toBe(0);
+    expect(await count("sneha", "events")).toBe(0);
+  });
+  it("can't read knowledge-check answers or anyone's auth id", async () => {
+    await expect(as("sneha", "select questions from quiz_attempts")).rejects.toThrow(/permission denied/);
+    await expect(as("sneha", "select answers from quiz_attempts")).rejects.toThrow(/permission denied/);
+    await expect(as("sneha", "select auth_user_id from employees")).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("manager (Ananya)", () => {
+  it("reads her joiners' rows only (Sneha and Rohan, not Aarav)", async () => {
+    for (const t of ["feedback", "pulses", "quiz_attempts", "nudges"]) {
+      const v = await ids("ananya", t);
+      expect(v, t).not.toContain("emp_aarav");
+      expect(v, t).not.toContain("emp_priya");
+    }
+    const tasks = await ids("ananya", "tasks");
+    expect(tasks).toEqual(expect.arrayContaining(["emp_sneha", "emp_rohan"]));
+    expect(tasks.every((e) => ["emp_sneha", "emp_rohan"].includes(e) || e === "emp_ananya")).toBe(true);
+    expect((await as<{ id: string }>("ananya", "select id from nudges order by id")).map((r) => r.id)).toEqual(["n_to_hr_about_sneha", "n_to_manager_about_sneha", "n_to_rohan", "n_to_sneha"]);
+  });
+  it("sees her joiners in the directory but not other managers' joiners", async () => {
+    const people = await ids("ananya", "employees", "id");
+    expect(people).toEqual(expect.arrayContaining(["emp_sneha", "emp_rohan"]));
+    expect(people).not.toContain("emp_aarav");
+  });
+  it("reads no letters of her joiners (joiner + HR only) and no agent messages directly", async () => {
+    expect(await count("ananya", "issued_documents")).toBe(0);
+    expect(await count("ananya", "agent_messages")).toBe(0);
+  });
+});
+
+describe("buddy (Pooja)", () => {
+  it("reads her buddy joiners' rows, and no proposals", async () => {
+    for (const t of ["feedback", "pulses", "quiz_attempts"]) for (const v of await ids("pooja", t)) expect(["emp_sneha", "emp_rohan"], t).toContain(v);
+    const tasks = await as<{ employee_id: string; owner_id: string | null }>("pooja", "select employee_id, owner_id from tasks");
+    expect(tasks.length).toBeGreaterThan(0);
+    expect(tasks.every((t) => ["emp_sneha", "emp_rohan"].includes(t.employee_id) || t.owner_id === "emp_pooja")).toBe(true);
+    expect(await count("pooja", "nudges")).toBe(0);
+  });
+});
+
+describe("HR (Meera)", () => {
+  it("reads everything in the readable tables", async () => {
+    for (const t of ["tasks", "feedback", "pulses", "nudges", "agent_messages", "events", "issued_documents", "employees", "quiz_attempts"]) expect(await count("meera", t), t).toBe(await total(t));
+  });
+});
+
+describe("everyone", () => {
+  const SERVER_ONLY = ["quiz_cache", "scenario_bank", "anon_questions", "ai_usage", "ai_cache", "ai_calls", "pod_members", "exits", "exit_surveys", "relocations", "arrival_checkins", "policy_versions", "prejoin_documents", "circle_profiles", "circle_intros", "circle_posts", "circle_reports"];
+  it.each(SERVER_ONLY)("%s stays server-only, even for HR", async (t) => {
+    await expect(as("meera", `select * from ${t}`)).rejects.toThrow(/permission denied/);
+  });
+  it("anon reads nothing at all", async () => {
+    for (const t of ["employees", "tasks", "feedback", "nudges", "events", "documents", "app_clock", "pulses", "journey_templates"]) {
+      await expect(as("anon", `select * from ${t}`), t).rejects.toThrow(/permission denied/);
+    }
+  });
+  it("a signed-in user with no employee record reads nothing", async () => {
+    for (const t of ["employees", "tasks", "documents", "app_clock", "journey_templates"]) expect(await count("stranger", t), t).toBe(0);
+  });
+  it("shared reference data is readable by every signed-in person", async () => {
+    for (const t of ["documents", "journey_templates", "template_activities", "app_clock"]) expect(await count("sneha", t), t).toBe(await total(t));
+  });
+  it("nobody writes directly: writes go through the server (service role)", async () => {
+    await expect(as("meera", "update tasks set status = 'completed'")).rejects.toThrow(/permission denied/);
+    await expect(as("sneha", "insert into feedback (id, employee_id, author_id, kind, rating, text) values ('f', 'emp_sneha', 'emp_sneha', 'manager_note', 5, 'x')")).rejects.toThrow(/permission denied/);
+    await expect(as("ananya", "delete from nudges")).rejects.toThrow(/permission denied/);
+  });
+});

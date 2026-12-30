@@ -1,3 +1,4 @@
+import { requestActor } from "@/lib/server/auth/identity";
 import { z } from "zod";
 import { handle, id, source } from "@/lib/server/http";
 import { myPodStatus, reassignPod, setPodOptOut } from "@/lib/server/pods";
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
 
 /** The caller's own opt-out status (private: only for the person asking). */
 export async function GET(req: Request) {
-  const as = new URL(req.url).searchParams.get("as") ?? "";
+  const as = await requestActor(req, "as");
   if (!/^[a-z0-9_]{3,64}$/.test(as)) return Response.json({ error: "as" }, { status: 400 });
   return Response.json(await myPodStatus(as));
 }

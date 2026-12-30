@@ -571,7 +571,12 @@ export async function loadSnapshot(store: Store = getStore(), opts: { today?: st
     today,
     preview: today !== clockDay ? { clock: clockDay } : null,
     mode: store.mode,
-    employees,
+    // auth_user_id (real login) stays on the server.
+    employees: employees.map((e) => {
+      const { auth_user_id, ...rest } = e;
+      void auth_user_id;
+      return rest;
+    }),
     templates,
     activities: activities.sort((a, b) => a.seq - b.seq),
     tasks: tasks.sort((a, b) => a.due_date.localeCompare(b.due_date) || a.id.localeCompare(b.id)),

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requestActor } from "@/lib/server/auth/identity";
 import { buildRunTraces, summariseCalls, type AiCallRow, type TraceMessage } from "@/lib/aiAudit";
 import { realDay, usageSummary } from "@/lib/server/ai";
 import { tracingStatus } from "@/lib/server/tracing";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 // HR's AI audit page: today's tiles, the recent calls (masked previews, roles only) and agent run traces. HR only.
 export async function GET(req: Request) {
-  const actorId = new URL(req.url).searchParams.get("actorId") ?? "";
+  const actorId = await requestActor(req); // ?actorId= in demo mode; the signed-in person with real login
   const snap = await loadSnapshot();
   if (snap.employees.find((e) => e.id === actorId)?.role !== "hr") return NextResponse.json({ error: "Only HR can see the AI audit" }, { status: 403 });
   const store = getStore();
