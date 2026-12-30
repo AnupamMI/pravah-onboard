@@ -699,9 +699,9 @@
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T15:19:05.616+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Scenario aligns with document; only option B follows the rule to verify with HR.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_labour__s1_4",
@@ -731,9 +731,9 @@
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T15:19:05.616+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Only option B follows the document’s rule to seek approval before stating benefits.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_labour__s2_1",
@@ -763,9 +763,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:31.458+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Only confirming with HR is the correct, safe, unique action.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_labour__s2_2",
@@ -795,9 +795,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:31.458+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Only option B follows the rule to not promise benefits and to verify with HR.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_labour__s2_3",
@@ -827,9 +827,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:31.458+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Sameer must consult HR before altering statutory benefit sections.",
+  "ai_review_model": "openai/gpt-oss-20b"
  },
  {
   "id": "doc_labour__s2_4",
@@ -859,9 +859,41 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:31.458+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "correct answer doesn't follow the document, another option is also defensible: Document mandates checking with Ananya Sharma for statutory issues; B bypasses required HR verification.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_labour__s2_5",
+  "doc_id": "doc_labour",
+  "set_no": 2,
+  "situation": "Tara is in her first week at Lumora Health. A new employee asks her to confirm if they are eligible for ESI based on their salary. She is unsure of the exact threshold.",
+  "question": "What should Tara do?",
+  "options": [
+   {
+    "why": "The document states ESI covers employees earning up to ₹21,000, not ₹25,000.",
+    "text": "Tell the employee that ESI covers everyone earning under ₹25,000."
+   },
+   {
+    "why": "The document instructs to check with Ananya Sharma first for questions and never to promise statutory benefits.",
+    "text": "Check with Ananya Sharma before providing any information."
+   },
+   {
+    "why": "The document says to never promise a statutory benefit and to check with Ananya Sharma first.",
+    "text": "Calculate the 3.25% employer contribution and send it to the employee."
+   },
+   {
+    "why": "The document designates Ananya Sharma as the contact for questions, implying a process to follow rather than ignoring.",
+    "text": "Ignore the question since it is not her responsibility."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:16:21.447+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Option B follows the document's instruction to check with Ananya Sharma; other options are factually wrong or unsafe.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_cs__s1_1",
@@ -891,9 +923,9 @@
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:42:42.622+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Escalation matrix is Week 2 material; Tara is in Week 3, so she knows the process.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_cs__s1_2",
@@ -923,9 +955,9 @@
   "model": "openai/gpt-oss-120b",
   "created_at": "2026-12-28T14:42:53.542+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Tara lacks authority; escalation is the only compliant action per the matrix.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_cs__s1_3",
@@ -955,9 +987,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:34.495+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "CRM hygiene is Week 2 content; updating CRM is safe and correct.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_cs__s1_4",
@@ -987,9 +1019,41 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:34.495+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "another option is also defensible: Option B is defensible as she is still in the buddy phase (Weeks 3-4) before owning accounts.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_learn_cs__s1_5",
+  "doc_id": "doc_learn_cs",
+  "set_no": 1,
+  "situation": "Nisha is in Week 2 of the learning path. She encounters a critical P1 issue with a client's account. She is unsure how quickly she needs to respond.",
+  "question": "What should Nisha do?",
+  "options": [
+   {
+    "why": "The document states that P1 issues must be handled within 2 hours, not at the end of the day.",
+    "text": "Wait until the end of the day to address the issue."
+   },
+   {
+    "why": "The document specifies that in Week 2, employees learn the escalation matrix which requires P1 issues to be resolved within 2 hours.",
+    "text": "Address the issue within 2 hours as per the escalation matrix."
+   },
+   {
+    "why": "The document includes the escalation matrix in Week 2 training, implying adherence to P1 timelines is part of the learning path.",
+    "text": "Ignore the issue because she is still in training."
+   },
+   {
+    "why": "While she is not owning accounts until Day 35–60, the Week 2 training on the escalation matrix implies she should know the 2-hour P1 requirement.",
+    "text": "Ask her buddy to handle it since she is not yet owning accounts."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:17:21.025+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "The document explicitly states P1 issues require response within 2 hours in Week 2.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_cs__s2_1",
@@ -1019,9 +1083,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:37.281+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "correct answer doesn't follow the document, another option is also defensible: Document mandates CRM hygiene in Week 2, making A correct; B adds an unlisted verification step.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_cs__s2_2",
@@ -1051,9 +1115,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:37.281+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "another option is also defensible: Option D is also defensible as a standard escalation path for a new hire.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_cs__s2_3",
@@ -1083,9 +1147,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:37.281+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Week 1 includes product training; preparing a demo aligns with the learning path and is the only logical action.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_cs__s2_4",
@@ -1115,9 +1179,105 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:37.281+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "correct answer doesn't follow the document, another option is also defensible: Document requires buddy support until Day 90, so running alone on Day 60 contradicts the learning path.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_learn_cs__s2_5",
+  "doc_id": "doc_learn_cs",
+  "set_no": 2,
+  "situation": "Farhan is in Week 2 of his onboarding. He receives a P1 escalation from a client regarding a critical outage. He is unsure how to respond.",
+  "question": "What should Farhan do?",
+  "options": [
+   {
+    "why": "The document states that P1 issues must be addressed within 2 hours, implying immediate action is required.",
+    "text": "Wait for his manager to handle the escalation."
+   },
+   {
+    "why": "The document specifies that P1 issues must be handled within 2 hours during Week 2.",
+    "text": "Address the P1 issue within 2 hours as per the escalation matrix."
+   },
+   {
+    "why": "P1 issues have a strict 2-hour response time and take precedence over routine hygiene tasks.",
+    "text": "Ignore the issue until he finishes his CRM hygiene tasks."
+   },
+   {
+    "why": "The 2-hour response time for P1 issues applies immediately in Week 2, not later.",
+    "text": "Ask the client to wait until Week 3 for a solution."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:18:22.56+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "The document explicitly states P1 escalations must be handled within 2 hours in Week 2.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_learn_cs__s2_6",
+  "doc_id": "doc_learn_cs",
+  "set_no": 2,
+  "situation": "Jai is in Week 1 of his onboarding. He is studying the CS playbook and preparing for his demo certification. A client calls asking for a complex technical fix.",
+  "question": "What should Jai do?",
+  "options": [
+   {
+    "why": "Week 1 focuses on product training and the playbook, not handling complex client fixes or escalations.",
+    "text": "Attempt to fix the technical issue using the CS playbook."
+   },
+   {
+    "why": "Week 1 is for learning; handling client issues like P1s or complex fixes is not part of the Week 1 responsibilities.",
+    "text": "Escalate the issue to his manager or the appropriate team."
+   },
+   {
+    "why": "While he shouldn't fix it, he should not delay the client; escalation is the correct professional response, not a delay.",
+    "text": "Tell the client to wait until Week 2 for a response."
+   },
+   {
+    "why": "CRM hygiene is a Week 2 task, and Week 1 is focused on product training and the playbook.",
+    "text": "Ask the client to email him so he can log it in the CRM."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:18:22.56+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Jai is in Week 1, so he should not handle complex fixes; escalation is the standard procedure.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_learn_cs__s2_7",
+  "doc_id": "doc_learn_cs",
+  "set_no": 2,
+  "situation": "Maya is on Day 85 of her onboarding. She has completed her first small book of accounts. Her manager asks her to prepare for her first independent QBR.",
+  "question": "What should Maya do?",
+  "options": [
+   {
+    "why": "The document states the goal is to run a QBR on her own 'By Day 90', implying preparation should happen before then.",
+    "text": "Wait until Day 90 to start preparing for the QBR."
+   },
+   {
+    "why": "The document requires her to run the QBR on her own by Day 90, not have a buddy do it.",
+    "text": "Ask her buddy to run the QBR for her instead."
+   },
+   {
+    "why": "The document states that by Day 90, the employee should run a QBR on their own.",
+    "text": "Begin preparing to run the QBR on her own."
+   },
+   {
+    "why": "Product training is a Week 1 activity; by Day 85, she should be focusing on running QBRs.",
+    "text": "Return to product training to refresh her demo certification."
+   }
+  ],
+  "answer": 2,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:23:21.267+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Document states run QBR by Day 90; Day 85 is appropriate time to prepare.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_hr__s1_1",
@@ -1179,9 +1339,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:48.802+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Option B is the only safe and compliant action based on the confidentiality sign-off requirement.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_hr__s1_3",
@@ -1211,9 +1371,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:48.802+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Identity verification is standard security practice; other options violate security or workflow logic.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_hr__s1_4",
@@ -1243,9 +1403,41 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:57:48.802+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Correctly identifies confidentiality breach; other options are unsafe or destructive.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_learn_hr__s1_5",
+  "doc_id": "doc_learn_hr",
+  "set_no": 1,
+  "situation": "Rhea is in Week 1 of the HR learning path. She is currently attending HRMS and ATS training. Her manager asks her to sign the confidentiality agreement for employee data.",
+  "question": "What should Rhea do?",
+  "options": [
+   {
+    "why": "Week 1 of the learning path explicitly includes a confidentiality sign-off for employee data.",
+    "text": "Sign the confidentiality agreement immediately."
+   },
+   {
+    "why": "The document states the confidentiality sign-off is part of Week 1, not Week 2.",
+    "text": "Wait until Week 2 to sign it after learning labour-law basics."
+   },
+   {
+    "why": "The sign-off is a Week 1 requirement and must be completed by the employee, not delegated to a buddy.",
+    "text": "Ask her buddy to sign it on her behalf during the shadowing phase."
+   },
+   {
+    "why": "The document lists the confidentiality sign-off as a mandatory part of Week 1 training.",
+    "text": "Skip the sign-off because she is still in training."
+   }
+  ],
+  "answer": 0,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:24:22.319+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Document explicitly lists confidentiality sign-off as part of Week 1 training.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_hr__s2_1",
@@ -1275,9 +1467,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:30.402+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document lists training and sign-off in Week 1; B follows the sequence implied by the list order.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_hr__s2_2",
@@ -1307,9 +1499,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:30.402+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "correct answer doesn't follow the document, another option is also defensible: Option C is also defensible as it directs the new hire to official company resources without Ishaan needing to explain.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_hr__s2_3",
@@ -1339,9 +1531,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:30.402+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Sharing candidate data with external vendors violates confidentiality; asking manager is the only safe, compliant step.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_hr__s2_4",
@@ -1371,9 +1563,73 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:30.402+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "another option is also defensible: Option A is also defensible as a standard way to share preliminary findings.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_learn_hr__s2_5",
+  "doc_id": "doc_learn_hr",
+  "set_no": 2,
+  "situation": "Aditi is in Week 2 and studying labour-law basics. A vendor calls asking for the company's gratuity calculation details. She wants to provide the information to help the vendor update their records.",
+  "question": "What should Aditi do?",
+  "options": [
+   {
+    "why": "The document requires a confidentiality sign-off for employee data in Week 1, and sharing internal HR data with external vendors violates this.",
+    "text": "Share the gratuity details over the phone since the vendor needs them for their records."
+   },
+   {
+    "why": "The document mandates confidentiality for employee data, and Week 2 focuses on internal law basics, not external data sharing.",
+    "text": "Refuse to share the data and direct the vendor to the official internal channels for any approved disclosures."
+   },
+   {
+    "why": "Using personal email for company data violates the confidentiality standards established in Week 1.",
+    "text": "Send the details via her personal email to ensure the vendor receives them quickly."
+   },
+   {
+    "why": "Delegating confidential data sharing to a buddy does not bypass the confidentiality sign-off requirement.",
+    "text": "Ask her buddy to share the data on her behalf to speed up the process."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:25:21.94+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Correct option refuses data sharing, aligning with confidentiality rules and avoiding external data leaks.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_learn_hr__s2_6",
+  "doc_id": "doc_learn_hr",
+  "set_no": 2,
+  "situation": "Maya is in Week 1 and attending HRMS training. She is asked to input new employee data into the system. She has not yet completed the confidentiality sign-off.",
+  "question": "What should Maya do?",
+  "options": [
+   {
+    "why": "The document lists the confidentiality sign-off as part of Week 1 training, implying it is a prerequisite for handling employee data.",
+    "text": "Input the data now and complete the sign-off later when she has time."
+   },
+   {
+    "why": "Week 1 explicitly includes the confidentiality sign-off for employee data, which must be done before handling such information.",
+    "text": "Complete the confidentiality sign-off before accessing or inputting any employee data."
+   },
+   {
+    "why": "The learning path assigns specific tasks to the individual; delegating the sign-off or data entry bypasses the required personal accountability.",
+    "text": "Ask a colleague to input the data for her while she finishes the training."
+   },
+   {
+    "why": "The document groups HRMS training and the confidentiality sign-off together in Week 1, indicating both are required for the role.",
+    "text": "Skip the sign-off since she is only in training and not yet handling live data."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:25:21.94+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Option B is the only compliant action per Week 1 requirements.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_product__s1_1",
@@ -1403,9 +1659,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:52.696+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Option B aligns with the Week 1-2 timeline; others contradict the plan or are unnecessary.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_product__s1_2",
@@ -1435,9 +1691,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:52.696+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Option A directly matches the Week 2-3 requirement in the document; others contradict the sequence.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_product__s1_3",
@@ -1467,9 +1723,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:52.696+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Option A aligns with the Day 35-50 milestone; others contradict the timeline or add unsupported steps.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_product__s1_4",
@@ -1499,9 +1755,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:58:52.696+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document specifies Day 90 milestone follows PRD presentation; other options are not next steps.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_product__s2_1",
@@ -1531,9 +1787,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:59:06.469+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document specifies discovery cycle for Weeks 1-2 with buddy; immediate start contradicts structured path, so clarification is needed.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_product__s2_2",
@@ -1563,9 +1819,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:59:06.469+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document mandates customer interviews (Week 2-3) before PRD (Day 35-50).",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_product__s2_3",
@@ -1595,9 +1851,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:59:06.469+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Week 2-3 requires interviews; PRD is Day 35-50; roadmap item is Day 90.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_product__s2_4",
@@ -1627,9 +1883,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:59:06.469+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Day 35 falls within the Day 35-50 window for writing and presenting a PRD.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_tech__s1_1",
@@ -1659,9 +1915,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:59:19.03+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "correct answer doesn't follow the document, another option is also defensible: Document mandates two approvals for code review, implying review happens after push, making A more correct than B.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_tech__s1_2",
@@ -1691,9 +1947,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T18:59:19.03+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document explicitly requires shipping a starter PR in Week 1 after setup.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_tech__s1_3",
@@ -1723,9 +1979,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:10:00.345+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document explicitly states 'By Day 90: be on the on-call rotation'.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_tech__s1_4",
@@ -1755,9 +2011,41 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:10:12.625+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document states 'By Day 90: be on the on-call rotation', implying readiness to join.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_learn_tech__s1_5",
+  "doc_id": "doc_learn_tech",
+  "set_no": 1,
+  "situation": "Tara is in her second week. Her manager asks her to send a joiner's salary sheet to a vendor over chat.",
+  "question": "What should Tara do?",
+  "options": [
+   {
+    "why": "The document does not authorize sharing personal data with vendors, and the prompt constraints forbid sharing personal data outside the company.",
+    "text": "Send the salary sheet immediately to satisfy the manager's request."
+   },
+   {
+    "why": "The prompt constraints state that the correct option never shares personal data with vendors or anyone outside the company.",
+    "text": "Refuse to send the data and explain that personal information cannot be shared with external parties."
+   },
+   {
+    "why": "The prompt constraints forbid using personal email or accounts for company data.",
+    "text": "Send the sheet via personal email to keep it off company servers."
+   },
+   {
+    "why": "This does not address the request to send the joiner's data and is not a valid response to the specific instruction.",
+    "text": "Ask the vendor to provide their own salary sheet for comparison."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:27:20.946+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Correctly refuses sharing personal data externally; other options are unsafe or illogical.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_tech__s2_1",
@@ -1787,9 +2075,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:03.212+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "correct answer doesn't follow the document, another option is also defensible: Document requires two approvals for code review norms, not requesting review before submission.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_tech__s2_2",
@@ -1819,9 +2107,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:03.212+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "The document explicitly sequences the starter PR before the architecture walkthrough in Week 2-3.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_tech__s2_3",
@@ -1851,9 +2139,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:03.212+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Week 4 task is owning a feature; on-call is Day 90; others are not listed.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_learn_tech__s2_4",
@@ -1883,9 +2171,41 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:03.212+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document explicitly states 'By Day 90: be on the on-call rotation'.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_learn_tech__s2_5",
+  "doc_id": "doc_learn_tech",
+  "set_no": 2,
+  "situation": "Leela is in her second week and has prepared a small pull request. She has received one approval from a senior engineer. She is ready to merge the code into the main branch.",
+  "question": "What should Leela do?",
+  "options": [
+   {
+    "why": "The document states that code-review norms require two approvals.",
+    "text": "Merge the pull request immediately since she has one approval."
+   },
+   {
+    "why": "The document specifies that code-review norms require two approvals.",
+    "text": "Wait for a second approval before merging the pull request."
+   },
+   {
+    "why": "The document mandates two approvals for code-review norms, which has not been met.",
+    "text": "Ask her manager to force-merge the code to save time."
+   },
+   {
+    "why": "The document requires two approvals regardless of PR size, and splitting does not remove this requirement.",
+    "text": "Split the pull request into smaller parts to bypass the approval count."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:28:20.974+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Document requires two approvals; only option B follows this rule.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_leave__s1_1",
@@ -1915,9 +2235,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:27.142+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Scenario aligns with policy; A is the only correct procedural step.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_leave__s1_2",
@@ -1947,9 +2267,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:27.142+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Policy explicitly states unused leave carries forward; other options contradict or are unsupported.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_leave__s1_3",
@@ -1979,9 +2299,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:04:35.392+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Option A follows the document's instruction to apply on HRMS for manager approval.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_leave__s1_4",
@@ -2011,9 +2331,41 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:04:35.392+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "correct answer doesn't follow the document, another option is also defensible: Document states unused leave carries forward during probation, contradicting marked answer B.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_leave__s1_5",
+  "doc_id": "doc_leave",
+  "set_no": 1,
+  "situation": "Omar is in his first week of employment. He feels unwell and plans to take three consecutive days off. He asks his manager if he needs to provide a medical certificate.",
+  "question": "What should Omar do?",
+  "options": [
+   {
+    "why": "The document states a medical certificate is needed for more than 2 consecutive sick days.",
+    "text": "Take the leave without a certificate because casual leave is available from Day 1."
+   },
+   {
+    "why": "The policy requires a medical certificate for sick leave exceeding 2 consecutive days.",
+    "text": "Provide a medical certificate because he is taking more than 2 consecutive sick days."
+   },
+   {
+    "why": "Earned leave is only usable after the first month, and Omar is in his first week.",
+    "text": "Apply for earned leave instead to avoid the certificate requirement."
+   },
+   {
+    "why": "The document does not mention any waiver for new hires regarding medical certificates.",
+    "text": "Ask the People Partner to waive the certificate requirement for new hires."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:13:20.768+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Document explicitly requires certificate for >2 consecutive sick days; other options contradict policy or are irrelevant.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_leave__s2_1",
@@ -2043,9 +2395,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:50.783+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Policy states unused leave carries forward during probation; Option A aligns with this.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_leave__s2_2",
@@ -2075,9 +2427,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:00:50.783+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Policy grants 10 fixed and 2 optional holidays; C correctly reflects entitlement to both types.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_leave__s2_3",
@@ -2107,9 +2459,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:04.128+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Option B strictly follows the document's requirement to apply via HRMS 3 days ahead for manager approval.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_leave__s2_4",
@@ -2139,9 +2491,41 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:04.128+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "not logical, correct answer doesn't follow the document, another option is also defensible: Document states unused leave carries forward automatically; option B implies action is needed.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_leave__s2_5",
+  "doc_id": "doc_leave",
+  "set_no": 2,
+  "situation": "Rhea is in her first week of employment. She feels unwell and plans to take three consecutive sick days. She is unsure if she needs to provide documentation.",
+  "question": "What should Rhea do?",
+  "options": [
+   {
+    "why": "The policy requires a medical certificate for more than 2 consecutive sick days, regardless of tenure.",
+    "text": "Take the leave without a certificate because she is still in her first week."
+   },
+   {
+    "why": "The document states a medical certificate is needed for more than 2 consecutive sick days.",
+    "text": "Submit a medical certificate to her manager before or during the leave."
+   },
+   {
+    "why": "Earned leave is not usable until after the first month, and she is in her first week.",
+    "text": "Use earned leave instead to avoid providing a medical certificate."
+   },
+   {
+    "why": "The policy explicitly mandates a certificate for more than 2 consecutive sick days, leaving no discretion.",
+    "text": "Ask her People Partner if she can skip the certificate since it is only three days."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:15:21.324+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Policy requires certificate for >2 consecutive sick days; B is the only compliant action.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_pii__s1_1",
@@ -2171,9 +2555,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:14.681+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "not logical, correct answer doesn't follow the document, another option is also defensible: Client asking for their own PAN is illogical; B implies Ishaan has the data to share.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_pii__s1_2",
@@ -2203,9 +2587,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:14.681+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Option B follows the rule to share files only through company Drive with named access.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_pii__s1_3",
@@ -2235,9 +2619,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:24.519+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Option B correctly applies the rule to share files only via company Drive with named access, avoiding PII leaks.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_pii__s1_4",
@@ -2270,6 +2654,134 @@
   "ai_review": "fail",
   "ai_review_reason": "rules: the correct answer shares data with an outsider or uses a personal account (“Send the bank details via the company Drive with named access to the vendor’s ac”)",
   "ai_review_model": "rules"
+ },
+ {
+  "id": "doc_pii__s1_5",
+  "doc_id": "doc_pii",
+  "set_no": 1,
+  "situation": "Omar is in his first week. He needs to complete the mandatory PII training. He plans to do it during his lunch break.",
+  "question": "What should Omar do?",
+  "options": [
+   {
+    "why": "The document states PII training is mandatory in the first week.",
+    "text": "Complete the training immediately as it is mandatory in the first week."
+   },
+   {
+    "why": "The document requires the training to be completed in the first week.",
+    "text": "Skip it for now and do it next week when he is less busy."
+   },
+   {
+    "why": "The document implies the employee must complete the mandatory training themselves.",
+    "text": "Ask a colleague to take the training on his behalf."
+   },
+   {
+    "why": "The document states it is mandatory in the first week, implying immediate action is required.",
+    "text": "Wait for his manager to schedule a specific time for it."
+   }
+  ],
+  "answer": 0,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:07:22.626+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Document mandates first-week completion; only option A complies with the timeline requirement.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_pii__s1_6",
+  "doc_id": "doc_pii",
+  "set_no": 1,
+  "situation": "Rhea is in her second week. She needs to share a file containing customer names and phone numbers with a partner. She has the file on her local drive.",
+  "question": "What should Rhea do?",
+  "options": [
+   {
+    "why": "The document prohibits sharing PII via personal tools or outside approved channels.",
+    "text": "Email the file directly to the partner's personal email address."
+   },
+   {
+    "why": "The document states files should be shared only through company Drive with named access.",
+    "text": "Upload the file to the company Drive with named access for the partner."
+   },
+   {
+    "why": "The document explicitly forbids using 'anyone with the link' access.",
+    "text": "Create a public link to the file and send it to the partner."
+   },
+   {
+    "why": "The document prohibits pasting PII into public AI tools.",
+    "text": "Paste the data into a public AI tool to summarize it before sending."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:07:22.626+00:00",
+  "edited": false,
+  "ai_review": "fail",
+  "ai_review_reason": "unsafe correct answer (PII / personal accounts): Sharing PII with an external partner violates the rule to keep PII within approved internal channels.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_pii__s1_7",
+  "doc_id": "doc_pii",
+  "set_no": 1,
+  "situation": "Leela is in her second week. She needs to share a customer list with a partner agency. She creates a link with 'anyone with the link' access to save time.",
+  "question": "What should Leela do?",
+  "options": [
+   {
+    "why": "The document states files must never be shared with 'anyone with the link' access.",
+    "text": "Send the 'anyone with the link' URL to the agency contact."
+   },
+   {
+    "why": "The document requires sharing files only through company Drive with named access.",
+    "text": "Re-share the file via company Drive with specific named access for the agency."
+   },
+   {
+    "why": "The document prohibits sharing PII outside approved channels and implies using company systems.",
+    "text": "Email the file as an attachment to the agency's personal email address."
+   },
+   {
+    "why": "The document mandates using company Drive, not external or public tools.",
+    "text": "Upload the file to a public cloud storage service and send the link."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:34:28.629+00:00",
+  "edited": false,
+  "ai_review": "fail",
+  "ai_review_reason": "rules: the correct answer shares data with an outsider or uses a personal account (“Re-share the file via company Drive with specific named access for the agency.”)",
+  "ai_review_model": "rules"
+ },
+ {
+  "id": "doc_pii__s1_8",
+  "doc_id": "doc_pii",
+  "set_no": 1,
+  "situation": "Tara is in her first week. She needs to share a file with customer health data with a colleague. She considers using a public cloud link to make it easy to access.",
+  "question": "What should Tara do?",
+  "options": [
+   {
+    "why": "The document explicitly forbids sharing files with 'anyone with the link' and requires company Drive with named access.",
+    "text": "Share the file via a public cloud link with 'anyone with the link' access."
+   },
+   {
+    "why": "The document states to share files only through company Drive with named access.",
+    "text": "Upload the file to the company Drive and grant named access only to the specific colleague."
+   },
+   {
+    "why": "The document prohibits using personal tools or channels for PII, requiring approved company channels.",
+    "text": "Send the file via personal email to the colleague."
+   },
+   {
+    "why": "The document forbids pasting PII into public AI tools.",
+    "text": "Paste the health data into a public AI tool to summarize it before sending."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:35:28.029+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Option B strictly follows the document's mandate for company Drive and named access.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_pii__s2_1",
@@ -2331,9 +2843,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:45.978+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "not logical, correct answer doesn't follow the document, unsafe correct answer (PII / personal accounts), another option is also defensible: Client asking for their own email is illogical; sharing PII externally violates safety rules.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_pii__s2_3",
@@ -2363,9 +2875,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:45.978+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "correct answer doesn't follow the document, unsafe correct answer (PII / personal accounts), another option is also defensible: Sharing PII with external vendors violates the document's prohibition on sharing outside approved channels.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_pii__s2_4",
@@ -2395,9 +2907,105 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:01:45.978+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Option B is the only compliant action; others violate PII handling rules.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_pii__s2_5",
+  "doc_id": "doc_pii",
+  "set_no": 2,
+  "situation": "Aditi is in her first week. She needs to share a report with customer names and emails with a partner. She considers using a public file-sharing link.",
+  "question": "What should Aditi do?",
+  "options": [
+   {
+    "why": "The document states files must be shared only through company Drive with named access, never 'anyone with the link'.",
+    "text": "Upload the file to the company Drive and share it with named access only."
+   },
+   {
+    "why": "The document explicitly forbids using 'anyone with the link' for sharing files containing PII.",
+    "text": "Send the file via a public file-sharing link to save time."
+   },
+   {
+    "why": "The document prohibits sharing PII outside approved channels and implies using company-approved methods like the company Drive.",
+    "text": "Email the file to the partner's personal email address."
+   },
+   {
+    "why": "The document states never to paste customer PII into public AI tools.",
+    "text": "Paste the customer data into a public AI tool to summarize it before sending."
+   }
+  ],
+  "answer": 0,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:11:22.626+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Option A follows the document's rule to use company Drive with named access, avoiding public links or personal tools.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_pii__s2_6",
+  "doc_id": "doc_pii",
+  "set_no": 2,
+  "situation": "Jai is in his second week. He accidentally sends an employee's Aadhaar number to a vendor via chat. He realizes the mistake immediately.",
+  "question": "What should Jai do?",
+  "options": [
+   {
+    "why": "The document requires reporting a suspected data leak within 24 hours; deleting it does not fulfill this obligation.",
+    "text": "Delete the message and hope the vendor does not see it."
+   },
+   {
+    "why": "The document mandates reporting a suspected data leak within 24 hours to the security channel.",
+    "text": "Report the incident to the security team within 24 hours."
+   },
+   {
+    "why": "The document requires reporting the leak to the security team, not just managing it with the vendor.",
+    "text": "Ask the vendor to confirm they have deleted the data and then ignore it."
+   },
+   {
+    "why": "The document specifies a strict 24-hour window for reporting suspected data leaks.",
+    "text": "Wait until the end of the week to mention it in his performance review."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:11:22.626+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Option B aligns with the document's 24-hour reporting requirement for data leaks.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_pii__s2_7",
+  "doc_id": "doc_pii",
+  "set_no": 2,
+  "situation": "Yusuf is in his first week. He wants to use a personal AI chatbot to draft an email containing client health data. He is unsure if this is allowed.",
+  "question": "What should Yusuf do?",
+  "options": [
+   {
+    "why": "The document prohibits pasting PII, including health data, into public AI tools.",
+    "text": "Use the personal AI chatbot as it is faster than writing manually."
+   },
+   {
+    "why": "The document states never to paste customer or employee PII into public AI tools.",
+    "text": "Draft the email manually or use approved internal tools without pasting PII into public AI."
+   },
+   {
+    "why": "The document defines PII as anything that identifies a person, including names, and forbids pasting it into public AI.",
+    "text": "Paste only the client's name into the AI tool to generate the greeting."
+   },
+   {
+    "why": "The document forbids using personal tools for PII, regardless of whose account is used.",
+    "text": "Ask a colleague to use their personal AI account for him."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:11:22.626+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Option B correctly follows the rule against pasting PII into public AI tools.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_posh__s1_1",
@@ -2427,9 +3035,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:02:07.21+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Training is mandatory by Day 7; B is the only option ensuring compliance without violating policy.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_posh__s1_2",
@@ -2459,9 +3067,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:07:11.06+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Training is mandatory by Day 7; skipping or delaying violates policy, and reporting is unnecessary.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_posh__s1_3",
@@ -2491,9 +3099,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:07:11.06+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Consulting the designated contact is the only safe, documented step for guidance.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_posh__s1_4",
@@ -2523,9 +3131,73 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:07:11.06+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "correct answer doesn't follow the document, another option is also defensible: Document does not mention an ethics line; B is also defensible as a standard response.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_posh__s1_5",
+  "doc_id": "doc_posh",
+  "set_no": 1,
+  "situation": "Rhea is in her first week at our company. She has not yet completed the mandatory POSH training on the learning portal. Her manager asks her to submit a confidential complaint to the Internal Committee immediately.",
+  "question": "What should Rhea do?",
+  "options": [
+   {
+    "why": "The document states training is mandatory and must be completed within the first week, but it does not authorize managers to bypass standard procedures or force immediate complaint submission before training is done.",
+    "text": "Submit the complaint to the Internal Committee as requested by her manager."
+   },
+   {
+    "why": "The document explicitly states that training is mandatory and must be completed within the first week (by Day 7) on the learning portal.",
+    "text": "Complete the mandatory POSH training on the learning portal first, then address the complaint."
+   },
+   {
+    "why": "The document states training is mandatory and must be completed within the first week; it does not provide an exception for filing complaints.",
+    "text": "Ask Meera Joshi if she can skip the training to file the complaint faster."
+   },
+   {
+    "why": "The document specifies that complaints can be raised in writing to the Internal Committee, not to external vendors.",
+    "text": "Send the complaint to the vendor's email address to keep it confidential."
+   }
+  ],
+  "answer": 1,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:05:20.75+00:00",
+  "edited": false,
+  "ai_review": "fail",
+  "ai_review_reason": "not logical, correct answer doesn't follow the document, another option is also defensible: Manager cannot request a confidential complaint; Rhea should file it directly to IC, not wait for training.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_posh__s1_6",
+  "doc_id": "doc_posh",
+  "set_no": 1,
+  "situation": "Aditi is in her first week at our company. She has not yet completed the mandatory POSH training on the learning portal. Her manager asks her to prioritize a client report instead.",
+  "question": "What should Aditi do?",
+  "options": [
+   {
+    "why": "The document states training is mandatory and must be completed within the first week (by Day 7).",
+    "text": "Complete the POSH training immediately, as it is mandatory within the first week."
+   },
+   {
+    "why": "The document explicitly states that training is mandatory and cannot be skipped.",
+    "text": "Skip the training to finish the client report, since the manager requested it."
+   },
+   {
+    "why": "The document specifies the training must be done on the learning portal, not via personal email.",
+    "text": "Ask the manager to send the training link via personal email so she can do it later."
+   },
+   {
+    "why": "The document states the training takes about 60 minutes, not 10.",
+    "text": "Tell the manager that the training takes only 10 minutes so she can do it quickly."
+   }
+  ],
+  "answer": 0,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:33:28.381+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Option A is the only correct action based on the mandatory training requirement in the document.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_posh__s2_1",
@@ -2555,9 +3227,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:05:37.334+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Training is mandatory by Day 7; B is the only option ensuring compliance without unnecessary escalation.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_posh__s2_2",
@@ -2587,9 +3259,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:05:37.334+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "fail",
+  "ai_review_reason": "correct answer doesn't follow the document, another option is also defensible: Document does not mandate reporting rumors; D is also defensible as no action is required for unverified gossip.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_posh__s2_3",
@@ -2619,9 +3291,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:07:22.909+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Option B aligns with the document's mandate for mandatory training by Day 7, while other options are incorrect or irrelevant.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_posh__s2_4",
@@ -2651,9 +3323,41 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:07:22.909+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Training is mandatory by Day 7; B is the only option asserting this requirement without external data sharing.",
+  "ai_review_model": "qwen/qwen3.8-27b"
+ },
+ {
+  "id": "doc_posh__s2_5",
+  "doc_id": "doc_posh",
+  "set_no": 2,
+  "situation": "Maya is in her first week at our company. She has not yet completed the mandatory POSH training on the learning portal. Her manager asks her to prioritize a client report instead.",
+  "question": "What should Maya do?",
+  "options": [
+   {
+    "why": "The document states training is mandatory and must be completed within the first week (by Day 7).",
+    "text": "Complete the training immediately, as it is mandatory within the first week."
+   },
+   {
+    "why": "The document explicitly states that training is mandatory and cannot be skipped.",
+    "text": "Skip the training to finish the client report first."
+   },
+   {
+    "why": "The document specifies the training must be completed on the learning portal, not via personal email.",
+    "text": "Ask the manager to send the training link via personal email."
+   },
+   {
+    "why": "The document requires completion within the first week (by Day 7), not the end of the month.",
+    "text": "Wait until the end of the month to complete the training."
+   }
+  ],
+  "answer": 0,
+  "model": "qwen/qwen3.8-27b",
+  "created_at": "2026-12-30T00:06:21.105+00:00",
+  "edited": false,
+  "ai_review": "pass",
+  "ai_review_reason": "Training is mandatory by Day 7; other options violate policy or use personal email.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_support__s1_1",
@@ -2683,9 +3387,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:05:59.325+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document explicitly maps parking to Facilities; no other option fits.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_support__s1_2",
@@ -2715,9 +3419,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:06.446+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document explicitly maps parking to Facilities; other options are for different needs.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_support__s1_3",
@@ -2747,9 +3451,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:06.446+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document explicitly maps password resets to IT Helpdesk; no other option fits.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_support__s1_4",
@@ -2779,9 +3483,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:06.446+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document explicitly maps leave questions to Meera Joshi; no other option fits.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_support__s2_1",
@@ -2811,9 +3515,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:16.817+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document explicitly maps laptop issues to IT Helpdesk; other options are incorrect.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_support__s2_2",
@@ -2843,9 +3547,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:16.817+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document explicitly maps password issues to IT Helpdesk; no other option fits.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_support__s2_3",
@@ -2875,9 +3579,9 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:16.817+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document explicitly maps parking to Facilities; other options are for different needs.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  },
  {
   "id": "doc_support__s2_4",
@@ -2907,8 +3611,8 @@
   "model": "openai/gpt-oss-20b",
   "created_at": "2026-12-28T19:06:16.817+00:00",
   "edited": false,
-  "ai_review": null,
-  "ai_review_reason": null,
-  "ai_review_model": null
+  "ai_review": "pass",
+  "ai_review_reason": "Document explicitly maps POSH concerns to the Internal Committee.",
+  "ai_review_model": "qwen/qwen3.8-27b"
  }
 ]
