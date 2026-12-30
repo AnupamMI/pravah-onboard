@@ -9,7 +9,7 @@ AI-native 90-day onboarding, built for the AceVector challenge: three connected 
 **2-minute tour**
 1. Open [/demo](https://pravah-onboard.vercel.app/demo). In a joiner's pane, complete a task (for example read a document and pass its short check): the Manager and HR panes update live.
 2. Open **Ask Pravah** (bottom right): "What should I complete this week?", or "Can I work from home in my first month, and how many sick days do I get?" — each part is answered from its source, with citations.
-3. On `/hr`: the agents' findings, the approval queue (approve → 10-second undo), and every score's "Why?".
+3. On `/hr`, the left sidebar opens one section at a time (Overview, People, Feedback, AI, Tools; `/manager` works the same way): the agents' findings, the approval queue (approve → 10-second undo), and every score's "Why?".
 4. HR › Tools › **Time slider**: jump Sneha to Day 8 or Day 89 and watch every number recompute.
 5. **Meetings** (on every dashboard): Sneha's Day-30 check-in was missed and Ananya is double-booked on 29 Dec. Postpone a meeting, or approve the Follow-up agent's reschedule, and the notices appear as "Demo — not really sent". "Add to calendar" downloads a real .ics file.
 
@@ -30,7 +30,7 @@ npm test                     # 625 tests · npm run lint · npm run typecheck
 
 With Supabase: fill in the Supabase variables, then `npm run db:reset` (schema + seed). More in [Setup](docs/ARCHITECTURE.md#setup).
 
-**Known limitations, in short:** no real login yet; each role's view is filtered on the server for display, and this is not access control until real login exists ([draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1)) · health thresholds are assumptions to calibrate · keyword (BM25) retrieval misses some paraphrases · single tenant · nothing is really sent. [Details and next steps](#known-limitations--next-steps).
+**Known limitations, in short:** no real login yet; each role's view is filtered on the server for display, and this is not access control until real login exists ([draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1)) · health thresholds are assumptions to calibrate · keyword (BM25) retrieval misses some paraphrases (Ask Pravah eval: 55 / 57 pass) · single tenant · nothing is really sent. [Details and next steps](#known-limitations--next-steps).
 
 **More:** [Architecture & features](docs/ARCHITECTURE.md) · [AI: assistant, agents, limits, audit](docs/AI.md) · [Testing](docs/TESTING.md)
 
@@ -43,7 +43,7 @@ With Supabase: fill in the Supabase variables, then `npm run db:reset` (schema +
 | **Real login and per-role database security are built but not merged.** | [Draft pull request #1](https://github.com/AnupamMI/pravah-onboard/pull/1) (branch `feat/auth-rls`): Supabase Auth with Google / Microsoft, the server takes the person only from the session, per-role RLS keyed to `auth.uid()`, all tested offline; not deployed, migration not applied. Design and rollout in its `docs/SECURITY.md`. |
 | **The demo is shared.** Writes are visible to everyone until the nightly reset; the time slider is a per-browser preview with writes off. | Real accounts (above), or one sandbox per visitor. |
 | **Health thresholds are assumptions.** Points per signal and the bands (`HEALTH` in `src/lib/health.ts`) are configurable defaults, not fitted to data. | Calibrate on real outcomes (who left early, who struggled at Day 90); review the bands with HR. |
-| **Document retrieval is BM25** with a grounding check, part by part, over the documents and the HR-approved FAQ (`src/lib/docs/`). Fine for a small policy set; misses paraphrases (the eval set's 2 misses out of 47). | Hybrid search: BM25 + embeddings in pgvector, measured on the same eval set. |
+| **Document retrieval is BM25** with a grounding check, part by part, over the documents and the HR-approved FAQ (`src/lib/docs/`). Fine for a small policy set; misses paraphrases (the eval set's 2 misses out of 57). | Hybrid search: BM25 + embeddings in pgvector, measured on the same eval set. |
 | **Single tenant.** One company, one set of templates and policies. | A tenant id on every table, enforced by RLS. |
 | **Nothing is actually sent.** No email, Slack or call; approved items are logged and labelled as demo. | Slack / email delivery behind a flag, with receipts in `events`. |
 | **Free-tier AI.** When a model's free limit is used up the app moves down the chain and finally to rules, so wording can be plainer on a busy day. The `anthropic` provider is not wired. | Paid tier or a self-hosted model for production traffic. |

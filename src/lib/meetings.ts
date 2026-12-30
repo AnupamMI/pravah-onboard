@@ -39,10 +39,10 @@ export const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay
 export const isWeekend = (date: string) => weekday(date) === 0 || weekday(date) === 6;
 /** The same day, or the next Monday for a weekend. */
 export const toWeekday = (date: string) => (weekday(date) === 6 ? addDays(date, 2) : weekday(date) === 0 ? addDays(date, 1) : date);
-export const durationOf = (s: Pick<MeetingSlot, "start" | "end">) => minutes(s.end) - minutes(s.start);
+const durationOf = (s: Pick<MeetingSlot, "start" | "end">) => minutes(s.end) - minutes(s.start);
 export const slotOf = (m: Pick<Meeting, "date" | "start_time" | "end_time">): MeetingSlot => ({ date: m.date, start: m.start_time, end: m.end_time });
-export const sameSlot = (a: MeetingSlot, b: MeetingSlot) => a.date === b.date && a.start === b.start && a.end === b.end;
-export const validTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+const sameSlot = (a: MeetingSlot, b: MeetingSlot) => a.date === b.date && a.start === b.start && a.end === b.end;
+const validTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 /** "Mon 5 Jan" */
 export const dayLabel = (date: string) => `${DAY_NAMES[weekday(date)]} ${formatDate(date)}`;
@@ -134,8 +134,8 @@ export function meetingsFor(joiner: Employee, tasks: Task[], people: Employee[],
 /** Buddy coffee (seed only): one upcoming 30-minute coffee per buddy–joiner pair within the next two weeks, at the
  *  first weekday slot from 16:30 where neither of them has another meeting. No plan task — progress is unchanged. */
 /** Office holidays in the demo window (fictional company calendar). */
-export const HOLIDAYS: readonly string[] = ["2026-12-25", "2027-01-01"];
-export const isWorkingDay = (date: string) => !isWeekend(date) && !HOLIDAYS.includes(date);
+const HOLIDAYS: readonly string[] = ["2026-12-25", "2027-01-01"];
+const isWorkingDay = (date: string) => !isWeekend(date) && !HOLIDAYS.includes(date);
 /** The first working day after `date` (no weekends, no holidays). */
 export function nextWorkingDay(date: string): string {
   let d = addDays(date, 1);
@@ -215,7 +215,7 @@ export function meetingsAsOf(meetings: Meeting[], today: string): Meeting[] {
     })
     .sort(byTime);
 }
-export const byTime = (a: Pick<Meeting, "date" | "start_time" | "id">, b: Pick<Meeting, "date" | "start_time" | "id">) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time) || a.id.localeCompare(b.id);
+const byTime = (a: Pick<Meeting, "date" | "start_time" | "id">, b: Pick<Meeting, "date" | "start_time" | "id">) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time) || a.id.localeCompare(b.id);
 
 // ------------------------------------------------------------------ conflicts
 const overlaps = (a: MeetingSlot, b: MeetingSlot) => a.date === b.date && minutes(a.start) < minutes(b.end) && minutes(b.start) < minutes(a.end);
@@ -326,7 +326,7 @@ export function visibleMeetings(snap: Pick<Snapshot, "employees" | "meetings">, 
 }
 
 // ------------------------------------------------------------------ calendar file (.ics)
-export function meetingEvent(m: Meeting, people: Employee[]): CalEvent {
+function meetingEvent(m: Meeting, people: Employee[]): CalEvent {
   const names = m.attendee_ids.map((id) => people.find((e) => e.id === id)?.name ?? id);
   return {
     uid: `${m.id}@pravah-onboard.example`,
