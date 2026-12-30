@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["syd1"],
-  "crons": [{ "path": "/api/cron/demo-reset", "schedule": "0 22 * * *" }]
+  "crons": [{ "path": "/api/cron/demo-reset", "schedule": "0 22 * * *" }],
+  "git": { "deploymentEnabled": { "feat/auth-rls": false } }
 }
