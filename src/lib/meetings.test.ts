@@ -6,10 +6,12 @@ import { DEMO_TODAY } from "@/data/constants";
 import { buildSeed } from "@/data/seed";
 import { seedSql } from "@/data/seedSql";
 import { demoSeed } from "@/data/seedPayload";
-import { noticeTemplate } from "@/lib/agents/meetings";
-import { meetingChange } from "@/lib/agents/plain";
+import { noticeTemplate, rescheduleApprover } from "@/lib/agents/meetings";
+import { meetingChange, needsOtherApprover } from "@/lib/agents/plain";
+import { runAssistant } from "@/lib/assistant/run";
+import { canPostponeMeeting } from "@/lib/permissions";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
-import { runTool, ToolDenied } from "@/lib/assistant/tools";
+import { runTool } from "@/lib/assistant/tools";
 import { blockedByPreview } from "@/lib/client/data";
 import { deferAction } from "@/lib/client/deferred";
 import { addDays } from "@/lib/dates";
@@ -102,29 +104,31 @@ describe("conflicts and new times (rules)", () => {
 });
 
 describe("postpone → one grouped proposal → approve", () => {
-  it("a manager's postpone is a request; the Follow-up agent drafts ONE reschedule with a notice per attendee", async () => {
-    const res = await postponeMeeting({ actorId: "emp_ananya", meetingId: "mt_sneha_manager_1on1_d49", date: "2026-12-30", start: "10:00", reason: "I'm at a client site that day" }, store);
+  const D49 = "mt_sneha_manager_1on1_d49";
+  const ask = (actorId: string, meetingId = D49, date = "2026-12-30", start = "10:00", reason = "I'm at a client site that day") => postponeMeeting({ actorId, meetingId, date, start, reason }, store);
+
+  it("a manager's postpone is a request; the Follow-up agent drafts ONE reschedule, for HR to approve (not her)", async () => {
+    const res = await ask("emp_ananya");
     expect(res.proposal).toBeTruthy();
-    const m = await meeting("mt_sneha_manager_1on1_d49");
-    expect(m.date).toBe(addDays(buildSeed().meetings.find((x) => x.id === m.id)!.date, 0)); // not moved yet
+    const m = await meeting(D49);
+    expect(m.date).toBe("2027-01-11"); // not moved yet
     expect(m.request?.slot).toEqual({ date: "2026-12-30", start: "10:00", end: "10:30" });
     const n = (await open()).find((x) => x.id === res.proposal)!;
     expect(n.agent).toBe("nudge"); // the existing Follow-up agent, no new agent
-    expect(n.recipient_id).toBe("emp_ananya"); // Sneha's manager approves
+    expect(n.recipient_id).toBe("emp_meera"); // the manager asked, so HR approves
     expect(n.summary).toBe("Reschedule: Sneha's 1:1 with Ananya → Wed 30 Dec, 2 notices");
     const change = meetingChange(n)!;
-    expect(change.notify).toEqual(["emp_sneha", "emp_ananya"]);
-    expect(change.why).toBe("Postponed by Ananya Sharma: I'm at a client site that day");
+    expect(change).toMatchObject({ notify: ["emp_sneha", "emp_ananya"], requested_by: "emp_ananya", why: "Postponed by Ananya Sharma: I'm at a client site that day" });
     expect(n.draft_source).toBe("template"); // AI offline → the rules' wording
     expect(n.draft_text).toBe(noticeTemplate(m, change.from, change.to, "I'm at a client site that day", false));
     expect(await events("meeting.postpone_requested")).toHaveLength(1);
   });
 
   it("approve moves the meeting, sends a SIMULATED notice to each attendee and records who decided — in one write", async () => {
-    const { proposal } = await postponeMeeting({ actorId: "emp_ananya", meetingId: "mt_sneha_manager_1on1_d49", date: "2026-12-30", start: "10:00", reason: "Client visit" }, store);
-    const out = await approveNudge({ actorId: "emp_ananya", nudgeId: proposal! }, store);
+    const { proposal } = await ask("emp_ananya", D49, "2026-12-30", "10:00", "Client visit");
+    const out = await approveNudge({ actorId: "emp_meera", nudgeId: proposal! }, store);
     expect(out).toMatchObject({ status: "sent", notices: 2 });
-    const m = await meeting("mt_sneha_manager_1on1_d49");
+    const m = await meeting(D49);
     expect(m).toMatchObject({ date: "2026-12-30", start_time: "10:00", end_time: "10:30", status: "postponed", request: null, rescheduled_on: DEMO_TODAY });
     expect(m.prev_slot).toEqual({ date: "2027-01-11", start: "15:00", end: "15:30" });
     const notices = await events("meeting.notice_sent_simulated");
@@ -136,7 +140,7 @@ describe("postpone → one grouped proposal → approve", () => {
       expect(a.text).toMatch(/Was: Mon 11 Jan, 15:00–15:30\nNow: Wed 30 Dec, 10:00–10:30/);
       expect(a.text).toContain("demo — not really sent");
     }
-    expect((await store.get<Nudge>("nudges", proposal!))?.status).toBe("sent");
+    expect((await store.get<Nudge>("nudges", proposal!))).toMatchObject({ status: "sent", decided_by: "emp_meera" });
     expect(await events("meeting.rescheduled")).toHaveLength(1);
   });
 
@@ -149,48 +153,139 @@ describe("postpone → one grouped proposal → approve", () => {
     const n = (await store.get<Nudge>("nudges", proposal!))!;
     expect(n.proposed_changes?.map((c) => c.op)).toEqual(["meeting", "reschedule"]);
     expect((await store.get<Task>("tasks", task.id))!.due_date).toBe(task.due_date);
-    await approveNudge({ actorId: "emp_rahul", nudgeId: proposal! }, store);
+    await approveNudge({ actorId: "emp_meera", nudgeId: proposal! }, store);
     const moved = (await store.get<Task>("tasks", task.id))!;
     expect(moved.due_date).toBe(date);
     expect(moved.origin).toBe("agent_plan_change");
   });
 
   it("undo (the 10-second window) means nothing is written at all", async () => {
-    const { proposal } = await postponeMeeting({ actorId: "emp_ananya", meetingId: "mt_sneha_manager_1on1_d49", date: "2026-12-30", start: "10:00", reason: "Client visit" }, store);
+    const { proposal } = await ask("emp_ananya");
     let fire: (() => void) | null = null;
     const clock = { setTimeout: (fn: () => void) => ((fire = fn), 1), clearTimeout: () => (fire = null), now: () => 0 };
-    const d = deferAction(() => approveNudge({ actorId: "emp_ananya", nudgeId: proposal! }, store), { clock });
+    const d = deferAction(() => approveNudge({ actorId: "emp_meera", nudgeId: proposal! }, store), { clock });
     expect(d.cancel()).toBe(true);
     expect(fire).toBeNull();
-    expect((await meeting("mt_sneha_manager_1on1_d49")).date).toBe("2027-01-11");
+    expect((await meeting(D49)).date).toBe("2027-01-11");
     expect((await store.get<Nudge>("nudges", proposal!))?.status).toBe("proposed");
     expect(await events("meeting.notice_sent_simulated")).toHaveLength(0);
   });
 
   it("dismiss keeps the time and clears the request", async () => {
-    const { proposal } = await postponeMeeting({ actorId: "emp_ananya", meetingId: "mt_sneha_manager_1on1_d49", date: "2026-12-30", start: "10:00", reason: "Client visit" }, store);
-    await dismissNudge({ actorId: "emp_ananya", nudgeId: proposal!, reason: "Kept the slot" }, store);
-    const m = await meeting("mt_sneha_manager_1on1_d49");
+    const { proposal } = await ask("emp_ananya");
+    await dismissNudge({ actorId: "emp_meera", nudgeId: proposal!, reason: "Kept the slot" }, store);
+    const m = await meeting(D49);
     expect(m.request).toBeNull();
     expect(m.date).toBe("2027-01-11");
   });
 
   it("refuses a double-booking (and suggests the next free time), a joiner, and a stale meeting", async () => {
-    await expect(postponeMeeting({ actorId: "emp_ananya", meetingId: "mt_sneha_manager_1on1_d49", date: "2026-12-29", start: "11:30", reason: "Moving it" }, store)).rejects.toThrow(/Ananya Sharma already has “Day-90 milestone check” then.*The next free time for everyone: /);
-    await expect(postponeMeeting({ actorId: "emp_sneha", meetingId: "mt_sneha_manager_1on1_d49", date: "2026-12-30", start: "10:00", reason: "Moving it" }, store)).rejects.toMatchObject({ status: 403 });
-    await expect(postponeMeeting({ actorId: "emp_karan", meetingId: "mt_sneha_manager_1on1_d49", date: "2026-12-30", start: "10:00", reason: "Moving it" }, store)).rejects.toMatchObject({ status: 403 });
+    await expect(ask("emp_ananya", D49, "2026-12-29", "11:30", "Moving it")).rejects.toThrow(/Ananya Sharma already has “Day-90 milestone check” then.*The next free time for everyone: /);
+    await expect(ask("emp_sneha")).rejects.toMatchObject({ status: 403 });
+    await expect(ask("emp_karan")).rejects.toMatchObject({ status: 403 });
     // Approving after the meeting changed elsewhere → 409, nothing written.
-    const { proposal } = await postponeMeeting({ actorId: "emp_pooja", meetingId: "mt_sneha_manager_1on1_d49", date: "2026-12-30", start: "10:00", reason: "Buddy asked" }, store);
-    await store.update("meetings", "mt_sneha_manager_1on1_d49", { start_time: "15:15", end_time: "15:45" });
+    const { proposal } = await ask("emp_meera", D49, "2026-12-30", "10:00", "HR training day");
+    await store.update("meetings", D49, { start_time: "15:15", end_time: "15:45" });
     await expect(approveNudge({ actorId: "emp_ananya", nudgeId: proposal! }, store)).rejects.toMatchObject({ status: 409 });
     expect((await store.get<Nudge>("nudges", proposal!))?.status).toBe("proposed");
     expect(await events("meeting.notice_sent_simulated")).toHaveLength(0);
   });
+});
 
-  it("a buddy may postpone too — the joiner's manager approves", async () => {
-    const { proposal } = await postponeMeeting({ actorId: "emp_pooja", meetingId: "mt_sneha_manager_1on1_d49", date: "2026-12-30", start: "10:00", reason: "Clash with training" }, store);
+describe("no self-approval", () => {
+  const D49 = "mt_sneha_manager_1on1_d49";
+  const ask = (actorId: string) => postponeMeeting({ actorId, meetingId: D49, date: "2026-12-30", start: "10:00", reason: "Clash" }, store);
+  it("the manager who asked can't approve it — it waits for HR, and her queue says so", async () => {
+    const { proposal } = await ask("emp_ananya");
+    await expect(approveNudge({ actorId: "emp_ananya", nudgeId: proposal! }, store)).rejects.toMatchObject({ status: 403, message: "You asked for this change, so it needs approval from HR" });
+    const snap = await loadSnapshot(store, { today: null });
+    const n = snap.nudges.find((x) => x.id === proposal)!;
+    expect(needsOtherApprover(n, snap, snap.employees.find((e) => e.id === "emp_ananya")!)).toBe("Needs approval from HR");
+    expect(needsOtherApprover(n, snap, snap.employees.find((e) => e.id === "emp_meera")!)).toBeNull();
+    expect((await approveNudge({ actorId: "emp_meera", nudgeId: proposal! }, store)).status).toBe("sent");
+  });
+  it("if HR asked, the manager approves (HR can't)", async () => {
+    const { proposal } = await ask("emp_meera");
+    expect((await store.get<Nudge>("nudges", proposal!))?.recipient_id).toBe("emp_ananya");
+    await expect(approveNudge({ actorId: "emp_meera", nudgeId: proposal! }, store)).rejects.toMatchObject({ status: 403, message: "You asked for this change, so it needs approval from Ananya Sharma" });
+    expect((await approveNudge({ actorId: "emp_ananya", nudgeId: proposal! }, store)).status).toBe("sent");
+  });
+  it("the approver never equals the requester (manager → HR, HR → manager or another HR, buddy or missed → manager)", () => {
+    const s = buildSeed();
+    const sneha = s.employees.find((e) => e.id === "emp_sneha")!;
+    expect(rescheduleApprover(sneha, "emp_ananya", s.employees)?.role).toBe("hr");
+    expect(rescheduleApprover(sneha, "emp_meera", s.employees)?.id).toBe("emp_ananya");
+    expect(rescheduleApprover(sneha, "emp_pooja", s.employees)?.id).toBe("emp_ananya");
+    expect(rescheduleApprover(sneha, null, s.employees)?.id).toBe("emp_ananya");
+    const noManager = { ...sneha, manager_id: null };
+    // No manager and HR asked: only ANOTHER HR person may approve (the demo has one HR, so nobody is picked).
+    expect(rescheduleApprover(noManager, "emp_meera", s.employees)?.id).not.toBe("emp_meera");
+  });
+});
+
+describe("a buddy and meetings", () => {
+  it("a buddy may postpone only a meeting they attend (the buddy lunch), not the manager's 1:1 — the manager approves", async () => {
+    await store.update("meetings", "mt_sneha_buddy_lunch", { date: "2027-01-08", status: "scheduled", done_on: null });
+    await expect(postponeMeeting({ actorId: "emp_pooja", meetingId: "mt_sneha_manager_1on1_d49", date: "2026-12-30", start: "10:00", reason: "Clash" }, store)).rejects.toMatchObject({ status: 403 });
+    const { proposal } = await postponeMeeting({ actorId: "emp_pooja", meetingId: "mt_sneha_buddy_lunch", date: "2027-01-07", start: "14:30", reason: "Team offsite" }, store);
     expect((await store.get<Nudge>("nudges", proposal!))?.recipient_id).toBe("emp_ananya");
     await expect(approveNudge({ actorId: "emp_pooja", nudgeId: proposal! }, store)).rejects.toMatchObject({ status: 403 });
+  });
+  it("canPostponeMeeting: HR and the manager any of the joiner's meetings; the buddy only those they attend", () => {
+    const s = buildSeed();
+    const get = (id: string) => s.employees.find((e) => e.id === id)!;
+    const sneha = get("emp_sneha");
+    const oneOnOne = s.meetings.find((m) => m.id === "mt_sneha_manager_1on1_d49")!;
+    const lunch = s.meetings.find((m) => m.id === "mt_sneha_buddy_lunch")!;
+    expect(canPostponeMeeting(get("emp_pooja"), sneha, oneOnOne.attendee_ids)).toBe(false);
+    expect(canPostponeMeeting(get("emp_pooja"), sneha, lunch.attendee_ids)).toBe(true);
+    expect(canPostponeMeeting(get("emp_karan"), sneha, lunch.attendee_ids)).toBe(false); // not Sneha's buddy
+    expect(canPostponeMeeting(get("emp_ananya"), sneha, oneOnOne.attendee_ids)).toBe(true);
+    expect(canPostponeMeeting(get("emp_meera"), sneha, oneOnOne.attendee_ids)).toBe(true);
+  });
+});
+
+describe("double-booking at approval", () => {
+  const D49 = "mt_sneha_manager_1on1_d49";
+  const D63 = "mt_sneha_manager_1on1_d63";
+  const X = { date: "2026-12-30", start: "10:00", end: "10:30" };
+  it("a second request into a slot another request already asked for is refused at request time", async () => {
+    await postponeMeeting({ actorId: "emp_ananya", meetingId: D49, date: X.date, start: X.start, reason: "Client visit" }, store);
+    await expect(postponeMeeting({ actorId: "emp_meera", meetingId: D63, date: X.date, start: X.start, reason: "Training" }, store)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringMatching(/^Sneha Iyer already has “1:1 with Ananya \(requested new time\)” then \(10:00–10:30\)\. The next free time for everyone: /),
+    });
+  });
+  it("two pending requests for the same slot (forced): the first approval wins, the second is refused with 409 and writes nothing", async () => {
+    const r1 = await postponeMeeting({ actorId: "emp_ananya", meetingId: D49, date: X.date, start: X.start, reason: "Client visit" }, store);
+    // Bypass the request-time check, as a race would.
+    await store.update("meetings", D63, { request: { slot: X, reason: "Training", by: "emp_meera", on: DEMO_TODAY } });
+    await runAgents({ trigger: "manual", actorId: "emp_meera" }, store, OFFLINE);
+    const p2 = (await open()).find((n) => n.reason === `reschedule:${D63}`)!;
+    expect(p2).toBeTruthy();
+    await approveNudge({ actorId: "emp_meera", nudgeId: r1.proposal! }, store);
+    await expect(approveNudge({ actorId: "emp_ananya", nudgeId: p2.id }, store)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/^That time is no longer free — next free: \w{3} \d+ \w{3}, \d\d:\d\d–\d\d:\d\d$/) });
+    expect((await store.get<Nudge>("nudges", p2.id))?.status).toBe("proposed");
+    expect((await meeting(D63)).date).toBe("2027-01-25");
+    expect((await events("meeting.notice_sent_simulated")).every((e) => (e.after as { nudge_id: string }).nudge_id === r1.proposal)).toBe(true);
+    // Ananya is never double-booked (only the seeded 29 Dec clash remains).
+    const all = await store.all<Meeting>("meetings");
+    expect(findConflicts(all).map((c) => c.slot.date)).toEqual(["2026-12-29"]);
+  });
+  it("a missed meeting's proposed slot is re-checked at approval too", async () => {
+    await runAgents({ trigger: "manual", actorId: "emp_meera" }, store, OFFLINE);
+    const [n] = await open();
+    expect(meetingChange(n)?.to).toEqual({ date: "2026-12-24", start: "11:30", end: "12:00" });
+    await store.update("meetings", "mt_rohan_check_in_90", { date: "2026-12-24", start_time: "11:30", end_time: "12:15" }); // someone took Ananya's slot
+    await expect(approveNudge({ actorId: "emp_ananya", nudgeId: n.id }, store)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/^That time is no longer free — next free: /) });
+    expect((await meeting("mt_sneha_check_in_30")).date).toBe("2026-12-22");
+  });
+  it("the store refuses the clash inside the write itself (the last line of defence against a race)", async () => {
+    const n = (await runAgents({ trigger: "manual", actorId: "emp_meera" }, store, OFFLINE), (await open())[0]);
+    await expect(
+      store.decideReschedule({ nudgeId: n.id, expected: "proposed", patch: { status: "sent" }, events: [], meeting: { id: "mt_sneha_check_in_30", expected: { date: "2026-12-22", start: "11:30", end: "12:00" }, patch: { date: "2026-12-29", start_time: "11:30", end_time: "12:00" } } }),
+    ).rejects.toThrow(/slot no longer free/);
+    expect((await store.get<Nudge>("nudges", n.id))?.status).toBe("proposed");
   });
 });
 
@@ -239,21 +334,57 @@ describe("the LLM words only the notice body", () => {
 });
 
 describe("scoping (what each person receives)", () => {
-  it("a joiner gets only their own meetings; a manager or buddy their joiners'; HR all", async () => {
+  it("a joiner gets their own meetings; a manager their joiners'; a buddy only what they attend (+ buddy lunches); HR all", async () => {
     const snap = await loadSnapshot(store, { today: null });
     const ids = (viewer: string) => [...new Set(scopeSnapshot(snap, viewer).meetings.map((m) => m.joiner_id))].sort();
     expect(ids("emp_sneha")).toEqual(["emp_sneha"]);
     expect(ids("emp_ananya")).toEqual(["emp_rohan", "emp_sneha"]);
-    expect(ids("emp_karan")).toEqual(["emp_aarav"]);
     expect(ids("emp_meera")).toEqual(["emp_aarav", "emp_kabir", "emp_priya", "emp_rohan", "emp_sneha"]);
+    const karan = scopeSnapshot(snap, "emp_karan").meetings;
+    expect(karan.map((m) => m.kind).sort()).toEqual(["buddy_lunch", "team_intro"]);
+    expect(karan.every((m) => m.attendee_ids.includes("emp_karan"))).toBe(true);
+    for (const m of scopeSnapshot(snap, "emp_pooja").meetings) expect(["buddy_lunch", "team_intro"], m.id).toContain(m.kind);
     expect(visibleMeetings(snap, "emp_nobody")).toEqual([]);
   });
-  it("Ask Pravah's meetings tool is scoped the same way", async () => {
+  it("a pending change: the joiner sees only that one was requested; manager and HR see who, why and when", async () => {
+    await postponeMeeting({ actorId: "emp_ananya", meetingId: "mt_sneha_manager_1on1_d49", date: "2026-12-30", start: "10:00", reason: "Client visit" }, store);
     const snap = await loadSnapshot(store, { today: null });
+    const of = (viewer: string) => scopeSnapshot(snap, viewer).meetings.find((m) => m.id === "mt_sneha_manager_1on1_d49")!.request!;
+    expect(of("emp_sneha")).toEqual({ slot: { date: "2027-01-11", start: "15:00", end: "15:30" }, reason: "", by: "", on: DEMO_TODAY });
+    expect(of("emp_ananya")).toMatchObject({ slot: { date: "2026-12-30", start: "10:00", end: "10:30" }, reason: "Client visit", by: "emp_ananya" });
+    expect(of("emp_meera").reason).toBe("Client visit");
     const sneha = snap.employees.find((e) => e.id === "emp_sneha") as Employee;
-    expect(() => runTool("get_meetings", { employee: "Aarav" }, { snap, me: sneha })).toThrow(ToolDenied);
-    const r = runTool("get_meetings", { focus: "all" }, { snap, me: sneha }) as { total: number; meetings: { joiner: string }[] };
-    expect(r.meetings.every((m) => m.joiner === "Sneha Iyer")).toBe(true);
+    const r = runTool("get_meetings", { focus: "all", kind: "manager_1on1" }, { snap, me: sneha }) as { meetings: { pending_move?: string }[] };
+    expect(r.meetings.find((m) => m.pending_move)?.pending_move).toBe("time change requested — waiting for approval");
+    expect(JSON.stringify(r)).not.toContain("Client visit");
+  });
+  it("Ask Pravah's meetings tool is scoped the same way, and says so for anyone out of scope", async () => {
+    const snap = await loadSnapshot(store, { today: null });
+    const me = (id: string) => snap.employees.find((e) => e.id === id) as Employee;
+    const out = (id: string, args: object) => runTool("get_meetings", args, { snap, me: me(id) }) as { out_of_scope?: boolean; say?: string; meetings: { joiner: string; kind: string }[] };
+    expect(out("emp_sneha", { employee: "Aarav" })).toMatchObject({ out_of_scope: true, say: "I can only see your own meetings — for Aarav's, ask HR.", meetings: [] });
+    expect(out("emp_ananya", { employee: "Aarav" }).say).toMatch(/^I can only see your joiners' meetings and the ones you attend/);
+    expect(out("emp_karan", { employee: "Aarav", kind: "check_in_30" }).say).toMatch(/^I can only see the meetings you attend/);
+    expect(out("emp_karan", { focus: "all" }).meetings.map((m) => m.kind).sort()).toEqual(["Buddy lunch", "Team intro"]);
+    expect(out("emp_sneha", { focus: "all" }).meetings.every((m) => m.joiner === "Sneha Iyer")).toBe(true);
+    expect(out("emp_meera", { employee: "Nobody" }).say).toBe("I couldn't find a joiner called Nobody.");
+  });
+  it("with AI on: an out-of-scope meeting question gets the tool's line word for word, labelled as an AI answer that checked the data", async () => {
+    const snap = await loadSnapshot(store, { today: null });
+    let round = 0;
+    const llm: LlmProvider = {
+      name: "fake",
+      model: "fake-1",
+      available: true,
+      async chat() {
+        round++;
+        if (round === 1) return { content: null, tool_calls: [{ id: "c1", type: "function", function: { name: "get_meetings", arguments: JSON.stringify({ focus: "all", employee: "Aarav", kind: "check_in_30" }) } }] };
+        return { content: "Your Day-30 check-in was on Tue 22 Dec.", tool_calls: [] }; // the model drifts to the asker's own meeting
+      },
+    };
+    const r = await runAssistant("When is Aarav's 30-day check-in?", [], { snap, me: snap.employees.find((e) => e.id === "emp_sneha")! }, llm);
+    expect(r).toMatchObject({ mode: "ai", answer: "I can only see your own meetings — for Aarav's, ask HR." });
+    expect(r.tools.map((t) => t.name)).toEqual(["get_meetings"]);
   });
   it("a joiner sees the notice addressed to them, not the copies to others", () => {
     const e = (to: string) => ({ id: "e", actor: "emp_ananya", action: "meeting.notice_sent_simulated", entity: "meeting", entity_id: "mt_x", before: null, after: { employee_id: "emp_sneha", to }, at: "", source: null }) as AppEvent;
@@ -304,7 +435,7 @@ describe("time slider preview", () => {
 describe("reset", () => {
   it("db:reset / the nightly reset put every meeting back as seeded", async () => {
     const { proposal } = await postponeMeeting({ actorId: "emp_ananya", meetingId: "mt_sneha_manager_1on1_d49", date: "2026-12-30", start: "10:00", reason: "Client visit" }, store);
-    await approveNudge({ actorId: "emp_ananya", nudgeId: proposal! }, store);
+    await approveNudge({ actorId: "emp_meera", nudgeId: proposal! }, store);
     await markMeetingDone({ actorId: "emp_ananya", meetingId: "mt_sneha_check_in_30" }, store);
     await store.resetDemo(demoSeed());
     const seeded = seedMeetings(buildSeed().employees, buildSeed().tasks, DEMO_TODAY);

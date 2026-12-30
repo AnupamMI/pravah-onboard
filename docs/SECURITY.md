@@ -64,7 +64,7 @@ employee data it is not. The design below closes the first three rows.
 | `quiz_attempts` (scores only; never questions or answers) | own | their joiners' | their buddy joiners' | all |
 | `issued_documents` (letters) | own | — | — | all |
 | `nudges` (proposals) | addressed to them about themselves | their joiners' | — | all |
-| `meetings` | those they attend | their joiners' + those they attend | their buddy joiners' + those they attend | all |
+| `meetings` | those they attend | their joiners' + those they attend | those they attend + their buddy joiners' buddy lunches | all |
 | `employees` | self, own manager and buddy, staff | + their joiners | + their buddy joiners | all |
 | `documents`, `journey_templates`, `template_activities`, `app_clock` | all (signed in) | all | all | all |
 | `agent_messages`, `events` | — (scoped view via the server) | — (scoped view via the server) | — | all |
@@ -120,7 +120,7 @@ Do these in order on a staging project first. None of them has been done.
 All run offline: the database tests use PGlite (real Postgres in memory) with a stubbed `auth.uid()`; the Supabase
 session is mocked. Nothing touches the live database.
 
-- `src/lib/rls.test.ts` (36 tests): every role's reads, table by table (meetings included); joiners never see other joiners or the
+- `src/lib/rls.test.ts` (37 tests): every role's reads, table by table (meetings included); joiners never see other joiners or the
   proposals about them addressed to their manager or HR; answer keys and auth ids are not readable; server-only tables
   stay closed even for HR; anon reads nothing; a signed-in user without an employee reads nothing; nobody writes directly.
 - `src/lib/auth.test.ts` (17 tests): the `DEMO_MODE` switch; session → employee linking (verified email only, no

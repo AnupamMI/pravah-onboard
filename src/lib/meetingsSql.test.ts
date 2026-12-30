@@ -1,4 +1,4 @@
-// The meetings SQL (migration 021) in real Postgres (PGlite, in memory — never the live database): the seed loads,
+// The meetings SQL (migrations 021–022) in real Postgres (PGlite, in memory — never the live database): the seed loads,
 // a stale write is refused (P0409), approving a reschedule moves the meeting and closes the proposal in ONE
 // transaction (or neither), the anon key can read but never write, and the nightly reset restores every meeting.
 import type { PGlite } from "@electric-sql/pglite";
@@ -56,8 +56,22 @@ describe("meetings (migration 021)", () => {
     expect(await slot("mt_sneha_manager_1on1_d49")).toMatchObject({ date: "2026-12-30", start_time: "10:00", status: "postponed", request: null });
   });
 
+  it("decide_reschedule (migration 022) refuses a new time that would double-book an attendee — nothing is written", async () => {
+    await db.exec(`insert into nudges (id, agent, kind, employee_id, recipient_id, recipient_role, summary, reason, status, signals, draft_text, draft_source, proposed_changes)
+      values ('nd_clash', 'nudge', 'reschedule', 'emp_sneha', 'emp_ananya', 'manager', 'Reschedule', 'reschedule:mt_sneha_check_in_30', 'proposed', '{}', 'x', 'template', '[]')`);
+    const call = "select decide_reschedule($1, 'proposed', $2::jsonb, '[]'::jsonb, '[]'::jsonb, 'mt_sneha_check_in_30', $3::jsonb, $4::jsonb)";
+    const expected = JSON.stringify({ date: "2026-12-22", start: "11:30", end: "12:00" });
+    // 29 Dec 11:30 is Rohan's Day-90 check (Ananya and Meera are in both).
+    await expect(db.query(call, ["nd_clash", JSON.stringify({ status: "sent" }), expected, JSON.stringify({ date: "2026-12-29", start_time: "11:45", end_time: "12:15", status: "postponed" })])).rejects.toMatchObject({ code: "P0409", message: expect.stringMatching(/slot no longer free/) });
+    expect((await db.query<{ status: string }>("select status from nudges where id = 'nd_clash'")).rows[0].status).toBe("proposed");
+    expect((await slot("mt_sneha_check_in_30")).date).toBe("2026-12-22");
+    // A free time goes through.
+    await db.query(call, ["nd_clash", JSON.stringify({ status: "sent" }), expected, JSON.stringify({ date: "2026-12-24", start_time: "11:30", end_time: "12:00", status: "postponed" })]);
+    expect((await slot("mt_sneha_check_in_30")).date).toBe("2026-12-24");
+  });
+
   it("the service role may run every meeting function (the helpers too); anon and authenticated none of them", async () => {
-    const fns = ["_meeting_expect(text, jsonb)", "_meeting_patch(text, jsonb)", "meeting_write(text, jsonb, jsonb, jsonb)", "decide_reschedule(text, text, jsonb, jsonb, jsonb, text, jsonb, jsonb)"];
+    const fns = ["_meeting_expect(text, jsonb)", "_meeting_patch(text, jsonb)", "_meeting_slot_free(text, jsonb)", "meeting_write(text, jsonb, jsonb, jsonb)", "decide_reschedule(text, text, jsonb, jsonb, jsonb, text, jsonb, jsonb)"];
     for (const f of fns) {
       const { rows } = await db.query<{ s: boolean; a: boolean; u: boolean }>(`select has_function_privilege('service_role', '${f}', 'execute') as s, has_function_privilege('anon', '${f}', 'execute') as a, has_function_privilege('authenticated', '${f}', 'execute') as u`);
       expect(rows[0], f).toEqual({ s: true, a: false, u: false });

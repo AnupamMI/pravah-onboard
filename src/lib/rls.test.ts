@@ -32,7 +32,9 @@ beforeAll(async () => {
     -- Two meetings of Aarav (not Ananya's or Pooja's joiner): one Ananya and Pooja attend, one Sneha attends.
     insert into meetings (id, title, kind, joiner_id, attendee_ids, date, start_time, end_time, location) values
       ('mt_x_aarav_staff', 'Cross-team intro', 'team_intro', 'emp_aarav', array['emp_aarav','emp_ananya','emp_pooja'], '2027-01-05', '10:00', '10:30', 'Room 2'),
-      ('mt_x_aarav_sneha', 'Peer intro', 'team_intro', 'emp_aarav', array['emp_aarav','emp_sneha'], '2027-01-06', '10:00', '10:30', 'Room 2');
+      ('mt_x_aarav_sneha', 'Peer intro', 'team_intro', 'emp_aarav', array['emp_aarav','emp_sneha'], '2027-01-06', '10:00', '10:30', 'Room 2'),
+      -- A buddy lunch of Pooja's buddy joiner that Pooja isn't in (a stand-in buddy went).
+      ('mt_x_sneha_lunch', 'Buddy lunch (stand-in)', 'buddy_lunch', 'emp_sneha', array['emp_sneha','emp_karan'], '2027-01-07', '13:00', '14:00', 'Cafeteria');
     insert into events (actor, action, entity, entity_id) values ('emp_meera', 'task.verified', 'task', 't1');
     insert into issued_documents (id, employee_id, type, ref_no, verification_code, title, body, issued_at, issued_by, issuer, signer) values
       ('emp_sneha__relieving_letter', 'emp_sneha', 'relieving_letter', 'R1', 'V1', 'Relieving letter', 'This letter confirms the relieving.', now(), 'emp_meera', 'AceVector', 'Meera'),
@@ -98,12 +100,20 @@ describe("meetings", () => {
     expect(got).not.toContain("mt_x_aarav_sneha");
     expect(got.some((id) => id.startsWith("mt_aarav_") || id.startsWith("mt_priya_") || id.startsWith("mt_kabir_"))).toBe(false);
   });
-  it("a buddy reads her buddy joiners' meetings plus the ones she attends", async () => {
-    const want = [...new Set([...(await ofJoiners("emp_sneha", "emp_rohan", "emp_pooja")), ...(await attended("emp_pooja"))])].sort();
+  it("a buddy reads the meetings she attends plus her buddy joiners' buddy lunches — nothing else of theirs", async () => {
+    const lunches = (await db.query<{ id: string }>("select id from meetings where kind = 'buddy_lunch' and joiner_id in ('emp_sneha', 'emp_rohan')")).rows.map((r) => r.id);
+    const want = [...new Set([...(await attended("emp_pooja")), ...lunches])].sort();
     const got = (await meetingIds("pooja")).sort();
     expect(got).toEqual(want);
-    expect(got).toContain("mt_x_aarav_staff");
+    expect(got).toContain("mt_x_aarav_staff"); // she attends it
+    expect(got).toContain("mt_x_sneha_lunch"); // her buddy joiner's lunch, even without her
     expect(got).not.toContain("mt_x_aarav_sneha");
+  });
+  it("a buddy never reads her joiners' manager 1:1s or HR check-ins, nor another buddy's joiner's lunch", async () => {
+    const kinds = await as<{ kind: string; joiner_id: string; attends: boolean }>("pooja", "select kind, joiner_id, 'emp_pooja' = any (attendee_ids) as attends from meetings");
+    for (const k of kinds) expect(k.attends || k.kind === "buddy_lunch", `${k.kind} of ${k.joiner_id}`).toBe(true);
+    expect(kinds.some((k) => ["manager_1on1", "check_in_30", "check_in_60", "check_in_90", "hr_session"].includes(k.kind) && !k.attends)).toBe(false);
+    expect(kinds.some((k) => k.joiner_id === "emp_aarav" && k.kind === "buddy_lunch")).toBe(false); // Aarav's buddy is Karan
   });
   it("HR reads every meeting; a signed-in stranger none; anon is refused", async () => {
     expect(await count("meera", "meetings")).toBe(await total("meetings"));

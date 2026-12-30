@@ -164,7 +164,7 @@ export type PlanChange =
   | { op: "add"; task: Pick<Task, "id" | "title" | "phase" | "owner_role" | "owner_id" | "mandatory" | "tags" | "start_date" | "due_date">; why: string }
   | { op: "reschedule"; task_id: string; title: string; from: { start_date: string; due_date: string }; to: { start_date: string; due_date: string }; why: string }
   /** A meeting moves (Follow-up agent, kind "reschedule"); `notify` = everyone who gets a notice. */
-  | { op: "meeting"; meeting_id: string; title: string; from: MeetingSlot; to: MeetingSlot; why: string; notify: string[] };
+  | { op: "meeting"; meeting_id: string; title: string; from: MeetingSlot; to: MeetingSlot; why: string; notify: string[]; /** Who asked for it (null: a missed meeting) — they can't approve it themselves. */ requested_by?: string | null };
 
 /** A meeting's time: the day and India wall-clock times (IST). */
 export interface MeetingSlot {

@@ -3,7 +3,7 @@
 // (src/lib/server/approvals.ts). Each write is one atomic store call with its event (409 if the meeting changed).
 import "server-only";
 import { canMarkMeetingDone, canPostponeMeeting } from "@/lib/permissions";
-import { MEETING_RULES, isActive, meetingName, meetingsAsOf, nextFreeSlot, slotAt, slotLabel, slotOf, slotProblem } from "@/lib/meetings";
+import { MEETING_RULES, isActive, meetingName, meetingsAsOf, nextFreeSlot, slotAt, slotLabel, slotOf, slotProblem, withPending } from "@/lib/meetings";
 import type { Employee, Meeting, Nudge } from "@/lib/types";
 import { rescheduleReason } from "@/lib/agents/meetings";
 import { ActionError, atomically, eventRow } from "./actions";
@@ -25,18 +25,21 @@ async function context(store: Store, actorId: string, meetingId: string) {
   return { employees, meetings, actor, meeting, joiner, today };
 }
 
-/** Postpone = a request for a new time. Rules check it (weekday, hours, not past, nobody double-booked); then the
+/** Postpone = a request for a new time. Rules check it (weekday, hours, not past, nobody double-booked — counting
+ *  other pending requests' new times); then the
  *  Follow-up agent runs for this joiner and puts ONE grouped reschedule proposal in the approval queue. */
 export async function postponeMeeting(input: { actorId: string; meetingId: string; date: string; start: string; reason: string; source?: string }, store: Store = getStore()) {
   const { employees, meetings, actor, meeting, joiner, today } = await context(store, input.actorId, input.meetingId);
-  if (!canPostponeMeeting(actor, joiner)) throw new ActionError(`${actor.name} can't move ${joiner.name}'s meetings`, 403);
+  if (!canPostponeMeeting(actor, joiner, meeting.attendee_ids)) throw new ActionError(`${actor.name} can't move ${joiner.name}'s meetings`, 403);
   if (!isActive(meeting)) throw new ActionError(`This meeting is ${meeting.status} — nothing to move`, 409);
   const reason = input.reason.trim().slice(0, MEETING_RULES.REASON_MAX);
   if (reason.length < 3) throw new ActionError("Add a short reason", 400);
   const slot = slotAt(meeting, input.date, input.start);
-  const problem = slotProblem(meeting, slot, meetings, today, employees);
+  // Other pending requests' new times count as taken: two requests can't aim at the same person's same slot.
+  const booked = withPending(meetings, meeting.id);
+  const problem = slotProblem(meeting, slot, booked, today, employees);
   if (problem) {
-    const free = nextFreeSlot(meeting, meetings, today, employees);
+    const free = nextFreeSlot(meeting, booked, today, employees);
     throw new ActionError(`${problem}.${free ? ` The next free time for everyone: ${slotLabel(free)}.` : ""}`, 409);
   }
   const from = slotOf(meeting);

@@ -416,6 +416,7 @@ export function memoryStore(mem: Mem): Store {
       if (!nudge) throw new Error(`proposal not found: ${nudgeId}`);
       const m = expectMeeting(meeting.id, meeting.expected);
       if (nudge.status !== expected) throw new StoreConflict(`conflict: proposal ${nudgeId} is ${String(nudge.status)}, expected ${expected}`);
+      expectSlotFree(m, meeting.patch);
       const moved = taskUpdates.map((u) => [expectTask(u.id, u.expected), u.patch] as const);
       events.forEach(checkEvent);
       Object.assign(nudge, structuredClone(patch));
@@ -568,6 +569,16 @@ export function memoryStore(mem: Mem): Store {
     if (!m) throw new Error(`meeting not found: ${id}`);
     if (m.date !== expected.date || m.start_time !== expected.start || m.end_time !== expected.end || (expected.status !== undefined && m.status !== expected.status)) throw new StoreConflict(`conflict: meeting ${id} changed since it was read`);
     return m;
+  }
+  /** Same check as decide_reschedule (migration 022): moving `m` to the patch's time must not double-book anyone. */
+  function expectSlotFree(m: Row, patch: Row) {
+    if (typeof patch.date !== "string") return;
+    const mins = (t: unknown) => Number(String(t).slice(0, 2)) * 60 + Number(String(t).slice(3, 5));
+    const people = m.attendee_ids as string[];
+    const clash = mem.meetings.find(
+      (o) => o.id !== m.id && (o.status === "scheduled" || o.status === "postponed") && String(o.date).slice(0, 10) === patch.date && mins(o.start_time) < mins(patch.end_time) && mins(patch.start_time) < mins(o.end_time) && (o.attendee_ids as string[]).some((p) => people.includes(p)),
+    );
+    if (clash) throw new StoreConflict(`conflict: slot no longer free (${String(clash.id)})`);
   }
   function expectTask(id: string, expected: string): Row {
     const task = mem.tasks.find((t) => t.id === id);

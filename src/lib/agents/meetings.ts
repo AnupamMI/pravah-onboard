@@ -4,7 +4,7 @@
 // One grouped proposal per meeting: the move, a notice to every attendee and — if a plan task depends on the meeting —
 // the task's new due date. Rules decide who / when / what; the LLM only words the notice body. A person approves it.
 import { formatDate } from "../dates";
-import { MEETING_KIND_LABEL, dayLabel, daysSince, isActive, isMissed, meetingName, nextFreeSlot, slotLabel, slotOf } from "../meetings";
+import { MEETING_KIND_LABEL, dayLabel, daysSince, isActive, isMissed, meetingName, nextFreeSlot, slotLabel, slotOf, withPending } from "../meetings";
 import type { Candidate } from "../agentRules";
 import type { Employee, Meeting, MeetingSlot, PlanChange, Snapshot } from "../types";
 
@@ -20,7 +20,8 @@ export function rescheduleCandidates(snap: Snapshot, joiner: Employee): Candidat
     const requested = m.request;
     const missed = isMissed(m, snap.today);
     if (!requested && !missed) continue;
-    const to = requested ? requested.slot : nextFreeSlot(m, meetings, snap.today, snap.employees);
+    // A missed meeting's new time: the next slot free for everyone, other pending requests' times counted as taken.
+    const to = requested ? requested.slot : nextFreeSlot(m, withPending(meetings, m.id), snap.today, snap.employees);
     if (!to) continue;
     out.push(candidateFor(snap, joiner, m, to, requested ? { reason: requested.reason, by: requested.by } : null));
   }
@@ -33,13 +34,13 @@ function candidateFor(snap: Snapshot, joiner: Employee, m: Meeting, to: MeetingS
   const from = slotOf(m);
   const by = request ? people.find((e) => e.id === request.by) : undefined;
   const why = request ? `Postponed by ${by?.name ?? "a colleague"}${request.reason ? `: ${request.reason}` : ""}` : `Missed on ${dayLabel(m.date)} — nobody marked it done`;
-  const changes: PlanChange[] = [{ op: "meeting", meeting_id: m.id, title: m.title, from, to, why, notify: m.attendee_ids }];
+  const changes: PlanChange[] = [{ op: "meeting", meeting_id: m.id, title: m.title, from, to, why, notify: m.attendee_ids, requested_by: request?.by ?? null }];
   // A plan task that depends on this meeting can't be due before it: move its due date to the new day.
   const task = m.task_id ? snap.tasks.find((t) => t.id === m.task_id) : undefined;
   if (task && task.status !== "completed" && task.status !== "not_needed" && task.due_date < to.date) {
     changes.push({ op: "reschedule", task_id: task.id, title: task.title, from: { start_date: task.start_date, due_date: task.due_date }, to: { start_date: task.start_date, due_date: to.date }, why: `It depends on “${m.title}”, now on ${formatDate(to.date)}` });
   }
-  const approver = people.find((e) => e.id === joiner.manager_id) ?? people.find((e) => e.role === "hr");
+  const approver = rescheduleApprover(joiner, request?.by ?? null, people);
   const n = m.attendee_ids.length;
   const label = meetingName(m, joiner);
   return {
@@ -73,6 +74,16 @@ function candidateFor(snap: Snapshot, joiner: Employee, m: Meeting, to: MeetingS
       ? `${first(by?.name ?? "Someone")} postponed ${meetingName(m, joiner)} — drafted ${n} notice${n === 1 ? "" : "s"} for ${slotLabel(to)}, waiting for approval`
       : `${meetingName(m, joiner)} was missed on ${dayLabel(m.date)} — proposing ${slotLabel(to)} with ${n} notice${n === 1 ? "" : "s"}`,
   };
+}
+
+/** Who approves a reschedule — never the person who asked for it: the joiner's manager, unless the manager asked
+ *  (then HR); if HR asked, the manager (or another HR person). A missed meeting or a buddy's request: the manager. */
+export function rescheduleApprover(joiner: Employee, requestedBy: string | null, people: Employee[]): Employee | undefined {
+  const manager = people.find((e) => e.id === joiner.manager_id && e.id !== requestedBy);
+  const hr = people.find((e) => e.role === "hr" && e.id !== requestedBy);
+  const asker = requestedBy ? people.find((e) => e.id === requestedBy) : undefined;
+  if (asker && asker.id === joiner.manager_id) return hr;
+  return manager ?? hr;
 }
 
 /** The notice body when the LLM is off (the greeting and the facts block are added per attendee on approval). */

@@ -13,7 +13,8 @@
 --      manager → their joiners' rows (+ tasks they own)
 --      buddy   → their buddy joiners' rows (+ tasks they own)
 --      hr      → everything
---    meetings: a joiner those they attend; a manager / buddy their joiners' + those they attend; HR all.
+--    meetings: a joiner those they attend; a manager their joiners' + those they attend; a buddy those they attend +
+--    their buddy joiners' buddy lunches only; HR all (the app's rule: canSeeMeeting in src/lib/meetings.ts).
 -- 3. anon reads nothing. authenticated may only SELECT, and only what the policies allow. Writes stay in the server
 --    routes (service role, which bypasses RLS) — no INSERT / UPDATE / DELETE policy exists for anyone.
 -- 4. Sensitive tables stay server-only (RLS on, no grant, no policy): quiz_cache, scenario_bank, anon_questions,
@@ -113,10 +114,12 @@ grant select on agent_messages, events to authenticated;
 create policy agent_messages_hr on agent_messages for select to authenticated using (app_role() = 'hr');
 create policy events_hr on events for select to authenticated using (app_role() = 'hr');
 
--- Meetings: a joiner only the meetings they attend; a manager or buddy their joiners' (app_can_see) plus any meeting
--- they attend themselves; HR all (app_can_see is true for HR). Rescheduling stays in the server (decide_reschedule).
+-- Meetings (same rule as the app's canSeeMeeting): everyone the meetings they attend; a manager also all their
+-- joiners' (app_can_see); a buddy also their buddy joiners' buddy lunches — never the manager's 1:1s or HR check-ins
+-- they aren't in; HR all (app_can_see is true for HR). Rescheduling stays in the server (decide_reschedule).
 grant select on meetings to authenticated;
 create policy meetings_by_role on meetings for select to authenticated using (
   app_employee_id() = any (attendee_ids)
-  or (app_role() in ('manager', 'buddy', 'hr') and app_can_see(joiner_id))
+  or (app_role() in ('manager', 'hr') and app_can_see(joiner_id))
+  or (app_role() = 'buddy' and kind = 'buddy_lunch' and app_can_see(joiner_id))
 );

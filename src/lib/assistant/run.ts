@@ -29,7 +29,7 @@ export function systemPrompt(ctx: ToolCtx): string {
     "1. Facts and numbers come ONLY from tool results. Always call a tool before answering anything about tasks, people, health, overdue work, bottlenecks or policies. Never invent, estimate or recalculate numbers — quote them.",
     "2. Policy or 'how do I' questions: call search_docs with the person's whole question. Answer ONLY from the returned passages and name the source title(s) you used, e.g. (Source: Leave policy summary) or (Source: HR-approved FAQ). If grounded is false, or the passages don't answer the question, reply with exactly the if_not_grounded_say text and nothing else.",
     "2b. If search_docs returns parts, answer each part on its own bullet: a part with grounded true from its passages with its source; a part with grounded false with exactly its if_not_grounded_say text. Never answer an uncovered part from general knowledge.",
-    "2c. Meeting questions (when is my check-in, 1:1s, missed or double-booked meetings): call get_meetings and give the day, time (IST), place and who, exactly as returned.",
+    "2c. Meeting questions (when is my check-in, 1:1s, missed or double-booked meetings): call get_meetings (with employee when the question names someone) and give the day, time (IST), place and who, exactly as returned. If it returns out_of_scope, reply with exactly its say text and nothing else.",
     "3. You only have the tools offered to this role. If a question needs data this role cannot see, say so briefly and suggest who to ask.",
     "4. Health scores are an early-warning indicator, not a performance judgement — say so whenever you discuss health.",
     "5. Be brief and concrete: one short lead sentence, then at most 6 bullets ('- '). Use **bold** for names and task titles. No headings, no tables.",
@@ -43,6 +43,7 @@ export async function runAssistant(question: string, history: Turn[], ctx: ToolC
   const tools: ToolCall[] = [];
   const citations: Citation[] = [];
   const docResults: { grounded: boolean; say?: string; parts?: PartResult[] }[] = [];
+  let scopeSay: string | null = null;
   const messages: ChatMessage[] = [
     { role: "system", content: systemPrompt(ctx) },
     ...history.slice(-ASSISTANT.MAX_HISTORY).map((t) => ({ role: t.role, content: t.content.slice(0, ASSISTANT.MAX_HISTORY_CHARS) }) as ChatMessage),
@@ -56,7 +57,10 @@ export async function runAssistant(question: string, history: Turn[], ctx: ToolC
       if (res.tool_calls.length === 0) {
         const answer = (res.content ?? "").trim();
         if (!answer) return answerOffline(question, ctx, "The model returned an empty answer", llm.name);
-        if (!tools.some((t) => t.ok)) return answerOffline(question, ctx, "The AI answered without checking your data, so the standard answer is shown", llm.name);
+        // A refused call (out of the role's scope) counts as checking: the model's "I can't see that" stands.
+        if (!tools.some((t) => t.ok || t.denied)) return answerOffline(question, ctx, "The AI answered without checking your data, so the standard answer is shown", llm.name);
+        // A meeting question about someone out of scope: the tool's own line, word for word (never another meeting).
+        if (scopeSay && tools.filter((t) => t.ok).every((t) => t.name === "get_meetings")) return { answer: scopeSay, mode: "ai", provider: llm.name, tools, citations: [] };
         // Grounding guard: a docs-only answer with nothing grounded must be the plain "I don't know".
         const onlyDocs = tools.filter((t) => t.ok).every((t) => t.name === "search_docs");
         if (onlyDocs && docResults.length && docResults.every((d) => !d.grounded)) {
@@ -82,6 +86,10 @@ export async function runAssistant(question: string, history: Turn[], ctx: ToolC
         if (out.ok && call.function.name === "search_docs" && !(out.result as { grounded: boolean }).grounded && (args as { query?: string }).query !== question) {
           const retry = callTool("search_docs", { query: question }, ctx, tools);
           if (retry.ok && (retry.result as { grounded: boolean }).grounded) out = retry;
+        }
+        if (out.ok && call.function.name === "get_meetings") {
+          const r = out.result as { out_of_scope?: boolean; say?: string };
+          scopeSay = r.out_of_scope ? (r.say ?? null) : null;
         }
         if (out.ok && call.function.name === "search_docs") {
           const r = out.result as { grounded: boolean; if_not_grounded_say?: string; parts?: PartResult[] };

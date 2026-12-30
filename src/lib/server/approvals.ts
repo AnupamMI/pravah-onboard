@@ -8,10 +8,11 @@ import { canDecideNudge } from "@/lib/permissions";
 import { applyPlanChanges } from "@/lib/planChange";
 import { tasksAsOf } from "@/lib/timeline";
 import { meetingChange } from "@/lib/agents/plain";
-import { noticeFor } from "@/lib/agents/meetings";
+import { noticeFor, rescheduleApprover } from "@/lib/agents/meetings";
+import { meetingsAsOf, nextFreeSlot, slotLabel, slotProblem, withPending } from "@/lib/meetings";
 import type { Employee, Meeting, Nudge, Task } from "@/lib/types";
 import { ActionError, afterTaskChange, atomically, eventRow } from "./actions";
-import { getStore, type EventRow, type Store } from "./store";
+import { getStore, StoreConflict, type EventRow, type Store } from "./store";
 
 const DECIDED = "This proposal was just decided by someone else — refreshed";
 
@@ -32,6 +33,14 @@ async function context(store: Store, actorId: string, nudgeId: string) {
 
 export async function approveNudge(input: { actorId: string; nudgeId: string; text?: string; source?: string }, store: Store = getStore()) {
   const { actor, nudge, joiner, today } = await context(store, input.actorId, input.nudgeId);
+  if (nudge.kind === "reschedule") {
+    // No self-approval: whoever asked for the new time can't also approve it.
+    const asked = meetingChange(nudge)?.requested_by;
+    if (asked && asked === actor.id) {
+      const who = rescheduleApprover(joiner, asked, await store.all<Employee>("employees"));
+      throw new ActionError(`You asked for this change, so it needs approval from ${who ? (who.role === "hr" ? "HR" : who.name) : "someone else"}`, 403);
+    }
+  }
   const edited = input.text !== undefined && input.text.trim() !== nudge.draft_text.trim();
   const now = new Date().toISOString();
   let applied: { added: string[]; moved: string[] } | null = null;
@@ -55,9 +64,17 @@ export async function approveNudge(input: { actorId: string; nudgeId: string; te
     // Move the meeting (only if it's still where the proposal found it) and send one notice per attendee —
     // simulated, logged as events. Who / when / what come from the proposal's rules; the body is the approved draft.
     const change = meetingChange(nudge);
-    const meeting = change ? (await store.all<Meeting>("meetings")).find((m) => m.id === change.meeting_id) : undefined;
+    const current = meetingsAsOf((await store.all<Meeting>("meetings")).map((m) => ({ ...m, date: String(m.date).slice(0, 10) })), today);
+    const meeting = change ? current.find((m) => m.id === change.meeting_id) : undefined;
     if (!change || !meeting) throw new ActionError("This meeting no longer exists — refreshed", 409, true);
     const employees = await store.all<Employee>("employees");
+    // The new time must still be free NOW (another reschedule may have taken it since this was drafted, or a missed
+    // meeting's proposed day may have passed). The store checks the clash again inside the transaction.
+    const notFree = () => {
+      const free = nextFreeSlot(meeting, withPending(current, meeting.id), today, employees);
+      return new ActionError(`That time is no longer free — next free: ${free ? slotLabel(free) : "none in the next two weeks"}`, 409, true);
+    };
+    if (slotProblem(meeting, change.to, current, today, employees)) throw notFree();
     const body = edited ? input.text!.trim() : nudge.draft_text;
     const notices = change.notify.flatMap((id) => {
       const person = employees.find((e) => e.id === id);
@@ -73,7 +90,8 @@ export async function approveNudge(input: { actorId: string; nudgeId: string; te
     events.push(eventRow({ actor: actor.id, action: "nudge.sent_simulated", entity: "nudge", entity_id: nudge.id, before: { status: "proposed" }, after: { status: "sent", kind: nudge.kind, employee_id: joiner.id, recipient: "attendees", edited, applied, simulated: true }, source: input.source }, today));
     await atomically(
       () =>
-        store.decideReschedule({
+        store
+          .decideReschedule({
           nudgeId: nudge.id,
           expected: "proposed",
           patch,
@@ -84,7 +102,11 @@ export async function approveNudge(input: { actorId: string; nudgeId: string; te
             expected: change.from,
             patch: { date: change.to.date, start_time: change.to.start, end_time: change.to.end, status: "postponed", prev_slot: change.from, reschedule_reason: change.why.slice(0, 200), rescheduled_on: today, request: null, done_on: null },
           },
-        }),
+          })
+          .catch((e) => {
+            if (e instanceof StoreConflict && /slot no longer free/.test(e.message)) throw notFree();
+            throw e;
+          }),
       DECIDED,
     );
     if (taskUpdates.length) await afterTaskChange(store, today);

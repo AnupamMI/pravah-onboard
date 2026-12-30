@@ -11,13 +11,18 @@ export interface EvalCase {
   dontKnow?: boolean;
   /** A source the answer must cite. */
   cites?: string;
+  /** The tool the answer must come from (routing), e.g. get_meetings. */
+  tool?: string;
+  /** Text that must NOT appear (e.g. another person's meeting date). */
+  absent?: string[];
 }
 
 export const EVAL_PEOPLE = { joiner: "emp_sneha", manager: "emp_ananya", buddy: "emp_karan", hr: "emp_meera" } as const;
 
 export const EVAL_SET: Record<keyof typeof EVAL_PEOPLE, EvalCase[]> = {
   joiner: [
-    { q: "When is my 30-day check-in?", facts: ["Day-30 check-in", "22 Dec", "missed"] },
+    { q: "When is my 30-day check-in?", facts: ["Day-30 check-in", "22 Dec", "missed"], tool: "get_meetings" },
+    { q: "When is Aarav's 30-day check-in?", facts: ["I can only see your own meetings"], tool: "get_meetings", absent: ["22 Dec", "25 Dec"] },
     // ↑ calendar questions (get_meetings, scoped per role)
     { q: "How many sick days do I get?", facts: ["12 days a year", "from Day 1"], cites: "Leave policy summary" },
     { q: "Can I work from home in my first month, and how many sick days do I get?", facts: ["three days a week", "12 days a year"], cites: "HR-approved FAQ" },
@@ -36,7 +41,8 @@ export const EVAL_SET: Record<keyof typeof EVAL_PEOPLE, EvalCase[]> = {
   ],
   manager: [
     { q: "Which of my joiners' meetings were missed?", facts: ["Sneha", "Day-30 check-in"] },
-    { q: "When is Sneha's next 1:1?", facts: ["1:1 with Ananya", "29 Dec"] },
+    { q: "When is Sneha's next 1:1?", facts: ["1:1 with Ananya", "29 Dec"], tool: "get_meetings" },
+    { q: "When is Aarav's 30-day check-in?", facts: ["I can only see your joiners' meetings and the ones you attend"], tool: "get_meetings", absent: ["25 Dec"] },
     // ↑ calendar questions (get_meetings, scoped per role)
     { q: "Who needs attention?", facts: ["Sneha"] },
     { q: "How is Sneha doing?", facts: ["Sneha", "/100"] },
@@ -52,7 +58,8 @@ export const EVAL_SET: Record<keyof typeof EVAL_PEOPLE, EvalCase[]> = {
     { q: "When is salary paid, and how is overtime calculated?", facts: ["last working day"], dontKnow: true, cites: "HR-approved FAQ" },
   ],
   buddy: [
-    { q: "When was Aarav's buddy lunch?", facts: ["Buddy lunch with Karan", "25 Nov"] },
+    { q: "When was Aarav's buddy lunch?", facts: ["Buddy lunch with Karan", "25 Nov"], tool: "get_meetings" },
+    { q: "When is Aarav's 30-day check-in?", facts: ["I can only see the meetings you attend"], tool: "get_meetings", absent: ["25 Dec"] },
     // ↑ calendar questions (get_meetings, scoped per role)
     { q: "What should a tech joiner do in week 1?", facts: ["starter PR"], cites: "Technology learning path" },
     { q: "What are the code-review norms?", facts: ["two approvals"], cites: "Technology learning path" },

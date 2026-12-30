@@ -6,7 +6,7 @@ import { ArrowRight, ArrowUpRight, BellRing, Bot, CalendarClock, CalendarPlus, C
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { approveEffect, approveLabel, foundLines, isBulkReminder, isUrgent, parseQueueFilter, PLAIN_BAND, plainSteps, plainTitle, QUEUE_FILTERS, queueGroups, rowAction, type QueueFilter, type QueueGroup } from "@/lib/agents/plain";
+import { approveEffect, approveLabel, foundLines, isBulkReminder, isUrgent, needsOtherApprover, parseQueueFilter, PLAIN_BAND, plainSteps, plainTitle, QUEUE_FILTERS, queueGroups, rowAction, type QueueFilter, type QueueGroup } from "@/lib/agents/plain";
 import { decidedFor, runsFor } from "@/lib/agents/view";
 import type { Band } from "@/lib/health";
 import { useData } from "@/lib/client/data";
@@ -586,6 +586,7 @@ function ProposalRow({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; m
   const label = approveLabel(n, snap);
   const action = rowAction(n, snap);
   const title = plainTitle(n, snap, me);
+  const needsOther = needsOtherApprover(n, snap, me);
   const until = pending[n.id];
   const tick = useNow(until ? 500 : 60_000);
   // Clamped: right after the click `tick` can still be the last minute-tick, which would read as more than 10 s.
@@ -654,6 +655,8 @@ function ProposalRow({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; m
                 <Undo2 className="h-4 w-4" aria-hidden /> Undo
               </button>
             </>
+          ) : mode === "view" && needsOther ? (
+            <span className="chip bg-warn-soft">{needsOther}</span>
           ) : mode === "view" ? (
             <button type="button" className="btn-primary btn-sm" disabled={!!busy} onClick={() => approve()}>
               <Check className="h-4 w-4" aria-hidden /> {action}
@@ -727,10 +730,12 @@ function ProposalRow({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; m
                 </>
               ) : mode === "edit" ? (
                 <>
-                  <button type="button" className="btn-primary btn-sm" disabled={!!busy || text.trim().length < 1} onClick={() => approve({ text })}>
-                    <Check className="h-4 w-4" aria-hidden /> Save &amp; {action.charAt(0).toLowerCase()}
-                    {action.slice(1)}
-                  </button>
+                  {!needsOther && (
+                    <button type="button" className="btn-primary btn-sm" disabled={!!busy || text.trim().length < 1} onClick={() => approve({ text })}>
+                      <Check className="h-4 w-4" aria-hidden /> Save &amp; {action.charAt(0).toLowerCase()}
+                      {action.slice(1)}
+                    </button>
+                  )}
                   <button type="button" className="btn btn-sm" disabled={!!busy || text.trim().length < 1} onClick={() => act("edit", { text })}>
                     {busy === "edit" ? <Loader2 className="spin h-4 w-4" aria-hidden /> : null} Save draft
                   </button>

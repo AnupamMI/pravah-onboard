@@ -52,14 +52,14 @@ export function canDecideNudge(actor: Employee, joiner: Employee): boolean {
 }
 
 /** Who may postpone a joiner's meeting (the Follow-up agent then drafts the reschedule for approval): HR, the joiner's
- *  manager or buddy. */
-export function canPostponeMeeting(actor: Employee, joiner: Employee): boolean {
-  return actor.role === "hr" || isManagerOf(actor, joiner) || (actor.role === "buddy" && joiner.buddy_id === actor.id);
+ *  manager, or the joiner's buddy for a meeting the buddy attends (e.g. the buddy lunch). */
+export function canPostponeMeeting(actor: Employee, joiner: Employee, attendees: string[]): boolean {
+  return actor.role === "hr" || isManagerOf(actor, joiner) || (actor.role === "buddy" && joiner.buddy_id === actor.id && attendees.includes(actor.id));
 }
 
 /** Who may mark a meeting done: the people who may postpone it, and anyone in it (the joiner too). */
 export function canMarkMeetingDone(actor: Employee, joiner: Employee, attendees: string[]): boolean {
-  return canPostponeMeeting(actor, joiner) || attendees.includes(actor.id);
+  return canPostponeMeeting(actor, joiner, attendees) || attendees.includes(actor.id);
 }
 
 /** Who may start an agent run (and over which joiners). */
