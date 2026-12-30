@@ -7,5 +7,5 @@ export const maxDuration = 30;
 const Body = z.object({ actorId: id });
 
 export async function POST(req: Request) {
-  return handle(req, Body, (b) => attentionInsights(b));
+  return handle(req, Body, (b) => attentionInsights(b), { read: true });
 }

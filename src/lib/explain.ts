@@ -138,9 +138,9 @@ export const EXPLAIN = {
   },
   time_slider: {
     title: "Time slider",
-    what: "A demo control that moves the simulated “today” for everyone.",
-    how: "Due, overdue, health and survey windows recompute. Work already done stays done — only the calendar moves.",
-    todo: "Follow Sneha and jump to Day 8 vs Day 31 to see the early-warning signals appear. Releasing the slider runs the agents 1.5 s later.",
+    what: "A demo control that previews another “today” — in your browser only. Everyone else keeps seeing the demo date.",
+    how: "The server recomputes due, overdue, health and survey windows for the previewed date. Work already done stays done — only the calendar moves. Write actions are off while previewing.",
+    todo: "Follow Sneha and jump to Day 8 vs Day 31 to see the early-warning signals appear. Go back to today to approve, complete or run the agents.",
   },
   ai_summary: {
     title: "Summary & interventions",
@@ -215,7 +215,7 @@ export const EXPLAIN = {
   agents: {
     title: "Agent board",
     what: "A live log of the onboarding agents: a Coordinator plus Journey, Follow-up, Risk and Analyst agents that talk only through these messages.",
-    how: `Runs on “Run agents now”, 1.5 s after the time slider stops, after a survey and after a plan change is approved. Rules pick the facts; the AI only words drafts and summaries (one call per run). Max ${AGENT_RULES.MAX_MESSAGES} messages per run; every run is logged.`,
+    how: `Runs on “Run agents now”, every night after the demo reset, after a survey and after a plan change is approved. Rules pick the facts; the AI only words drafts and summaries (one call per run). Max ${AGENT_RULES.MAX_MESSAGES} messages per run; every run is logged.`,
     todo: "Agents only propose — check the approval queue next to it.",
   },
   approvals: {

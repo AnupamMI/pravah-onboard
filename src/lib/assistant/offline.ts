@@ -1,6 +1,7 @@
 // Deterministic assistant: used when no LLM is configured or the LLM call fails ("AI offline").
 // It routes the question to the same role-scoped tools and formats their rule-based results, so every
 // required question still gets a correct answer — just in plainer words.
+import { FAQ_DOC_ID, FAQ_TITLE, type PartResult } from "../docs/grounding";
 import type { Role } from "../types";
 import { runTool, ToolDenied, type ToolCtx, type ToolName } from "./tools";
 
@@ -47,7 +48,7 @@ export function citationsFrom(result: unknown, ctx: ToolCtx): Citation[] {
   const r = result as { grounded?: boolean; passages?: { document: string }[] };
   if (!r?.grounded || !r.passages) return [];
   const titles = [...new Set(r.passages.map((p) => p.document))];
-  return titles.map((title) => ({ title, docId: ctx.snap.documents.find((d) => d.title === title)?.id ?? "" }));
+  return titles.map((title) => ({ title, docId: title === FAQ_TITLE ? FAQ_DOC_ID : (ctx.snap.documents.find((d) => d.title === title)?.id ?? "") }));
 }
 
 type Intent = { tool: ToolName; args: Record<string, unknown> } | null;
@@ -59,8 +60,8 @@ export function routeIntent(question: string, role: Role, ctx: ToolCtx): Intent 
   if (/need(s)? (my |your )?attention|at risk|struggling|who.*(behind|attention|help)|which joiner/.test(q)) return { tool: "get_team_status", args: {} };
   const named = ctx.snap.employees.find((e) => e.role === "joiner" && new RegExp(`\\b${e.name.split(" ")[0].toLowerCase()}\\b`).test(q));
   if (/health|score|why is|how is|doing/.test(q) && named && role !== "joiner") return { tool: "get_health", args: { employee: named.name } };
-  if (/overdue|late|missed|past due/.test(q)) return { tool: "get_overdue", args: { scope: role === "hr" ? "org" : role === "manager" ? "team" : "mine" } };
-  if (/(this|next) week|should i (do|complete|finish)|to ?do|my tasks|what('s| is) (due|next)|complete/.test(q)) return { tool: "get_my_tasks", args: { week: true } };
+  if (/\b(overdue|late|missed|past due)\b/.test(q)) return { tool: "get_overdue", args: { scope: role === "hr" ? "org" : role === "manager" ? "team" : "mine" } };
+  if (/(this|next) week|should i (do|complete|finish)|to ?do|my tasks|what('s| is) (due|next)|what (do|should) i (still )?(need to )?complete/.test(q)) return { tool: "get_my_tasks", args: { week: true } };
   if (role === "joiner" && /progress|journey|how am i|phase|milestone|survey|day \d+|on track/.test(q)) return { tool: "get_my_journey", args: {} };
   if (/team|my joiners|everyone|status|progress/.test(q) && role !== "joiner") return { tool: "get_team_status", args: {} };
   return { tool: "search_docs", args: { query: question } };
@@ -159,6 +160,9 @@ const FORMAT: Record<ToolName, (r: R, ctx: ToolCtx) => string> = {
     if (!r.grounded) return r.if_not_grounded_say as string;
     const byDoc = new Map<string, string[]>();
     for (const p of passages) byDoc.set(p.document, [...(byDoc.get(p.document) ?? []), p.text]);
-    return [...byDoc].map(([doc, lines]) => `From **${doc}**:\n${list(lines, "")}`).join("\n\n");
+    const found = [...byDoc].map(([doc, lines]) => `From **${doc}**:\n${list(lines, "")}`);
+    // Several parts: "I don't know — ask {owner}" for each part nothing covers.
+    const missing = ((r.parts as unknown as PartResult[] | undefined) ?? []).filter((p) => !p.grounded).map((p) => `- **${p.question.charAt(0).toUpperCase() + p.question.slice(1)}?** ${p.if_not_grounded_say}`);
+    return [...found, ...(missing.length ? [`Not covered by the documents or the FAQ:\n${missing.join("\n")}`] : [])].join("\n\n");
   },
 };

@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     // Document answers are the same for everyone with this role while the documents don't change: cache them 24 h.
     // Suggested questions (chips) are cached per person, served only while the data behind them is unchanged
     // (src/lib/assistant/suggested.ts). Other personal answers and follow-ups (with history) are never cached.
-    const key = b.history.length ? null : answerKey(me.role, snap.documents, b.question);
+    const key = b.history.length ? null : answerKey(me.role, snap.documents, b.question, snap.faq);
     const chip = !b.history.length && isSuggested(me.role, b.question) ? chipKey(me.id, b.question) : null;
     const ctx = { snap, me };
     // One Langfuse trace per question: its calls share this key; the final (masked) answer closes it.
@@ -77,7 +77,7 @@ export async function POST(req: Request) {
       if (entry) await cacheSet(chip, "assistant", entry, AI_LIMITS.CHIP_TTL_HOURS);
     }
     return reply;
-  });
+  }, { read: true });
 }
 
 /** Which provider is active (no secrets): lets the UI show "AI offline" before the first question. */

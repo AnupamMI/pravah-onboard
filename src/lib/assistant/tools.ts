@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { whoNeedsAttention } from "../attention";
 import { diffDays, formatDate } from "../dates";
-import { searchDocs } from "../docs/search";
+import { groundQuestion } from "../docs/grounding";
 import { HEALTH } from "../health";
 import { visibleJoiners } from "../permissions";
 import { byUrgency, daysOverdue, dueSoon, isOverdue, outcomeProgress, overdueTasks, SURVEY_ACTIVITY, surveyOpen, thisWeek } from "../rules";
@@ -57,7 +57,7 @@ export const TOOL_SPECS = {
     roles: ["hr"] as Role[],
   },
   search_docs: {
-    description: "Search the company documents (policies, joining guides, learning paths). Returns matching passages with their document titles, or grounded=false with who to ask. Answer ONLY from returned passages.",
+    description: "Search the company documents (policies, joining guides, learning paths) and the HR-approved FAQ. A question with several parts is searched part by part: each part has grounded true (with passages and their document titles) or false (with the exact if_not_grounded_say line). Answer ONLY from returned passages.",
     params: z.object({ query: z.string().min(2).max(200) }),
     roles: ["joiner", "manager", "buddy", "hr"] as Role[],
   },
@@ -247,13 +247,16 @@ const HANDLERS: { [K in ToolName]: (ctx: ToolCtx, args: z.infer<(typeof TOOL_SPE
 
   search_docs({ snap, me }, { query }) {
     const hr = snap.employees.find((e) => e.role === "hr");
-    const docs = snap.documents.filter((d) => !d.department || me.role !== "joiner" || d.department === me.department);
-    const r = searchDocs(docs, query, hr ? `${hr.name} (People Partner)` : "your People Partner");
+    const mine = (d: string | null) => !d || me.role !== "joiner" || d === me.department;
+    const docs = snap.documents.filter((d) => mine(d.department));
+    const g = groundQuestion(docs, (snap.faq ?? []).filter((f) => mine(f.department)), query, hr ? `${hr.name} (People Partner)` : "your People Partner");
     return {
       query,
-      grounded: r.grounded,
-      passages: r.hits.map((h) => ({ document: h.title, text: h.text })),
-      if_not_grounded_say: r.grounded ? undefined : `I don't know — ask ${r.askOwner}.`,
+      grounded: g.grounded,
+      passages: g.passages,
+      if_not_grounded_say: g.if_not_grounded_say,
+      // Only for a question with several parts: what each part found (an uncovered part says its own "I don't know").
+      ...(g.parts.length > 1 ? { parts: g.parts.map((p) => ({ question: p.question, grounded: p.grounded, if_not_grounded_say: p.if_not_grounded_say })) } : {}),
     };
   },
 };

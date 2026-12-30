@@ -44,6 +44,9 @@ export interface ChatOptions {
   maxTokens?: number;
   /** Ask for a JSON object reply (the caller still validates it). */
   json?: boolean;
+  /** The reply must be usable: an empty (or raw-markup) reply is rejected in the AI audit and retried once on the
+   *  next model in the chain before the caller falls back to the rules. */
+  requireAnswer?: boolean;
   /** Longer budget for batch calls (agent drafts). */
   timeoutMs?: number;
 }

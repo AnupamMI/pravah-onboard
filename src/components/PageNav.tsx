@@ -415,7 +415,7 @@ const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string
     { target: "risks-and-onboarding-health", tab: "overview", title: "Who's at risk, and why", text: "Everyone ranked by health, lowest first. Pick a person to see the signals behind the score." },
     { target: "approvals", tab: "ai", title: "Decide on proposals", text: "Suggestions from the AI agents, most urgent first. Each card says what approving does; you get 10 s to undo. Messages are a demo — not really sent." },
     { target: "anonymous-questions", tab: "feedback", title: "Anonymous questions", text: "What the documents couldn't answer. Your reply joins the public FAQ; recurring questions point to document gaps." },
-    { target: "time-slider", tab: "tools", title: "Move through time", text: "Demo control: change the simulated date and watch every number recompute." },
+    { target: "time-slider", tab: "tools", title: "Move through time", text: "Preview another date — in your browser only — and watch every number recompute. Write actions are off while you preview." },
   ],
 };
 

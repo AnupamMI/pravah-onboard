@@ -17,9 +17,10 @@ export const SUGGESTED: Record<Role, string[]> = {
 
 export const isSuggested = (role: Role, question: string) => SUGGESTED[role].some((q) => normaliseQuestion(q) === normaliseQuestion(question));
 
-/** Role-level key for document answers (same for everyone with the role while the documents don't change). */
-export function answerKey(role: Role, documents: { id: string; version?: number | null; approved?: boolean | null }[], question: string): string {
-  const versions = documents.filter((d) => d.approved !== false).map((d) => `${d.id}@${d.version ?? 1}`).sort().join(",");
+/** Role-level key for document answers (same for everyone with the role while the documents and the HR-approved FAQ
+ *  don't change: a new FAQ answer gives a new key). */
+export function answerKey(role: Role, documents: { id: string; version?: number | null; approved?: boolean | null }[], question: string, faq: { id: string; replied_at?: string }[] = []): string {
+  const versions = documents.filter((d) => d.approved !== false).map((d) => `${d.id}@${d.version ?? 1}`).sort().join(",") + (faq.length ? `|faq:${faq.map((f) => `${f.id}@${f.replied_at ?? ""}`).sort().join(",")}` : "");
   return `answer:${role}:${hashKey(versions)}:${hashKey(normaliseQuestion(question))}`;
 }
 

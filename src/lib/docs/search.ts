@@ -24,14 +24,20 @@ const STOP = new Set(
 );
 // Words that shape a question but don't carry its topic: they never decide whether the docs answer it.
 const QUESTION_WORDS = new Set(
-  "due deadline date dates time timeline schedule when completion complete finish start begin detail details info information requirement requirements required contact reach ask find allow allowed policy policies rule rules process procedure apply help receive give get pickup collect long soon first take".split(" ").map(stem),
+  (
+    "due deadline date dates time timeline schedule when completion complete finish start begin detail details info information requirement requirements required contact reach ask find allow allowed policy policies rule rules process procedure apply help receive give get pickup collect long soon first take" +
+    // who the question is about, and how it is asked ("does a new joiner get…", "who handles…", "when is … open"):
+    " new joiner joiners employee employees someone handle handles request requests open set setup"
+  )
+    .split(" ")
+    .map(stem),
 );
 // A few onboarding synonyms so plain questions find the right words.
 const SYNONYMS: Record<string, string> = {
   holiday: "leave", holidays: "leave", vacation: "leave", pto: "leave", sick: "sick", off: "leave",
   harassment: "posh", computer: "laptop", notebook: "laptop", password: "passwords", login: "accounts",
   salary: "payroll", pay: "payroll", payslip: "payroll", wifi: "vpn", privacy: "pii", personal: "pii",
-  complaint: "complaints", gift: "gifts", bribe: "bribes",
+  complaint: "complaints", gift: "gifts", bribe: "bribes", tech: "technology",
 };
 
 export function tokenize(text: string): string[] {

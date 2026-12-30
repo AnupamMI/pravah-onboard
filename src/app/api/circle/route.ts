@@ -48,5 +48,5 @@ export async function POST(req: Request) {
       case "moderation":
         return circleModeration(b);
     }
-  });
+  }, { read: (b) => b.action === "get" || b.action === "moderation" });
 }

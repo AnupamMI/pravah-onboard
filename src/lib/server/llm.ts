@@ -12,6 +12,7 @@ import type { AiFeature } from "@/lib/aiUsage";
 import type { AuditFeature } from "@/lib/aiAudit";
 import type { ChatMessage, ChatOptions, ChatResult, LlmProvider, RateInfo, ToolDef } from "@/lib/assistant/llm-types";
 import { chainFor, DEFAULT_MODELS, estimateTokens, FREE_LIMITS, headroom, limitedUntil, paceDelay, planChain, setupDeadline, setupDeadlinePassed, shortLabel, skipReason, type ChainEnv, type ModelDay, type ModelHeadroom, type ModelSpec, type ProviderName, type Sent } from "@/lib/modelChain";
+import { llmReject } from "@/lib/llmReject";
 import { realDay, trackLlm } from "./ai";
 import { recordLlmFailure, recordLlmResult } from "./audit";
 import { getStore, type Store } from "./store";
@@ -253,6 +254,15 @@ const tryNext = (e: unknown) => {
   return !(e as { budget?: boolean }).budget && (s === 429 || (typeof s === "number" && s >= 500));
 };
 
+/** Why a reply can't be used as an answer (requireAnswer), or null: no tool call and no text, or raw tool-call markup. */
+export function invalidReply(res: Pick<ChatResult, "content" | "tool_calls">): string | null {
+  if (res.tool_calls.length) return null;
+  const text = (res.content ?? "").trim();
+  if (!text) return "empty answer";
+  if (/<\/?(function|tool_call)\b|^\{\s*"(name|tool)"\s*:/.test(text)) return "invalid answer (raw tool-call text)";
+  return null;
+}
+
 // ------------------------------------------------------------------ pacing: one queue per model
 const pacers = new Map<string, { sent: Sent[]; tail: Promise<void> }>();
 export const clearPacingForTests = () => pacers.clear();
@@ -327,6 +337,7 @@ export function chainLlm(feature: AiFeature, deps: ChainDeps = {}): LlmProvider 
       const plan = planChain(specs, days, new Date(now()), { live: true, setupModel });
       const tokens = estimate(messages, tools, opts?.maxTokens);
       let attempted = false;
+      let invalid: string | null = null;
       for (const { spec, skip } of plan) {
         if (skip) {
           skipped.push(`${spec.label}: ${skip}`);
@@ -342,6 +353,15 @@ export function chainLlm(feature: AiFeature, deps: ChainDeps = {}): LlmProvider 
         try {
           const res = await tracked.get(spec.model)!.chat(messages, tools, { ...opts, audit: { ...opts?.audit, ...(note ? { modelFallback: note } : {}) } });
           await noteSuccess(store, spec, res, false, new Date(now()));
+          const bad = opts?.requireAnswer ? invalidReply(res) : null;
+          if (bad) {
+            // Marked in the AI audit (validated_reject + reason); retried once on the next model, then the rules.
+            llmReject(res, invalid ? `${bad} — after a retry, the rules answer` : `${bad} — retrying on the next model`);
+            if (invalid) throw new Error(`The model returned an ${bad}, also after a retry on the next model`);
+            invalid = bad;
+            skipped.push(`${spec.label}: ${bad}`);
+            continue;
+          }
           return { ...res, model: spec.model };
         } catch (e) {
           if (isRateLimited(e)) await noteRateLimited(store, spec, e, false, new Date(now()));
@@ -352,6 +372,7 @@ export function chainLlm(feature: AiFeature, deps: ChainDeps = {}): LlmProvider 
         }
       }
       // Nothing answered. If no model was even called, one audit row says why.
+      if (invalid) throw new Error(`The model returned an ${invalid} and no other model was free to retry`);
       const err = new ChainExhausted(skipped);
       if (!attempted) recordLlmFailure(opts?.audit?.feature ?? "assistant", { model: null }, messages, "fallback", err.message.slice(0, 200), 0, opts?.audit, store);
       throw err;

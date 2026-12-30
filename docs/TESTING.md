@@ -1,0 +1,45 @@
+# Testing
+
+[← README](../README.md) · [Architecture & features](ARCHITECTURE.md) · [AI](AI.md) · [Testing](TESTING.md)
+
+```bash
+npm test            # 558 Vitest tests, no network, no live database, no model calls
+npm run lint        # ESLint, zero warnings (--max-warnings 0 in CI-style runs)
+npm run typecheck   # tsc --noEmit
+```
+
+## What the tests cover
+
+All tests live next to the code (`src/**/*.test.ts`) and run on the in-memory store or a throwaway Postgres; none touch the live Supabase or call an LLM (models are faked where a test needs one).
+
+- **Rules:** progress, health and its "Why?" sum, overdue, phases, survey windows, outcomes; the brief's progress figures at the demo date (75 / 45 / 90 / 35 / 60).
+- **Permissions:** every assistant tool per role, HR-only pages and routes, `/api/state` scoped per role (a joiner never receives other joiners' rows, proposals about them, agent runs or admin events).
+- **Agents:** idempotent runs, guards, approvals with undo, plan changes, time-travel consistency (`timeline.test.ts`, including live-change playbook (b)).
+- **Atomic writes:** every write is all-or-nothing, and a stale write gets a 409 with nothing written.
+- **AI layer:** the model fallback chain (rate limits, pacing, skip-when-exhausted), the empty / invalid reply retry on the next model, the AI audit rows and masking, Langfuse wiring, daily limits as atomic counter rows.
+- **Ask Pravah:** grounding, partial grounding of multi-part questions, the HR-approved FAQ as a cited source, the offline answers to the three required questions, and the eval set below.
+- **Shared demo safety:** the time slider is a per-browser preview (the clock never moves, writes are refused with 409 and the note, `TIME_SLIDER_MODE=shared` restores the old clock), and the nightly reset (`CRON_SECRET` required, the brief's figures come back, AI tables and human review decisions kept).
+- **Copy:** plain-language limits on UI text, dead links, landing art.
+
+## Ask Pravah eval set
+
+`src/lib/assistant/evalSet.ts`: 47 questions people in each role really ask (joiner 14, manager 12, buddy 10, HR 11), each with the facts a correct answer must contain, the source it must cite, and whether it must say "I don't know — ask …" (including multi-part questions where only one part is covered). `eval.test.ts` answers them offline — retrieval, partial grounding and tool routing, with the rules-based wording and no model call — and prints the pass rate.
+
+| Role | Passed |
+|---|---|
+| Joiner | 14 / 14 |
+| Manager | 11 / 12 |
+| Buddy | 9 / 10 |
+| HR | 11 / 11 |
+| **All** | **45 / 47 (96%)**, measured on 30 Dec 2026 |
+
+The two misses are paraphrases keyword retrieval can't bridge: "What is the PF contribution?" (the document says "12% of basic salary … matched by the employer") and "When is the IT helpdesk open?" (the hours line says "Help: … 9 am–7 pm"). The test requires at least 90% and fails on any new miss; every "I don't know" case must pass (the assistant must never answer what the sources don't cover).
+
+## Database tests on a throwaway Postgres
+
+`src/test/pgHarness.ts` starts PGlite (real Postgres compiled to WebAssembly, in memory), stubs the Supabase-only parts (roles, `auth.uid()`, `realtime.send`) and loads `supabase/schema.sql` + `supabase/seed.sql` exactly as `db:reset` does. `demoResetSql.test.ts` checks that the nightly `demo_reset()` leaves every demo table identical to a fresh `db:reset`, keeps the AI tables and a person's own scenario review, keeps the events log append-only, and can't be run by `anon` or `authenticated`.
+
+## Performance (measured, with dates)
+
+- **Load test** (measured locally on 29 Dec 2026: production build, in-memory store, `LLM_PROVIDER=none`, read-heavy browsing with about 10% task-status writes): 25 and 50 concurrent users for 90 s each, p95 ≤ 41 ms, 0 errors (409s only for conflicting writes). Load tests never run against the live site.
+- **Lighthouse** (measured locally on 30 Dec 2026: production build, in-memory store, `LLM_PROVIDER=none`, mobile emulation, one run per page): accessibility **100** on `/`, `/joiner`, `/manager`, `/hr`, HR › Tools (time slider) and `/hr/ai`; CLS 0 on all of them. Performance on this laptop: landing 91, dashboards 69–74, AI Control Room 52 (lab numbers vary from run to run and machine to machine). The preview banner and date chip were also checked with axe (WCAG 2.2 AA, light and dark): no violations.

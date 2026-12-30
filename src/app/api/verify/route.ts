@@ -19,5 +19,5 @@ export async function POST(req: Request) {
   if (recent.length >= MAX) return NextResponse.json({ error: "Too many checks — try again in a minute" }, { status: 429 });
   hits.set(ip, [...recent, now]);
   if (hits.size > 5000) hits.clear();
-  return handle(req, Body, async (b) => verifyLetterCode(b.code));
+  return handle(req, Body, async (b) => verifyLetterCode(b.code), { read: true });
 }

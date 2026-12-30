@@ -47,7 +47,7 @@ async function main() {
     for (const q of SUGGESTED[me.role]) {
       const ctx = { snap, me };
       const chip = chipKey(me.id, q);
-      const roleKey = answerKey(me.role, snap.documents, q);
+      const roleKey = answerKey(me.role, snap.documents, q, snap.faq);
       if (!force && (chipHit(await cachePeek(chip, store), ctx) || (await cachePeek(roleKey, store)))) {
         already++;
         continue;

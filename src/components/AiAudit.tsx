@@ -340,7 +340,7 @@ function RunTraces({ runs }: { runs: RunTrace[] }) {
   return (
     <Section title="Agent run trace" subtitle="One run, step by step — each agent's board lines and the LLM calls between them, in order" icon={ListTree} info="agent_trace">
       {!run ? (
-        <Empty title="No agent runs yet">Press “Run agents now” on the onboarding overview, or move the time slider.</Empty>
+        <Empty title="No agent runs yet">Press “Run agents now” on the onboarding overview.</Empty>
       ) : (
         <div className="space-y-4">
           <label className="flex max-w-md flex-col gap-1">

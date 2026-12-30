@@ -2,9 +2,13 @@
 // re-checked), the LLM words the answer from the results. Guards keep it honest:
 //  - no tool call → no data-backed answer → deterministic answer instead;
 //  - policy question with nothing grounded → exactly "I don't know — ask {owner}";
+//  - several parts, some grounded → each covered part answered with its citation; every uncovered part keeps its
+//    own "I don't know — ask {owner}" line (added if the model left it out);
+//  - an empty or invalid reply → the chain retries once on the next model (logged in the AI audit), then the rules;
 //  - any LLM error / timeout / missing key → deterministic answer with the "AI offline" badge.
 import { formatDate } from "../dates";
 import type { ChatMessage, LlmProvider } from "./llm-types";
+import { withUncoveredParts, type PartResult } from "../docs/grounding";
 import { answerOffline, callTool, citationsFrom, type AssistantReply, type Citation, type ToolCall } from "./offline";
 import { toolDefinitions, type ToolCtx } from "./tools";
 
@@ -23,7 +27,8 @@ export function systemPrompt(ctx: ToolCtx): string {
     `You are Pravah, the onboarding assistant at AceVector (a fictional company). You are talking to ${me.name}, role: ${me.role}, department: ${me.department}. Today (simulated date) is ${formatDate(snap.today)}.`,
     "Rules:",
     "1. Facts and numbers come ONLY from tool results. Always call a tool before answering anything about tasks, people, health, overdue work, bottlenecks or policies. Never invent, estimate or recalculate numbers — quote them.",
-    "2. Policy or 'how do I' questions: call search_docs. Answer ONLY from the returned passages and name the document title(s) you used, e.g. (Source: Leave policy summary). If grounded is false, or the passages don't answer the question, reply with exactly the if_not_grounded_say text and nothing else.",
+    "2. Policy or 'how do I' questions: call search_docs with the person's whole question. Answer ONLY from the returned passages and name the source title(s) you used, e.g. (Source: Leave policy summary) or (Source: HR-approved FAQ). If grounded is false, or the passages don't answer the question, reply with exactly the if_not_grounded_say text and nothing else.",
+    "2b. If search_docs returns parts, answer each part on its own bullet: a part with grounded true from its passages with its source; a part with grounded false with exactly its if_not_grounded_say text. Never answer an uncovered part from general knowledge.",
     "3. You only have the tools offered to this role. If a question needs data this role cannot see, say so briefly and suggest who to ask.",
     "4. Health scores are an early-warning indicator, not a performance judgement — say so whenever you discuss health.",
     "5. Be brief and concrete: one short lead sentence, then at most 6 bullets ('- '). Use **bold** for names and task titles. No headings, no tables.",
@@ -36,7 +41,7 @@ export async function runAssistant(question: string, history: Turn[], ctx: ToolC
 
   const tools: ToolCall[] = [];
   const citations: Citation[] = [];
-  const docResults: { grounded: boolean; say?: string }[] = [];
+  const docResults: { grounded: boolean; say?: string; parts?: PartResult[] }[] = [];
   const messages: ChatMessage[] = [
     { role: "system", content: systemPrompt(ctx) },
     ...history.slice(-ASSISTANT.MAX_HISTORY).map((t) => ({ role: t.role, content: t.content.slice(0, ASSISTANT.MAX_HISTORY_CHARS) }) as ChatMessage),
@@ -46,7 +51,7 @@ export async function runAssistant(question: string, history: Turn[], ctx: ToolC
 
   try {
     for (let round = 0; round < ASSISTANT.MAX_ROUNDS; round++) {
-      const res = await llm.chat(messages, defs, { maxTokens: ASSISTANT.MAX_TOKENS });
+      const res = await llm.chat(messages, defs, { maxTokens: ASSISTANT.MAX_TOKENS, requireAnswer: true });
       if (res.tool_calls.length === 0) {
         const answer = (res.content ?? "").trim();
         if (!answer) return answerOffline(question, ctx, "The model returned an empty answer", llm.name);
@@ -59,7 +64,9 @@ export async function runAssistant(question: string, history: Turn[], ctx: ToolC
         // Cite what the answer says it used; if it names no title, cite everything that was retrieved.
         const all = dedupe(citations);
         const named = all.filter((c) => answer.toLowerCase().includes(c.title.toLowerCase()));
-        return { answer, mode: "ai", provider: llm.name, tools, citations: named.length ? named : all };
+        // Partly grounded: the uncovered parts must each say "I don't know — ask {owner}".
+        const parts = [...docResults].reverse().find((d) => d.parts)?.parts;
+        return { answer: onlyDocs && parts ? withUncoveredParts(answer, { parts }) : answer, mode: "ai", provider: llm.name, tools, citations: named.length ? named : all };
       }
       messages.push({ role: "assistant", content: res.content ?? null, tool_calls: res.tool_calls });
       for (const call of res.tool_calls) {
@@ -76,8 +83,8 @@ export async function runAssistant(question: string, history: Turn[], ctx: ToolC
           if (retry.ok && (retry.result as { grounded: boolean }).grounded) out = retry;
         }
         if (out.ok && call.function.name === "search_docs") {
-          const r = out.result as { grounded: boolean; if_not_grounded_say?: string };
-          docResults.push({ grounded: r.grounded, say: r.if_not_grounded_say });
+          const r = out.result as { grounded: boolean; if_not_grounded_say?: string; parts?: PartResult[] };
+          docResults.push({ grounded: r.grounded, say: r.if_not_grounded_say, parts: r.parts });
           citations.push(...citationsFrom(out.result, ctx));
         }
         const content = out.ok ? JSON.stringify(out.result) : JSON.stringify({ error: out.error, not_allowed_for_role: out.denied || undefined });

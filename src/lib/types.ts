@@ -295,6 +295,8 @@ export interface PodMember {
 /** Everything the dashboards need, in one payload. Small enough for a demo org. */
 export interface Snapshot {
   today: string;
+  /** Set while this browser previews another date with the time slider: the shared (demo) date. Writes are off. */
+  preview?: { clock: string } | null;
   mode: "supabase" | "memory";
   employees: Employee[];
   templates: JourneyTemplate[];

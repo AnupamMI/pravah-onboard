@@ -10,9 +10,18 @@ import { usePathname } from "next/navigation";
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { formatDate } from "@/lib/dates";
 import { deferAction, onPageLeave, type Deferred } from "./deferred";
+import { PREVIEW_NOTE } from "@/lib/preview";
 import type { AppEvent, Snapshot } from "@/lib/types";
 
 const REALTIME_TABLES = ["tasks", "feedback", "nudges", "events", "agent_messages", "app_clock", "pulses"] as const;
+
+/** POSTs that only read (or end the preview): allowed while the time slider previews another date. */
+export const PREVIEW_OK = new Set(["/api/clock", "/api/assistant", "/api/attention-insights", "/api/expectations", "/api/review", "/api/verify"]);
+
+/** True when this write must wait: the browser previews another date (the server refuses it too). */
+export function blockedByPreview(snap: Pick<Snapshot, "preview"> | null, url: string, read?: boolean): boolean {
+  return !!snap?.preview && !read && !PREVIEW_OK.has(url.split("?")[0]);
+}
 
 /** Identifies this browser tab, so it can tell its own writes from writes made elsewhere. */
 const TAB_ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : "tab";
@@ -101,6 +110,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastEventId = useRef<string | null>(null);
   const lastViewer = useRef<string | null>(null);
+  const snapRef = useRef<Snapshot | null>(null);
+  useEffect(() => {
+    snapRef.current = snap;
+  }, [snap]);
   const toastSeq = useRef(0);
   // Each toast removes itself after TOAST_MS (see <Toasts>), so hovering can pause it.
   const push = useCallback((text: string, kind: ToastKind, live: boolean) => {
@@ -143,6 +156,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const startDeferred = useCallback(
     (key: string, label: string, url: string, body: Record<string, unknown>, toastId: number): number | null => {
       if (deferred.current.has(key)) return null;
+      if (blockedByPreview(snapRef.current, url)) {
+        push(PREVIEW_NOTE, "info", false);
+        return null;
+      }
       const send = (keepalive: boolean) => postRef.current!(url, body, { keepalive });
       const d = deferAction(() => send(false), {
         // Leaving the page inside the window: approve now, with a request that survives the page closing.
@@ -289,6 +306,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const post = useCallback(
     async <T,>(url: string, body: Record<string, unknown>, init?: { keepalive?: boolean; read?: boolean }): Promise<T> => {
+      // Previewing another date: write actions are off (the server says the same, with 409).
+      if (blockedByPreview(snapRef.current, url, init?.read)) {
+        push(PREVIEW_NOTE, "info", false);
+        throw Object.assign(new Error(PREVIEW_NOTE), { preview: true });
+      }
       // keepalive: the browser finishes the request even if the page closes (used when leaving during an undo window).
       const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, source: TAB_ID }), keepalive: init?.keepalive });
       const json = await res.json().catch(() => ({}));

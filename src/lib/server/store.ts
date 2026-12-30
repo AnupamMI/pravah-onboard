@@ -5,9 +5,11 @@
 import "server-only";
 import { publicFaq, type AnonQuestion } from "@/lib/anon";
 import { asOf } from "@/lib/timeline";
+import { requestPreview } from "./requestPreview";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildSeed } from "@/data/seed";
 import { seedScenarioBank } from "@/data/scenarioSeed";
+import type { DemoSeed } from "@/data/seedPayload";
 import type { ExitRecord, PodMember, PolicyVersion, PrejoinDoc, Pulse, QuizAttemptSummary, Snapshot } from "@/lib/types";
 
 export type Table =
@@ -38,6 +40,9 @@ export interface Store {
   bumpUsage(day: string, key: string, delta: UsageDelta): Promise<void>;
   /** Atomically count one use of a daily limit: the new count, or null if `limit` was already reached (nothing counted). */
   takeUsage(day: string, key: string, limit: number): Promise<number | null>;
+  /** The nightly demo reset (same as db:reset for the demo data, one transaction): every demo table back to the seed;
+   *  quiz_cache, scenario_bank (a person's own review kept), ai_cache, ai_usage and ai_calls survive. */
+  resetDemo(seed: DemoSeed): Promise<{ tasks: number; employees: number; today: string }>;
   // Atomic writes (one transaction each; see supabase/migrations/010_atomic_writes.sql). A row that changed since the
   // caller read it → StoreConflict, and nothing is written.
   /** Task status change + its event, if the task's status is still `expected`. */
@@ -140,6 +145,13 @@ function supabaseStore(client: SupabaseClient): Store {
       check(error, "take ai_usage");
       return data === null || data === undefined ? null : Number(data);
     },
+    async resetDemo(seed) {
+      const { data, error } = await client.rpc("demo_reset", { p: seed });
+      if (error && /demo_reset/.test(error.message) && /(find|exist)/i.test(error.message)) throw new Error("demo_reset() is missing — apply supabase/migrations/019_demo_reset.sql");
+      check(error, "demo reset");
+      const r = (data ?? {}) as { tasks?: number; employees?: number; today?: string };
+      return { tasks: Number(r.tasks ?? 0), employees: Number(r.employees ?? 0), today: String(r.today ?? "") };
+    },
     async updateTaskStatus(taskId, expected, patch, event) {
       rpcCheck(await client.rpc("update_task_status", { p_task_id: taskId, p_expected_status: expected, p_patch: patch, p_event: event }), "update task");
     },
@@ -202,6 +214,8 @@ function rpcCheck(res: { error: { message: string; code?: string } | null }, wha
 
 // ------------------------------------------------------------------ In-memory
 type Mem = Record<Table, Row[]>;
+/** What a demo reset (db:reset, the nightly reset) keeps: AI output, real quota use and the AI audit. */
+export const RESET_KEEPS = new Set<Table>(["quiz_cache", "scenario_bank", "ai_cache", "ai_usage", "ai_calls"]);
 const g = globalThis as unknown as { __pravahMem?: Mem };
 
 export function freshMemory(): Mem {
@@ -311,6 +325,19 @@ export function memoryStore(mem: Mem): Store {
       }
       row.calls = Number(row.calls ?? 0) + 1;
       return Number(row.calls);
+    },
+    async resetDemo(seed) {
+      const fresh = freshMemory();
+      for (const t of Object.keys(fresh) as Table[]) if (!RESET_KEEPS.has(t)) mem[t] = fresh[t];
+      mem.app_clock = [{ id: 1, today: seed.today }];
+      mem.events = [{ id: `ev_${crypto.randomUUID().slice(0, 8)}`, actor: "system", action: "seed", entity: "database", entity_id: "all", before: null, after: { tasks: mem.tasks.length, by: "nightly reset" }, at: new Date().toISOString(), source: null }];
+      // The scenario bank's review state goes back to the seed approval, as seed.sql does; a person's own decision stays.
+      for (const r of mem.scenario_bank) {
+        if (r.review_source === "person") continue;
+        if (r.ai_review === "fail") Object.assign(r, { status: "draft", review_source: null, reviewed_by: null, reviewed_at: null });
+        else Object.assign(r, { status: "approved", review_source: "seed", reviewed_by: seed.approver, reviewed_at: new Date().toISOString() });
+      }
+      return { tasks: mem.tasks.length, employees: mem.employees.length, today: seed.today };
     },
     // The atomic writes: every check runs first, then every write, with no await in between — so, like the Postgres
     // functions, either all rows are written or none, and no other request can slip in between check and write.
@@ -510,7 +537,12 @@ export function getStore(): Store {
   return cached;
 }
 
-export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot> {
+/**
+ * The snapshot for today — the shared clock, or the date this browser previews with the time slider (its cookie; pass
+ * `opts.today` to choose, `null` for the shared clock). A preview is computed here, per request; the clock never moves.
+ */
+export async function loadSnapshot(store: Store = getStore(), opts: { today?: string | null } = {}): Promise<Snapshot> {
+  const wanted = opts.today === undefined ? requestPreview() : Promise.resolve(opts.today);
   const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses, pods, exits, policyVersions, prejoin, circlePosts] = await Promise.all([
     store.all<Snapshot["employees"][number]>("employees"),
     store.all<Snapshot["templates"][number]>("journey_templates"),
@@ -531,10 +563,13 @@ export async function loadSnapshot(store: Store = getStore()): Promise<Snapshot>
     store.all<PrejoinDoc>("prejoin_documents"),
     store.all<{ created_on: string; status: string; reports: number }>("circle_posts"),
   ]);
-  const today = String(clock[0]?.today ?? "").slice(0, 10);
+  const clockDay = String(clock[0]?.today ?? "").slice(0, 10);
+  const previewDay = await wanted;
+  const today = previewDay && previewDay !== clockDay ? previewDay : clockDay;
   // Time travel: hide everything stamped after the simulated date (src/lib/timeline.ts).
   return asOf({
     today,
+    preview: today !== clockDay ? { clock: clockDay } : null,
     mode: store.mode,
     employees,
     templates,

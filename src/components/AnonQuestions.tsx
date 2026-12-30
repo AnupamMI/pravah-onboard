@@ -1,6 +1,7 @@
 "use client";
 // "Ask HR anything, anonymously": the joiner's question box + the public FAQ, and HR's triaged queue + insights.
 // The ask request carries only the question and the department — never who is asking (src/lib/anon.ts).
+import { PREVIEW_NOTE } from "@/lib/preview";
 import { BookOpen, Check, EyeOff, HelpCircle, Inbox, Loader2, MessageCircleQuestion, PenLine, PieChart, Search, Send, ShieldAlert, ShieldOff, Sparkles, Undo2 } from "lucide-react";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { realtimeClient } from "@/lib/client/realtime";
@@ -44,6 +45,11 @@ export function AnonAskBox({ me, snap, autoFocus }: { me: Employee; snap: Snapsh
   const ask = async () => {
     const q = text.trim();
     if (!q || busy) return;
+    // Previewing another date with the time slider: no writes (this box sends without cookies, so the check is here).
+    if (snap.preview && !isSafetyQuestion(q)) {
+      setErr(`${PREVIEW_NOTE}.`);
+      return;
+    }
     // The daily limit never blocks the safety route: those questions go through (and aren't stored or counted).
     const safety = isSafetyQuestion(q);
     if (!safety && remainingToday(browserStorage()) <= 0) {
@@ -75,6 +81,7 @@ export function AnonAskBox({ me, snap, autoFocus }: { me: Employee; snap: Snapsh
     }
   };
   const escalate = async (id: string) => {
+    if (snap.preview) return setErr(`${PREVIEW_NOTE}.`);
     setBusy(true);
     try {
       await fetch("/api/questions/escalate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });

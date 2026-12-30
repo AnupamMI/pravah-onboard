@@ -8,7 +8,7 @@ import type { HrTabProps } from "./types";
 export default function ToolsTab({ snap, me }: HrTabProps) {
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-8">
-      <Section title="Time slider" subtitle="Demo control — move the date and watch every number recompute" icon={Clock} info="time_slider">
+      <Section title="Time slider" subtitle="Preview another date in your browser and watch every number recompute" icon={Clock} info="time_slider">
         <TimeSlider snap={snap} me={me} />
       </Section>
     </div>

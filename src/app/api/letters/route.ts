@@ -15,5 +15,5 @@ export async function POST(req: Request) {
     if (b.action === "list") return { letters: await listLetters(b.actorId) };
     if (b.action === "preview") return previewLetter(b);
     return issueLetter(b);
-  });
+  }, { read: (b) => b.action !== "issue" });
 }

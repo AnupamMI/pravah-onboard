@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { plainOfflineReason } from "@/lib/offlineReason";
 import type { AssistantReply } from "@/lib/assistant/offline";
 import { SUGGESTED } from "@/lib/assistant/suggested";
+import { FAQ_DOC_ID } from "@/lib/docs/grounding";
 import { useData } from "@/lib/client/data";
 import type { Employee } from "@/lib/types";
 import { AnonAskBox, FaqList } from "./AnonQuestions";
@@ -239,11 +240,18 @@ function Answer({ reply, onOpenDoc }: { reply: AssistantReply; onOpenDoc: (id: s
       {reply.citations.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 border-t-[1.5px] border-line pt-2">
           <span className="label">Sources</span>
-          {reply.citations.map((c) => (
+          {reply.citations.map((c) =>
+            // The HR-approved FAQ isn't a document to open: it's the list of answered questions under "Ask HR anonymously".
+            c.docId === FAQ_DOC_ID ? (
+              <span key={c.title} className="chip bg-accent-soft normal-case tracking-normal" title="Answers HR wrote and approved for earlier questions">
+                <BookOpen className="h-3 w-3" aria-hidden /> {c.title}
+              </span>
+            ) : (
             <button key={c.title} type="button" onClick={() => c.docId && onOpenDoc(c.docId)} className="chip bg-accent-soft normal-case tracking-normal">
               <BookOpen className="h-3 w-3" aria-hidden /> {c.title}
             </button>
-          ))}
+            ),
+          )}
         </div>
       )}
       {checked.length > 0 && (

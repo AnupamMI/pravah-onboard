@@ -2,7 +2,7 @@
 import type { AgentName, Candidate } from "../agentRules";
 import type { Band } from "../health";
 
-export type Trigger = "manual" | "time_slider" | "new_joiner" | "survey" | "plan_change" | "exit" | "exit_survey" | "relocation";
+export type Trigger = "manual" | "time_slider" | "new_joiner" | "survey" | "plan_change" | "exit" | "exit_survey" | "relocation" | "demo_reset";
 export const TRIGGER_LABEL: Record<Trigger, string> = {
   manual: "Run agents now",
   time_slider: "Time slider",
@@ -12,6 +12,7 @@ export const TRIGGER_LABEL: Record<Trigger, string> = {
   exit: "Exit recorded",
   exit_survey: "Exit survey submitted",
   relocation: "Relocation answer saved",
+  demo_reset: "Nightly demo reset",
 };
 
 /** One line on the agent board. */

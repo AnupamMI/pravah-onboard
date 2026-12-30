@@ -2,13 +2,14 @@
 import * as Popover from "@radix-ui/react-popover";
 import { ArrowRight, BadgeCheck, BellRing, CalendarDays, Check, ChevronDown, Radio, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DEMO_TODAY } from "@/data/constants";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { TOAST_MS, useData, type Toast } from "@/lib/client/data";
 import { dashboardFor, useEmbed } from "@/lib/client/identity";
 import { buildControlRoom } from "@/lib/controlRoom";
+import { DEMO_TODAY } from "@/data/constants";
 import { formatDate } from "@/lib/dates";
+import { PREVIEW_NOTE } from "@/lib/preview";
 import { HR_TABS } from "@/lib/hrTabs";
 import type { Employee, Snapshot } from "@/lib/types";
 import { useLocalRunInFlight } from "@/lib/client/runInFlight";
@@ -80,7 +81,7 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
             <LivePulse />
             {snap && me && <QueueBadge snap={snap} me={me} />}
-            {snap && <DateChip today={snap.today} me={me} />}
+            {snap && <DateChip today={snap.today} preview={snap.preview ?? null} me={me} />}
             {snap && me && <RoleSwitcher me={me} people={snap.employees} />}
             {/* Before the data: keep the queue badge, date chip and person switcher's space, so the header (and the
                 page under it) doesn't grow when they appear. */}
@@ -98,6 +99,7 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
 
       <main className={`mx-auto w-full flex-1 px-4 pt-8 pb-28 sm:px-6 ${embed ? "max-w-7xl" : "max-w-7xl xl:max-w-[1480px]"}`}>
         {error && <div className="card mb-6 bg-bad-soft font-medium" role="alert">Couldn&apos;t load data: {error}</div>}
+        {snap?.preview && me && <PreviewBanner today={snap.today} clock={snap.preview.clock} me={me} />}
         {!snap ? (
           embed || plain ? (
             (loading ?? <LoadingSkeleton />)
@@ -140,6 +142,7 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
               Updates: <b className="font-semibold text-fg">{sync === "realtime" ? "Instant" : sync === "polling" ? "Every 2 seconds" : "connecting…"}</b>
             </span>
             <span>The person switcher is a demo — no login. All people are fictional.</span>
+            <span>Demo data resets every night (around 3:30 AM IST).</span>
             {me && (
               <button type="button" className="font-semibold text-accent-text underline-offset-2 hover:underline" onClick={restartTour}>
                 Take the tour
@@ -358,20 +361,48 @@ function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => vo
   );
 }
 
-/** The date everyone sees. When the time slider has moved it, says so and offers a one-click reset. */
-function DateChip({ today, me }: { today: string; me: Employee | null }) {
+/** While the time slider previews another date (this browser only): say so, write actions are off, one click back. */
+function PreviewBanner({ today, clock, me }: { today: string; clock: string; me: Employee }) {
   const { post } = useData();
   const [busy, setBusy] = useState(false);
-  const simulated = today !== DEMO_TODAY;
   return (
-    <span className={`chip normal-case tracking-normal ${simulated ? "bg-warn-soft" : "bg-raised"}`} title={simulated ? `The time slider moved the date. The demo date is ${formatDate(DEMO_TODAY)}.` : "Demo date"}>
+    <div className="card mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 bg-warn-soft" role="status">
+      <CalendarDays className="h-5 w-5 shrink-0" aria-hidden />
+      <p className="min-w-0 flex-1">
+        <b className="font-semibold">Previewing {formatDate(today)}</b> — in this browser only; everyone else sees {formatDate(clock)}. {PREVIEW_NOTE}.
+      </p>
+      <button
+        type="button"
+        className="btn btn-sm"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await post("/api/clock", { actorId: me.id, today: "reset" });
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <RotateCcw className="h-4 w-4" aria-hidden /> {busy ? "Going back…" : "Back to today"}
+      </button>
+    </div>
+  );
+}
+
+/** The date this browser sees. While the time slider previews another date, says so and offers a one-click reset. */
+function DateChip({ today, preview, me }: { today: string; preview: { clock: string } | null; me: Employee | null }) {
+  const { post } = useData();
+  const [busy, setBusy] = useState(false);
+  // A preview (this browser), or — with TIME_SLIDER_MODE=shared — the shared clock moved for everyone.
+  const simulated = !!preview || today !== DEMO_TODAY;
+  return (
+    <span className={`chip normal-case tracking-normal ${simulated ? "bg-warn-soft" : "bg-raised"}`} title={preview ? `Preview in this browser only — everyone else sees ${formatDate(preview.clock)}. Write actions are off.` : simulated ? `The time slider moved the date for everyone. The demo date is ${formatDate(DEMO_TODAY)}.` : "Demo date"}>
       <CalendarDays className="h-4 w-4" aria-hidden />
       <span className="num">{formatDate(today)}</span>
       {simulated && (
         <>
-          <span className="font-semibold">
-            · Simulated<span className="hidden sm:inline"> date</span>
-          </span>
+          <span className="font-semibold">· {preview ? "Preview" : "Simulated"}</span>
           {me && (
             <button
               type="button"
@@ -385,7 +416,7 @@ function DateChip({ today, me }: { today: string; me: Employee | null }) {
                 }
               }}
               className="-my-0.5 ml-0.5 inline-flex items-center gap-0.5 rounded-[6px] border-[1.5px] border-edge bg-raised px-1 py-0.5 font-semibold hover:bg-surface sm:px-1.5"
-              aria-label={`Reset to the demo date, ${formatDate(DEMO_TODAY)}`}
+              aria-label={`Back to today, ${formatDate(preview?.clock ?? DEMO_TODAY)}`}
             >
               <RotateCcw className="h-3 w-3" aria-hidden />
               <span className="hidden sm:inline">{busy ? "…" : "Reset"}</span>
