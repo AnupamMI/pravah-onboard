@@ -11,7 +11,7 @@ const REPO = "https://github.com/AnupamMI/pravah-onboard";
 /** Walkthrough video — paste the URL here when it's ready; until then the link shows as "coming soon". */
 const VIDEO_URL = "";
 /** Automated checks in the repo (keep in step with `npm test`). */
-const TEST_COUNT = 600;
+const TEST_COUNT = 601;
 
 // The words live in src/lib/landingCopy.ts (their length limits are tested); this file maps them to icons and layout.
 const ROLE_ICON: Record<(typeof ROLES)[number]["key"], LucideIcon> = { joiner: UserRound, manager: Users, hr: Building2 };

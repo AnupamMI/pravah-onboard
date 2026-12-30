@@ -9,6 +9,7 @@ export const MEETING_KIND_LABEL: Record<MeetingKind, string> = {
   hr_session: "HR session",
   manager_1on1: "1:1 with manager",
   buddy_lunch: "Buddy lunch",
+  buddy_coffee: "Buddy coffee",
   team_intro: "Team intro",
   check_in_30: "Day-30 check-in",
   check_in_60: "Day-60 check-in",
@@ -130,9 +131,48 @@ export function meetingsFor(joiner: Employee, tasks: Task[], people: Employee[],
   });
 }
 
-/** The demo's meetings for every joiner (with the story exceptions above). */
+/** Buddy coffee (seed only): one upcoming 30-minute coffee per buddy–joiner pair within the next two weeks, at the
+ *  first weekday slot from 16:30 where neither of them has another meeting. No plan task — progress is unchanged. */
+const COFFEE = { START: "16:30", WITHIN_DAYS: 14, HOLIDAYS: ["2026-12-25", "2027-01-01"] } as const;
+/** Working days (no weekends, no listed holidays) from tomorrow, within the coffee window. */
+const coffeeDays = (today: string) =>
+  Array.from({ length: COFFEE.WITHIN_DAYS }, (_, i) => addDays(today, i + 1)).filter((d) => !isWeekend(d) && !(COFFEE.HOLIDAYS as readonly string[]).includes(d));
+function coffeeFor(joiner: Employee, buddy: Employee, offset: number, booked: Meeting[], today: string): Meeting | null {
+  const id = `mt_${joiner.id.replace(/^emp_/, "")}_buddy_coffee`;
+  const days = coffeeDays(today);
+  for (const date of [...days.slice(offset % days.length), ...days.slice(0, offset % days.length)]) {
+    for (const start of [COFFEE.START, "16:00", "15:30", "17:30"]) {
+      const slot = { date, start, end: hhmm(minutes(start) + 30) };
+      if (clashesFor([joiner.id, buddy.id], slot, booked).length) continue;
+      return {
+        id,
+        title: `Coffee with ${first(buddy.name)}`,
+        kind: "buddy_coffee",
+        joiner_id: joiner.id,
+        attendee_ids: [joiner.id, buddy.id],
+        date,
+        start_time: slot.start,
+        end_time: slot.end,
+        location: `${OFFICE} — café, ground floor`,
+        link: null,
+        status: "scheduled",
+        task_id: null,
+        prev_slot: null,
+        reschedule_reason: null,
+        rescheduled_on: null,
+        request: null,
+        done_on: null,
+        created_on: null,
+      };
+    }
+  }
+  return null;
+}
+
+/** The demo's meetings for every joiner (with the story exceptions above), plus one upcoming buddy coffee per pair. */
 export function seedMeetings(employees: Employee[], tasks: Task[], today: string): Meeting[] {
-  const all = employees.filter((e) => e.role === "joiner").flatMap((j) => meetingsFor(j, tasks, employees, today));
+  const joiners = employees.filter((e) => e.role === "joiner");
+  const all = joiners.flatMap((j) => meetingsFor(j, tasks, employees, today));
   const byId = new Map(all.map((m) => [m.id, m]));
   for (const [id, status] of Object.entries(SEED_STATUS)) {
     const m = byId.get(id);
@@ -143,6 +183,12 @@ export function seedMeetings(employees: Employee[], tasks: Task[], today: string
     const o = byId.get(like);
     if (m && o) Object.assign(m, { date: o.date, start_time: o.start_time, end_time: o.end_time, status: o.date < today ? "done" : "scheduled", done_on: o.date < today ? o.date : null });
   }
+  // Spread the coffees over different days (one pair per working day, in joiner order), never on top of anything.
+  joiners.forEach((j, i) => {
+    const buddy = employees.find((e) => e.id === j.buddy_id);
+    const coffee = buddy ? coffeeFor(j, buddy, i, all, today) : null;
+    if (coffee) all.push(coffee);
+  });
   return all;
 }
 

@@ -62,7 +62,7 @@ export const TOOL_SPECS = {
     params: z.object({
       focus: z.enum(["upcoming", "all", "missed", "conflicts"]).default("upcoming"),
       employee: z.string().optional().describe("A joiner's name or first name"),
-      kind: z.enum(["hr_session", "manager_1on1", "buddy_lunch", "team_intro", "check_in_30", "check_in_60", "check_in_90"]).optional(),
+      kind: z.enum(["hr_session", "manager_1on1", "buddy_lunch", "buddy_coffee", "team_intro", "check_in_30", "check_in_60", "check_in_90"]).optional(),
     }),
     roles: ["joiner", "manager", "buddy", "hr"] as Role[],
   },

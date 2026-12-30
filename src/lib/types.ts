@@ -171,7 +171,7 @@ export interface MeetingSlot {
   end: string; // HH:MM
 }
 
-export type MeetingKind = "hr_session" | "manager_1on1" | "buddy_lunch" | "team_intro" | "check_in_30" | "check_in_60" | "check_in_90";
+export type MeetingKind = "hr_session" | "manager_1on1" | "buddy_lunch" | "buddy_coffee" | "team_intro" | "check_in_30" | "check_in_60" | "check_in_90";
 export type MeetingStatus = "scheduled" | "postponed" | "cancelled" | "done";
 
 /** A first-90-day meeting (fictional places and links). Times are India time (IST). */
