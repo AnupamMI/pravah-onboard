@@ -152,8 +152,14 @@ describe("manager (Ananya)", () => {
 });
 
 describe("buddy (Pooja)", () => {
+  it("never reads her buddy joiners' pulses (joiner own, manager their joiners, HR all)", async () => {
+    expect(await count("pooja", "pulses")).toBe(0);
+    expect(await ids("ananya", "pulses")).toEqual(expect.arrayContaining(["emp_sneha"]));
+    expect(await ids("sneha", "pulses")).toEqual(["emp_sneha"]);
+    expect(await count("meera", "pulses")).toBe(await total("pulses"));
+  });
   it("reads her buddy joiners' rows, and no proposals", async () => {
-    for (const t of ["feedback", "pulses", "quiz_attempts"]) for (const v of await ids("pooja", t)) expect(["emp_sneha", "emp_rohan"], t).toContain(v);
+    for (const t of ["feedback", "quiz_attempts"]) for (const v of await ids("pooja", t)) expect(["emp_sneha", "emp_rohan"], t).toContain(v);
     const tasks = await as<{ employee_id: string; owner_id: string | null }>("pooja", "select employee_id, owner_id from tasks");
     expect(tasks.length).toBeGreaterThan(0);
     expect(tasks.every((t) => ["emp_sneha", "emp_rohan"].includes(t.employee_id) || t.owner_id === "emp_pooja")).toBe(true);

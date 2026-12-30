@@ -1,12 +1,14 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildTemplates } from "@/data/plan";
 import { DEMO_TODAY } from "@/data/constants";
 import { content, queueFor, runsFor } from "@/lib/agents/view";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { addDays } from "@/lib/dates";
+import { findConflicts, isWeekend, nextWorkingDay } from "@/lib/meetings";
 import { describeMatch, matchTemplate } from "@/lib/journey";
 import { isOverdue } from "@/lib/rules";
-import type { Task } from "@/lib/types";
+import type { Meeting, Task } from "@/lib/types";
 import { runAgents } from "./agents";
 import { addJoiner, removeJoiner } from "./joiners";
 import { freshMemory, loadSnapshot, memoryStore, type Store } from "./store";
@@ -65,6 +67,28 @@ describe("Add new joiner", () => {
     expect(snap.events.some((e) => e.action === "joiner.added" && e.entity_id === j.id)).toBe(true);
   });
 
+  it("a new joiner's meetings double-book nobody — also when they join on a weekend (day 0 and day 1 fall on one Monday)", async () => {
+    const before = findConflicts(await store.all<Meeting>("meetings"));
+    expect(isWeekend(base.joiningDate)).toBe(true); // the form's default "in 3 days" is Saturday 26 Dec
+    const r = await addJoiner(base, store);
+    const all = await store.all<Meeting>("meetings");
+    const mine = all.filter((m) => m.joiner_id === r.joiner.id);
+    expect(mine.length).toBeGreaterThan(10);
+    // Only the demo's deliberate clash (Ananya, Sneha's 1:1 on Rohan's Day-90 check) — nothing new.
+    expect(findConflicts(all)).toEqual(before);
+    for (const m of mine) expect(isWeekend(m.date), m.title).toBe(false);
+    const intro = mine.find((m) => m.kind === "team_intro")!;
+    const welcome = mine.find((m) => m.kind === "hr_session")!;
+    expect(intro.date === welcome.date && intro.start_time < welcome.end_time && welcome.start_time < intro.end_time).toBe(false);
+  });
+  it("the Add joiner form's default joining date is the next working day — no weekend, no holiday", () => {
+    expect(nextWorkingDay(DEMO_TODAY)).toBe("2026-12-24"); // Wed 23 Dec → Thu 24 Dec
+    expect(nextWorkingDay("2026-12-24")).toBe("2026-12-28"); // Christmas Friday + the weekend skipped
+    expect(nextWorkingDay("2026-12-31")).toBe("2027-01-04"); // New Year's Day + the weekend skipped
+    expect(nextWorkingDay("2027-01-04")).toBe("2027-01-05");
+    const form = readFileSync("src/components/AddJoiner.tsx", "utf8");
+    expect(form).toContain("useState(() => nextWorkingDay(snap.today))");
+  });
   it("validates: HR only, buddy in the department, no past date, no duplicate name", async () => {
     await expect(addJoiner({ ...base, actorId: "emp_ananya" }, store)).rejects.toMatchObject({ status: 403 });
     await expect(addJoiner({ ...base, buddyId: "emp_pooja" }, store)).rejects.toMatchObject({ status: 400 });

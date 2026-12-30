@@ -2,6 +2,9 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { runAgents } from "@/lib/server/agents";
 import { addFeedback } from "@/lib/server/actions";
+import { submitPulse } from "@/lib/server/pulse";
+import { canUseTool, runTool, TOOL_SPECS } from "@/lib/assistant/tools";
+import { joinerSummary } from "@/lib/views";
 import { freshMemory, loadSnapshot, memoryStore } from "@/lib/server/store";
 import type { Snapshot } from "./types";
 
@@ -20,6 +23,7 @@ beforeAll(async () => {
   const store = memoryStore(mem);
   await runAgents({ trigger: "manual", actorId: "emp_meera" }, store, OFFLINE);
   await addFeedback({ actorId: "emp_ananya", employeeId: "emp_sneha", kind: "manager_note", rating: 4, text: "Good start on the HR project." }, store);
+  await submitPulse({ actorId: "emp_sneha", score: 2, blocker: "Still waiting for system access" }, store); // a pulse.given event too
   full = await loadSnapshot(store);
   const { GET } = await import("@/app/api/state/route");
   get = async (as) => (await GET(new Request(`http://x/api/state?as=${as}`))).json();
@@ -81,6 +85,46 @@ describe("GET /api/state is scoped per role", () => {
     for (const t of s.tasks) expect(t.employee_id === "emp_sneha" || t.employee_id === "emp_rohan" || t.owner_id === "emp_pooja").toBe(true);
     expect(s.nudges).toEqual([]);
     expect(s.agent_messages).toEqual([]);
+  });
+
+  it("buddy: never their joiners' pulses — no pulse rows, no pulse events (the card says manager and People Partner only)", async () => {
+    expect(full.pulses.some((p) => p.employee_id === "emp_sneha")).toBe(true);
+    expect(full.events.some((e) => e.entity === "pulse" && e.actor === "emp_sneha")).toBe(true);
+    const s = await get("emp_pooja");
+    expect(s.pulses).toEqual([]);
+    expect(s.events.filter((e) => e.entity === "pulse")).toEqual([]);
+    expect(JSON.stringify(s)).not.toContain("Still waiting for system access");
+    // What the buddy page shows is unchanged: their joiners' tasks (brief progress comes from tasks alone).
+    for (const id of ["emp_sneha", "emp_rohan"]) {
+      const j = full.employees.find((e) => e.id === id)!;
+      expect(joinerSummary(s, j).progress, id).toBe(joinerSummary(full, j).progress);
+    }
+  });
+
+  it("manager and HR still get pulses; their health numbers and progress are exactly as before", async () => {
+    const ananya = await get("emp_ananya");
+    const hr = await get("emp_meera");
+    for (const id of ["emp_sneha", "emp_rohan"]) {
+      expect(ananya.pulses.filter((p) => p.employee_id === id)).toEqual(full.pulses.filter((p) => p.employee_id === id));
+      const j = full.employees.find((e) => e.id === id)!;
+      for (const view of [ananya, hr]) {
+        expect(joinerSummary(view, j).health, id).toEqual(joinerSummary(full, j).health);
+        expect(joinerSummary(view, j).progress, id).toBe(joinerSummary(full, j).progress);
+      }
+    }
+    expect(ananya.events.some((e) => e.entity === "pulse")).toBe(true);
+  });
+
+  it("Ask Pravah follows the same rule: no tool a buddy can call returns pulse scores or health", () => {
+    const me = full.employees.find((e) => e.id === "emp_pooja")!;
+    expect(canUseTool("buddy", "get_health")).toBe(false);
+    expect(canUseTool("buddy", "get_team_status")).toBe(false);
+    const args: Record<string, unknown> = { search_docs: { query: "how was your week" }, get_overdue: { scope: "team" } };
+    for (const name of Object.keys(TOOL_SPECS).filter((n) => canUseTool("buddy", n))) {
+      const out = JSON.stringify(runTool(name, args[name] ?? {}, { snap: full, me }));
+      expect(out, name).not.toMatch(/"(score|health|pulses?|blocker)"/);
+      expect(out, name).not.toContain("Still waiting for system access");
+    }
   });
 
   it("HR: everything", async () => {

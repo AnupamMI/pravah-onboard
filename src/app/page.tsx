@@ -11,7 +11,7 @@ const REPO = "https://github.com/AnupamMI/pravah-onboard";
 /** Walkthrough video — paste the URL here when it's ready; until then the link shows as "coming soon". */
 const VIDEO_URL = "";
 /** Automated checks in the repo (keep in step with `npm test`). */
-const TEST_COUNT = 654;
+const TEST_COUNT = 680;
 
 // The words live in src/lib/landingCopy.ts (their length limits are tested); this file maps them to icons and layout.
 const ROLE_ICON: Record<(typeof ROLES)[number]["key"], LucideIcon> = { joiner: UserRound, manager: Users, hr: Building2 };
@@ -25,7 +25,7 @@ const HOTSPOTS: { key: keyof typeof HOTSPOT_COPY; href: string; x: number; y: nu
   { key: "timeline", href: "/joiner?as=emp_sneha#your-90-day-journey", x: 67.5, y: 19, side: "right" },
   { key: "ai", href: "/hr/ai?as=emp_meera", x: 37.5, y: 36, side: "left" },
   { key: "buddy", href: "/joiner?as=emp_sneha", x: 35.5, y: 58, side: "left" },
-  { key: "review", href: "/manager?as=emp_ananya#approvals", x: 70.5, y: 62, side: "right" },
+  { key: "review", href: "/manager?as=emp_ananya&section=approvals", x: 70.5, y: 62, side: "right" },
 ];
 const HERO_ALT =
   "Illustration of an open-plan office: two colleagues reviewing a 90-day timeline on a wall screen, a small glowing AI helper on a desk, a new joiner and their buddy looking at a tablet, and a meeting pod.";

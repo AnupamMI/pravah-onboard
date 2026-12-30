@@ -181,3 +181,28 @@ describe("assistant loop with an LLM", () => {
     expect(r.citations.map((c) => c.title)).toEqual(["POSH overview"]); // only what the answer named
   });
 });
+
+describe("questions about another person outside the asker's scope get the role-worded refusal", () => {
+  const offlineLlm: LlmProvider = { name: "none", model: null, available: false, reason: "off", chat: () => Promise.reject(new Error("off")) };
+  const neverCalled: LlmProvider = { name: "groq", model: "m", available: true, chat: () => Promise.reject(new Error("the model must not be called")) };
+  it("joiner → only themselves, for health, tasks, feedback and pulses alike (never “ask Security team”)", async () => {
+    for (const q of ["What is Rohan's health score?", "Is Rohan behind on his tasks?", "What feedback did Rohan get?", "What was Rohan's pulse this week?"]) {
+      const r = answerOffline(q, ctx(SNEHA), "off");
+      expect(r.answer, q).toBe("I can only answer about you — for Rohan, ask your manager or HR.");
+      expect(r.citations).toEqual([]);
+      expect((await runAssistant(q, [], ctx(SNEHA), neverCalled)).answer, q).toBe("I can only answer about you — for Rohan, ask your manager or HR.");
+    }
+    expect((await runAssistant("What is Rohan's health score?", [], ctx(SNEHA), offlineLlm)).mode).toBe("offline");
+  });
+  it("manager → own joiners only; buddy → never health, pulses or feedback, and only the joiners they buddy", () => {
+    expect(answerOffline("What is Aarav's health score?", ctx(ANANYA), "off").answer).toBe("I can only answer about your own joiners — for Aarav, ask HR or their manager.");
+    expect(answerOffline("What is Rohan's pulse like?", ctx("emp_pooja"), "off").answer).toBe("I can't share Rohan's health, pulses or feedback — for that, ask their manager or HR.");
+    expect(answerOffline("Is Aarav behind on his tasks?", ctx("emp_pooja"), "off").answer).toBe("I can only answer about the joiners you buddy — for Aarav, ask their manager or HR.");
+  });
+  it("in scope is unchanged: a manager's own joiner, HR anyone, a joiner about themselves, and meeting questions keep their own line", () => {
+    expect(answerOffline("What is Rohan's health score?", ctx(ANANYA), "off").answer).not.toMatch(/I can only answer/);
+    expect(answerOffline("What is Aarav's health score?", ctx(MEERA), "off").answer).not.toMatch(/I can only answer/);
+    expect(answerOffline("What's my progress?", ctx(SNEHA), "off").answer).toContain("35%");
+    expect(answerOffline("When is Aarav's 30-day check-in?", ctx(SNEHA), "off").answer).toContain("I can only see your own meetings");
+  });
+});

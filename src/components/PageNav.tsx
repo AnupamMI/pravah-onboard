@@ -6,7 +6,9 @@ import { ArrowUpRight, Compass, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { hrTabQuery, type HrTab, type HrTabId } from "@/lib/hrTabs";
+import { HR_NAV } from "@/lib/hrTabs";
+import { BUDDY_NAV, MANAGER_NAV } from "@/lib/managerNav";
+import { sectionIds, sectionQuery } from "@/lib/sectionNav";
 import { pickActive, readingLine, scrollProgress, shortLabel } from "@/lib/scrollspy";
 import { describeEvent } from "@/lib/client/data";
 import type { Employee, Role, Snapshot } from "@/lib/types";
@@ -21,9 +23,9 @@ function store(key: string, value?: string): string | null {
 }
 
 // ------------------------------------------------------------------ section menu
-type Item = { id: string; title: string; label: string; count: number | null; tab?: HrTabId };
+type Item = { id: string; title: string; label: string; count: number | null };
 
-/** Runs fn once the element is in the page (a tab's sections load a moment after the tab switches); gives up after 6 s. */
+/** Runs fn once the element is in the page (a section can load a moment after the URL changes); gives up after 6 s. */
 function whenPresent(id: string, fn: () => void) {
   const start = Date.now();
   const tick = () => {
@@ -46,14 +48,10 @@ const headerH = () => parseFloat(getComputedStyle(document.documentElement).getP
  * section heading, the hash is pushed without a jump, back / forward scroll to the section.
  */
 /** links: other pages, shown as the first chips on phones only (wider screens have them in the top nav).
- *  tabs: a tabbed page (HR: Overview, People, Feedback, AI, Tools — marked by [data-hr-tabs] on the page). The rail
- *  lists every tab's sections under the tab's name; a click on a section in another tab switches the tab, then
- *  scrolls. The chip row (below 1280px) shows the open tab's sections only — the page's own tab row is right there. */
-/** noChips: a page known to have no section chips (the demo-scale view) — no chip row is reserved before the scan. */
-export function SectionNav({ version, links = [], tabs, noChips = false }: { version: string; links?: { href: string; label: string }[]; tabs?: HrTab[]; noChips?: boolean }) {
-  const router = useRouter();
+ *  noChips: a page known to have no section chips (the demo-scale view) — no chip row is reserved before the scan.
+ *  (HR's brief view has its own sidebar instead: src/components/HrNav.tsx.) */
+export function SectionNav({ version, links = [], noChips = false }: { version: string; links?: { href: string; label: string }[]; noChips?: boolean }) {
   const [items, setItems] = useState<Item[]>([]);
-  const [openTab, setOpenTab] = useState<HrTabId | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [hidden, setHidden] = useState(false);
@@ -72,28 +70,15 @@ export function SectionNav({ version, links = [], tabs, noChips = false }: { ver
     let sig = "";
     const collect = () => {
       const els = [...document.querySelectorAll<HTMLElement>("main [data-section]")];
-      const fromDom: Item[] = els.map((e) => {
+      const next: Item[] = els.map((e) => {
         const title = e.getAttribute("aria-label") ?? e.id;
         const c = e.getAttribute("data-count");
         return { id: e.id, title, label: shortLabel(title), count: c ? Number(c) : null };
       });
-      const tabbed = tabs ? (document.querySelector<HTMLElement>("main [data-hr-tabs]")?.dataset.hrTabs as HrTabId | undefined) : undefined;
-      let next = fromDom;
-      if (tabs && tabbed) {
-        // Every tab's sections, in tab order; counts come from the sections that are on the page now.
-        const dom = new Map(fromDom.map((i) => [i.id, i]));
-        const listed = new Set(tabs.flatMap((t) => t.sections.map((x) => x.id)));
-        next = tabs.flatMap((t) => [
-          ...t.sections.map((x) => ({ id: x.id, title: x.title, label: shortLabel(x.title), count: dom.get(x.id)?.count ?? null, tab: t.id })),
-          // A section on the page that the tab list doesn't know yet: shown under the open tab, never dropped.
-          ...(t.id === tabbed ? fromDom.filter((i) => !listed.has(i.id)).map((i) => ({ ...i, tab: t.id })) : []),
-        ]);
-      }
-      const n = JSON.stringify([tabbed, next]);
+      const n = JSON.stringify(next);
       if (n !== sig) {
         sig = n;
         setItems(next);
-        setOpenTab(tabbed ?? null);
       }
     };
     const t = setTimeout(collect, 0);
@@ -103,13 +88,13 @@ export function SectionNav({ version, links = [], tabs, noChips = false }: { ver
       clearTimeout(deb);
       deb = setTimeout(collect, 250);
     });
-    if (main) mo.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-count", "data-hr-tabs"] });
+    if (main) mo.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-count"] });
     return () => {
       clearTimeout(t);
       clearTimeout(deb);
       mo.disconnect();
     };
-  }, [version, tabs]);
+  }, [version]);
 
   // Scroll-spy + progress + hide-on-scroll-down (phones only).
   useEffect(() => {
@@ -119,7 +104,7 @@ export function SectionNav({ version, links = [], tabs, noChips = false }: { ver
     const phone = window.matchMedia("(max-width: 767px)");
     const compute = () => {
       frame = 0;
-      // The chosen section left the page (another tab, or Back): stop holding it as active.
+      // The chosen section left the page (Back): stop holding it as active.
       if (lock.current && !document.getElementById(lock.current)) lock.current = null;
       const vh = window.innerHeight;
       const y = window.scrollY;
@@ -129,7 +114,7 @@ export function SectionNav({ version, links = [], tabs, noChips = false }: { ver
       const line = readingLine(headerH() + chipH, vh);
       const rects = items.flatMap((i) => {
         const r = document.getElementById(i.id)?.getBoundingClientRect();
-        return r ? [{ id: i.id, top: r.top, bottom: r.bottom }] : []; // sections of other tabs aren't on the page
+        return r ? [{ id: i.id, top: r.top, bottom: r.bottom }] : [];
       });
       const id = pickActive(rects, line, y < 8, y + vh >= sh - 4);
       if (!lock.current && id) setActive(id);
@@ -233,14 +218,9 @@ export function SectionNav({ version, links = [], tabs, noChips = false }: { ver
 
   const goTo = useCallback(
     (id: string, push: boolean, instant = false) => {
-      if (document.getElementById(id)) return scrollToSection(id, push, instant);
-      // Not on the page: on a tabbed page it's in another tab (or the tab is still loading) — open it, then scroll.
-      const tab = items.find((i) => i.id === id)?.tab;
-      if (!tab) return;
-      if (tab !== openTab) router.replace(`${location.pathname}${hrTabQuery(new URLSearchParams(location.search), tab)}#${id}`, { scroll: false });
-      whenPresent(id, () => scrollToSection(id, false, instant));
+      if (document.getElementById(id)) scrollToSection(id, push, instant);
     },
-    [items, openTab, router, scrollToSection],
+    [scrollToSection],
   );
 
   // Back / forward and an initial #hash.
@@ -260,8 +240,8 @@ export function SectionNav({ version, links = [], tabs, noChips = false }: { ver
   // Not enough sections (yet): keep the rail's column (and, while nothing is scanned yet, the chip row's height),
   // so the page doesn't render squeezed and then jump when the sections appear.
   if (items.length < 4) return <SectionNavPlaceholder chips={items.length === 0 && !noChips} />;
-  const chips = openTab ? items.filter((i) => i.tab === openTab) : items;
-  const groups = tabs && openTab ? tabs.map((t) => ({ label: t.label, current: t.id === openTab, items: items.filter((i) => i.tab === t.id) })) : [{ label: "", current: true, items }];
+  const chips = items;
+  const groups = [{ label: "", current: true, items }];
 
   const click = (id: string) => (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // new tab etc.
@@ -397,8 +377,9 @@ export function SectionNavPlaceholder({ chips = true }: { chips?: boolean }) {
 }
 
 // ------------------------------------------------------------------ guided tour
-// HR steps name their tab: the tour opens it before pointing at the section.
-const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string; text: string; tab?: HrTabId }[]> = {
+// HR and manager steps are sections of a sidebar page (one shown at a time): the tour opens the section before
+// pointing at it. Buddies take the manager tour, without the sections their page doesn't have.
+const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string; text: string; nav?: boolean }[]> = {
   joiner: [
     { target: "this-week", title: "Start here every day", text: "The most urgent things for this week. Open a task to see what proves it's done — some need a short knowledge check." },
     { target: "your-90-day-journey", title: "Your whole 90 days", text: "Every activity from pre-joining to Day 90, by phase. Hover or tap a bar for details." },
@@ -406,32 +387,36 @@ const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string
     { target: "ask-hr", title: "Ask anything, anonymously", text: "No name is stored. The documents answer first; HR answers the rest publicly for everyone." },
   ],
   manager: [
-    { target: "who-needs-attention", title: "Who needs you", text: "Joiners with a warning signal, why, and one or two things to do. Every score shows the signals behind it." },
-    { target: "approvals", title: "Agents only propose", text: "Reminders, escalations and plan changes wait here. Nothing is sent or changed until you approve." },
-    { target: "my-responsibilities", title: "What only you can do", text: "KRAs, buddy calls, shadowing and feedback — plus questions to ask in your next 1:1 after a knowledge check." },
-    { target: "waiting-for-your-confirmation", title: "Confirm what happened", text: "When a joiner marks a meeting done, you confirm it so it counts as Verified." },
+    { target: "who-needs-attention", nav: true, title: "Who needs you", text: "Joiners with a warning signal, why, and one or two things to do. Every score shows the signals behind it." },
+    { target: "approvals", nav: true, title: "Agents only propose", text: "Reminders, escalations and plan changes wait here. Nothing is sent or changed until you approve." },
+    { target: "my-responsibilities", nav: true, title: "What only you can do", text: "KRAs, buddy calls, shadowing and feedback — plus questions to ask in your next 1:1 after a knowledge check." },
+    { target: "waiting-for-your-confirmation", nav: true, title: "Confirm what happened", text: "When a joiner marks a meeting done, you confirm it so it counts as Verified." },
   ],
   hr: [
-    { target: "risks-and-onboarding-health", tab: "overview", title: "Who's at risk, and why", text: "Everyone ranked by health, lowest first. Pick a person to see the signals behind the score." },
-    { target: "approvals", tab: "ai", title: "Decide on proposals", text: "Suggestions from the AI agents, most urgent first. Each card says what approving does; you get 10 s to undo. Messages are a demo — not really sent." },
-    { target: "anonymous-questions", tab: "feedback", title: "Anonymous questions", text: "What the documents couldn't answer. Your reply joins the public FAQ; recurring questions point to document gaps." },
-    { target: "time-slider", tab: "tools", title: "Move through time", text: "Preview another date — in your browser only — and watch every number recompute. Write actions are off while you preview." },
+    { target: "risks-and-onboarding-health", nav: true, title: "Who's at risk, and why", text: "Everyone ranked by health, lowest first. Pick a person to see the signals behind the score." },
+    { target: "approvals", nav: true, title: "Decide on proposals", text: "Suggestions from the AI agents, most urgent first. Each card says what approving does; you get 10 s to undo. Messages are a demo — not really sent." },
+    { target: "anonymous-questions", nav: true, title: "Anonymous questions", text: "What the documents couldn't answer. Your reply joins the public FAQ; recurring questions point to document gaps." },
+    { target: "time-slider", nav: true, title: "Move through time", text: "Preview another date — in your browser only — and watch every number recompute. Write actions are off while you preview." },
   ],
 };
 
 // First visit: three plain bullets per role, then "Show me around" (the tour) or "Got it".
 const WELCOME: Record<"joiner" | "manager" | "hr", string[]> = {
   joiner: ["Start with “This week” — it shows what to do next.", "Your 90-day plan, documents and short knowledge checks are below.", "Questions? Ask HR anonymously — no name is kept."],
-  manager: ["The top shows who needs you this week, and why.", "The AI suggests reminders and plan changes. Nothing happens until you approve.", "Below: the four things only you can do for each joiner."],
-  hr: ["Overview shows who may need support, and why.", "The AI tab holds suggestions waiting for your approval.", "Use the tabs for People, Feedback, AI and Tools."],
+  manager: ["Overview shows who needs you this week, and why.", "Approvals holds the AI's suggestions and what joiners marked done. Nothing happens until you approve.", "The menu on the left opens one section at a time — your joiners, meetings and feedback."],
+  hr: ["Overview shows who may need support, and why.", "AI › Approval queue holds suggestions waiting for your approval.", "The menu on the left opens People, Feedback, AI and Tools — one section at a time."],
 };
+
+// Buddies use the manager page with only their own sections (src/lib/managerNav.ts).
+const BUDDY_WELCOME = ["Approvals › To confirm: when your joiner marks a meeting done, you confirm what happened.", "The menu on the left opens one section at a time — your items, meetings and activity."];
 
 export function GuidedTour({ role, version }: { role: Role; version: string }) {
   const key = `pravah.tour.${role === "buddy" ? "manager" : role}.v1`;
   const router = useRouter();
   const [step, setStep] = useState<number | null>(null);
   const [welcome, setWelcome] = useState(false);
-  const steps = TOURS[role === "buddy" ? "manager" : role].filter((s) => s.tab || typeof document === "undefined" || document.getElementById(s.target));
+  const nav = role === "hr" ? HR_NAV : role === "manager" ? MANAGER_NAV : role === "buddy" ? BUDDY_NAV : null;
+  const steps = TOURS[role === "buddy" ? "manager" : role].filter((s) => (s.nav ? !!nav && sectionIds(nav.groups).includes(s.target) : typeof document === "undefined" || document.getElementById(s.target)));
 
   // First visit for this role on this browser: start the tour once the page has rendered.
   useEffect(() => {
@@ -454,16 +439,19 @@ export function GuidedTour({ role, version }: { role: Role; version: string }) {
     if (!cur) return;
     let el: HTMLElement | null = null;
     let gone = false;
+    const start = Date.now();
     const show = () => {
       if (gone) return;
       el = document.getElementById(cur.target);
       if (!el) return;
+      // A sidebar page shows its sections one at a time: wait until this one is on screen.
+      if (!el.getClientRects().length) return void (Date.now() - start < 6000 && setTimeout(show, 80));
       el.classList.add("tour-target");
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
     };
-    const shown = document.querySelector<HTMLElement>("main [data-hr-tabs]")?.dataset.hrTabs;
-    if (cur.tab && shown && shown !== cur.tab) router.replace(`${location.pathname}${hrTabQuery(new URLSearchParams(location.search), cur.tab)}`, { scroll: false });
+    const shown = document.querySelector<HTMLElement>("main [data-shown-section]")?.dataset.shownSection;
+    if (cur.nav && shown && shown !== cur.target) router.replace(`${location.pathname}${sectionQuery(new URLSearchParams(location.search), cur.target)}`, { scroll: false });
     whenPresent(cur.target, show);
     return () => {
       gone = true;
@@ -487,7 +475,7 @@ export function GuidedTour({ role, version }: { role: Role; version: string }) {
           </button>
         </div>
         <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-fg-2">
-          {WELCOME[role === "buddy" ? "manager" : role].map((b) => (
+          {(role === "buddy" ? BUDDY_WELCOME : WELCOME[role]).map((b) => (
             <li key={b}>{b}</li>
           ))}
         </ul>

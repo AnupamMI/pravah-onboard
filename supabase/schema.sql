@@ -1107,7 +1107,7 @@ revoke all on function demo_reset(jsonb) from public, anon, authenticated;
 create table if not exists meetings (
   id text primary key,
   title text not null check (char_length(title) between 2 and 120),
-  kind text not null check (kind in ('hr_session', 'manager_1on1', 'buddy_lunch', 'team_intro', 'check_in_30', 'check_in_60', 'check_in_90')),
+  kind text not null check (kind in ('hr_session', 'manager_1on1', 'buddy_lunch', 'buddy_coffee', 'team_intro', 'check_in_30', 'check_in_60', 'check_in_90')), -- buddy_coffee: migration 023
   joiner_id text not null references employees(id) on delete cascade,
   attendee_ids text[] not null default '{}',
   date date not null,

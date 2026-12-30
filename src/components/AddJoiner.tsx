@@ -3,7 +3,8 @@
 import { Loader2, Trash2, UserPlus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useData } from "@/lib/client/data";
-import { addDays, formatDate, diffDays } from "@/lib/dates";
+import { formatDate, diffDays } from "@/lib/dates";
+import { nextWorkingDay } from "@/lib/meetings";
 import { matchTemplate } from "@/lib/journey";
 import type { Employee, Snapshot } from "@/lib/types";
 import { Section } from "./ui";
@@ -19,7 +20,8 @@ export function AddJoiner({ snap, me }: { snap: Snapshot; me: Employee }) {
   const [designation, setDesignation] = useState("Associate Product Manager");
   const [managerId, setManagerId] = useState(() => managers.find((m) => m.department === "Product")?.id ?? managers[0]?.id ?? "");
   const [buddyId, setBuddyId] = useState<string>(() => snap.employees.find((e) => e.role === "buddy" && e.department === "Product")?.id ?? "");
-  const [joiningDate, setJoiningDate] = useState(() => addDays(snap.today, 3));
+  // Default: the next working day (never a weekend or a holiday).
+  const [joiningDate, setJoiningDate] = useState(() => nextWorkingDay(snap.today));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);

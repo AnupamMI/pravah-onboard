@@ -10,7 +10,7 @@ import { formatDate } from "../dates";
 import type { ChatMessage, LlmProvider } from "./llm-types";
 import { withUncoveredParts, type PartResult } from "../docs/grounding";
 import { answerOffline, callTool, citationsFrom, type AssistantReply, type Citation, type ToolCall } from "./offline";
-import { toolDefinitions, type ToolCtx } from "./tools";
+import { personScopeRefusal, toolDefinitions, type ToolCtx } from "./tools";
 
 // Token budget (free tiers allow 8K tokens a minute per model): the last 4 turns, 800 characters each, and tool
 // results cut at 3,500 characters (~900 tokens) keep a whole question well inside one minute's allowance.
@@ -38,6 +38,9 @@ export function systemPrompt(ctx: ToolCtx): string {
 }
 
 export async function runAssistant(question: string, history: Turn[], ctx: ToolCtx, llm: LlmProvider): Promise<AssistantReply> {
+  // Another joiner's personal data, outside the asker's scope: a fixed refusal, no search, no model call.
+  const refusal = personScopeRefusal(question, ctx);
+  if (refusal) return llm.available ? { answer: refusal, mode: "ai", provider: llm.name, tools: [], citations: [] } : { answer: refusal, mode: "offline", reason: llm.reason ?? "No LLM configured", provider: llm.name, tools: [], citations: [] };
   if (!llm.available) return answerOffline(question, ctx, llm.reason ?? "No LLM configured", llm.name);
 
   const tools: ToolCall[] = [];

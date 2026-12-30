@@ -11,7 +11,8 @@
 --    RLS, so policies on employees don't recurse):
 --      joiner  → only their own rows (tasks, feedback about them, pulses, quiz attempts, letters, their nudges)
 --      manager → their joiners' rows (+ tasks they own)
---      buddy   → their buddy joiners' rows (+ tasks they own)
+--      buddy   → their buddy joiners' rows (+ tasks they own) — never pulses: the pulse card promises "Your manager
+--                and People Partner see it" (pulses: joiner own, manager their joiners, HR all)
 --      hr      → everything
 --    meetings: a joiner those they attend; a manager their joiners' + those they attend; a buddy those they attend +
 --    their buddy joiners' buddy lunches only; HR all (the app's rule: canSeeMeeting in src/lib/meetings.ts).
@@ -86,7 +87,8 @@ create policy app_clock_signed_in on app_clock for select to authenticated using
 grant select on tasks, feedback, pulses to authenticated;
 create policy tasks_by_role on tasks for select to authenticated using (app_can_see(employee_id) or owner_id = app_employee_id());
 create policy feedback_by_role on feedback for select to authenticated using (app_can_see(employee_id));
-create policy pulses_by_role on pulses for select to authenticated using (app_can_see(employee_id));
+-- Pulses: the joiner, their manager and HR — not the buddy (same rule as /api/state, src/lib/snapshotScope.ts).
+create policy pulses_by_role on pulses for select to authenticated using (app_can_see(employee_id) and app_role() <> 'buddy');
 
 -- Knowledge-check attempts: scores only — questions and answers (the answer key) are never readable.
 grant select (id, task_id, employee_id, doc_ids, score, total, passed, acknowledged, source, duration_s, reflection, started_at, submitted_at, on_date, signals) on quiz_attempts to authenticated;

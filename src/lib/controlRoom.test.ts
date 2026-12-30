@@ -222,11 +222,11 @@ describe("AI Control Room: popovers and links (B)", () => {
   it("links: core → Last run; Risk → needs-help; Journey/Follow-up → filtered queue; Analyst → themes; Helpdesk → questions", () => {
     const me = { id: "emp_meera" };
     expect(nodeHref("core", me)).toBe("#last-run");
-    expect(nodeHref("risk", me)).toBe("/hr?as=emp_meera&health=needs-help#risks-and-onboarding-health");
-    expect(nodeHref("journey", me)).toBe("/hr?as=emp_meera&type=plan-change#approvals");
-    expect(nodeHref("nudge", me)).toBe("/hr?as=emp_meera&type=messages#approvals");
-    expect(nodeHref("insight", me)).toBe("/hr?as=emp_meera#ai-summary-and-interventions");
-    expect(nodeHref("triage", me)).toBe("/hr?as=emp_meera#anonymous-questions");
+    expect(nodeHref("risk", me)).toBe("/hr?as=emp_meera&health=needs-help&section=risks-and-onboarding-health");
+    expect(nodeHref("journey", me)).toBe("/hr?as=emp_meera&type=plan-change&section=approvals");
+    expect(nodeHref("nudge", me)).toBe("/hr?as=emp_meera&type=messages&section=approvals");
+    expect(nodeHref("insight", me)).toBe("/hr?as=emp_meera&section=ai-summary-and-interventions");
+    expect(nodeHref("triage", me)).toBe("/hr?as=emp_meera&section=anonymous-questions");
     // The anchors are real section ids (slug of the Section title) in the components.
     const src = ["HrDashboard", "hr/AiTab", "AnonQuestions", "Agents", "controlRoom/ControlRoom"].map((f) => readFileSync(`src/components/${f}.tsx`, "utf8")).join("\n");
     for (const t of ["Risks & onboarding health", "AI summary & interventions", "Anonymous questions", "Last run"]) expect(src).toContain(`title="${t}"`);
@@ -427,8 +427,15 @@ describe("Loading states keep the final layout (C)", () => {
   it("the shell keeps the 'On this page' column while loading and before the sections are scanned", () => {
     const shell = readFileSync("src/components/AppShell.tsx", "utf8");
     const nav = readFileSync("src/components/PageNav.tsx", "utf8");
-    expect(shell.match(/xl:grid xl:grid-cols-\[11\.5rem_minmax\(0,1fr\)\] xl:gap-6/g)?.length).toBe(2);
+    // One grid constant per layout, used by both the loading and the loaded shell.
+    expect(shell).toContain('const PAGE_GRID = "xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6";');
+    expect(shell.match(/className=\{PAGE_GRID\}|sideNav \? SIDEBAR_GRID : PAGE_GRID/g)?.length).toBe(2);
     expect(shell).toContain("<SectionNavPlaceholder chips={!noChips} />");
+    // HR / manager: the loading state already shows the sidebar column (same width as the loaded page), and /demo
+    // panes the "Sections" bar.
+    expect(shell).toContain("{sideNav ? <Side snap={null} me={me} /> : <SectionNavPlaceholder chips={!noChips} />}");
+    expect(shell).toContain("{sideNav && <Side snap={null} me={me} compact />}");
+    expect(shell.match(/className=\{SIDEBAR_GRID\}/g)?.length).toBe(1);
     expect(nav).toContain("return <SectionNavPlaceholder");
     expect(nav).not.toMatch(/items\.length < 4\) return null/);
   });

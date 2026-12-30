@@ -1,5 +1,8 @@
 "use client";
 import { MeetingsSection } from "./Meetings";
+import { MANAGER_DEFAULT_SECTION, MANAGER_NAV } from "@/lib/managerNav";
+import { useManagerSection } from "./HrNav";
+import { OneSection } from "./SectionSidebar";
 import { plainOfflineReason } from "@/lib/offlineReason";
 import { alignment } from "@/lib/expectations";
 import { AlignmentChip, ExpectationPanel, SuccessMeasuresForm } from "./Checkins";
@@ -42,6 +45,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
   const mine = team.filter((s) => !s.exit);
   const heads = headcount(team.map((s) => s.joiner.id), snap.exits ?? [], snap.today);
   const [feedbackFor, setFeedbackFor] = useState<Employee | null>(null);
+  const section = useManagerSection(me);
   const ids = mine.map((m) => m.joiner.id);
   const attention = whoNeedsAttention(mine);
   const insights = useAttentionInsights(me, attention, mine);
@@ -52,6 +56,10 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
     <div className="space-y-8">
       <PageHeader eyebrow={`Hiring manager · ${me.department}`} title={`${me.name.split(" ")[0]}'s joiners`} highlight="joiners" subtitle={team.length !== mine.length ? `${headcountText(heads)} — ${LEAVERS_NOTE.charAt(0).toLowerCase()}${LEAVERS_NOTE.slice(1)}` : "Who needs you this week, what you owe them, and what's late."} />
       <SinceLastVisit snap={snap} me={me} joinerIds={ids} />
+      {/* One section at a time, picked in the sidebar (src/lib/managerNav.ts). The headline numbers go with the
+          default section, Overview › What your AI team found. */}
+      <OneSection cfg={MANAGER_NAV} section={section}>
+      <div className="space-y-8" data-with={MANAGER_DEFAULT_SECTION}>
       <ReviewsDue snap={snap} viewer={me} joiners={mine.map((s) => s.joiner)} />
 
       <MetricStrip>
@@ -60,6 +68,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Metric label="Overdue" value={overdue.length} unit={overdue.length === 1 ? "task" : "tasks"} sub={`${overdue.filter((t) => t.owner_id === me.id).length} owned by you`} info="overdue" tone={overdue.length ? "bad" : undefined} />
         <Metric label="Need attention" value={attention.length} unit={attention.length === 1 ? "person" : "people"} sub="based on health signals" info="health" />
       </MetricStrip>
+      </div>
 
       {/* The AI card, then the queue full width below it (no empty column next to a long queue). */}
       <div className="space-y-6 lg:space-y-8">
@@ -140,6 +149,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
       </div>
 
       <ActivityPanel snap={snap} me={me} />
+      </OneSection>
 
       {feedbackFor && (
         <Modal title={`Feedback for ${feedbackFor.name}`} onClose={() => setFeedbackFor(null)}>

@@ -40,13 +40,27 @@ describe("micro-interactions", () => {
   });
 
   it("tabs and toggles glide; menus grow from their trigger", () => {
-    expect(files.hr.match(/<GlidePill/g)).toHaveLength(2); // HR tabs + Brief data / Demo scale
+    expect(files.hr.match(/<GlidePill/g)).toHaveLength(1); // Brief data / Demo scale (HR's groups are a sidebar accordion now)
     expect(files.agents).toContain("<GlidePill"); // approval-queue filters
     expect(files.ui).toContain("<GlidePill"); // segmented tabs
     expect(css).toContain("transform-origin: var(--radix-popover-content-transform-origin)");
     expect(css).toContain("transform-origin: var(--radix-tooltip-content-transform-origin)");
     expect(files.ui).toMatch(/transformOrigin = `\$\{origin\.x - el\.offsetLeft\}px/); // modals (cohort channel panel)
     expect(files.shell).toContain("<Popover.Root"); // the person switcher is a menu now, not a native select
+  });
+
+  it("the gliding pill is drawn at once (plain CSS), not only after Motion's lazily loaded features arrive", () => {
+    const pill = motion.slice(motion.indexOf("export function GlidePill"), motion.indexOf("// ------------------------------------------------------------------ ProgressButton"));
+    expect(pill).not.toContain("<m.span"); // placed before the features loaded, it stayed 0×0 (e.g. "Brief data" invisible)
+    expect(pill).toContain("transform: `translate(${box.x}px, ${box.y}px)`");
+    expect(pill).toContain("motion-reduce:!transition-none");
+    // "Brief data" / "Demo scale": the selected text is the opposite of the ink pill in light AND dark.
+    expect(files.hr).toContain("${scale === on ? `text-surface ${PILL_OWN}`");
+  });
+
+  it("calendar buttons' accessible names start with their visible text (WCAG 2.5.3)", () => {
+    const meetings = readFileSync("src/components/Meetings.tsx", "utf8");
+    expect(meetings).toContain("aria-label={`Add to calendar: “${m.title}” on ${dayLabel(m.date)} (.ics file)`}");
   });
 
   it("reduced motion: instant changes everywhere, and no gimmicks", () => {

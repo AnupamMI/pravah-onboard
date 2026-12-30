@@ -62,7 +62,7 @@ export const TOOL_SPECS = {
     params: z.object({
       focus: z.enum(["upcoming", "all", "missed", "conflicts"]).default("upcoming"),
       employee: z.string().optional().describe("A joiner's name or first name"),
-      kind: z.enum(["hr_session", "manager_1on1", "buddy_lunch", "team_intro", "check_in_30", "check_in_60", "check_in_90"]).optional(),
+      kind: z.enum(["hr_session", "manager_1on1", "buddy_lunch", "buddy_coffee", "team_intro", "check_in_30", "check_in_60", "check_in_90"]).optional(),
     }),
     roles: ["joiner", "manager", "buddy", "hr"] as Role[],
   },
@@ -121,6 +121,33 @@ export function outOfScope(me: Employee, who: Employee): string {
   if (me.role === "buddy") return `I can only see the meetings you attend (like your buddy lunches) — for ${them} other meetings, ask their manager or HR.`;
   if (me.role === "manager") return `I can only see your joiners' meetings and the ones you attend — for ${them}, ask HR or their manager.`;
   return `I can't see ${them} meetings.`;
+}
+
+/** Personal data about one joiner: progress, tasks, health, feedback, pulses, surveys, how they're doing. */
+const PERSONAL = /\b(health|score|tasks?|overdue|late|behind|progress|feedback|pulses?|mood|surveys?|ratings?|doing|struggling|on track|journey|plan|performance|blockers?|how(?:'s| is))\b/;
+/** What a buddy never gets about their joiners (the pulse card promises "Your manager and People Partner see it"). */
+const NOT_FOR_BUDDY = /\b(health|score|feedback|pulses?|mood|surveys?|ratings?|performance|blockers?)\b/;
+const MEETING_Q = /\b(meetings?|1:1s?|one[- ]on[- ]one|check-?ins?|calendar|double[- ]booked|reschedul\w*|postpon\w*|buddy lunch|coffee|orientation session|team intro\w*)\b/;
+
+/**
+ * A question about another joiner's personal data that the asker may not see gets a fixed, role-worded refusal —
+ * before any document search or model call (meeting questions keep get_meetings' own refusal). null = in scope.
+ */
+export function personScopeRefusal(question: string, { snap, me }: ToolCtx): string | null {
+  if (me.role === "hr") return null;
+  const q = question.toLowerCase();
+  if (MEETING_Q.test(q) || !PERSONAL.test(q)) return null;
+  const who = snap.employees.find((e) => e.role === "joiner" && e.id !== me.id && new RegExp(`\\b${firstName(e).toLowerCase()}\\b`).test(q));
+  if (!who) return null;
+  const name = firstName(who);
+  const mine = visibleJoiners(me, snap.employees).some((j) => j.id === who.id);
+  if (me.role === "joiner") return `I can only answer about you — for ${name}, ask your manager or HR.`;
+  if (me.role === "manager") return mine ? null : `I can only answer about your own joiners — for ${name}, ask HR or their manager.`;
+  if (me.role === "buddy") {
+    if (!mine) return `I can only answer about the joiners you buddy — for ${name}, ask their manager or HR.`;
+    return NOT_FOR_BUDDY.test(q) ? `I can't share ${name}'s health, pulses or feedback — for that, ask their manager or HR.` : null;
+  }
+  return `I can only answer about you — for ${name}, ask your manager or HR.`;
 }
 
 const HANDLERS: { [K in ToolName]: (ctx: ToolCtx, args: z.infer<(typeof TOOL_SPECS)[K]["params"]>) => unknown } = {

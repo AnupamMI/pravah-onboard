@@ -18,24 +18,24 @@ export const ROLES = [
 export const HOTSPOT_COPY = {
   timeline: { label: "90-day timeline", more: "See Sneha's 90-day plan →", aria: "90-day timeline — see Sneha's 90-day plan" },
   ai: { label: "AI helper", more: "Open the AI Control Room →", aria: "AI helper — open the AI Control Room (HR)" },
-  buddy: { label: "New joiner & buddy", more: "Open Sneha's page →", aria: "New joiner and buddy — open Sneha's page" },
-  review: { label: "Manager & HR review", more: "Open the approval queue →", aria: "Manager and HR review — open the approval queue" },
+  buddy: { label: "New joiner & buddy", more: "Open Sneha's page →", aria: "New joiner & buddy — open Sneha's page" },
+  review: { label: "Manager & HR review", more: "Open the approval queue →", aria: "Manager & HR review — open the approval queue" },
 } as const;
 
 export const TRY_TITLE = "Try it in 2 minutes";
 export const SCENARIOS = [
-  { href: "/hr?as=emp_meera&tab=ai&type=messages#approvals", tint: "bg-bad-soft", title: "Missed POSH → escalation", body: "HR approves the follow-up" },
-  { href: "/manager?as=emp_ananya&type=plan-change#approvals", tint: "bg-warn-soft", title: "Bad Day-30 survey → buddy check-in", body: "Manager approves a check-in" },
-  { href: "/hr?as=emp_meera&tab=people#add-joiner", tint: "bg-ok-soft", title: "New Product joiner → plan built", body: "A 90-day plan in seconds" },
+  { href: "/hr?as=emp_meera&type=messages&section=approvals", tint: "bg-bad-soft", title: "Missed POSH → escalation", body: "HR approves the follow-up" },
+  { href: "/manager?as=emp_ananya&type=plan-change&section=approvals", tint: "bg-warn-soft", title: "Bad Day-30 survey → buddy check-in", body: "Manager approves a check-in" },
+  { href: "/hr?as=emp_meera&section=add-joiner", tint: "bg-ok-soft", title: "New Product joiner → plan built", body: "A 90-day plan in seconds" },
 ] as const;
 
 export const INSIDE_TITLE = "What's inside";
 /** `art`: a small decorative illustration on the right of the tile (public/landing/); without one the icon shows. */
 export const INSIDE = [
   { key: "journey", href: "/joiner?as=emp_sneha#your-90-day-journey", art: "/landing/tile-journey.webp", title: "90-day journey", body: "Every step up to Day 90." },
-  { key: "ai", href: "/hr?as=emp_meera&tab=ai#agents", art: "/landing/tile-ai.webp", title: "AI team + approvals", body: "AI suggests, a person approves." },
+  { key: "ai", href: "/hr?as=emp_meera&section=agents", art: "/landing/tile-ai.webp", title: "AI team + approvals", body: "AI suggests, a person approves." },
   { key: "checks", href: "/joiner?as=emp_sneha#documents-and-learning", art: "/landing/tile-checks.webp", title: "Knowledge checks", body: "Short quizzes with real workplace scenarios." },
-  { key: "exit", href: "/hr?as=emp_meera&tab=people#exit-letters", art: "/landing/tile-exit.webp", title: "Leaving & letters", body: "Exit checklists and verifiable letters." },
+  { key: "exit", href: "/hr?as=emp_meera&section=exit-letters", art: "/landing/tile-exit.webp", title: "Leaving & letters", body: "Exit checklists and verifiable letters." },
   { key: "relocation", href: "/joiner?as=emp_aarav#relocation-kit", art: "/landing/tile-relocation.webp", title: "Relocation help", body: "Commute, housing and first-week tips." },
   { key: "circle", href: "/joiner?as=emp_sneha#joiner-circle", art: "/landing/tile-circle.webp", title: "Joiner Circle", body: "Joiners meet and help each other." },
 ] as const;

@@ -5,7 +5,7 @@
 //             addressed to them — never a postpone request still waiting for approval). Never agent runs, proposals, HR/admin
 //             actions, other people or Circle moderation.
 //   manager → events about their own joiners, their own actions, and agent runs that touched their joiners.
-//   buddy   → events about the joiners they buddy, and their own actions.
+//   buddy   → events about the joiners they buddy, and their own actions — never pulse events (manager and HR only).
 //   hr      → everything.
 import { visibleJoiners } from "./permissions";
 import { PREJOIN_LABEL, PREJOIN_STATUS_LABEL } from "./prejoin";
@@ -104,6 +104,7 @@ export function visibleEvents(snap: Pick<Snapshot, "events" | "employees" | "tas
   return snap.events.filter((e) => {
     if (e.action === "seed") return false;
     if (e.action === "agents.run") return me.role === "manager" && runTouches(e, mine, snap);
+    if (me.role === "buddy" && e.entity === "pulse") return false; // pulses are for the manager and HR, not the buddy
     if (e.actor === me.id) return true;
     return eventSubjects(e, snap).some((id) => mine.has(id));
   });

@@ -3,7 +3,7 @@
 // required question still gets a correct answer — just in plainer words.
 import { FAQ_DOC_ID, FAQ_TITLE, type PartResult } from "../docs/grounding";
 import type { Role } from "../types";
-import { runTool, ToolDenied, type ToolCtx, type ToolName } from "./tools";
+import { personScopeRefusal, runTool, ToolDenied, type ToolCtx, type ToolName } from "./tools";
 
 export interface ToolCall {
   name: string;
@@ -60,9 +60,9 @@ export function routeIntent(question: string, role: Role, ctx: ToolCtx): Intent 
   if (/need(s)? (my |your )?attention|at risk|struggling|who.*(behind|attention|help)|which joiner/.test(q)) return { tool: "get_team_status", args: {} };
   const named = ctx.snap.employees.find((e) => e.role === "joiner" && new RegExp(`\\b${e.name.split(" ")[0].toLowerCase()}\\b`).test(q));
   if (/health|score|why is|how is|doing/.test(q) && named && role !== "joiner") return { tool: "get_health", args: { employee: named.name } };
-  const meetingQ = /\b(meetings?|1:1s?|one[- ]on[- ]one|check-?in|calendar|double[- ]booked|reschedul\w*|postpon\w*|buddy lunch|orientation session|team intro\w*)\b/.test(q);
+  const meetingQ = /\b(meetings?|1:1s?|one[- ]on[- ]one|check-?in|calendar|double[- ]booked|reschedul\w*|postpon\w*|buddy lunch|coffee|orientation session|team intro\w*)\b/.test(q);
   if (meetingQ) {
-    const kind = /\b(30)[- ]?day|day[- ]?30\b/.test(q) ? "check_in_30" : /\b60[- ]?day|day[- ]?60\b/.test(q) ? "check_in_60" : /\b90[- ]?day|day[- ]?90\b/.test(q) ? "check_in_90" : /\b1:1|one[- ]on[- ]one/.test(q) ? "manager_1on1" : /buddy lunch/.test(q) ? "buddy_lunch" : /team intro/.test(q) ? "team_intro" : /orientation|hr session/.test(q) ? "hr_session" : undefined;
+    const kind = /\b(30)[- ]?day|day[- ]?30\b/.test(q) ? "check_in_30" : /\b60[- ]?day|day[- ]?60\b/.test(q) ? "check_in_60" : /\b90[- ]?day|day[- ]?90\b/.test(q) ? "check_in_90" : /\b1:1|one[- ]on[- ]one/.test(q) ? "manager_1on1" : /buddy lunch/.test(q) ? "buddy_lunch" : /coffee/.test(q) ? "buddy_coffee" : /team intro/.test(q) ? "team_intro" : /orientation|hr session/.test(q) ? "hr_session" : undefined;
     const focus = /double[- ]booked|conflict|clash/.test(q) ? "conflicts" : /\bmissed\b|didn'?t happen/.test(q) ? "missed" : /\bnext\b|upcoming|this week|coming up/.test(q) || !kind ? "upcoming" : "all";
     // A named joiner other than the asker is passed on, so the tool can refuse instead of answering about someone else.
     return { tool: "get_meetings", args: { focus, ...(kind ? { kind } : {}), ...(named && named.id !== ctx.me.id ? { employee: named.name } : {}) } };
@@ -78,6 +78,9 @@ export function answerOffline(question: string, ctx: ToolCtx, reason: string, pr
   const tools: ToolCall[] = [];
   const intent = routeIntent(question, ctx.me.role, ctx);
   const base = { mode: "offline" as const, reason, provider, tools };
+  // Another joiner's personal data outside the asker's scope: the fixed, role-worded refusal (no document search).
+  const refusal = personScopeRefusal(question, ctx);
+  if (refusal) return { ...base, answer: refusal, citations: [] };
   if (!intent) return { ...base, answer: "I can help with your tasks, your journey, your team and company policies. Try one of the suggested questions.", citations: [] };
 
   const res = callTool(intent.tool, intent.args, ctx, tools);

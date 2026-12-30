@@ -55,7 +55,7 @@ describe("seed", () => {
     expect(joiners).toHaveLength(5);
     for (const j of joiners) {
       const mine = s.meetings.filter((m) => m.joiner_id === j.id);
-      expect(new Set(mine.map((m) => m.kind))).toEqual(new Set(["hr_session", "buddy_lunch", "team_intro", "manager_1on1", "check_in_30", "check_in_60", "check_in_90"]));
+      expect(new Set(mine.map((m) => m.kind))).toEqual(new Set(["hr_session", "buddy_lunch", "buddy_coffee", "team_intro", "manager_1on1", "check_in_30", "check_in_60", "check_in_90"]));
       for (const m of mine) {
         expect(toWeekday(m.date), m.id).toBe(m.date);
         expect(m.attendee_ids[0]).toBe(j.id);
@@ -65,7 +65,23 @@ describe("seed", () => {
         expect(m.status === "done").toBe(m.date < DEMO_TODAY && m.status === "done");
       }
     }
-    expect(s.meetings.length).toBe(5 * 13);
+    expect(s.meetings.length).toBe(5 * 14);
+  });
+  it("one upcoming buddy coffee per buddy–joiner pair in the next two weeks: working days, no clash, no task", () => {
+    const coffees = s.meetings.filter((m) => m.kind === "buddy_coffee");
+    const joiners = s.employees.filter((e) => e.role === "joiner" && e.buddy_id);
+    expect(coffees.map((m) => m.joiner_id).sort()).toEqual(joiners.map((j) => j.id).sort());
+    for (const m of coffees) {
+      const j = joiners.find((x) => x.id === m.joiner_id)!;
+      expect(m.attendee_ids).toEqual([j.id, j.buddy_id]);
+      expect(m.date > DEMO_TODAY && m.date <= addDays(DEMO_TODAY, 14), m.id).toBe(true);
+      expect(toWeekday(m.date)).toBe(m.date);
+      expect(["2026-12-25", "2027-01-01"]).not.toContain(m.date);
+      expect(m).toMatchObject({ status: "scheduled", task_id: null, start_time: "16:30", end_time: "17:00" });
+      expect(clashesFor(m.attendee_ids, slotOf(m), s.meetings, m.id)).toEqual([]);
+    }
+    expect(new Set(coffees.map((m) => m.date)).size).toBe(coffees.length); // one pair per day
+    expect(s.meetings.filter((m) => isMissed(m, DEMO_TODAY)).map((m) => m.id)).toEqual(["mt_sneha_check_in_30"]); // nothing new for the agents
   });
   it("tells the demo's story: Sneha's Day-30 check-in missed, her KRA talk cancelled, Ananya double-booked on 29 Dec", () => {
     const sneha = (id: string) => s.meetings.find((m) => m.id === id)!;
@@ -341,9 +357,9 @@ describe("scoping (what each person receives)", () => {
     expect(ids("emp_ananya")).toEqual(["emp_rohan", "emp_sneha"]);
     expect(ids("emp_meera")).toEqual(["emp_aarav", "emp_kabir", "emp_priya", "emp_rohan", "emp_sneha"]);
     const karan = scopeSnapshot(snap, "emp_karan").meetings;
-    expect(karan.map((m) => m.kind).sort()).toEqual(["buddy_lunch", "team_intro"]);
+    expect(karan.map((m) => m.kind).sort()).toEqual(["buddy_coffee", "buddy_lunch", "team_intro"]);
     expect(karan.every((m) => m.attendee_ids.includes("emp_karan"))).toBe(true);
-    for (const m of scopeSnapshot(snap, "emp_pooja").meetings) expect(["buddy_lunch", "team_intro"], m.id).toContain(m.kind);
+    for (const m of scopeSnapshot(snap, "emp_pooja").meetings) expect(["buddy_lunch", "buddy_coffee", "team_intro"], m.id).toContain(m.kind);
     expect(visibleMeetings(snap, "emp_nobody")).toEqual([]);
   });
   it("a pending change: the joiner sees only that one was requested; manager and HR see who, why and when", async () => {
@@ -365,7 +381,7 @@ describe("scoping (what each person receives)", () => {
     expect(out("emp_sneha", { employee: "Aarav" })).toMatchObject({ out_of_scope: true, say: "I can only see your own meetings — for Aarav's, ask HR.", meetings: [] });
     expect(out("emp_ananya", { employee: "Aarav" }).say).toMatch(/^I can only see your joiners' meetings and the ones you attend/);
     expect(out("emp_karan", { employee: "Aarav", kind: "check_in_30" }).say).toMatch(/^I can only see the meetings you attend/);
-    expect(out("emp_karan", { focus: "all" }).meetings.map((m) => m.kind).sort()).toEqual(["Buddy lunch", "Team intro"]);
+    expect(out("emp_karan", { focus: "all" }).meetings.map((m) => m.kind).sort()).toEqual(["Buddy coffee", "Buddy lunch", "Team intro"]);
     expect(out("emp_sneha", { focus: "all" }).meetings.every((m) => m.joiner === "Sneha Iyer")).toBe(true);
     expect(out("emp_meera", { employee: "Nobody" }).say).toBe("I couldn't find a joiner called Nobody.");
   });

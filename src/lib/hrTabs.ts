@@ -1,9 +1,12 @@
-// The HR dashboard's tabs (?tab=people). Each tab lists its sections (id + full title) in page order, so the
-// "On this page" rail can show every section — also ones in a tab that isn't loaded yet — and a click on one
-// switches the tab first, then scrolls. Old links like /hr#anonymous-questions still work: tabOfSection().
+// The HR dashboard's navigation: five groups (Overview, People, Feedback, AI, Tools), each with its sections (id +
+// full title) in page order. The left sidebar (src/components/HrNav.tsx) shows one group open at a time and the page
+// shows ONE section: /hr?section=meetings. Old links still work: ?tab=people (→ that group's first section),
+// ?tab=people#add-joiner and /hr#anonymous-questions (→ that section) — pickHrSection().
+
+import { findSection, isLegacyUrl, moveFocus, nextOpenGroup, parseSection, pickSection, sectionIds, sectionQuery, type NavConfig, type NavGroup } from "./sectionNav";
 
 export type HrTabId = "overview" | "people" | "feedback" | "ai" | "tools";
-export type HrTab = { id: HrTabId; label: string; sections: { id: string; title: string }[] };
+export type HrTab = NavGroup<HrTabId>;
 
 export const HR_TABS: HrTab[] = [
   {
@@ -66,20 +69,22 @@ export function parseHrTab(v: string | null | undefined): HrTabId | null {
   return HR_TAB_IDS.includes(v as HrTabId) ? (v as HrTabId) : null;
 }
 
-/** The tab a section lives in (for #hash links), or null for an unknown id. */
+/** The group a section lives in, or null for an unknown id. */
 export function tabOfSection(id: string): HrTabId | null {
   return HR_TABS.find((t) => t.sections.some((s) => s.id === id))?.id ?? null;
 }
 
-/** ?tab= wins; otherwise the tab of the #hash section (old links); otherwise Overview. */
-export function pickHrTab(param: string | null, hash: string): HrTabId {
-  return parseHrTab(param) ?? tabOfSection(decodeURIComponent(hash.replace(/^#/, ""))) ?? "overview";
-}
+// ------------------------------------------------------------------ one section at a time (?section=)
+// The shared logic is in src/lib/sectionNav.ts; these are the HR page's names for it.
+/** What /hr shows with no section in the URL: Overview › Organisation overview (with the headline numbers). */
+export const HR_DEFAULT_SECTION = "organisation-overview";
+export const HR_SECTION_IDS = sectionIds(HR_TABS);
+export const HR_NAV: NavConfig = { name: "HR", groups: HR_TABS, defaultSection: HR_DEFAULT_SECTION };
 
-/** The query string for a tab, keeping the other parameters (?as=, ?health=…). Always explicit (also
- *  ?tab=overview), so a #hash from an old link can't pull the page back to another tab. */
-export function hrTabQuery(params: URLSearchParams, tab: HrTabId): string {
-  const next = new URLSearchParams(params.toString());
-  next.set("tab", tab);
-  return `?${next.toString()}`;
-}
+export const parseHrSection = (v: string | null | undefined) => parseSection(HR_TABS, v);
+/** ?section= wins; then an old #hash section; then an old ?tab= (its first section); otherwise the default. */
+export const pickHrSection = (section: string | null, tab: string | null, hash: string) => pickSection(HR_NAV, section, tab, hash);
+export const isLegacyHrUrl = (params: URLSearchParams, hash: string) => isLegacyUrl(HR_TABS, params, hash);
+export const hrSectionQuery = sectionQuery;
+export const hrSectionTitle = (id: string) => findSection(HR_TABS, id)?.title ?? id;
+export { moveFocus, nextOpenGroup };

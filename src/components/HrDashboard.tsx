@@ -15,7 +15,10 @@ import { useData } from "@/lib/client/data";
 import { useIdentity } from "@/lib/client/identity";
 import { diffDays } from "@/lib/dates";
 import { BAND_LABEL, type Band } from "@/lib/health";
-import { HR_TABS, hrTabQuery, pickHrTab, type HrTabId } from "@/lib/hrTabs";
+import { HR_DEFAULT_SECTION, HR_NAV, tabOfSection } from "@/lib/hrTabs";
+import { useHrSection } from "./HrNav";
+import { OneSection } from "./SectionSidebar";
+import { TAB_IMPORTS } from "./hr/tabImports";
 import { overdueTrend } from "@/lib/rules";
 import type { Employee, Phase, Snapshot } from "@/lib/types";
 import { joinersOf, type JoinerSummary } from "@/lib/views";
@@ -54,6 +57,7 @@ const PHASES: { key: Phase; label: string; short: string }[] = [
 const BANDS: Band[] = ["on_track", "watch", "needs_support"];
 
 /** The selected option's own ink background, until the gliding pill (GlidePill) has measured and takes over. */
+// The selected option: --surface text on the ink pill — the opposite of ink in both themes (accent-fg is light in both).
 const PILL_OWN = "bg-ink [[data-glide=ready]_&]:bg-transparent";
 
 /** "Brief data (5)" ↔ "Demo scale": a URL switch (?data=scale), so a link or a reload keeps the view. */
@@ -75,7 +79,7 @@ function DataToggle({ scale, brief, today }: { scale: boolean; brief: number; to
     return () => cancelIdleCallback(id);
   }, [scale, today]);
   const opt = (on: boolean, label: string) => (
-    <Link href={href(on)} scroll={false} data-glide-key={String(on)} onMouseEnter={on ? warm : undefined} onFocus={on ? warm : undefined} aria-current={scale === on ? "true" : undefined} className={`relative z-[1] rounded-[8px] px-3 py-2 text-[15px] font-semibold transition-colors ${scale === on ? `text-accent-fg ${PILL_OWN}` : "text-fg hover:bg-muted"}`}>
+    <Link href={href(on)} scroll={false} data-glide-key={String(on)} onMouseEnter={on ? warm : undefined} onFocus={on ? warm : undefined} aria-current={scale === on ? "true" : undefined} className={`relative z-[1] rounded-[8px] px-3 py-2 text-[15px] font-semibold transition-colors ${scale === on ? `text-surface ${PILL_OWN}` : "text-fg hover:bg-muted"}`}>
       {label}
     </Link>
   );
@@ -102,59 +106,26 @@ function HrView({ snap, me }: { snap: Snapshot; me: Employee }) {
   return <BriefView snap={snap} me={me} toggle={<DataToggle scale={false} brief={briefCount} today={snap.today} />} />;
 }
 
-// The other tabs load only when opened (their code and their sections); Overview renders straight away.
+// The other groups load only when opened (their code and their sections); Overview renders straight away. While a
+// group's code loads, one section-shaped skeleton holds the place of the one section that will appear.
 const tabLoading = (label: string) =>
   function TabLoading() {
-    return <SectionsSkeleton label={`Loading the ${label} tab`} className="min-h-[720px]" />;
+    return (
+      <div data-one-loading>
+        <SectionsSkeleton label={`Loading ${label}`} sections={1} rows={6} className="min-h-[480px]" />
+      </div>
+    );
   };
-const TAB_IMPORTS = {
-  people: () => import("./hr/PeopleTab"),
-  feedback: () => import("./hr/FeedbackTab"),
-  ai: () => import("./hr/AiTab"),
-  tools: () => import("./hr/ToolsTab"),
-} as const;
 const PeopleTab = dynamic(TAB_IMPORTS.people, { ssr: false, loading: tabLoading("People") });
 const FeedbackTab = dynamic(TAB_IMPORTS.feedback, { ssr: false, loading: tabLoading("Feedback") });
 const AiTab = dynamic(TAB_IMPORTS.ai, { ssr: false, loading: tabLoading("AI") });
 const ToolsTab = dynamic(TAB_IMPORTS.tools, { ssr: false, loading: tabLoading("Tools") });
 
-/** Tab row: links (?tab=people), so a reload or a shared link keeps the tab. Idle time, hover or focus loads a tab's code. */
-function HrTabBar({ tab }: { tab: HrTabId }) {
-  const params = useSearchParams();
-  const pathname = usePathname();
-  useEffect(() => whenIdle(() => Object.values(TAB_IMPORTS).forEach((load) => void load()), 6000), []);
-  return (
-    <nav aria-label="HR dashboard tabs" className="relative grid w-full grid-cols-5 gap-1 rounded-[12px] border-2 border-edge bg-surface p-1" style={{ boxShadow: "3px 3px 0 var(--shadow-ink)" }}>
-      <GlidePill active={tab} className="rounded-[8px] bg-ink" />
-      {HR_TABS.map((t) => {
-        const on = t.id === tab;
-        const id = t.id;
-        const warm = id !== "overview" ? () => void TAB_IMPORTS[id]() : undefined;
-        return (
-          <Link
-            key={t.id}
-            href={`${pathname}${hrTabQuery(new URLSearchParams(params.toString()), t.id)}`}
-            scroll={false}
-            replace
-            onMouseEnter={warm}
-            onFocus={warm}
-            aria-current={on ? "page" : undefined}
-            data-glide-key={t.id}
-            className={`relative z-[1] flex min-h-11 items-center justify-center rounded-[8px] px-1 py-2 text-center text-[14px] font-semibold whitespace-nowrap transition-colors sm:px-3 sm:text-[15px] ${on ? `text-accent-fg ${PILL_OWN}` : "text-fg hover:bg-muted"}`}
-          >
-            {t.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
 function BriefView({ snap, me, toggle }: { snap: Snapshot; me: Employee; toggle: React.ReactNode }) {
-  const params = useSearchParams();
-  // ?tab= wins; an old #section link (no ?tab) opens the tab that section lives in. Read once, on the client.
-  const [hash] = useState(() => (typeof window === "undefined" ? "" : window.location.hash));
-  const tab = pickHrTab(params.get("tab"), hash);
+  const section = useHrSection();
+  const group = tabOfSection(section) ?? "overview";
+  // Idle time: load the other groups' code, so opening one is instant.
+  useEffect(() => whenIdle(() => Object.values(TAB_IMPORTS).forEach((load) => void load()), 6000), []);
   // Exit flow: people leaving or not joining are left out of every average and count below (LEAVERS_NOTE).
   const everyone = joinersOf(snap);
   const all = everyone.filter((j) => !j.exit);
@@ -163,22 +134,23 @@ function BriefView({ snap, me, toggle }: { snap: Snapshot; me: Employee; toggle:
   const props = { snap, me, all };
 
   return (
-    <div className="space-y-8" data-hr-tabs={tab}>
+    <div className="space-y-8">
       <PageHeader eyebrow="HR · People Partner" title="Onboarding overview" highlight="overview" subtitle={`${me.name} · all departments · ${anyExit ? headcountText(heads) : `${all.length} joiners in their first 90 days`}`} />
       {toggle}
       {anyExit && <p className="meta -mt-5">{LEAVERS_NOTE}</p>}
       <SinceLastVisit snap={snap} me={me} joinerIds={all.map((j) => j.joiner.id)} />
-      <HrTabBar tab={tab} />
-      {tab === "overview" && <OverviewTab everyone={everyone} heads={heads} anyExit={anyExit} {...props} />}
-      {tab === "people" && <PeopleTab {...props} />}
-      {tab === "feedback" && <FeedbackTab {...props} />}
-      {tab === "ai" && <AiTab {...props} />}
-      {tab === "tools" && <ToolsTab {...props} />}
+      <OneSection cfg={HR_NAV} section={section}>
+        {group === "overview" && <OverviewTab everyone={everyone} heads={heads} anyExit={anyExit} section={section} {...props} />}
+        {group === "people" && <PeopleTab {...props} />}
+        {group === "feedback" && <FeedbackTab {...props} />}
+        {group === "ai" && <AiTab {...props} />}
+        {group === "tools" && <ToolsTab {...props} />}
+      </OneSection>
     </div>
   );
 }
 
-function OverviewTab({ snap, me, all, everyone, heads, anyExit }: HrTabProps & { everyone: JoinerSummary[]; heads: ReturnType<typeof headcount>; anyExit: boolean }) {
+function OverviewTab({ snap, me, all, everyone, heads, anyExit, section }: HrTabProps & { everyone: JoinerSummary[]; heads: ReturnType<typeof headcount>; anyExit: boolean; section: string }) {
   const avg = all.length ? Math.round(all.reduce((s, j) => s + j.progress, 0) / all.length) : 0;
   const overdue = all.flatMap((j) => j.overdue);
   const surveys = snap.feedback.filter((f) => f.kind.endsWith("_survey") && f.rating !== null);
@@ -188,6 +160,8 @@ function OverviewTab({ snap, me, all, everyone, heads, anyExit }: HrTabProps & {
   const rest = useAfterPaint();
   return (
     <>
+      {/* The headline numbers belong to Overview › Organisation overview (the default section). */}
+      <div className="space-y-8" data-with={HR_DEFAULT_SECTION}>
       <ReviewsDue snap={snap} viewer={me} joiners={all.map((j) => j.joiner)} />
 
       <MetricStrip>
@@ -196,6 +170,7 @@ function OverviewTab({ snap, me, all, everyone, heads, anyExit }: HrTabProps & {
         <Metric label="Overdue" value={overdue.length} unit={overdue.length === 1 ? "task" : "tasks"} sub={`${overdue.filter((t) => t.mandatory).length} mandatory`} info="overdue" tone={overdue.length ? "bad" : undefined} />
         <Metric label="Survey score" value={avgSurvey} unit="/ 5" sub={`from ${surveys.length} survey${surveys.length === 1 ? "" : "s"}`} info="survey_score" />
       </MetricStrip>
+      </div>
 
       <Section title="Organisation overview" subtitle="How many joiners are healthy, and whether late work is growing" icon={BarChart3} info="bands">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
@@ -204,7 +179,11 @@ function OverviewTab({ snap, me, all, everyone, heads, anyExit }: HrTabProps & {
         </div>
       </Section>
 
-      {!rest && <SectionsSkeleton label="Loading the rest of the overview" sections={4} rows={6} className="min-h-[2400px]" />}
+      {!rest && section !== HR_DEFAULT_SECTION && (
+        <div data-one-loading>
+          <SectionsSkeleton label="Loading this section" sections={1} rows={6} className="min-h-[480px]" />
+        </div>
+      )}
       {rest && (
         <>
       <Section title="Risks & onboarding health" subtitle="Everyone ranked by health, lowest first — pick a person to see why" icon={AlertTriangle} info="health">
@@ -381,7 +360,7 @@ function Risks({ all, snap, me }: { all: JoinerSummary[]; snap: Snapshot; me: Em
   const clearFilter = () => {
     const next = new URLSearchParams(params.toString());
     next.delete("health");
-    router.replace(`${pathname}?${next.toString()}#risks-and-onboarding-health`, { scroll: false });
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
   const ranked = [...all].sort((a, b) => a.health.score - b.health.score);
   const sorted = filter ? ranked.filter((s) => s.health.band === HEALTH_FILTERS[filter].band) : ranked;
@@ -417,7 +396,7 @@ function Risks({ all, snap, me }: { all: JoinerSummary[]; snap: Snapshot; me: Em
       <Empty
         title="No joiners yet"
         action={
-          <Link href={`/hr?as=${me.id}&tab=people#add-joiner`} className="btn btn-sm">
+          <Link href={`/hr?as=${me.id}&section=add-joiner`} className="btn btn-sm">
             Add a joiner
           </Link>
         }
