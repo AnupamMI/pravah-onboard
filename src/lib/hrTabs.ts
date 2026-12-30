@@ -1,6 +1,7 @@
-// The HR dashboard's tabs (?tab=people). Each tab lists its sections (id + full title) in page order, so the
-// "On this page" rail can show every section — also ones in a tab that isn't loaded yet — and a click on one
-// switches the tab first, then scrolls. Old links like /hr#anonymous-questions still work: tabOfSection().
+// The HR dashboard's navigation: five groups (Overview, People, Feedback, AI, Tools), each with its sections (id +
+// full title) in page order. The left sidebar (src/components/HrNav.tsx) shows one group open at a time and the page
+// shows ONE section: /hr?section=meetings. Old links still work: ?tab=people (→ that group's first section),
+// ?tab=people#add-joiner and /hr#anonymous-questions (→ that section) — pickHrSection().
 
 export type HrTabId = "overview" | "people" | "feedback" | "ai" | "tools";
 export type HrTab = { id: HrTabId; label: string; sections: { id: string; title: string }[] };
@@ -66,20 +67,54 @@ export function parseHrTab(v: string | null | undefined): HrTabId | null {
   return HR_TAB_IDS.includes(v as HrTabId) ? (v as HrTabId) : null;
 }
 
-/** The tab a section lives in (for #hash links), or null for an unknown id. */
+/** The group a section lives in, or null for an unknown id. */
 export function tabOfSection(id: string): HrTabId | null {
   return HR_TABS.find((t) => t.sections.some((s) => s.id === id))?.id ?? null;
 }
 
-/** ?tab= wins; otherwise the tab of the #hash section (old links); otherwise Overview. */
-export function pickHrTab(param: string | null, hash: string): HrTabId {
-  return parseHrTab(param) ?? tabOfSection(decodeURIComponent(hash.replace(/^#/, ""))) ?? "overview";
+// ------------------------------------------------------------------ one section at a time (?section=)
+/** What /hr shows with no section in the URL: Overview › Organisation overview (with the headline numbers). */
+export const HR_DEFAULT_SECTION = "organisation-overview";
+export const HR_SECTION_IDS = HR_TABS.flatMap((t) => t.sections.map((s) => s.id));
+
+export function parseHrSection(v: string | null | undefined): string | null {
+  return v && HR_SECTION_IDS.includes(v) ? v : null;
 }
 
-/** The query string for a tab, keeping the other parameters (?as=, ?health=…). Always explicit (also
- *  ?tab=overview), so a #hash from an old link can't pull the page back to another tab. */
-export function hrTabQuery(params: URLSearchParams, tab: HrTabId): string {
+/** ?section= wins; then an old #hash section; then an old ?tab= (its first section); otherwise the default. */
+export function pickHrSection(section: string | null, tab: string | null, hash: string): string {
+  const fromHash = parseHrSection(decodeURIComponent(hash.replace(/^#/, "")));
+  const group = parseHrTab(tab);
+  return parseHrSection(section) ?? fromHash ?? (group ? HR_TABS.find((t) => t.id === group)!.sections[0].id : HR_DEFAULT_SECTION);
+}
+
+/** True when the URL still uses an old form (?tab= or a #section) and should be rewritten to ?section=. */
+export function isLegacyHrUrl(params: URLSearchParams, hash: string): boolean {
+  return params.has("tab") || (!params.get("section") && !!parseHrSection(decodeURIComponent(hash.replace(/^#/, ""))));
+}
+
+/** The query string for a section, keeping the other parameters (?as=, ?health=, ?type=…) and dropping ?tab=. */
+export function hrSectionQuery(params: URLSearchParams, section: string): string {
   const next = new URLSearchParams(params.toString());
-  next.set("tab", tab);
+  next.delete("tab");
+  next.set("section", section);
   return `?${next.toString()}`;
+}
+
+export const hrSectionTitle = (id: string) => HR_TABS.flatMap((t) => t.sections).find((s) => s.id === id)?.title ?? id;
+
+/** Accordion: clicking a group heading opens it (only one open at a time). Clicking the open group closes it — except
+ *  the group of the section on screen, which stays open; closing another group falls back to that active group. */
+export function nextOpenGroup(open: HrTabId | null, clicked: HrTabId, active: HrTabId): HrTabId {
+  return clicked !== open ? clicked : active;
+}
+
+/** Arrow-key movement through the sidebar's visible items (wraps around); Home / End jump to the ends. */
+export function moveFocus(index: number, key: string, count: number): number | null {
+  if (count <= 0) return null;
+  if (key === "ArrowDown") return (index + 1) % count;
+  if (key === "ArrowUp") return (index - 1 + count) % count;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
 }

@@ -17,7 +17,10 @@ import type { HrTabProps } from "./types";
 export default function AiTab({ snap, me, all }: HrTabProps) {
   return (
     <>
-      <AiCoreCard snap={snap} me={me} />
+      {/* The AI team's intro card shows with "What your AI team found" (one section at a time). */}
+      <div data-hr-with="agents">
+        <AiCoreCard snap={snap} me={me} />
+      </div>
       {/* The AI card, then the queue full width below it (no empty column next to a long queue). */}
       <div className="space-y-6 lg:space-y-8">
         <AgentBoard snap={snap} me={me} />

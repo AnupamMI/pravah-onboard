@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { HR_TABS, hrTabQuery, parseHrTab, pickHrTab, tabOfSection } from "@/lib/hrTabs";
+import { HR_DEFAULT_SECTION, HR_TABS, hrSectionQuery, hrSectionTitle, isLegacyHrUrl, moveFocus, nextOpenGroup, parseHrSection, parseHrTab, pickHrSection, tabOfSection } from "@/lib/hrTabs";
 
-describe("HR dashboard tabs", () => {
+describe("HR navigation (sidebar groups → one section at a time)", () => {
   it("five tabs, matching the menu groups, and every section in exactly one tab", () => {
     expect(HR_TABS.map((t) => t.label)).toEqual(["Overview", "People", "Feedback", "AI", "Tools"]);
     const ids = HR_TABS.flatMap((t) => t.sections.map((s) => s.id));
@@ -13,18 +13,81 @@ describe("HR dashboard tabs", () => {
     for (const id of ["agents", "approvals", "ai-summary-and-interventions", "ai-control-room", "activity"]) expect(tabOfSection(id)).toBe("ai");
     expect(tabOfSection("time-slider")).toBe("tools");
   });
-  it("?tab= wins; an old #section link opens that section's tab; anything else is Overview", () => {
-    expect(pickHrTab("people", "#approvals")).toBe("people");
-    expect(pickHrTab(null, "#approvals")).toBe("ai");
-    expect(pickHrTab(null, "#anonymous-questions")).toBe("feedback");
-    expect(pickHrTab("nope", "")).toBe("overview");
-    expect(pickHrTab(null, "#unknown")).toBe("overview");
+  it("?section= wins; then an old #section link; then an old ?tab= (its first section); otherwise Overview › Overview", () => {
+    expect(pickHrSection("meetings", "ai", "#approvals")).toBe("meetings");
+    expect(pickHrSection(null, null, "#approvals")).toBe("approvals");
+    expect(pickHrSection(null, "people", "#add-joiner")).toBe("add-joiner"); // the landing page's old links
+    expect(pickHrSection(null, "ai", "")).toBe("agents");
+    expect(pickHrSection(null, "people", "")).toBe("waiting-for-your-confirmation");
+    expect(pickHrSection(null, "feedback", "")).toBe("feedback-and-survey-insights");
+    expect(pickHrSection(null, "tools", "")).toBe("time-slider");
+    expect(pickHrSection(null, "overview", "")).toBe(HR_DEFAULT_SECTION);
+    expect(pickHrSection(null, null, "")).toBe("organisation-overview");
+    expect(pickHrSection("nope", "nope", "#unknown")).toBe("organisation-overview");
+    expect(pickHrSection(null, null, "#anonymous-questions")).toBe("anonymous-questions");
+    expect(parseHrSection("time-slider")).toBe("time-slider");
+    expect(parseHrSection(undefined)).toBeNull();
     expect(parseHrTab("tools")).toBe("tools");
-    expect(parseHrTab(undefined)).toBeNull();
   });
-  it("the tab link keeps the other parameters (?as=, ?health=) and is always explicit", () => {
-    expect(hrTabQuery(new URLSearchParams("as=emp_meera&health=needs-help"), "overview")).toBe("?as=emp_meera&health=needs-help&tab=overview");
-    expect(hrTabQuery(new URLSearchParams("as=emp_meera&tab=ai"), "people")).toBe("?as=emp_meera&tab=people");
+  it("old URLs are recognised (and rewritten once); new ones are left alone", () => {
+    expect(isLegacyHrUrl(new URLSearchParams("as=emp_meera&tab=people"), "")).toBe(true);
+    expect(isLegacyHrUrl(new URLSearchParams("as=emp_meera"), "#approvals")).toBe(true);
+    expect(isLegacyHrUrl(new URLSearchParams("as=emp_meera&section=meetings"), "")).toBe(false);
+    expect(isLegacyHrUrl(new URLSearchParams("as=emp_meera"), "")).toBe(false);
+    expect(isLegacyHrUrl(new URLSearchParams("as=emp_meera"), "#not-a-section")).toBe(false);
+  });
+  it("the section link keeps the other parameters (?as=, ?health=, ?type=) and drops the old ?tab=", () => {
+    expect(hrSectionQuery(new URLSearchParams("as=emp_meera&health=needs-help"), "risks-and-onboarding-health")).toBe("?as=emp_meera&health=needs-help&section=risks-and-onboarding-health");
+    expect(hrSectionQuery(new URLSearchParams("as=emp_meera&tab=ai&section=agents"), "meetings")).toBe("?as=emp_meera&section=meetings");
+    expect(hrSectionTitle("meetings")).toBe("Meetings");
+  });
+  it("accordion: one group open; a heading opens its group; closing the open one falls back to the active group", () => {
+    expect(nextOpenGroup("overview", "people", "overview")).toBe("people");
+    expect(nextOpenGroup("people", "people", "overview")).toBe("overview");
+    expect(nextOpenGroup("overview", "overview", "overview")).toBe("overview"); // the active group stays open
+    expect(nextOpenGroup("ai", "feedback", "overview")).toBe("feedback");
+  });
+  it("arrow keys move through the items and wrap; Home/End jump; other keys do nothing", () => {
+    expect(moveFocus(0, "ArrowDown", 5)).toBe(1);
+    expect(moveFocus(4, "ArrowDown", 5)).toBe(0);
+    expect(moveFocus(0, "ArrowUp", 5)).toBe(4);
+    expect(moveFocus(3, "Home", 5)).toBe(0);
+    expect(moveFocus(1, "End", 5)).toBe(4);
+    expect(moveFocus(1, "Enter", 5)).toBeNull();
+    expect(moveFocus(0, "ArrowDown", 0)).toBeNull();
+  });
+  it("the sidebar: aria-expanded headings, aria-current sub-items, badges, a 'Sections' drawer, and links that use ?section=", () => {
+    const nav = readFileSync("src/components/HrNav.tsx", "utf8");
+    expect(nav).toContain("aria-expanded={isOpen}");
+    expect(nav).toContain("aria-controls={panelId}");
+    expect(nav).toContain('aria-current={on ? "page" : undefined}');
+    expect(nav).toContain("<Collapse open={isOpen}>"); // the existing height animation (instant with reduced motion)
+    expect(nav).toMatch(/hrSectionQuery\(new URLSearchParams\(params\.toString\(\)\), s\.id\)/);
+    expect(nav).toContain("out.approvals = queueFor(snap, me).length");
+    expect(nav).toContain('out["waiting-for-your-confirmation"]');
+    expect(nav).toMatch(/<span className="shrink-0">Sections<\/span>/);
+    expect(nav).toContain('role="dialog"');
+    expect(nav).toContain('aria-modal="true"');
+    expect(nav).toContain("motion-reduce:transition-none");
+    // The dashboard shows one section and has no tab row any more.
+    const hr = readFileSync("src/components/HrDashboard.tsx", "utf8");
+    expect(hr).not.toContain("HrTabBar");
+    expect(hr).toContain("data-hr-one={section}");
+    expect(hr).toContain("whenIdle(() => Object.values(TAB_IMPORTS)"); // idle prefetch of the groups stays
+  });
+  it("every deep link into HR uses ?section= (landing tiles, approvals badge, Control Room, empty state)", () => {
+    const files = ["src/lib/landingCopy.ts", "src/components/QueueBadge.tsx", "src/components/controlRoom/ControlRoom.tsx", "src/lib/controlRoom.ts", "src/components/HrDashboard.tsx", "src/components/PageNav.tsx"];
+    for (const f of files) {
+      const src = readFileSync(f, "utf8");
+      expect(src, f).not.toMatch(/\/hr\?[^"'`\s]*(tab=|#)/);
+      expect(src, f).not.toMatch(/data-hr-tabs/);
+    }
+    const landing = readFileSync("src/lib/landingCopy.ts", "utf8");
+    for (const id of ["approvals", "add-joiner", "agents", "exit-letters"]) expect(landing).toContain(`section=${id}"`);
+    // The guided tour opens each HR step's section first.
+    const tour = readFileSync("src/components/PageNav.tsx", "utf8");
+    expect(tour).toMatch(/cur\.hr && shown && shown !== cur\.target/);
+    for (const id of ["risks-and-onboarding-health", "approvals", "anonymous-questions", "time-slider"]) expect(tour).toContain(`{ target: "${id}", hr: true,`);
   });
   it("every listed section title is rendered by the HR page or one of its tab modules", () => {
     const src = ["src/components/HrDashboard.tsx", ...["PeopleTab", "FeedbackTab", "AiTab", "ToolsTab"].map((f) => `src/components/hr/${f}.tsx`)].map((f) => readFileSync(f, "utf8")).join("\n");
@@ -32,11 +95,9 @@ describe("HR dashboard tabs", () => {
     const owners: Record<string, string> = { "Waiting for your confirmation": "VerifyQueue", "Evidence & knowledge checks": "EvidenceOverview", "Add new joiner": "AddJoiner", "Journey templates": "JourneyTemplates", "Leaving or not joining": "ExitDesk", "Exit letters": "ExitLetters", "Arrival support": "ArrivalPatterns", "Pre-joining documents": "PrejoinDocsDesk", "Missing acknowledgements": "MissingAcks", "Onboarding pods": "HrPods", "Anonymous questions": "HrAnonQuestions", "Question insights": "HrAnonQuestions", "Content gaps": "ContentGaps", "Joiner Circle": "CircleModeration", "What your AI team found": "AgentBoard", "Approval queue": "ApprovalQueue", Activity: "ActivityPanel", "Early exits (first 90 days)": "EarlyExits", Meetings: "MeetingsSection" };
     for (const t of HR_TABS) for (const s of t.sections) expect(src.includes(`title="${s.title}"`) || src.includes(`<${owners[s.title]} `), s.title).toBe(true);
   });
-  it("the rail no longer has a bottom link (the top nav has AI Control Room); phones get it as the first chip", () => {
-    const nav = readFileSync("src/components/PageNav.tsx", "utf8");
-    const rail = nav.slice(nav.indexOf('<nav aria-label="On this page"'), nav.indexOf("{/* Below 1280px"));
-    expect(rail).not.toContain("links.map");
-    expect(nav).toMatch(/<li key=\{l\.href\} className="relative shrink-0 snap-start md:hidden">/);
+  it("the AI Control Room: a top-nav item after HR; on phones (no top nav) the first link in the HR sections drawer", () => {
+    const nav = readFileSync("src/components/HrNav.tsx", "utf8");
+    expect(nav).toMatch(/me\?\.role === "hr" && \([\s\S]*?href=\{`\$\{AI_ROOM\}\?as=\$\{me\.id\}`\}[\s\S]*?md:hidden/);
   });
   it("top nav: AI Control Room is HR-only, after HR, with its state in the accessible name; header and page share one container", () => {
     const shell = readFileSync("src/components/AppShell.tsx", "utf8");

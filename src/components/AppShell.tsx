@@ -10,7 +10,6 @@ import { buildControlRoom } from "@/lib/controlRoom";
 import { DEMO_TODAY } from "@/data/constants";
 import { formatDate } from "@/lib/dates";
 import { PREVIEW_NOTE } from "@/lib/preview";
-import { HR_TABS } from "@/lib/hrTabs";
 import type { Employee, Snapshot } from "@/lib/types";
 import { useLocalRunInFlight } from "@/lib/client/runInFlight";
 import { AssistantButton } from "./AssistantButton";
@@ -18,6 +17,7 @@ import { MotionRoot } from "./Motion";
 import { QueueBadge } from "./QueueBadge";
 import { ThemeToggle } from "./ThemeToggle";
 import { GuidedTour, restartTour, SectionNav, SectionNavPlaceholder } from "./PageNav";
+import { HrNav } from "./HrNav";
 import { RevealOnScroll } from "./Reveal";
 import { QuizHost } from "./Verification";
 
@@ -34,6 +34,9 @@ const isActive = (pathname: string, href: string) =>
 const navCls = (on: boolean) => `rounded-[8px] border-2 px-2 py-1 text-sm font-semibold transition-colors ${on ? "border-edge bg-accent-soft text-fg" : "border-transparent text-fg-2 hover:text-fg"}`;
 /** Same width as <main>, so the logo, the "On this page" rail and the page content share one left edge. */
 const CONTAINER = "max-w-7xl xl:max-w-[1480px]";
+/** Page grid: the left column (section rail, or HR's wider sidebar) + the main column. Loading and loaded use the same. */
+const PAGE_GRID = "xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6";
+const HR_GRID = "xl:grid xl:grid-cols-[14rem_minmax(0,1fr)] xl:gap-8";
 
 /** plain: no section menu and no tour (single-purpose pages such as the 90-day review pack). */
 export function AppShell({ me, children, plain = false, loading }: { me: Employee | null; children: React.ReactNode; plain?: boolean; /** Page-shaped skeleton while the data loads. */ loading?: React.ReactNode }) {
@@ -43,6 +46,8 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
   // The demo-scale view has no section chips, so its loading state doesn't reserve a row for them (no jump).
   const dataParam = useSearchParams().get("data");
   const noChips = pathname === "/hr" && dataParam === "scale";
+  // HR (brief data): one left sidebar with the groups and their sections (HrNav) instead of the "On this page" rail.
+  const hrNav = pathname === "/hr" && !noChips;
   // Header height → --header-h, so the sticky section menu and anchor scrolling sit just below it.
   const headerRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -104,19 +109,36 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
           embed || plain ? (
             (loading ?? <LoadingSkeleton />)
           ) : (
-            // Same grid as the loaded page: the "On this page" column + the full-width main column.
-            <div className="xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6">
-              <SectionNavPlaceholder chips={!noChips} />
+            // Same grid as the loaded page: the left column + the full-width main column. HR's sidebar needs no data,
+            // so it is already the real one (counts appear when the data arrives).
+            <div className={hrNav ? HR_GRID : PAGE_GRID}>
+              {hrNav ? <HrNav snap={null} me={me} /> : <SectionNavPlaceholder chips={!noChips} />}
               {/* At least a screen tall, so the footer isn't on screen while loading and then pushed away. */}
               <div className="min-h-[calc(100vh-var(--header-h,64px))] min-w-0">{loading ?? <LoadingSkeleton />}</div>
             </div>
           )
-        ) : embed || plain ? (
+        ) : plain ? (
           children
+        ) : embed ? (
+          // /demo panes are narrow: HR gets its sections from the "Sections" drawer.
+          hrNav ? (
+            <>
+              <HrNav snap={snap} me={me} compact />
+              {children}
+            </>
+          ) : (
+            children
+          )
+        ) : hrNav ? (
+          <div className={HR_GRID}>
+            {/* The AI Control Room is a top-nav item; on phones (no top nav) it's the first link in the drawer. */}
+            <HrNav snap={snap} me={me} />
+            <RevealOnScroll selector="main [data-section]" version={pageKey} />
+            <div className="min-w-0">{children}</div>
+          </div>
         ) : (
-          <div className="xl:grid xl:grid-cols-[11.5rem_minmax(0,1fr)] xl:gap-6">
-            {/* HR: grouped rail. The AI Control Room is a top-nav item; on phones (no top nav) it's the first chip. */}
-            <SectionNav version={pageKey} noChips={noChips} tabs={pathname === "/hr" ? HR_TABS : undefined} links={pathname === "/hr" && me?.role === "hr" ? [{ href: `${AI_ROOM}?as=${me.id}`, label: "AI Control Room" }] : []} />
+          <div className={PAGE_GRID}>
+            <SectionNav version={pageKey} noChips={noChips} />
             <RevealOnScroll selector="main [data-section]" version={pageKey} />
             <div className="min-w-0">{children}</div>
           </div>

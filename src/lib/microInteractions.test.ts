@@ -40,7 +40,7 @@ describe("micro-interactions", () => {
   });
 
   it("tabs and toggles glide; menus grow from their trigger", () => {
-    expect(files.hr.match(/<GlidePill/g)).toHaveLength(2); // HR tabs + Brief data / Demo scale
+    expect(files.hr.match(/<GlidePill/g)).toHaveLength(1); // Brief data / Demo scale (HR's groups are a sidebar accordion now)
     expect(files.agents).toContain("<GlidePill"); // approval-queue filters
     expect(files.ui).toContain("<GlidePill"); // segmented tabs
     expect(css).toContain("transform-origin: var(--radix-popover-content-transform-origin)");

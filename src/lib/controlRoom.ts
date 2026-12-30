@@ -113,15 +113,15 @@ export function nodeHref(key: NodeKey | "core", me: Pick<Employee, "id">): strin
     case "core":
       return "#last-run";
     case "risk":
-      return `/hr?${as}&health=needs-help#risks-and-onboarding-health`;
+      return `/hr?${as}&health=needs-help&section=risks-and-onboarding-health`;
     case "journey":
-      return `/hr?${as}&type=plan-change#approvals`;
+      return `/hr?${as}&type=plan-change&section=approvals`;
     case "nudge":
-      return `/hr?${as}&type=messages#approvals`;
+      return `/hr?${as}&type=messages&section=approvals`;
     case "insight":
-      return `/hr?${as}#ai-summary-and-interventions`;
+      return `/hr?${as}&section=ai-summary-and-interventions`;
     case "triage":
-      return `/hr?${as}#anonymous-questions`;
+      return `/hr?${as}&section=anonymous-questions`;
   }
 }
 
