@@ -60,8 +60,9 @@ employee data it is not. The design below closes the first three rows.
 | Table | Joiner | Manager | Buddy | HR |
 |---|---|---|---|---|
 | `tasks` | own | their joiners' + tasks they own | their buddy joiners' + tasks they own | all |
-| `feedback`, `pulses` | about them | their joiners' | their buddy joiners' | all |
-| `quiz_attempts` (scores only; never questions or answers) | own | their joiners' | their buddy joiners' | all |
+| `feedback` | about them | their joiners' | only the buddy notes they wrote | all |
+| `pulses` | own | their joiners' | none ("Your manager and People Partner see it") | all |
+| `quiz_attempts` (scores only; never questions or answers) | own | their joiners' | none | all |
 | `issued_documents` (letters) | own | — | — | all |
 | `nudges` (proposals) | addressed to them about themselves | their joiners' | — | all |
 | `meetings` | those they attend | their joiners' + those they attend | those they attend + their buddy joiners' buddy lunches | all |

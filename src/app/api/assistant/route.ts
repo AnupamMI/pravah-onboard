@@ -16,6 +16,7 @@ import { recordAssistantTurn, withAiContext } from "@/lib/server/audit";
 import { handle, id } from "@/lib/server/http";
 import { getLlm } from "@/lib/server/llm";
 import { loadSnapshot } from "@/lib/server/store";
+import { scopeSnapshot } from "@/lib/snapshotScope";
 
 export const dynamic = "force-dynamic";
 
@@ -37,14 +38,15 @@ export async function POST(req: Request) {
     // Document answers are the same for everyone with this role while the documents don't change: cache them 24 h.
     // Suggested questions (chips) are cached per person, served only while the data behind them is unchanged
     // (src/lib/assistant/suggested.ts). Other personal answers and follow-ups (with history) are never cached.
-    const ctx = { snap, me };
+    // The tools see exactly what /api/state sends this person (src/lib/snapshotScope.ts) — never more.
+    const ctx = { snap: scopeSnapshot(snap, me.id), me };
     // Another joiner's data outside this person's scope: the fixed refusal from runAssistant, never a cached answer or quota.
     const refused = personScopeRefusal(b.question, ctx) !== null;
     const key = b.history.length || refused ? null : answerKey(me.role, snap.documents, b.question, snap.faq);
     const chip = !b.history.length && !refused && isSuggested(me.role, b.question) ? chipKey(me.id, b.question) : null;
     // One Langfuse trace per question: its calls share this key; the final (masked) answer closes it.
     const traceKey = `ask_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
-    const turn = (r: AssistantReply, cached = false) => recordAssistantTurn({ traceKey, question: b.question, answer: r.answer, mode: r.mode === "offline" ? "offline" : "ai", reason: r.mode === "offline" ? (r.reason ?? null) : null, cached });
+    const turn = (r: AssistantReply, cached = false) => recordAssistantTurn({ traceKey, question: b.question, answer: r.answer, mode: r.mode, reason: r.mode === "offline" ? (r.reason ?? null) : null, cached });
     if (key && llm.available) {
       const hit = await withAiContext({ actorId: me.id, traceKey }, () => cacheGet<AssistantReply>(key, "assistant"));
       if (hit) {

@@ -151,7 +151,7 @@ export interface AssistantTurn {
   at: string;
   question: string;
   answer: string;
-  mode: "ai" | "offline";
+  mode: "ai" | "offline" | "rules";
   reason?: string | null;
   cached?: boolean;
 }

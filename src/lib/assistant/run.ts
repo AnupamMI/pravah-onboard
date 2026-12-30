@@ -40,7 +40,7 @@ export function systemPrompt(ctx: ToolCtx): string {
 export async function runAssistant(question: string, history: Turn[], ctx: ToolCtx, llm: LlmProvider): Promise<AssistantReply> {
   // Another joiner's personal data, outside the asker's scope: a fixed refusal, no search, no model call.
   const refusal = personScopeRefusal(question, ctx);
-  if (refusal) return llm.available ? { answer: refusal, mode: "ai", provider: llm.name, tools: [], citations: [] } : { answer: refusal, mode: "offline", reason: llm.reason ?? "No LLM configured", provider: llm.name, tools: [], citations: [] };
+  if (refusal) return { answer: refusal, mode: "rules", provider: llm.name, tools: [], citations: [] };
   if (!llm.available) return answerOffline(question, ctx, llm.reason ?? "No LLM configured", llm.name);
 
   const tools: ToolCall[] = [];

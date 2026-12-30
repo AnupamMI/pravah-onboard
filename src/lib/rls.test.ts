@@ -29,6 +29,10 @@ beforeAll(async () => {
       ('n_to_rohan', 'emp_rohan', 'followup', 'reminder', 'joiner', 'emp_rohan', 'overdue:d', 'x'),
       ('n_to_aarav', 'emp_aarav', 'followup', 'reminder', 'joiner', 'emp_aarav', 'overdue:e', 'x');
     insert into agent_messages (id, run_id, from_agent, to_agent, content) values ('m1', 'r1', 'risk', 'all', '{}');
+    -- Feedback about Pooja's buddy joiner Sneha: a buddy note Pooja wrote, and a manager note she must not read.
+    insert into feedback (id, employee_id, author_id, kind, rating, text) values
+      ('fb_x_pooja_note', 'emp_sneha', 'emp_pooja', 'buddy_note', 4, 'Settling in well'),
+      ('fb_x_ananya_note', 'emp_sneha', 'emp_ananya', 'manager_note', 3, 'Behind on training');
     -- Two meetings of Aarav (not Ananya's or Pooja's joiner): one Ananya and Pooja attend, one Sneha attends.
     insert into meetings (id, title, kind, joiner_id, attendee_ids, date, start_time, end_time, location) values
       ('mt_x_aarav_staff', 'Cross-team intro', 'team_intro', 'emp_aarav', array['emp_aarav','emp_ananya','emp_pooja'], '2027-01-05', '10:00', '10:30', 'Room 2'),
@@ -158,8 +162,18 @@ describe("buddy (Pooja)", () => {
     expect(await ids("sneha", "pulses")).toEqual(["emp_sneha"]);
     expect(await count("meera", "pulses")).toBe(await total("pulses"));
   });
-  it("reads her buddy joiners' rows, and no proposals", async () => {
-    for (const t of ["feedback", "quiz_attempts"]) for (const v of await ids("pooja", t)) expect(["emp_sneha", "emp_rohan"], t).toContain(v);
+  it("reads only the buddy notes she wrote, and no knowledge-check attempts (same rule as /api/state)", async () => {
+    expect(await total("quiz_attempts")).toBeGreaterThan(0);
+    expect(await count("pooja", "quiz_attempts")).toBe(0);
+    const fb = await as<{ id: string; kind: string; author_id: string }>("pooja", "select id, kind, author_id from feedback order by id");
+    expect(fb.map((f) => f.id)).toEqual(["fb_x_pooja_note"]);
+    // The others are unchanged: Ananya still reads her joiner's feedback (both notes) and attempts; Sneha her own.
+    const ananya = (await as<{ id: string }>("ananya", "select id from feedback")).map((r) => r.id);
+    expect(ananya).toEqual(expect.arrayContaining(["fb_x_pooja_note", "fb_x_ananya_note"]));
+    expect(await ids("ananya", "quiz_attempts")).toEqual(expect.arrayContaining(["emp_sneha"]));
+    expect((await as<{ id: string }>("sneha", "select id from feedback")).map((r) => r.id)).toEqual(expect.arrayContaining(["fb_x_pooja_note", "fb_x_ananya_note"]));
+  });
+  it("reads her buddy joiners' tasks, and no proposals", async () => {
     const tasks = await as<{ employee_id: string; owner_id: string | null }>("pooja", "select employee_id, owner_id from tasks");
     expect(tasks.length).toBeGreaterThan(0);
     expect(tasks.every((t) => ["emp_sneha", "emp_rohan"].includes(t.employee_id) || t.owner_id === "emp_pooja")).toBe(true);

@@ -29,7 +29,7 @@ export function splitQuestion(question: string): string[] {
 }
 
 /** The FAQ as one citable source: one passage per answered question (question and HR's reply on one line). */
-export function faqDocument(faq: FaqItem[], owner: string): DocumentRow | null {
+function faqDocument(faq: FaqItem[], owner: string): DocumentRow | null {
   if (!faq.length) return null;
   const body = faq.map((f) => `- ${f.question.trim()} ${f.reply.replace(/\s+/g, " ").trim()}`).join("\n");
   return { id: FAQ_DOC_ID, title: FAQ_TITLE, kind: "policy", department: null, owner, body } as DocumentRow;

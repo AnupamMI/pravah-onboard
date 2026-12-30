@@ -96,7 +96,8 @@ export function Drawer({ me, open, onClose }: { me: Employee; open: boolean; onC
 
   if (!open) return null;
   const lastReply = [...msgs].reverse().find((m) => m.from === "assistant") as { reply: AssistantReply } | undefined;
-  const offline = lastReply ? lastReply.reply.mode === "offline" : status ? !status.available : false;
+  // A fixed-rule reply (mode "rules") says nothing about the AI's state: fall back to the status check then.
+  const offline = lastReply && lastReply.reply.mode !== "rules" ? lastReply.reply.mode === "offline" : status ? !status.available : false;
   const roleLabel = { hr: "HR", manager: "Hiring manager", buddy: "Buddy", joiner: "New joiner" }[me.role];
 
   return (

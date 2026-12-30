@@ -20,7 +20,9 @@ export interface Citation {
 
 export interface AssistantReply {
   answer: string;
-  mode: "ai" | "offline";
+  /** ai = a model answered · offline = the rules answered because AI is unavailable · rules = a fixed rule answered
+   *  on purpose (e.g. a question about someone outside the asker's scope), whatever the AI's state. */
+  mode: "ai" | "offline" | "rules";
   /** Why the LLM wasn't used (offline only). */
   reason?: string;
   provider?: string;
@@ -80,7 +82,7 @@ export function answerOffline(question: string, ctx: ToolCtx, reason: string, pr
   const base = { mode: "offline" as const, reason, provider, tools };
   // Another joiner's personal data outside the asker's scope: the fixed, role-worded refusal (no document search).
   const refusal = personScopeRefusal(question, ctx);
-  if (refusal) return { ...base, answer: refusal, citations: [] };
+  if (refusal) return { answer: refusal, mode: "rules", provider, tools, citations: [] };
   if (!intent) return { ...base, answer: "I can help with your tasks, your journey, your team and company policies. Try one of the suggested questions.", citations: [] };
 
   const res = callTool(intent.tool, intent.args, ctx, tools);

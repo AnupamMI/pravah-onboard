@@ -6,7 +6,7 @@ import type { Role } from "./types";
 
 export type ManagerGroupId = "overview" | "approvals" | "joiners" | "meetings";
 
-export const MANAGER_GROUPS: NavGroup<ManagerGroupId>[] = [
+const MANAGER_GROUPS: NavGroup<ManagerGroupId>[] = [
   {
     id: "overview",
     label: "Overview",
