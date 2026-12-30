@@ -266,7 +266,7 @@ function MeetingRow({ m, snap, me, mode, clash }: { m: Meeting; snap: Snapshot; 
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          <button type="button" className="btn btn-sm" onClick={download} aria-label={`Add “${m.title}” on ${dayLabel(m.date)} to your calendar (.ics file)`}>
+          <button type="button" className="btn btn-sm" onClick={download} aria-label={`Add to calendar: “${m.title}” on ${dayLabel(m.date)} (.ics file)`}>
             <Download className="h-4 w-4" aria-hidden /> Add to calendar
           </button>
           {canDone && (

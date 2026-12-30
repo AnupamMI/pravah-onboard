@@ -53,15 +53,24 @@ export function GlidePill({ active, className }: { active: string | null; classN
     ro.observe(root);
     return () => ro.disconnect();
   }, [active]);
+  // Plain CSS, not Motion: Motion's features load after first paint, and a pill placed before they arrived was never
+  // drawn (0×0) until the selection changed. A CSS transition draws the first placement at once and still glides;
+  // `motion-reduce` makes it instant.
   return (
-    <m.span
+    <span
       ref={self}
       aria-hidden
-      className={`pointer-events-none absolute top-0 left-0 ${className}`}
-      style={box ? undefined : { display: "none" }}
-      initial={false}
-      animate={box ? { x: box.x, y: box.y, width: box.w, height: box.h } : undefined}
-      transition={box?.instant ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 40, mass: 0.8 }}
+      className={`pointer-events-none absolute top-0 left-0 motion-reduce:!transition-none ${className}`}
+      style={
+        box
+          ? {
+              transform: `translate(${box.x}px, ${box.y}px)`,
+              width: box.w,
+              height: box.h,
+              transition: box.instant ? "none" : "transform 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1), height 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+            }
+          : { display: "none" }
+      }
     />
   );
 }

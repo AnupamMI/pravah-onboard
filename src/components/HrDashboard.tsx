@@ -56,6 +56,7 @@ const PHASES: { key: Phase; label: string; short: string }[] = [
 const BANDS: Band[] = ["on_track", "watch", "needs_support"];
 
 /** The selected option's own ink background, until the gliding pill (GlidePill) has measured and takes over. */
+// The selected option: --surface text on the ink pill — the opposite of ink in both themes (accent-fg is light in both).
 const PILL_OWN = "bg-ink [[data-glide=ready]_&]:bg-transparent";
 
 /** "Brief data (5)" ↔ "Demo scale": a URL switch (?data=scale), so a link or a reload keeps the view. */
@@ -77,7 +78,7 @@ function DataToggle({ scale, brief, today }: { scale: boolean; brief: number; to
     return () => cancelIdleCallback(id);
   }, [scale, today]);
   const opt = (on: boolean, label: string) => (
-    <Link href={href(on)} scroll={false} data-glide-key={String(on)} onMouseEnter={on ? warm : undefined} onFocus={on ? warm : undefined} aria-current={scale === on ? "true" : undefined} className={`relative z-[1] rounded-[8px] px-3 py-2 text-[15px] font-semibold transition-colors ${scale === on ? `text-accent-fg ${PILL_OWN}` : "text-fg hover:bg-muted"}`}>
+    <Link href={href(on)} scroll={false} data-glide-key={String(on)} onMouseEnter={on ? warm : undefined} onFocus={on ? warm : undefined} aria-current={scale === on ? "true" : undefined} className={`relative z-[1] rounded-[8px] px-3 py-2 text-[15px] font-semibold transition-colors ${scale === on ? `text-surface ${PILL_OWN}` : "text-fg hover:bg-muted"}`}>
       {label}
     </Link>
   );
