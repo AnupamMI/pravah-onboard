@@ -20,3 +20,16 @@ next-env.d.ts
 
 # Local-only notes (never committed)
 private/
+
+# scratch / audit output (never commit)
+lh-*.json
+*.bak
+/s.txt
+/screenshots/
+/recordings/
+*.webm
+*.mp4
+scratch*/
+scratchpad/
+WALKTHROUGH.md
+walkthrough.md

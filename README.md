@@ -1,14 +1,41 @@
 # Pravah Onboard
 
-**Live demo: https://pravah-onboard.vercel.app** (auto-deploys from `main`)
+AI-native 90-day onboarding for the AceVector challenge: three connected dashboards (New Joiner, Hiring Manager, HR) on one live database, plus a small agent team that spots trouble early and **proposes** what to do. **Rules decide the numbers, agents propose, people approve.** All people and data are fictional.
 
-**Try it in 2 minutes:** open [/demo](https://pravah-onboard.vercel.app/demo) → in Sneha's pane, complete "POSH & PII Training" (it's a knowledge-check task: read the two documents, pass the short check and acknowledge) → watch the Manager and HR panes update within a second; then open **Ask Pravah** (bottom right) and ask "What should I complete this week?".
+**Live:** https://pravah-onboard.vercel.app · side by side: [/demo](https://pravah-onboard.vercel.app/demo) · no login, pick a person in the header
 
-AI-native 90-day onboarding for AceVector: three connected dashboards (New Joiner, Hiring Manager, HR) on one live Supabase database, plus an agent team that spots trouble early and proposes what to do.
-**Rules decide the numbers, agents propose, people approve.** All people and data are fictional.
+## For reviewers (5-minute tour)
 
-- **Live demo:** [/demo](https://pravah-onboard.vercel.app/demo) shows Joiner, Manager and HR side by side
-- **Live change playbook:** [below](#live-change-playbook)
+| | |
+|---|---|
+| **Try it in 2 minutes** | Open [/demo](https://pravah-onboard.vercel.app/demo) → in Sneha's pane complete "POSH & PII Training" (read the two documents, pass the short check, acknowledge) → the Manager and HR panes update within a second. Then open **Ask Pravah** (bottom right): "What should I complete this week?" |
+| **Demo people** | Joiner **Sneha Iyer** (Day 31, falling behind) · Manager **Ananya Sharma** (HR Manager) · HR **Meera Joshi** (People Partner). Other joiners: Aarav, Priya, Rohan, Kabir. Simulated today: 23 Dec 2026 (HR › Time slider moves it) |
+| **Progress at the demo date** | Aarav 75 · Priya 45 · Rohan 90 · Sneha 35 · Kabir 60 (as in the brief; `npm run check:progress` verifies it) |
+| **Architecture** | Next.js 16 App Router + React 19 + Tailwind v4 · Postgres on Supabase (RLS: browser read-only) + Realtime · every write through a zod-validated server route · pure, unit-tested rules in `src/lib/` · [details](#architecture) |
+| **AI layer** | Groq (gpt-oss-120b / 20b, qwen backup) → optional Gemini → deterministic rules. The LLM only explains, summarises, answers and drafts; it never decides a number. Every call is audited (HR › AI Control Room, optional Langfuse) · [details](#rules-vs-llm) |
+| **Guardrails** | Every score shows its signals ("Why?"). Agents only propose; messages, escalations and plan changes need a human approval click. Document answers are grounded or "I don't know — ask {owner}". No key or a failed call → the same feature with an "AI offline" badge |
+| **Simulated** | Sending: approved reminders, escalations and letters are marked **"Demo — not really sent"**. Also the date, the HRMS check-in times and the documents' content · [full table](#built-vs-simulated) |
+| **Tests** | 507 Vitest tests (`npm test`): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
+
+### Run locally
+
+```bash
+npm install
+cp .env.example .env.local   # optional: leave everything empty → in-memory store, AI offline, every feature works
+npm run dev                  # http://localhost:3000 (pick a person in the header; /demo for three panes)
+npm test                     # 507 tests · npm run lint · npm run typecheck
+```
+
+With Supabase: fill the Supabase variables in `.env.local`, then `npm run db:reset` (schema + seed). More in [Setup](#setup).
+
+### Honest limitations
+
+- **No real login.** The person switcher decides who you are; permissions are checked on the server for every write and every assistant tool, but not by database role.
+- **Nothing is actually sent.** No email, Slack or call; approved items are logged and labelled as demo.
+- **Free-tier AI.** Groq and Gemini free limits apply; when a model is used up the app moves down the chain and finally to rules, so wording quality can drop on a busy day. The `anthropic` provider is not wired.
+- **The in-memory store isn't shared** between serverless instances; production uses Supabase.
+- **Fictional content.** Policy documents are short fictional summaries; the company on letters is fictional and the PDF says SAMPLE.
+- See also [What I'd do with 2 more days](#what-id-do-with-2-more-days).
 
 ## Problem and users
 
@@ -109,14 +136,14 @@ flowchart LR
 
 Health is an **early-warning indicator, not a performance judgement**. Every score has a "Why?" breakdown, and the signals always add up to 100 − score (tested). Scores have a floor of 20: past that point, more points only alarm without adding information. When the floor applies, "Why?" shows it as its own "+n" line, so the sum still holds. Tests check that no seeded joiner drops below the floor at any time-slider date from Day −7 to Day 95.
 
-## Round 2 features
+## Reviews, pulse, readiness and content gaps
 
 - **90-day review pack** (`src/lib/review.ts`, `/review/[id]`). For a joiner within 7 days of Day 90 (Rohan at the demo date), HR and that joiner's manager see "Prepare 90-day review". One page compiled from the data: completion by phase, verified vs self-reported, knowledge-check scores, feedback and surveys with quotes, pulse trend, health history (every 14 days, through `asOf`), open items. The summary (strengths, watch-outs with evidence, 3 talking points) is one LLM call, cached by a fingerprint of the pack, labelled **"AI summary · check before use"**; the rules summary is the fallback. "Download as PDF" uses the browser's print dialog with a print stylesheet.
 - **Weekly pulse** (`src/lib/pulse.ts`). A one-tap "How was your week?" card with 5 faces and an optional "What blocked you?". It isn't anonymous (the card says so). Health signal: a score ≤ 2 two weeks running in the last 14 days → at most Watch. Small trend on the manager's joiner cards and in HR's risk panel. Blocker text goes to the Analyst agent fenced as data. Seed: Sneha 4 → 3 → 2 → 2, Rohan steady 5s.
 - **Day-1 readiness** (`src/components/Readiness.tsx`, `src/lib/ics.ts`). Before Day 0 a joiner sees a countdown, what to bring, the (fictional) office address with a map link, who meets them at reception, the Day-1 schedule, manager and buddy cards and the pre-joining checklist. "Add to calendar" builds an `.ics` file in the browser (Day 1, buddy lunch, KRA conversation; CRLF, folded lines, UTC times).
 - **Content gaps** (`src/lib/docQuality.ts`). Most-missed knowledge-check questions per document with % missed and the source section ("Documents that may be unclear", at least 3 answers and 40% missed), a suggested fix (one small-model line, cached; rules fallback), next to recurring anonymous questions.
 
-## Round 3 features
+## Expectations, belonging, paced learning and pods
 
 - **Expectation check** (`src/lib/expectations.ts`). Before Day 0 the joiner answers three questions (what they expect to work on, what success looks like, what they're most unsure about); the Day-30 survey asks them again plus "How close is the role to what you expected?" (1–5). **The rules decide the status** — the share of the manager's success-measure terms the expectations mention (40%+ aligned, 20%+ partly, else gap), and a Day-30 answer of 2/5 or less is always a gap. One small-model call (cached by the inputs) words the summary and picks the differences to quote; every quote is checked against the answers, or the rules version is shown. A gap is a health signal (−10) and the Journey agent proposes "Clarify role expectations with {name} in your next 1:1 — {name} expected “…”, success measures say “…”" to the manager (approval as usual). Seed: Rohan and Aarav aligned, Priya partly aligned, Sneha gap.
 - **Belonging + survey cadence** (`src/lib/checkins.ts`, `src/lib/pulse.ts`). The weekly pulse adds "This week, did you have someone you could ask for help?"; two "Not really" in a row is a belonging signal (−6) and an Analyst theme. A Week-1 check-in (Days 5–10: setup ready, know who to ask, clarity on first tasks) and a Day-60 survey (Days 60–65: team integration, confidence in role, unresolved blockers) use the same open / locked / done cards as Day 30 / Day 90. They aren't plan tasks, so progress doesn't change. HR "Feedback & survey insights" shows all four checkpoints (responses, average, lowest answer quoted) and the expectation check per joiner.
@@ -609,7 +636,7 @@ Status key: ✅ built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 323 | `src/**/*.test.ts` (rules, health, permissions, search, assistant, agents, time travel, joiners, verification, seed scenarios as the dashboards compute them, anonymity, safety routing, reading gate, timer, integrity signals, 1:1 prompts; Round 2: review pack, pulse signal, `.ics`, most-missed, rate limits, every triage class, FAQ approval, caching, per-user limits, budget fallback, progress table unchanged; Round 3: expectation classification + gap proposal, belonging signal, Week-1 / Day-60 windows, content release by journey day, summary citation check, pod grouping, pod milestones only when all members finish, no individual ranking; scroll-spy at the top, middle and bottom of the page; attention insights: "Rules" fallback with LLM_PROVIDER=none, one batched call then cache until the signals change, fact check on numbers, name and pronouns; atomic writes: task / feedback / decision written with its event or not at all, concurrent and stale updates get 409; knowledge-check submission and agent-run results are all-or-nothing, a run re-plans instead of overwriting a decision; two runs with no data change → 0 new / 0 updated / 0 closed, also with Postgres jsonb key order; HR overview counts agree with the names, list grammar, no invented numbers or bands in the LLM summary; toast timing and icon type; AI audit: a row for ok / validation reject / fallback / cache hit / agent run with the run id on its calls, PII masking, anonymous calls carry no person id, non-HR gets 403 on the page and the API; AI team panel: approve waits 10 s and Undo writes nothing, leaving the page commits a pending approval exactly once, AI Control Room: empty state with no placeholder numbers, node numbers / core state / run mode / calls today / 24 h sparkline from real data, guardrail links exist, agents show the time of the last run they took part in, node waiting counts sum to the queue total and match the `?type=` filters, node links point at real section ids, filter parsing, popover opens on focus / Esc / first tap on touch, the AI team opens from the core (open / close, ?team=open, Esc closes, one card highlighted at a time, every card has a connected line, the explanation per card), agent-card hero / breakdown / LED from the same numbers, light core from theme variables, the 3D core never takes a negative time step, loading states keep the final layout, three.js only loaded dynamically from ControlCore, the core's colours come only from theme variables and red is only the urgent ring, a second approval still gets 409, manager counts scoped to their joiners and consistent, plain steps with no jargon, approve-button label per proposal type) |
+| Tests (40+) | ✅ 507 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
 | Vercel deploy | ✅ | Live at https://pravah-onboard.vercel.app (auto-deploys from `main`) |
 
 ## What I'd do with 2 more days
