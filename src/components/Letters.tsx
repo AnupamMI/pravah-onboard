@@ -78,7 +78,7 @@ export function ExitLetters({ snap, me }: { snap: Snapshot; me: Employee }) {
   const load = useCallback(() => post<{ letters: IssuedLetter[] }>("/api/letters", { action: "list", actorId: me.id }, { read: true }).then((r) => setLetters(r.letters), (e) => setErr((e as Error).message)), [post, me.id]);
   useEffect(() => {
     void load();
-  }, [load, snap.events.length]);
+  }, [load, snap.stamp]);
   const leaving = snap.employees.filter((e) => e.role === "joiner" && exitOf(snap, e.id)?.kind === "leaving");
   return (
     <Section title="Exit letters" subtitle="Relieving and experience letters — preview, approve, then issue" icon={FileText} id="exit-letters">
@@ -247,7 +247,7 @@ export function MyLetters({ snap, me }: { snap: Snapshot; me: Employee }) {
   useEffect(() => {
     if (!leaving) return;
     post<{ letters: IssuedLetter[] }>("/api/letters", { action: "list", actorId: me.id }, { read: true }).then((r) => setLetters(r.letters), () => setLetters([]));
-  }, [post, me.id, leaving, snap.events.length]);
+  }, [post, me.id, leaving, snap.stamp]);
   if (!leaving) return null;
   return (
     <Section title="Your letters" subtitle="Your relieving and experience letters — download as PDF" icon={FileText} id="your-letters">

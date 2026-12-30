@@ -42,7 +42,7 @@ export function ScenarioBank({ snap, me }: { snap: Snapshot; me: Employee }) {
       setErr((e as Error).message);
     }
   }, [me.id]);
-  const tick = snap.events[0]?.id;
+  const tick = snap.stamp ?? snap.events[0]?.id;
   const first = useRef(true);
   useEffect(() => {
     // First load at once; after a change, a moment later (the write lands just after its response).

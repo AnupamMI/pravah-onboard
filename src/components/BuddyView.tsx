@@ -12,7 +12,6 @@ import { VerifyQueue } from "./Verification";
 
 export function BuddyView({ snap, me }: { snap: Snapshot; me: Employee }) {
   const mine = joinersOf(snap, (j) => j.buddy_id === me.id);
-  const ids = mine.map((m) => m.joiner.id);
   const owned = mine.flatMap((s) => s.tasks).filter((t) => t.owner_id === me.id && t.status !== "completed").sort(byUrgency(snap.today));
   return (
     <div className="space-y-8">
@@ -23,7 +22,7 @@ export function BuddyView({ snap, me }: { snap: Snapshot; me: Employee }) {
           <TaskList tasks={owned} snap={snap} me={me} showJoiner limit={5} emptyTitle="Nothing open" emptyText="You have no open activities for your joiners." />
         </Section>
       </div>
-      <ActivityPanel snap={snap} joinerIds={ids} />
+      <ActivityPanel snap={snap} me={me} />
     </div>
   );
 }

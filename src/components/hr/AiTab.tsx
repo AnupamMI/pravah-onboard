@@ -32,7 +32,7 @@ export default function AiTab({ snap, me, all }: HrTabProps) {
           Open the AI Control Room <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
       </Section>
-      <ActivityPanel snap={snap} limit={4} />
+      <ActivityPanel snap={snap} me={me} limit={4} />
     </>
   );
 }

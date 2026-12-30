@@ -39,7 +39,7 @@ function useCircle(snap: Snapshot, me: Employee) {
   const { post } = useData();
   const [data, setData] = useState<CircleData | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const stamp = `${snap.today}|${snap.events[0]?.id ?? ""}`;
+  const stamp = `${snap.today}|${snap.stamp ?? snap.events[0]?.id ?? ""}`;
   const load = useCallback(() => post<CircleData>("/api/circle", { action: "get", actorId: me.id }, { read: true }).then(setData, (e) => setErr((e as Error).message)), [post, me.id]);
   useEffect(() => {
     let live = true;
@@ -413,7 +413,7 @@ export function CircleModeration({ snap, me }: { snap: Snapshot; me: Employee })
   const [data, setData] = useState<Moderation | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const stamp = `${snap.today}|${snap.events[0]?.id ?? ""}`;
+  const stamp = `${snap.today}|${snap.stamp ?? snap.events[0]?.id ?? ""}`;
   useEffect(() => {
     let live = true;
     post<Moderation>("/api/circle", { action: "moderation", actorId: me.id }, { read: true }).then(

@@ -136,7 +136,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         </div>
       </div>
 
-      <ActivityPanel snap={snap} joinerIds={ids} />
+      <ActivityPanel snap={snap} me={me} />
 
       {feedbackFor && (
         <Modal title={`Feedback for ${feedbackFor.name}`} onClose={() => setFeedbackFor(null)}>

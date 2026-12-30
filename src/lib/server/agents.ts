@@ -234,7 +234,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
         action: "agents.run",
         entity: "agent_run",
         entity_id: run_id,
-        after: { trigger: opts.trigger, detail: opts.detail ?? null, duration_ms, created, updated, closed, messages: written, limited, llm: llmUsed, joiners: plan.joiners.length, ...(attempt > 1 ? { replanned: attempt - 1 } : {}) },
+        after: { trigger: opts.trigger, detail: opts.detail ?? null, duration_ms, created, updated, closed, messages: written, limited, llm: llmUsed, joiners: plan.joiners.length, joiner_ids: full ? null : plan.joiners.map((j) => j.id), ...(attempt > 1 ? { replanned: attempt - 1 } : {}) },
         source: opts.source,
       },
       current.today,

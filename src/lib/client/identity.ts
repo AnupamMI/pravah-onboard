@@ -2,17 +2,19 @@
 // Demo identity: who you are comes from ?as=<employee id>. There is no login — the role switcher is honest
 // about that in the header. Server routes still check permissions for the chosen person.
 import { useSearchParams } from "next/navigation";
+import { useEffect } from "react";
+import { DEFAULT_VIEWER } from "@/lib/eventScope";
 import type { Employee, Role, Snapshot } from "@/lib/types";
+import { useData } from "./data";
 
-export const DEFAULT_AS: Record<"joiner" | "manager" | "hr", string> = {
-  joiner: "emp_sneha",
-  manager: "emp_ananya",
-  hr: "emp_meera",
-};
+export const DEFAULT_AS: Record<"joiner" | "manager" | "hr", string> = DEFAULT_VIEWER;
 
 export function useIdentity(snap: Snapshot | null, page: "joiner" | "manager" | "hr"): Employee | null {
   const params = useSearchParams();
   const wanted = params.get("as") ?? DEFAULT_AS[page];
+  // Switching person refetches: /api/state sends each person only the activity events they may see.
+  const { ensureViewer } = useData();
+  useEffect(() => ensureViewer(), [wanted, ensureViewer]);
   // Buddies use the manager page in a slim "buddy" mode (their joiners, what they confirm).
   const allowed: Role[] = page === "hr" ? ["hr"] : page === "manager" ? ["manager", "buddy"] : ["joiner"];
   const found = snap?.employees.find((e) => e.id === wanted && allowed.includes(e.role));

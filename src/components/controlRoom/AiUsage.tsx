@@ -42,7 +42,7 @@ type Usage = UsageSummary & {
 };
 
 export function AiUsageCard({ snap, me }: { snap: Snapshot; me: Employee }) {
-  const lastEvent = snap.events[0]?.id;
+  const lastEvent = snap.stamp ?? snap.events[0]?.id;
   const { data, err } = useHrFetch<Usage>(`/api/ai-usage?actorId=${encodeURIComponent(me.id)}`, [lastEvent]);
   return (
     <Section title="AI usage" subtitle="Calls today against the daily budget — rules and the cache do most of the work" icon={Cpu} info="ai_usage">

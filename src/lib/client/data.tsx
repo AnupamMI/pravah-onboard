@@ -4,7 +4,7 @@
 // subscribed browser → each refetches /api/state → all three dashboards re-render within ~1 s.
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { realtimeClient } from "./realtime";
-import { takePrefetchedState } from "./statePrefetch";
+import { currentViewer, stateUrl, takePrefetchedState } from "./statePrefetch";
 import { whenIdle } from "./afterPaint";
 import { usePathname } from "next/navigation";
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -80,6 +80,8 @@ interface DataCtx {
   dismiss: (id: number) => void;
   sync: "realtime" | "polling" | "connecting";
   refresh: () => Promise<void>;
+  /** Refetch if the person this page is viewed as changed (each person gets only the events they may see). */
+  ensureViewer: () => void;
   /** read: a POST that only reads (e.g. Joiner Circle "get") — no refetch of the shared data afterwards. */
   post: <T = unknown>(url: string, body: Record<string, unknown>, init?: { keepalive?: boolean; read?: boolean }) => Promise<T>;
 }
@@ -98,6 +100,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [realtime, setRealtime] = useState<"realtime" | "connecting">("connecting");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastEventId = useRef<string | null>(null);
+  const lastViewer = useRef<string | null>(null);
   const toastSeq = useRef(0);
   // Each toast removes itself after TOAST_MS (see <Toasts>), so hovering can pause it.
   const push = useCallback((text: string, kind: ToastKind, live: boolean) => {
@@ -190,9 +193,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       // The first load usually comes from the request the HTML already started (statePrefetch.ts).
-      let text = await takePrefetchedState();
+      const viewer = currentViewer();
+      if (viewer !== lastViewer.current) {
+        // Another person: their own event list — not "new activity" to toast about.
+        lastViewer.current = viewer;
+        lastEventId.current = null;
+        lastText.current = null;
+      }
+      let text = await takePrefetchedState(viewer);
       if (text === null) {
-        const res = await fetch("/api/state", { cache: "no-store" });
+        const res = await fetch(stateUrl(viewer), { cache: "no-store" });
         if (!res.ok) throw new Error((await res.json()).error ?? res.statusText);
         text = await res.text();
       }
@@ -308,7 +318,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  const value = useMemo(() => ({ snap, error, toasts, notify, approveLater, approveManyLater, undo, pending, dismiss, sync, refresh, post }), [snap, error, toasts, notify, approveLater, approveManyLater, undo, pending, dismiss, sync, refresh, post]);
+  const ensureViewer = useCallback(() => {
+    if (lastViewer.current !== null && currentViewer() !== lastViewer.current) void refresh();
+  }, [refresh]);
+
+  const value = useMemo(() => ({ snap, error, toasts, notify, approveLater, approveManyLater, undo, pending, dismiss, sync, refresh, ensureViewer, post }), [snap, error, toasts, notify, approveLater, approveManyLater, undo, pending, dismiss, sync, refresh, ensureViewer, post]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

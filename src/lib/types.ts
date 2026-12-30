@@ -302,7 +302,10 @@ export interface Snapshot {
   tasks: Task[];
   feedback: Feedback[];
   nudges: Nudge[];
+  /** Activity events, scoped to the viewer by /api/state (src/lib/eventScope.ts). */
   events: AppEvent[];
+  /** Newest event id across everyone (no content): a change marker for pages that reload on any write. */
+  stamp?: string | null;
   agent_messages: AgentMessage[];
   documents: DocumentRow[];
   quiz_attempts: QuizAttemptSummary[];

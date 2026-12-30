@@ -4,6 +4,7 @@ import { CheckCircle2, History } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { describeEvent, useData } from "@/lib/client/data";
 import { diffDays } from "@/lib/dates";
+import { joinerEventText, visibleEvents } from "@/lib/eventScope";
 import type { DocumentRow, Employee, FeedbackKind, Snapshot } from "@/lib/types";
 import { VERIFY } from "@/lib/verification";
 import { forYouLine, rulesSummary, type DocSummary } from "@/lib/summary";
@@ -24,25 +25,26 @@ export function timeAgo(iso: string): string {
 }
 
 /** Recent `events` rows — every write in the app lands here. Optionally filtered to some joiners. */
-export function ActivityPanel({ snap, joinerIds, limit = 3 }: { snap: Snapshot; joinerIds?: string[]; limit?: number }) {
+/**
+ * Activity for this person. /api/state already sends only the events they may see (src/lib/eventScope.ts); the same
+ * rule runs here again so nothing else can show. Joiners read it in the first person ("You completed …").
+ */
+export function ActivityPanel({ snap, me, limit = 3 }: { snap: Snapshot; me: Employee; limit?: number }) {
   const [all, setAll] = useState(false);
-  const events = snap.events.filter((e) => {
-    if (!joinerIds) return true;
-    const after = (e.after ?? {}) as { employee_id?: string };
-    return !after.employee_id || joinerIds.includes(after.employee_id);
-  });
+  const events = visibleEvents(snap, me.id);
+  const joiner = me.role === "joiner";
   const shown = events.slice(0, all ? 30 : limit);
   return (
-    <Section title="Activity" subtitle="Every change anyone makes, newest first — it's an append-only log" icon={History} info="activity">
+    <Section title="Activity" subtitle={joiner ? "What's happened on your plan, newest first" : me.role === "hr" ? "Every change in the app, newest first" : "What's happened on your joiners' plans, newest first"} icon={History} info={joiner ? "activityJoiner" : me.role === "hr" ? "activityHr" : "activity"}>
       {shown.length === 0 ? (
-        <Empty title="No activity yet">Changes to tasks, feedback and the clock will appear here.</Empty>
+        <Empty title="No activity yet">{joiner ? "What you finish, and changes to your plan, will appear here." : "Changes to your joiners' tasks and feedback will appear here."}</Empty>
       ) : (
         <ol className="space-y-3">
           {shown.map((e) => (
             <li key={e.id} className="flex gap-3">
               <span className="mt-2 h-2 w-2 shrink-0 rounded-full border border-edge bg-accent" aria-hidden />
               <div className="min-w-0">
-                <p>{describeEvent(e, snap)}</p>
+                <p>{joiner ? joinerEventText(e, snap, me.id) : describeEvent(e, snap)}</p>
                 <p className="meta">{timeAgo(e.at)}</p>
               </div>
             </li>

@@ -128,7 +128,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
       {s.day <= 30 && <MyPrejoinDocs snap={snap} me={me} />}
       <JoinerCircle snap={snap} me={me} />
 
-      <ActivityPanel snap={snap} joinerIds={[me.id]} />
+      <ActivityPanel snap={snap} me={me} />
       <DocViewer doc={openDocRow} onClose={closeDoc} reading={reading} department={me.department} />
     </div>
   );

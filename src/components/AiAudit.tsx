@@ -70,7 +70,7 @@ function useAudit(me: Employee, refreshKey: unknown) {
 }
 
 function AuditView({ snap, me }: { snap: Snapshot; me: Employee }) {
-  const { data, err, reload } = useAudit(me, snap.events[0]?.id);
+  const { data, err, reload } = useAudit(me, snap.stamp ?? snap.events[0]?.id);
   // The Control Room shows at once from the snapshot; only the AI-log numbers wait for /api/ai-audit (in place).
   return (
     <AuditFrame asId={me.id}>

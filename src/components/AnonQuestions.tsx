@@ -295,7 +295,7 @@ function useHrQuestions(snap: Snapshot, me: Employee) {
       setErr((e as Error).message);
     }
   }, [me.id]);
-  const lastEvent = snap.events[0]?.id;
+  const lastEvent = snap.stamp ?? snap.events[0]?.id;
   useEffect(() => {
     const id = setTimeout(load, 0);
     return () => clearTimeout(id);

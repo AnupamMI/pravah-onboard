@@ -5,8 +5,16 @@
 
 /** How old a prefetched response may be and still be used (otherwise a fresh request is made). */
 export const PREFETCH_MAX_AGE_MS = 15_000;
-/** The default identity when the URL has no ?as= (useIdentity falls back to the same people). */
-export const DEFAULT_AS = "emp_meera";
+import { DEFAULT_VIEWER, viewerFor } from "@/lib/eventScope";
+
+/** The person this browser views the app as (?as=, else the dashboard's default) — /api/state scopes events to them. */
+export function currentViewer(): string {
+  if (typeof window === "undefined") return DEFAULT_VIEWER.hr;
+  return viewerFor(location.pathname, new URLSearchParams(location.search).get("as"));
+}
+
+/** /api/state for this viewer. */
+export const stateUrl = (viewer: string) => `/api/state?as=${encodeURIComponent(viewer)}`;
 
 type Early = { at: number; res: Promise<{ ok: boolean; status: number; text: string } | null> };
 declare global {
@@ -15,11 +23,12 @@ declare global {
   }
 }
 
-/** Inline script: starts GET /api/state plus `extra` (paths where "{as}" becomes the ?as= person). */
+/** Inline script: starts GET /api/state plus `extra` (paths where "{as}" becomes the viewer: ?as=, else the page's default). */
 export function prefetchScript(extra: string[] = []): string {
-  const paths = JSON.stringify(["/api/state", ...extra]);
+  const paths = JSON.stringify(["/api/state?as={as}", ...extra]);
+  const d = DEFAULT_VIEWER;
   return (
-    "try{var a=encodeURIComponent(new URLSearchParams(location.search).get('as')||'" + DEFAULT_AS + "'),e=window.__pravahEarly={},n=Date.now();" +
+    "try{var l=location.pathname,a=encodeURIComponent(new URLSearchParams(location.search).get('as')||(l.indexOf('/joiner')===0?'" + d.joiner + "':l.indexOf('/manager')===0?'" + d.manager + "':'" + d.hr + "')),e=window.__pravahEarly={},n=Date.now();" +
     paths + ".forEach(function(p){var u=p.replace('{as}',a);e[u]={at:n,res:fetch(u).then(function(r){return r.text().then(function(t){return{ok:r.ok,status:r.status,text:t}})}).catch(function(){return null})}})}catch(x){}"
   );
 }
@@ -35,8 +44,8 @@ export async function takePrefetched(url: string, now = Date.now()): Promise<{ o
 }
 
 /** The prefetched /api/state body, once (null when there's none or it failed). */
-export async function takePrefetchedState(now = Date.now()): Promise<string | null> {
-  const r = await takePrefetched("/api/state", now);
+export async function takePrefetchedState(viewer: string, now = Date.now()): Promise<string | null> {
+  const r = await takePrefetched(stateUrl(viewer), now);
   return r && r.ok ? r.text : null;
 }
 

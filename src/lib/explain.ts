@@ -160,8 +160,18 @@ export const EXPLAIN = {
   },
   activity: {
     title: "Activity",
+    what: "What changed on your joiners' plans: task updates, checks, feedback, approvals, and agent runs that looked at them.",
+    how: "Newest first. You only get events about your own joiners — the server leaves everything else out. Moving the date back hides later events.",
+  },
+  activityHr: {
+    title: "Activity",
     what: "Every write in the app: task updates, feedback, approvals, agent runs, date moves.",
-    how: "Each write appends a row to the events log (append-only). Moving the date back hides later events.",
+    how: "Newest first; each write adds a row that is never edited. Joiners and managers get only the events about their own plans. Moving the date back hides later events.",
+  },
+  activityJoiner: {
+    title: "Activity",
+    what: "What's happened on your plan: tasks you finished, knowledge checks, surveys and changes your manager or HR approved.",
+    how: "Newest first. Only events about your own plan are shown — nobody else's.",
   },
   exits: {
     title: "Leaving or not joining",
