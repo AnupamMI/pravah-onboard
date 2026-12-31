@@ -162,5 +162,5 @@ describe("AI audit: HR only", () => {
     const { NotAllowed } = await import("@/components/NotAllowed");
     expect(((await Page({ searchParams: Promise.resolve({ as: "emp_ananya" }) })) as { type: unknown }).type).toBe(NotAllowed);
     expect(((await Page({ searchParams: Promise.resolve({ as: "emp_meera" }) })) as { type: unknown }).type).not.toBe(NotAllowed);
-  });
+  }, 30_000); // first import of the proxy and the page can take over 5 s when the whole suite runs in parallel
 });
