@@ -25,7 +25,7 @@ export const NODE_XY: Record<NodeId, Pt> = {
   success_measures: { x: 600, y: 768 },
   mgr_buddy_calls: { x: 580, y: 692 },
   readiness: { x: 462, y: 670 },
-  "box-pre": { x: 340, y: 628 },
+  "box-pre": { x: 334, y: 632 },
   // Understand & Connect Town
   welcome_essentials: { x: 400, y: 604 },
   business_orientation: { x: 530, y: 638 },
@@ -83,8 +83,8 @@ export const REGIONS: Region[] = [
     id: "m2",
     label: "Build Workshop",
     landmark: "/map/map-workshop.webp",
-    at: { x: 1170, y: 720 },
-    labelAt: { x: 1170, y: 640 },
+    at: { x: 1195, y: 735 },
+    labelAt: { x: 1195, y: 655 },
     fog: [
       { x: 1140, y: 420, r: 230 },
       { x: 1150, y: 260, r: 110 },
@@ -207,30 +207,208 @@ export interface Box {
   w: number;
   h: number;
 }
-/** Zoom limits for a viewport: out to where the picture just covers it, in to 2.4× that (and at least 1.4×). */
-export function zoomLimits(vp: Box): { min: number; max: number } {
-  const min = Math.max(vp.w / WORLD.W, vp.h / WORLD.H);
-  return { min, max: Math.max(min * 2.4, 1.4) };
+/** Parts of the viewport covered by something (the phone's Objectives sheet): the map treats the rest as visible. */
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
 }
-/** Keep the picture covering the viewport: no grey edges, scale within the limits. */
-export function clampView(v: View, vp: Box): View {
-  const { min, max } = zoomLimits(vp);
-  const s = Math.min(max, Math.max(min, v.s));
-  const x = Math.min(0, Math.max(vp.w - WORLD.W * s, v.x));
-  const y = Math.min(0, Math.max(vp.h - WORLD.H * s, v.y));
-  return { x, y, s };
+export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+const visible = (vp: Box, ins: Insets) => ({ l: ins.left, t: ins.top, w: Math.max(1, vp.w - ins.left - ins.right), h: Math.max(1, vp.h - ins.top - ins.bottom) });
+
+/** The scale at which the whole world fits the visible area (contain). */
+export const fitScale = (vp: Box, ins: Insets = NO_INSETS) => {
+  const v = visible(vp, ins);
+  return Math.min(v.w / WORLD.W, v.h / WORLD.H);
+};
+/** Zoom limits: out to the whole world (fit), in to 2.5× that — and never less than 1.2× the picture's own size, so
+ *  phones can zoom in far enough to tap a stop. */
+export function zoomLimits(vp: Box, ins: Insets = NO_INSETS): { min: number; max: number } {
+  const min = fitScale(vp, ins);
+  return { min, max: Math.max(min * 2.5, 1.2) };
 }
-/** Zoom by `factor` keeping the point under (cx, cy) where it is (wheel, pinch, + / −). */
-export function zoomAt(v: View, factor: number, cx: number, cy: number, vp: Box): View {
-  const { min, max } = zoomLimits(vp);
-  const s = Math.min(max, Math.max(min, v.s * factor));
+const clampScale = (s: number, vp: Box, ins: Insets) => {
+  const { min, max } = zoomLimits(vp, ins);
+  return Math.min(max, Math.max(min, s));
+};
+/** Slack at the edges: the picture's edge can be pulled this far inside the visible area, so whatever is near an
+ *  edge (or under the map's buttons) can be dragged clear. */
+export const EDGE_PAD = 60;
+/** Hard bounds for one axis: where the picture may sit so every part of it can reach the visible area (with the
+ *  slack above); when it's well inside the visible area it's centred. */
+function axisBounds(size: number, s: number, start: number, span: number): [number, number] {
+  const content = size * s;
+  if (content <= span - 2 * EDGE_PAD) {
+    const c = start + (span - content) / 2;
+    return [c, c];
+  }
+  return [start + span - content - EDGE_PAD, start + EDGE_PAD];
+}
+export function bounds(s: number, vp: Box, ins: Insets = NO_INSETS): { x: [number, number]; y: [number, number] } {
+  const v = visible(vp, ins);
+  return { x: axisBounds(WORLD.W, s, v.l, v.w), y: axisBounds(WORLD.H, s, v.t, v.h) };
+}
+const clamp = (n: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, n));
+/** Keep the view inside the bounds (and the scale inside the limits). */
+export function clampView(v: View, vp: Box, ins: Insets = NO_INSETS): View {
+  const s = clampScale(v.s, vp, ins);
+  const b = bounds(s, vp, ins);
+  return { s, x: clamp(v.x, b.x), y: clamp(v.y, b.y) };
+}
+/** Rubber band: how far past an edge the picture shows when dragged `d` pixels beyond it (gives way, never stops). */
+export const RUBBER = 140;
+export const rubber = (d: number) => (d <= 0 ? 0 : (d * RUBBER) / (d + RUBBER));
+/** Soft bounds while dragging: inside the bounds the view follows the finger; past them it stretches. */
+export function softView(v: View, vp: Box, ins: Insets = NO_INSETS): View {
+  const b = bounds(v.s, vp, ins);
+  const soft = (n: number, [lo, hi]: [number, number]) => (n > hi ? hi + rubber(n - hi) : n < lo ? lo - rubber(lo - n) : n);
+  return { s: v.s, x: soft(v.x, b.x), y: soft(v.y, b.y) };
+}
+/** Zoom by `factor` keeping the point under (cx, cy) where it is (wheel, pinch, double-click, + / −). */
+export function zoomAt(v: View, factor: number, cx: number, cy: number, vp: Box, ins: Insets = NO_INSETS): View {
+  const s = clampScale(v.s * factor, vp, ins);
   const k = s / v.s;
-  return clampView({ s, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }, vp);
+  return clampView({ s, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }, vp, ins);
 }
-/** Centre a picture point in the viewport (Centre on me, flying to an objective). */
-export function centreOn(p: Pt, s: number, vp: Box): View {
-  return clampView({ s, x: vp.w / 2 - p.x * s, y: vp.h / 2 - p.y * s }, vp);
+/** Centre a picture point in the visible area (Centre on me, flying to a stop); near the edges it stops at the edge. */
+export function centreOn(p: Pt, s: number, vp: Box, ins: Insets = NO_INSETS): View {
+  const v = visible(vp, ins);
+  const sc = clampScale(s, vp, ins);
+  return clampView({ s: sc, x: v.l + v.w / 2 - p.x * sc, y: v.t + v.h / 2 - p.y * sc }, vp, ins);
 }
+/** The whole world, centred in the visible area (Fit map, and the first frame when the map opens). */
+export function fitView(vp: Box, ins: Insets = NO_INSETS): View {
+  const v = visible(vp, ins);
+  const s = fitScale(vp, ins);
+  return { s, x: v.l + (v.w - WORLD.W * s) / 2, y: v.t + (v.h - WORLD.H * s) / 2 };
+}
+/** A comfortable zoom for flying to the pin: 1.4× the whole-world view, and at least 0.75 so stops stay big enough
+ *  to tap on a phone; within the limits. */
+export const comfortScale = (vp: Box, ins: Insets = NO_INSETS) => clampScale(Math.max(fitScale(vp, ins) * 1.4, 0.75), vp, ins);
+/** Is a picture point inside the visible area (with a margin)? */
+export function inView(p: Pt, v: View, vp: Box, ins: Insets = NO_INSETS, margin = 48): boolean {
+  const a = visible(vp, ins);
+  const x = p.x * v.s + v.x;
+  const y = p.y * v.s + v.y;
+  return x >= a.l + margin && x <= a.l + a.w - margin && y >= a.t + margin && y <= a.t + a.h - margin;
+}
+
+// ------------------------------------------------------------------ markers and labels
+/** Markers (stops, chests, labels, the pin) keep a constant size on screen from this zoom up; below it they shrink
+ *  with the map (down to a quarter), so how they sit relative to each other is the same at every zoom up to here,
+ *  and only gets roomier above. That's why one geometry check (at REF_SCALE) covers every zoom. */
+export const REF_SCALE = 0.75;
+export const markerK = (s: number) => Math.min(1, Math.max(0.25, s / REF_SCALE));
+/** Region labels are hidden when zoomed in close (the stops matter then, and the label would crowd them). */
+export const LABEL_HIDE_SCALE = 1.3;
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export const overlaps = (a: Rect, b: Rect, gap = 0) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+/** Rough width of a label at full marker size: region labels are 13 px bold; chips are 12 px semibold uppercase with
+ *  letter-spacing (a little wider), plus padding and border. A slight overestimate on purpose. */
+export const chipWidth = (text: string, upper = false) => Math.ceil(text.length * (upper ? 8.4 : 7.4) + 22);
+export const CHIP_H = 26;
+const centred = (p: Pt, w: number, h: number): Rect => ({ x: p.x - w / 2, y: p.y - h / 2, w, h });
+const ref = (p: Pt): Pt => ({ x: p.x * REF_SCALE, y: p.y * REF_SCALE });
+/** Every stop, chest and the finish as boxes on screen at REF_SCALE. */
+export function nodeRects(): Rect[] {
+  return NODES.map((n, i) => {
+    const p = ref(NODE_POINTS[i]);
+    return n.kind === "stop" ? centred(p, 36, 36) : n.kind === "box" ? centred(p, 56, 48) : centred(p, 40, 40);
+  });
+}
+/** Region labels as boxes on screen at REF_SCALE. */
+export const regionLabelRects = (): Rect[] => REGIONS.map((r) => centred(ref(r.labelAt), chipWidth(r.label), CHIP_H));
+
+/** A label beside a marker goes in the first spot, in order of preference, that clears everything else. A spot puts
+ *  the label's left edge at (−ax × its width + nx) and its top at dy, in px from the marker's point at full size
+ *  (ax 0.5 = centred over the point). */
+export interface ChipSpot {
+  ax: number;
+  nx: number;
+  dy: number;
+}
+export const chipOffset = (spot: ChipSpot, w: number) => ({ dx: -spot.ax * w + spot.nx, dy: spot.dy });
+export function chipRect(at: Pt, spot: ChipSpot, text: string): Rect {
+  const w = chipWidth(text, true);
+  const p = ref(at);
+  const o = chipOffset(spot, w);
+  return { x: p.x + o.dx, y: p.y + o.dy, w, h: CHIP_H };
+}
+function placeChip(at: Pt, spots: ChipSpot[], text: string, obstacles: Rect[]): ChipSpot {
+  return spots.find((spot) => !obstacles.some((o) => overlaps(chipRect(at, spot, text), o, 2))) ?? spots[0];
+}
+
+/** The pin (picture 64 × 69 px, standing on its point) and its "… is here · Day N" chip: just above, centred; then
+ *  shifted sideways; then higher; then below; then beside. */
+export const PIN_SIZE = { w: 64, h: 69 } as const;
+const abovePin = (lift: number) => -PIN_SIZE.h - 6 - CHIP_H - lift;
+export const PIN_CHIP_SPOTS: ChipSpot[] = [
+  ...[0, 34, 68].flatMap((lift) => [
+    { ax: 0.5, nx: 0, dy: abovePin(lift) },
+    { ax: 0, nx: -14, dy: abovePin(lift) },
+    { ax: 1, nx: 14, dy: abovePin(lift) },
+  ]),
+  ...[0, 34].flatMap((drop) => [
+    { ax: 0.5, nx: 0, dy: 8 + drop },
+    { ax: 0, nx: -14, dy: 8 + drop },
+    { ax: 1, nx: 14, dy: 8 + drop },
+  ]),
+  { ax: 1, nx: -PIN_SIZE.w / 2 - 6, dy: -PIN_SIZE.h / 2 - CHIP_H / 2 },
+  { ax: 0, nx: PIN_SIZE.w / 2 + 6, dy: -PIN_SIZE.h / 2 - CHIP_H / 2 },
+];
+/** The pin itself as a box at REF_SCALE (it stands on its point). */
+export function pinRect(pin: Pt): Rect {
+  const p = ref(pin);
+  return { x: p.x - PIN_SIZE.w / 2, y: p.y - PIN_SIZE.h, w: PIN_SIZE.w, h: PIN_SIZE.h };
+}
+
+/** The "Next objective" label on a stop (36 px): above, then below (centred, then to either side), then further out,
+ *  then beside. */
+export const OBJECTIVE_TEXT = "Next objective";
+const sides = (dy: number): ChipSpot[] => [
+  { ax: 0.5, nx: 0, dy },
+  { ax: 0, nx: -12, dy },
+  { ax: 1, nx: 12, dy },
+];
+export const OBJECTIVE_SPOTS: ChipSpot[] = [
+  ...sides(-18 - 7 - CHIP_H),
+  ...sides(18 + 7),
+  ...sides(-18 - 7 - CHIP_H - 30),
+  ...sides(18 + 7 + 30),
+  // Beside it: close, then clear of a pin standing just below or above the stop (the pin is 64 px wide).
+  ...[18 + 9, PIN_SIZE.w / 2 + 10].flatMap((gap) =>
+    [-CHIP_H / 2, -CHIP_H - 6, 6].flatMap((dy) => [
+      { ax: 0, nx: gap, dy },
+      { ax: 1, nx: -gap, dy },
+    ]),
+  ),
+];
+/** Where both labels go for one joiner. The pin's chip first (it matters most): clear of every stop, chest and region
+ *  label. Then the objective's: clear of all that, the pin and the pin's chip — or, if there's no room anywhere near
+ *  (the road is crowded there), none: the stop keeps its dashed ring and the Objectives list still marks it "Next". */
+export function placeLabels(pin: Pt, pinText: string, objectiveIndex: number | null): { pin: ChipSpot; objective: ChipSpot | null } {
+  const base = [...nodeRects(), ...regionLabelRects()];
+  const pinSpot = placeChip(pin, PIN_CHIP_SPOTS, pinText, base);
+  if (objectiveIndex === null) return { pin: pinSpot, objective: null };
+  const at = NODE_POINTS[objectiveIndex];
+  const obstacles = [...base.filter((_, k) => k !== objectiveIndex), pinRect(pin), chipRect(pin, pinSpot, pinText)];
+  const objective = OBJECTIVE_SPOTS.find((spot) => !obstacles.some((o) => overlaps(chipRect(at, spot, OBJECTIVE_TEXT), o, 2))) ?? null;
+  return { pin: pinSpot, objective };
+}
+
+/** The map's buttons (zoom, Centre on me, Fit map) sit in the bottom-right corner of the visible area, where the
+ *  picture is sea: no stop is under them at the whole-world view. Size in px, with its margin. */
+export const CONTROLS = { w: 250, h: 104, margin: 12 } as const;
+/** On a phone they are one row (zoom in, zoom out, Centre on me, Fit map), so they stay clear of the strip of world
+ *  above the sheet. */
+export const CONTROLS_PHONE = { w: 350, h: 44, margin: 12 } as const;
 
 // ------------------------------------------------------------------ mini-map
 export const MINI = { w: 320, h: 200 } as const;

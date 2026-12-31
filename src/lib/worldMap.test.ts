@@ -227,21 +227,19 @@ describe("world map: quest log", () => {
   });
 
   it("clicking an objective flies the map to its stop and focuses it", () => {
-    expect(comp).toContain("onPick={(q) => fly(NODE_POINTS[q.index], q.index)}");
-    expect(comp).toMatch(/if \(focusIndex !== undefined\) root\.current\?\.querySelector<HTMLElement>\(`\[data-map-i="\$\{focusIndex\}"\]`\)\?\.focus/);
+    expect(comp).toMatch(/camera\.fly\(NODE_POINTS\[q\.index\]\);\s+focusNode\(q\.index\);/);
+    expect(comp).toContain('const focusNode = (n: number) => root.current?.querySelector<HTMLElement>(`[data-map-i="${n}"]`)?.focus({ preventScroll: true });');
   });
 });
 
 describe("world map: pan, zoom and the mini-map", () => {
   const vp = { w: 1200, h: 700 };
-  it("zoom limits: out to where the picture covers the viewport, in to 2.4× that", () => {
+  it("zoom limits: out to the whole world (contain), in to 2.5× that", () => {
     const { min, max } = zoomLimits(vp);
-    expect(min).toBeCloseTo(Math.max(1200 / WORLD.W, 700 / WORLD.H));
-    expect(max).toBeCloseTo(Math.max(min * 2.4, 1.4));
-    expect(clampView({ x: 50, y: 50, s: 0.1 }, vp)).toEqual({ x: 0, y: 0, s: min });
-    const far = clampView({ x: -99999, y: -99999, s: 9 }, vp);
-    expect(far.s).toBeCloseTo(max);
-    expect(far.x).toBeCloseTo(vp.w - WORLD.W * max);
+    expect(min).toBeCloseTo(Math.min(1200 / WORLD.W, 700 / WORLD.H));
+    expect(max).toBeCloseTo(Math.max(min * 2.5, 1.2));
+    expect(clampView({ x: 50, y: 50, s: 0.1 }, vp).s).toBeCloseTo(min);
+    expect(clampView({ x: -99999, y: -99999, s: 9 }, vp).s).toBeCloseTo(max);
   });
 
   it("zooming keeps the point under the cursor; Centre on me puts the pin in the middle", () => {
@@ -252,8 +250,6 @@ describe("world map: pan, zoom and the mini-map", () => {
     const c = centreOn(playerPoint(at), 1.5, vp);
     expect(playerPoint(at).x * c.s + c.x).toBeCloseTo(vp.w / 2);
     expect(playerPoint(at).y * c.s + c.y).toBeCloseTo(vp.h / 2);
-    // Near the picture's edge it stops at the edge instead (no empty space).
-    expect(centreOn(playerPoint(at), zoomLimits(vp).min, vp).x).toBeCloseTo(vp.w - WORLD.W * zoomLimits(vp).min);
   });
 
   it("the mini-map is a 320 × 200 crop around the player, kept inside the picture", () => {
@@ -322,9 +318,11 @@ describe("world map: open, close, keyboard, reduced motion", () => {
     expect(comp.match(/onKeyDown=\{onNodeKey\(i\)\}|onKey=\{onNodeKey\(i\)\}/g)!.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("reduced motion: no fly-to glide, no marching route, no spinning ring, no fade-in", () => {
-    expect(comp).toContain("setFlying(!reduced);");
-    expect(mapCss).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.world-map, \.world-route, \.world-objective-ring \{ animation: none; \}/);
+  it("reduced motion: no fly-to glide, no inertia, no marching route, no pulse", () => {
+    const cam = read("src", "components", "useMapCamera.ts");
+    expect(cam).toContain("if (this.opts.reduced || same(from, to)) {");
+    expect(cam).toContain("if (recent.length >= 2 && !this.opts.reduced) {");
+    expect(mapCss).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.world-route, \.world-pulse \{ animation: none; \}/);
   });
 
   it("the table stays one click away (Map | Table), and Home opens the mini-map", () => {

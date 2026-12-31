@@ -6,9 +6,9 @@
 // Objectives list that flies the map to a stop. Map | Table: the table is the accessible alternative.
 // Everything is drawn from the joiner's own tasks (rules in src/lib/journeyMap.ts and src/lib/worldMap.ts; coordinates
 // in one config there). No points, scores or leaderboards.
-import { ArrowUp, BadgeCheck, ChevronDown, Crosshair, Flag, Map as MapIcon, Minus, Plus, Table2, Trophy, X } from "lucide-react";
+import { ArrowUp, BadgeCheck, ChevronDown, Crosshair, Flag, ListChecks, Map as MapIcon, Maximize, Minus, Plus, Table2, Trophy, X } from "lucide-react";
 import Image from "next/image";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatDate, journeyDay } from "@/lib/dates";
 import { trapFocus } from "@/lib/focusTrap";
@@ -18,9 +18,8 @@ import { journeyRows, youAreHere } from "@/lib/journeyView";
 import type { Employee, Snapshot } from "@/lib/types";
 import { joinerSummary } from "@/lib/views";
 import {
-  centreOn,
   CHEST_IMG,
-  clampView,
+  CONTROLS,
   foggedRegions,
   insideBox,
   edgePoint,
@@ -28,9 +27,13 @@ import {
   isTypingTarget,
   mapObjective,
   miniCrop,
+  NO_INSETS,
   NODE_POINTS,
+  OBJECTIVE_TEXT,
   NODES,
   PIN_IMG,
+  PIN_SIZE,
+  placeLabels,
   playerPoint,
   playerRegion,
   questLog,
@@ -40,17 +43,16 @@ import {
   routePoints,
   stepNode,
   WORLD,
-  zoomAt,
-  zoomLimits,
-  type Box,
+  type ChipSpot,
+  type Insets,
   type Quest,
-  type View,
 } from "@/lib/worldMap";
 import { JourneyTable } from "./FirstNinetyDays";
 import { BoxDetails, STOP_STYLE, StopDetails, useReducedMotion } from "./JourneyMap";
 import { TaskRow } from "./TaskList";
 import { Pop } from "./Tip";
 import { Modal } from "./ui";
+import { useMapCamera } from "./useMapCamera";
 
 type Props = { snap: Snapshot; joiner: Employee; viewer: Employee; onOpenDoc?: (id: string) => void };
 
@@ -206,8 +208,6 @@ function ProgressRing({ pct }: { pct: number }) {
 }
 
 // ------------------------------------------------------------------ the full map
-const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
-
 function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClose }: { data: MapData } & Props & { initial: "map" | "table"; onClose: () => void }) {
   const self = viewer.id === joiner.id;
   const hereLabel = self ? "You are here" : `${joiner.name.split(" ")[0]} is here`;
@@ -217,33 +217,39 @@ function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClo
   const [taskId, setTaskId] = useState<string | null>(null);
   const task = taskId ? snap.tasks.find((t) => t.id === taskId) : undefined;
   const root = useRef<HTMLDivElement>(null);
-  const vpEl = useRef<HTMLDivElement>(null);
-  const [vp, setVp] = useState<Box>({ w: 0, h: 0 });
-  const [v, setV] = useState<View>({ x: 0, y: 0, s: 1 });
-  const [flying, setFlying] = useState(false);
-  const [dragging, setDragging] = useState(false);
+  const sheet = useRef<HTMLElement>(null);
+  // On a phone the Objectives list is a bottom sheet over the map: the map treats the part above it as the screen.
+  const [insets, setInsets] = useState<Insets>(NO_INSETS);
+  // The full-size picture on wider screens; on a phone the small copy, swapped up only when zoomed in past it.
+  const [hiRes, setHiRes] = useState(() => typeof window === "undefined" || window.innerWidth >= 768);
   const titleId = "world-map-title";
   const objectiveKey = data.objective.key;
+  const objectiveIndex = NODES.findIndex((n) => n.kind === "stop" && n.key === objectiveKey);
+  const pinText = `${hereLabel}${data.here ? ` · ${data.here.label}` : ""}`;
+  const labels = useMemo(() => placeLabels(data.player, pinText.toUpperCase(), objectiveIndex >= 0 ? objectiveIndex : null), [data.player, pinText, objectiveIndex]);
+  const { camera, layer, viewport } = useMapCamera({ active: view === "map", insets, reduced, home: data.player, onScale: (s) => s >= 1 && setHiRes(true) });
 
-  // Measure the viewport; start centred on the pin, a little zoomed in.
-  useIsoLayoutEffect(() => {
-    const el = vpEl.current;
-    if (!el) return;
-    let first = true;
+  useEffect(() => {
+    const el = sheet.current;
+    if (!el || view !== "map") return;
+    const phone = window.matchMedia("(max-width: 767px)");
     const measure = () => {
-      const box = { w: el.clientWidth, h: el.clientHeight };
-      setVp(box);
-      if (first && box.w > 0) {
-        first = false;
-        const { min } = zoomLimits(box);
-        setV(centreOn(data.player, min * 1.08, box));
-      } else setV((cur) => clampView(cur, box));
+      const bottom = phone.matches ? el.offsetHeight : 0;
+      setInsets((cur) => (cur.bottom === bottom ? cur : { ...NO_INSETS, bottom }));
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    phone.addEventListener("change", measure);
+    return () => {
+      ro.disconnect();
+      phone.removeEventListener("change", measure);
+    };
   }, [view]);
+  // The sheet growing must not cover the pin.
+  useEffect(() => {
+    if (insets.bottom) camera.reveal(data.player);
+  }, [insets.bottom, camera, data.player]);
 
   // Esc closes (unless a popover or the task is open: they close first); Tab stays inside; the page doesn't scroll.
   useEffect(() => {
@@ -283,81 +289,18 @@ function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClo
     return () => clearTimeout(t);
   }, [data.at, view]);
 
-  // Wheel zoom (a native listener: it has to be able to stop the page from scrolling).
-  useEffect(() => {
-    const el = vpEl.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const r = el.getBoundingClientRect();
-      setV((cur) => zoomAt(cur, Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top, { w: r.width, h: r.height }));
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, [view]);
-
-  // Drag to pan, two fingers to pinch.
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const onPointerDown = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest("button, a")) return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    setFlying(false);
-    setDragging(true);
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    const ps = pointers.current;
-    const prev = ps.get(e.pointerId);
-    if (!prev) return;
-    const r = vpEl.current!.getBoundingClientRect();
-    const box = { w: r.width, h: r.height };
-    if (ps.size === 1) {
-      setV((cur) => clampView({ ...cur, x: cur.x + e.clientX - prev.x, y: cur.y + e.clientY - prev.y }, box));
-    } else if (ps.size === 2) {
-      const other = [...ps.entries()].find(([id]) => id !== e.pointerId)![1];
-      const d0 = Math.hypot(prev.x - other.x, prev.y - other.y);
-      const d1 = Math.hypot(e.clientX - other.x, e.clientY - other.y);
-      if (d0 > 0) setV((cur) => zoomAt(cur, d1 / d0, (e.clientX + other.x) / 2 - r.left, (e.clientY + other.y) / 2 - r.top, box));
-    }
-    ps.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  };
-  const onPointerUp = (e: React.PointerEvent) => {
-    pointers.current.delete(e.pointerId);
-    if (!pointers.current.size) setDragging(false);
-  };
-
-  const fly = (p: { x: number; y: number }, focusIndex?: number) => {
-    setFlying(!reduced);
-    setV((cur) => centreOn(p, Math.max(cur.s, zoomLimits(vp).min * 1.4), vp));
-    setTimeout(
-      () => {
-        setFlying(false);
-        if (focusIndex !== undefined) root.current?.querySelector<HTMLElement>(`[data-map-i="${focusIndex}"]`)?.focus({ preventScroll: true });
-      },
-      reduced ? 0 : 480,
-    );
-  };
-  const zoomBy = (f: number) => {
-    setFlying(!reduced);
-    setV((cur) => zoomAt(cur, f, vp.w / 2, vp.h / 2, vp));
-    setTimeout(() => setFlying(false), reduced ? 0 : 300);
-  };
-
-  // Arrow keys walk the road; the map follows the focused stop when it's near an edge.
+  const focusNode = (n: number) => root.current?.querySelector<HTMLElement>(`[data-map-i="${n}"]`)?.focus({ preventScroll: true });
+  // Arrow keys walk the road; the map follows the focused stop when it's off screen.
   const onNodeKey = (i: number) => (e: React.KeyboardEvent) => {
-    if (e.key === "+" || e.key === "=") return zoomBy(1.25);
-    if (e.key === "-") return zoomBy(0.8);
+    if (e.key === "+" || e.key === "=") return camera.zoomBy(1.25);
+    if (e.key === "-") return camera.zoomBy(0.8);
     const n = stepNode(i, e.key);
     if (n === null) return;
     e.preventDefault();
-    const p = NODE_POINTS[n];
-    const sx = p.x * v.s + v.x;
-    const sy = p.y * v.s + v.y;
-    if (sx < 60 || sy < 60 || sx > vp.w - 60 || sy > vp.h - 60) fly(p, n);
-    else root.current?.querySelector<HTMLElement>(`[data-map-i="${n}"]`)?.focus({ preventScroll: true });
+    camera.reveal(NODE_POINTS[n]);
+    focusNode(n);
   };
 
-  const inv = 1 / v.s;
   const overdue = data.quests.overdue.length;
   return createPortal(
     <div ref={root} className="world-map fixed inset-0 z-[55] flex flex-col bg-bg" role="dialog" aria-modal="true" aria-labelledby={titleId} data-world-map data-view={view}>
@@ -367,30 +310,37 @@ function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClo
         </h2>
         {!self && <span className="chip bg-neutral-soft" data-view-only>View only</span>}
         {data.here && <span className="chip hidden bg-accent text-accent-fg sm:inline-flex">{hereLabel} · {data.here.label}</span>}
-        <div role="tablist" aria-label="Show the journey as" className="ml-auto inline-flex rounded-[12px] border-2 border-edge bg-surface-2 p-1">
-          {(["map", "table"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={view === t}
-              onClick={() => setView(t)}
-              onKeyDown={(e) => {
-                if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-                e.preventDefault();
-                setView(view === "map" ? "table" : "map");
-              }}
-              tabIndex={view === t ? 0 : -1}
-              className={`min-h-9 rounded-[8px] border-2 px-3 text-[14px] font-semibold ${view === t ? "border-edge bg-raised shadow-[2px_2px_0_var(--shadow-ink)]" : "border-transparent text-fg-2 hover:text-fg"}`}
-              data-world-tab={t}
-            >
-              {t === "map" ? "Map" : "Table"}
+        <div className="ml-auto flex items-center gap-2">
+          {view === "map" && (
+            <button type="button" className="btn hidden min-h-10 md:inline-flex" onClick={() => setLogOpen((o) => !o)} aria-expanded={logOpen} aria-controls="world-log-body" data-log-toggle>
+              <ListChecks className="h-4 w-4" aria-hidden /> {logOpen ? "Hide objectives" : "Objectives"}
             </button>
-          ))}
+          )}
+          <div role="tablist" aria-label="Show the journey as" className="inline-flex rounded-[12px] border-2 border-edge bg-surface-2 p-1">
+            {(["map", "table"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={view === t}
+                onClick={() => setView(t)}
+                onKeyDown={(e) => {
+                  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+                  e.preventDefault();
+                  setView(view === "map" ? "table" : "map");
+                }}
+                tabIndex={view === t ? 0 : -1}
+                className={`min-h-9 rounded-[8px] border-2 px-3 text-[14px] font-semibold ${view === t ? "border-edge bg-raised shadow-[2px_2px_0_var(--shadow-ink)]" : "border-transparent text-fg-2 hover:text-fg"}`}
+                data-world-tab={t}
+              >
+                {t === "map" ? "Map" : "Table"}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="btn min-h-10 min-w-10 px-2" onClick={onClose} aria-label="Close the map (Esc or M)" data-world-close>
+            <X className="h-5 w-5" aria-hidden />
+          </button>
         </div>
-        <button type="button" className="btn min-h-10 min-w-10 px-2" onClick={onClose} aria-label="Close the map (Esc or M)" data-world-close>
-          <X className="h-5 w-5" aria-hidden />
-        </button>
       </div>
 
       {view === "table" ? (
@@ -402,25 +352,15 @@ function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClo
       ) : (
         <div className="relative flex min-h-0 flex-1">
           <p className="sr-only">
-            The map shows your 22 steps along a road through four regions. Use the arrow keys to move between stops, Enter to open one, plus and minus to zoom. The Table tab lists the same steps.
+            The map shows the 22 steps along a road through four regions. Use the arrow keys to move between stops, Enter to open one, plus and minus to zoom; Fit map shows the whole world. The Table tab lists the same steps.
           </p>
-          <div
-            ref={vpEl}
-            className={`relative min-w-0 flex-1 touch-none overflow-hidden select-none ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
-            data-world-viewport
-          >
-            <div
-              className="world-content absolute top-0 left-0 origin-top-left"
-              style={{ width: WORLD.W, height: WORLD.H, transform: `translate3d(${v.x}px, ${v.y}px, 0) scale(${v.s})`, transition: flying ? "transform 460ms cubic-bezier(.23,1,.32,1)" : "none", "--inv": inv } as React.CSSProperties}
-              data-scale={v.s.toFixed(3)}
-            >
-              <Image src={WORLD.src} alt="" width={WORLD.W} height={WORLD.H} unoptimized priority className="pointer-events-none absolute inset-0 max-w-none select-none" draggable={false} />
+          {/* The map's own area: on desktop it ends where the Objectives column starts (nothing covers it). */}
+          <div ref={viewport} className="world-viewport relative min-w-0 flex-1 touch-none overflow-hidden select-none" data-world-viewport>
+            <div ref={layer} className="world-content absolute top-0 left-0 origin-top-left" style={{ width: WORLD.W, height: WORLD.H }}>
+              <Image src={WORLD.small} alt="" width={WORLD.W} height={WORLD.H} unoptimized loading="eager" decoding="async" className={`pointer-events-none absolute inset-0 h-full w-full max-w-none select-none ${hiRes ? "hidden" : ""}`} draggable={false} data-world-img="small" />
+              {hiRes && <Image src={WORLD.src} alt="" width={WORLD.W} height={WORLD.H} unoptimized loading="eager" fetchPriority="high" decoding="async" className="pointer-events-none absolute inset-0 h-full w-full max-w-none select-none" draggable={false} data-world-img="full" />}
               {REGIONS.map((r) => (
-                <Image key={r.id} src={r.landmark} alt="" width={192} height={192} unoptimized className="pointer-events-none absolute h-auto w-[130px] -translate-x-1/2 -translate-y-1/2 select-none" style={{ left: r.at.x, top: r.at.y }} draggable={false} data-landmark={r.id} />
+                <Image key={r.id} src={r.landmark} alt="" width={192} height={192} unoptimized decoding="async" className="pointer-events-none absolute h-auto w-[130px] -translate-x-1/2 -translate-y-1/2 select-none" style={{ left: r.at.x, top: r.at.y }} draggable={false} data-landmark={r.id} />
               ))}
               <svg viewBox={`0 0 ${WORLD.W} ${WORLD.H}`} width={WORLD.W} height={WORLD.H} className="pointer-events-none absolute inset-0" aria-hidden>
                 <defs>
@@ -448,7 +388,7 @@ function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClo
               </svg>
 
               {REGIONS.map((r) => (
-                <span key={r.id} className="world-marker pointer-events-none absolute rounded-[8px] border-2 border-edge bg-raised px-2 py-0.5 text-[13px] font-bold whitespace-nowrap" style={{ left: r.labelAt.x, top: r.labelAt.y }} data-region={r.id} data-fogged={data.fogged.includes(r.id) || undefined}>
+                <span key={r.id} className="world-marker world-region-label pointer-events-none absolute rounded-[8px] border-2 border-edge bg-raised px-2 py-0.5 text-[13px] font-bold whitespace-nowrap" style={{ left: r.labelAt.x, top: r.labelAt.y }} data-region={r.id} data-fogged={data.fogged.includes(r.id) || undefined}>
                   {r.label}
                 </span>
               ))}
@@ -459,7 +399,7 @@ function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClo
                 return (
                   <div key={i} className={`world-marker absolute ${fogged ? "opacity-60" : ""}`} style={{ left: p.x, top: p.y }} data-fogged={fogged || undefined}>
                     {n.kind === "stop" ? (
-                      <WorldStop i={i} row={data.rows.find((r) => r.key === n.key)!} today={snap.today} self={self} objective={n.key === objectiveKey} onOpenTask={setTaskId} onKey={onNodeKey(i)} />
+                      <WorldStop i={i} row={data.rows.find((r) => r.key === n.key)!} today={snap.today} self={self} objective={i === objectiveIndex ? labels.objective : null} onOpenTask={setTaskId} onKey={onNodeKey(i)} />
                     ) : n.kind === "box" ? (
                       <WorldChest i={i} box={n.box} data={data} snap={snap} joiner={joiner} onKey={onNodeKey(i)} />
                     ) : (
@@ -471,30 +411,48 @@ function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClo
                 );
               })}
 
-              <div className="world-marker world-pin pointer-events-none absolute z-10" style={{ left: data.player.x, top: data.player.y }} data-player>
-                <span className="flex flex-col items-center">
-                  <span className="chip mb-1 bg-accent whitespace-nowrap text-accent-fg">{hereLabel}{data.here ? ` · ${data.here.label}` : ""}</span>
-                  <Image src={PIN_IMG} alt="" width={119} height={128} unoptimized className="h-auto w-[64px]" draggable={false} />
+              {/* The pin stands on its point; its chip goes wherever placeLabels found room. */}
+              <div className="world-pin pointer-events-none absolute z-10" style={{ left: data.player.x, top: data.player.y }} data-player>
+                <span className="world-pulse" aria-hidden />
+                <Image src={PIN_IMG} alt="" width={119} height={128} unoptimized decoding="async" className="absolute h-auto max-w-none" style={{ width: PIN_SIZE.w, left: -PIN_SIZE.w / 2, top: -PIN_SIZE.h }} draggable={false} />
+                <span className="chip absolute bg-accent text-accent-fg" style={chipStyle(labels.pin)} data-pin-chip>
+                  {pinText}
                 </span>
               </div>
             </div>
 
-            <div className="absolute bottom-3 left-3 flex flex-col gap-2" data-world-controls>
+            {/* Bottom-right: the picture there is sea, so these never cover a stop at the whole-world view (one row on a phone). */}
+            <div className="absolute right-3 flex items-end gap-2 md:flex-col" style={{ bottom: insets.bottom + CONTROLS.margin }} data-world-controls>
               <div className="flex gap-2">
-                <button type="button" className="btn min-h-10 min-w-10 bg-raised px-2" onClick={() => zoomBy(1.25)} aria-label="Zoom in">
+                <button type="button" className="btn min-h-10 min-w-10 bg-raised px-2" onClick={() => camera.zoomBy(1.25)} aria-label="Zoom in">
                   <Plus className="h-5 w-5" aria-hidden />
                 </button>
-                <button type="button" className="btn min-h-10 min-w-10 bg-raised px-2" onClick={() => zoomBy(0.8)} aria-label="Zoom out">
+                <button type="button" className="btn min-h-10 min-w-10 bg-raised px-2" onClick={() => camera.zoomBy(0.8)} aria-label="Zoom out">
                   <Minus className="h-5 w-5" aria-hidden />
                 </button>
               </div>
-              <button type="button" className="btn min-h-10 bg-raised" onClick={() => fly(data.player)} data-centre>
-                <Crosshair className="h-4 w-4" aria-hidden /> Centre on me
-              </button>
+              <div className="flex gap-2">
+                <button type="button" className="btn min-h-10 bg-raised" onClick={() => camera.fly(data.player)} data-centre>
+                  <Crosshair className="h-4 w-4" aria-hidden /> Centre on me
+                </button>
+                <button type="button" className="btn min-h-10 bg-raised" onClick={() => camera.fit()} data-fit>
+                  <Maximize className="h-4 w-4" aria-hidden /> Fit map
+                </button>
+              </div>
             </div>
           </div>
 
-          <QuestLog data={data} open={logOpen} onToggle={() => setLogOpen((o) => !o)} overdue={overdue} onPick={(q) => fly(NODE_POINTS[q.index], q.index)} />
+          <QuestLog
+            sheetRef={sheet}
+            data={data}
+            open={logOpen}
+            onToggle={() => setLogOpen((o) => !o)}
+            overdue={overdue}
+            onPick={(q) => {
+              camera.fly(NODE_POINTS[q.index]);
+              focusNode(q.index);
+            }}
+          />
         </div>
       )}
 
@@ -510,7 +468,10 @@ function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClo
   );
 }
 
-function WorldStop({ i, row, today, self, objective, onOpenTask, onKey }: { i: number; row: ReturnType<typeof journeyRows>[number]; today: string; self: boolean; objective: boolean; onOpenTask: (id: string) => void; onKey: (e: React.KeyboardEvent) => void }) {
+/** A label placed beside its marker (see placeLabels): left edge, top, and the share of its own width to shift. */
+const chipStyle = (spot: ChipSpot, origin = 0): React.CSSProperties => ({ left: origin + spot.nx, top: origin + spot.dy, transform: spot.ax ? `translateX(${-spot.ax * 100}%)` : undefined });
+
+function WorldStop({ i, row, today, self, objective, onOpenTask, onKey }: { i: number; row: ReturnType<typeof journeyRows>[number]; today: string; self: boolean; objective: ChipSpot | null; onOpenTask: (id: string) => void; onKey: (e: React.KeyboardEvent) => void }) {
   const state = stopState(row, today);
   const st = STOP_STYLE[state];
   const Icon = st.icon;
@@ -527,17 +488,21 @@ function WorldStop({ i, row, today, self, objective, onOpenTask, onKey }: { i: n
           data-node="stop"
           data-key={row.key}
           data-state={state}
-          data-objective={objective || undefined}
+          data-objective={objective ? true : undefined}
           aria-label={`${row.title}: ${STOP_LABEL[state]}${due ? `, due ${due}` : ""}${objective ? ". Your next objective" : ""}`}
         >
-          {objective && <span className="world-objective-ring absolute -inset-[7px] rounded-full border-[3px] border-dashed border-accent" aria-hidden />}
+          {objective && <span className="absolute -inset-[7px] rounded-full border-[3px] border-dashed border-accent" aria-hidden />}
           <Icon className="h-4 w-4" aria-hidden />
           {state === "verified" && (
             <span className="absolute -top-1.5 -right-1.5 grid h-4 w-4 place-items-center rounded-full border-[1.5px] border-edge bg-raised">
               <BadgeCheck className="h-3 w-3 text-ok" aria-hidden />
             </span>
           )}
-          {objective && <span className="chip absolute -top-8 left-1/2 -translate-x-1/2 bg-raised whitespace-nowrap">Next objective</span>}
+          {objective && (
+            <span className="chip absolute bg-raised" style={chipStyle(objective, 18)} data-objective-chip>
+              {OBJECTIVE_TEXT}
+            </span>
+          )}
         </button>
       }
     >
@@ -573,14 +538,14 @@ function WorldChest({ i, box, data, snap, joiner, onKey }: { i: number; box: Map
 
 const DOT: Record<StopState, string> = { overdue: "bg-bad", in_progress: "bg-accent", not_started: "bg-surface", ahead: "bg-surface opacity-60", completed: "bg-ok", verified: "bg-ok" };
 
-function QuestLog({ data, open, onToggle, overdue, onPick }: { data: MapData; open: boolean; onToggle: () => void; overdue: number; onPick: (q: Quest) => void }) {
+function QuestLog({ sheetRef, data, open, onToggle, overdue, onPick }: { sheetRef: React.Ref<HTMLElement>; data: MapData; open: boolean; onToggle: () => void; overdue: number; onPick: (q: Quest) => void }) {
   const groups: { id: string; title: string; items: Quest[]; tone: string }[] = [
     { id: "overdue", title: "Overdue", items: data.quests.overdue, tone: "text-bad" },
     { id: "week", title: "This week", items: data.quests.week, tone: "" },
     { id: "coming", title: "Coming up", items: data.quests.coming, tone: "text-fg-2" },
   ];
   return (
-    <aside className={`world-log ${open ? "is-open" : ""}`} aria-label="Objectives" data-quest-log data-open={open || undefined}>
+    <aside ref={sheetRef} className={`world-log ${open ? "is-open" : ""}`} aria-label="Objectives" data-quest-log data-open={open || undefined}>
       <button type="button" className="world-log-head" onClick={onToggle} aria-expanded={open} aria-controls="world-log-body">
         <span className="font-display text-[17px] font-bold">Objectives</span>
         {overdue > 0 && <span className="chip bg-bad-soft text-bad">{overdue} overdue</span>}
