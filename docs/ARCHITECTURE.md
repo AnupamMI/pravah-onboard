@@ -523,7 +523,7 @@ Status key: ✅ built.
 
 ## What I'd do with 2 more days
 
-1. **Roll out real login.** The code is built in [draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1) (Supabase Auth, per-role RLS keyed to `auth.uid()`; 883 tests on the branch, 67 for RLS and 32 for auth). Not done: applying its migration to a staging copy, turning on the Google / Microsoft providers, checking Realtime under the new policies, then merging and deploying.
+1. **Roll out real login.** The code is built in [draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1) (Supabase Auth, per-role RLS keyed to `auth.uid()`; 1064 tests on the branch, 68 for RLS and 33 for auth). Not done: applying its migration to a staging copy, turning on the Google / Microsoft providers, checking Realtime under the new policies, then merging and deploying.
 2. **Real delivery** of approved nudges (Slack webhook / email) behind a feature flag, with delivery receipts in `events`.
 3. **Anonymous token at the edge:** a daily-rotating salted token issued by middleware, so the anonymous throttle never sees a network address at all.
 4. **Evaluation sets beyond Ask Pravah** (which has one): Helpdesk agent examples, review packs and morning briefs, checked in CI for grounding, routing accuracy and tone.
