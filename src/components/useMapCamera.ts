@@ -18,7 +18,7 @@ const FLY_MS = 620;
 const ease = (k: number) => 1 - Math.pow(1 - k, 3);
 const same = (a: View, b: View) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.s - b.s) < 1e-4;
 
-export class MapCamera {
+class MapCamera {
   view: View = { x: 0, y: 0, s: 1 };
   private box: Box = { w: 0, h: 0 };
   private ins: Insets = NO_INSETS;

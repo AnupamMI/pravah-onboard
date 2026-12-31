@@ -7,8 +7,6 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { CoreState } from "@/lib/controlRoom";
 import { CoreStatic } from "./CoreStatic";
 
-export { CoreStatic };
-
 const CoreBlob = dynamic(() => import("./CoreBlob"), { ssr: false, loading: () => <CoreStatic state="idle" /> });
 
 export function useMedia(query: string, serverValue = false): boolean {

@@ -18,7 +18,7 @@ import { approveNudge, dismissNudge } from "./server/approvals";
 import { learningPanel, strategyStats, sweepIgnored } from "./server/learning";
 import { markMeetingDone } from "./server/meetings";
 import { submitPulse } from "./server/pulse";
-import { freshMemory, loadSnapshot, memoryStore, type Store } from "./server/store";
+import { freshMemory, memoryStore, type Store } from "./server/store";
 import { managerWorkSaved, workSaved } from "./server/workSaved";
 
 const OFFLINE: LlmProvider = { name: "none", model: null, available: false, reason: "off", chat: () => Promise.reject(new Error("off")) };

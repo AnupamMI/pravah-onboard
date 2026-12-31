@@ -3,7 +3,7 @@
 // "I don't know — ask {owner}" when nothing relevant enough is found. Pure and unit-tested.
 import type { DocumentRow } from "../types";
 
-export const SEARCH = {
+const SEARCH = {
   K1: 1.4,
   B: 0.75,
   TITLE_BOOST: 1.5, // title words count extra: "leave" in "Leave policy summary"
@@ -62,14 +62,14 @@ function stem(w: string): string {
   return s;
 }
 
-export interface Passage {
+interface Passage {
   docId: string;
   title: string;
   owner: string;
   text: string; // markdown-free, one line
 }
 
-export function passagesOf(doc: DocumentRow): Passage[] {
+function passagesOf(doc: DocumentRow): Passage[] {
   return doc.body
     .split("\n")
     .map((l) => l.trim())
@@ -82,7 +82,7 @@ export function passagesOf(doc: DocumentRow): Passage[] {
     }));
 }
 
-export interface Hit extends Passage {
+interface Hit extends Passage {
   score: number;
 }
 

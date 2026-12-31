@@ -19,7 +19,7 @@ export function SourceTag({ source, reason }: { source: "llm" | "rules" | "bank"
   return <Tag>{failedCheck ? "Rules wording" : "AI offline"}</Tag>;
 }
 
-export function BriefBody({ b }: { b: Brief }) {
+function BriefBody({ b }: { b: Brief }) {
   return (
     <div className="space-y-3 text-[14px] leading-5">
       <p>{b.greeting}</p>

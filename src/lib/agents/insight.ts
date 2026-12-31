@@ -24,7 +24,7 @@ const SOURCE: Record<ItemKind, string> = {
 };
 /** Feedback the Insight agent reads as experience data (expectations and success measures feed the expectation check instead). */
 const EXPERIENCE: FeedbackKind[] = ["manager_note", "buddy_note", "week1_checkin", "day30_survey", "day60_survey", "day90_survey"];
-export const NO_HELP_TEXT = "No one to ask for help this week";
+const NO_HELP_TEXT = "No one to ask for help this week";
 
 /**
  * What the Insight agent reads: feedback, surveys, the optional one-line reflections after knowledge checks, and the

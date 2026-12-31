@@ -3,9 +3,9 @@
 import { SEED_APPROVER } from "./scenarioSeed";
 import { buildSeed } from "./seed";
 
-export type Row = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-export function lit(v: unknown): string {
+function lit(v: unknown): string {
   if (v === null || v === undefined) return "null";
   if (typeof v === "number" || typeof v === "boolean") return String(v);
   if (Array.isArray(v) && v.every((x) => typeof x === "string")) {
@@ -15,7 +15,7 @@ export function lit(v: unknown): string {
   return `'${String(v).replace(/'/g, "''")}'`;
 }
 
-export function insert(table: string, rows: Row[], jsonCols: string[] = [], suffix = ""): string {
+function insert(table: string, rows: Row[], jsonCols: string[] = [], suffix = ""): string {
   if (!rows.length) return "";
   const cols = Object.keys(rows[0]);
   const values = rows.map((r) => `  (${cols.map((c) => (jsonCols.includes(c) ? `${lit(JSON.stringify(r[c]))}::jsonb` : lit(r[c]))).join(", ")})`);

@@ -7,7 +7,7 @@ import { llmReject } from "@/lib/llmReject";
 import { byPriority, gaps, moduleCounts, parseReview, piiRiskInCorrect, reviewPrompt, salvageScenarios, SCENARIO, scenarioId, scenarioProblems, scenarioPrompt, showable, validateScenarioReply, type ScenarioRow } from "@/lib/scenarios";
 import type { DocumentRow, Employee, TemplateActivity } from "@/lib/types";
 import { isQuiz, materialDocs } from "@/lib/verification";
-import { seedApproved, SEED_APPROVER } from "@/data/scenarioSeed";
+import { seedApproved } from "@/data/scenarioSeed";
 import { ActionError, logEvent } from "./actions";
 import { getStore, type Store } from "./store";
 import { setupLlm } from "./llm";
@@ -241,8 +241,6 @@ export async function reviewScenario(input: { actorId: string; id: string; actio
   await logEvent(store, { actor: actor.id, action: `scenario.${input.action === "edit" ? "edited" : input.action === "approve" ? "approved" : "rejected"}`, entity: "scenario", entity_id: row.id, before: { status: row.status }, after: { status: patch.status ?? row.status, doc_id: row.doc_id, set_no: row.set_no, ...(input.action === "edit" ? {} : { checked_by: actor.id, checked_by_name: actor.name, checked_at: at, review_source: "person", ai_review: row.ai_review ?? null, ...(row.ai_review === "fail" ? { ai_review_reason: row.ai_review_reason } : {}) }) }, source: input.source });
   return { ok: true, id: row.id, ...patch };
 }
-
-export { SEED_APPROVER };
 
 /**
  * The model that writes and reviews the scenario bank: the setup model (SETUP_MODEL, default qwen/qwen3.8-27b) —

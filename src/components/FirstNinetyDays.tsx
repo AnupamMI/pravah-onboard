@@ -231,7 +231,7 @@ function Ring({ pct, label }: { pct: number; label: string }) {
   );
 }
 
-export function ByDay90({ snap, joiner, self = true }: { snap: Snapshot; joiner: Employee; self?: boolean }) {
+function ByDay90({ snap, joiner, self = true }: { snap: Snapshot; joiner: Employee; self?: boolean }) {
   const outcomes = byDay90(joiner, snap.tasks);
   return (
     <div>

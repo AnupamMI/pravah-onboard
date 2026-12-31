@@ -62,12 +62,12 @@ export const EXTRA_LABEL: Record<ExtraKind, { one: string; many: string; assumpt
 };
 export const extraAssumptions = () => EXTRA_KINDS.map((k) => `${EXTRA_LABEL[k].assumption}: ${EXTRA_MINUTES[k]} min`);
 /** Pre-joining pack drafts counted on the card (src/lib/prejoinPack.ts). */
-export const PACK_WORK = ["welcome_email", "manager_brief", "success_measures", "kra"] as const;
+const PACK_WORK = ["welcome_email", "manager_brief", "success_measures", "kra"] as const;
 
 /** Who made a decision: a person, or the agents / system. */
 export const isPersonActor = (actor: string) => !!actor && actor !== "system" && !actor.startsWith("agent:");
 /** Events that are a person's yes to an agent proposal (the Autopilot ones are made by "agent:autopilot"). */
-export const APPROVAL_ACTIONS = new Set(["nudge.sent_simulated", "nudge.plan_change_approved", "nudge.learning_accepted", "nudge.exit_action_approved", "draft.sent_simulated", "draft.approved"]);
+const APPROVAL_ACTIONS = new Set(["nudge.sent_simulated", "nudge.plan_change_approved", "nudge.learning_accepted", "nudge.exit_action_approved", "draft.sent_simulated", "draft.approved"]);
 const APPROVAL_ENTITIES = new Set(["nudge", "ai_draft"]);
 
 export interface WorkInput {

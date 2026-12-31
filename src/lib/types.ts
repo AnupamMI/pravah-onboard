@@ -18,7 +18,7 @@ export type Answers = Record<string, string | number | null>;
 /** exit_action: an exit follow-up that changes data on approval (release a pod seat). learning: an Analyst suggestion
  *  "for future joiners" from anonymous exit surveys — addressed to HR, about no one in particular. */
 export type NudgeKind = "reminder" | "escalation" | "plan_change" | "exit_action" | "learning" | "reschedule";
-export type NudgeStatus = "proposed" | "approved" | "dismissed" | "sent";
+type NudgeStatus = "proposed" | "approved" | "dismissed" | "sent";
 
 export interface Employee {
   id: string;
@@ -369,7 +369,7 @@ export interface Snapshot {
   autopilot?: AutopilotSetting;
 }
 
-export interface AutopilotSetting {
+interface AutopilotSetting {
   on: boolean;
   updated_by: string | null;
   updated_at: string | null;

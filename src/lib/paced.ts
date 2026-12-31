@@ -11,7 +11,7 @@ export const PACED = {
   SUMMARY_MINUTES: 2,
 } as const;
 
-export const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
+const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 export const readMinutes = (doc: Pick<DocumentRow, "body">) => Math.max(1, Math.ceil(words(doc.body) / PACED.WPM));
 
 export interface LearningItem {

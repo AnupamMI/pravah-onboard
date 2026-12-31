@@ -31,7 +31,7 @@ export function stopState(row: Pick<JourneyRow, "status" | "start_date">, today:
   return row.start_date && row.start_date > today ? "ahead" : "not_started";
 }
 
-export type BoxReward = "tip" | "kit" | "cohort" | "certificate";
+type BoxReward = "tip" | "kit" | "cohort" | "certificate";
 export interface MapBox {
   id: "pre" | "d30" | "d45" | "d90";
   label: string;

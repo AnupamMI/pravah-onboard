@@ -44,7 +44,7 @@ export interface Signal {
   points: number; // negative = lowers the score; the floor line is the only positive one
 }
 
-export interface Flag {
+interface Flag {
   key: string;
   label: string;
   detail: string;

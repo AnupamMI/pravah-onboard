@@ -27,7 +27,7 @@ export interface PlanInput {
 }
 
 /** The situation a strategy is chosen for: one per proposal key (so a re-run makes the same choice). */
-export const choiceKey = (c: Pick<Candidate, "kind" | "employee_id" | "reason" | "recipient_id">) => `${c.kind}|${c.employee_id}|${c.reason}|${c.recipient_id}`;
+const choiceKey = (c: Pick<Candidate, "kind" | "employee_id" | "reason" | "recipient_id">) => `${c.kind}|${c.employee_id}|${c.reason}|${c.recipient_id}`;
 
 export interface RunPlan {
   joiners: Employee[];
@@ -64,7 +64,7 @@ export function canonicalJson(value: unknown): string {
 /** A proposal's details, compared key-order-independently on both sides (planned vs stored). */
 const fingerprint = (c: Pick<Candidate, "summary" | "signals" | "proposed_changes">) => canonicalJson([c.summary, c.signals, c.proposed_changes ?? null]);
 
-export function classify(snap: Snapshot, candidates: Candidate[]): Planned[] {
+function classify(snap: Snapshot, candidates: Candidate[]): Planned[] {
   const open = new Map(snap.nudges.filter((n) => n.status === "proposed").map((n) => [proposalKey(n), n]));
   const recentlyDecided = new Set(
     snap.nudges

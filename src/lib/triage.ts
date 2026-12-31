@@ -25,7 +25,7 @@ export const HR_REASON_LABEL: Record<HrReason, string> = {
   sensitive: "personal or sensitive",
 };
 
-export const TRIAGE_LABEL: Record<TriageClass, string> = {
+const TRIAGE_LABEL: Record<TriageClass, string> = {
   answered_by_docs: "Answered from the documents",
   needs_detail: "Asked for more detail",
   spam_or_abuse: "Held — spam or abuse",
@@ -40,10 +40,10 @@ const SPAM = /(https?:\/\/|www\.|\.com\b|\bbuy now\b|\bcrypto|\bbitcoin|\bforex\
 const ABUSE = /\b(f+u+c+k+\w*|shit\w*|bastard|bitch\w*|idiot\w*|stupid hr|moron\w*|dumb\w*|crap|asshole\w*|chutiya|bhenchod|madarchod|gaandu)\b/i;
 const VAGUE = /^(hi|hello|hey|help|question|doubt|query|urgent|please help|need help|i have a (question|doubt|query)|can i ask (something|a question)|what about (this|that|it)|is (this|that|it) (ok|okay|allowed|fine)|how does (this|that|it) work|what is (this|that)|any update)\b[\s?!.]*$/i;
 
-export const words = (text: string) => text.trim().split(/\s+/).filter(Boolean);
+const words = (text: string) => text.trim().split(/\s+/).filter(Boolean);
 
 /** Random key-mashing: long runs without vowels, one character repeated, or almost no real words. */
-export function isGibberish(text: string): boolean {
+function isGibberish(text: string): boolean {
   const letters = text.toLowerCase().replace(/[^a-z]/g, "");
   if (letters.length < 4) return false;
   if (/(.)\1{4,}/.test(letters)) return true;

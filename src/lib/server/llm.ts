@@ -22,7 +22,7 @@ const CONFIG = {
   gemini: { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", keyEnv: "GEMINI_API_KEY" },
 } as const;
 
-export const LLM_TIMEOUT_MS = 15_000;
+const LLM_TIMEOUT_MS = 15_000;
 /** Longest rate-limit pause worth waiting for inside one call (a per-minute blip) before moving on. */
 const RETRY_AFTER_MAX_S = 4;
 /** Longest a live call waits for its model's per-minute window before trying the next model. */
@@ -38,7 +38,7 @@ const providerName = () => (process.env.LLM_PROVIDER ?? "groq").trim().toLowerCa
 const keyFor = (p: ProviderName) => process.env[CONFIG[p].keyEnv]?.trim() || null;
 export const setupModelName = () => process.env.SETUP_MODEL?.trim() || DEFAULT_MODELS.setup;
 
-export function chainEnv(): ChainEnv {
+function chainEnv(): ChainEnv {
   return {
     provider: providerName(),
     mainModel: process.env.LLM_MODEL?.trim(),
@@ -80,7 +80,7 @@ export function stripThinking(text: string | null): string | null {
 }
 
 /** One model, untracked. Timeout + one retry (short rate-limit pauses, server errors, malformed tool calls). */
-export function modelProvider(spec: ModelSpec): LlmProvider {
+function modelProvider(spec: ModelSpec): LlmProvider {
   const cfg = CONFIG[spec.provider];
   const key = keyFor(spec.provider);
   if (!key) return offline(spec.provider, `${cfg.keyEnv} is not set`);
@@ -246,7 +246,7 @@ async function noteRateLimited(store: Store, spec: ModelSpec, e: unknown, setup:
   await saveRate(store, spec.model, { limitedUntil: until, lastError: String(err.message ?? "429").slice(0, 120), ...(err.daily ? { remainingRequests: 0 } : {}) }, now);
 }
 
-export const isRateLimited = (e: unknown) => (e as { status?: number } | null)?.status === 429;
+const isRateLimited = (e: unknown) => (e as { status?: number } | null)?.status === 429;
 /** Errors worth trying the next model for: rate limits and provider-side failures. (Timeouts and the daily AI budget
  *  go straight to the rules: stacking 15-second waits would hang the page.) */
 const tryNext = (e: unknown) => {
@@ -394,7 +394,7 @@ export function getLlm(feature: AiFeature = "assistant", _tier?: "full" | "small
 }
 
 // ------------------------------------------------------------------ setup scripts
-export class SetupStopped extends Error {
+class SetupStopped extends Error {
   status = 429;
   retryAfter = 24 * 3600;
   stopped = true;

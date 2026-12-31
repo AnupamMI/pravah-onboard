@@ -35,7 +35,7 @@ export function shortDue(t: Task, today: string): string {
 }
 
 /** Status as an icon (no all-caps chip): ✓ done · ● late · ◉ in progress · ○ open. The words are for screen readers. */
-export function StatusIcon({ task, today }: { task: Task; today: string }) {
+function StatusIcon({ task, today }: { task: Task; today: string }) {
   if (task.status === "completed" || task.status === "not_needed")
     return (
       <span className="inline-flex text-ok" title="Done">

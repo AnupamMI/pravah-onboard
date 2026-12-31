@@ -2,12 +2,12 @@
 // Pure functions over a Storage-like object so they can be tested; every access is wrapped (private mode, quotas).
 import { AI_LIMITS } from "@/lib/aiUsage";
 
-export const ANON_LIMIT_KEY = "pravah.anon.daily.v1";
+const ANON_LIMIT_KEY = "pravah.anon.daily.v1";
 type KV = Pick<Storage, "getItem" | "setItem">;
 
-export const localDay = (now: Date = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+const localDay = (now: Date = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
-export function usedToday(storage: KV | null, day: string = localDay()): number {
+function usedToday(storage: KV | null, day: string = localDay()): number {
   try {
     const raw = storage?.getItem(ANON_LIMIT_KEY);
     if (!raw) return 0;

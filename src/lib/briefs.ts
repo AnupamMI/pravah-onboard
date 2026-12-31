@@ -37,7 +37,7 @@ export interface BriefData {
 const first = (name: string) => name.split(" ")[0];
 const joinersOf = (d: BriefData) => d.employees.filter((e) => e.role === "joiner");
 const tasksOf = (d: BriefData, id: string) => d.tasks.filter((t) => t.employee_id === id && t.origin !== "exit");
-export const healthOf = (d: BriefData, j: Employee): Health =>
+const healthOf = (d: BriefData, j: Employee): Health =>
   computeHealth(j, tasksOf(d, j.id), d.feedback.filter((f) => f.employee_id === j.id), d.today, d.attempts.filter((a) => a.employee_id === j.id), d.pulses.filter((p) => p.employee_id === j.id));
 const topSignal = (h: Health) => h.signals.filter((s) => s.key !== "floor")[0] ?? null;
 const open = (t: Task) => t.status !== "completed" && t.status !== "not_needed";
@@ -149,7 +149,7 @@ export function morningBrief(d: BriefData, me: Employee): Brief | null {
 }
 
 // ------------------------------------------------------------------ skip-level talking points (Day 45)
-export const SKIP_LEVEL_DAY = 45;
+const SKIP_LEVEL_DAY = 45;
 export const SKIP_LEVEL_JOINER_NOTE = "Your skip-level conversation is being prepared";
 
 /** The one-page brief for the skip-level manager: progress, KRAs, check results, survey themes, manager feedback, and 4–5 questions. */
@@ -256,9 +256,4 @@ export function checkPolish(original: BriefSection[], polished: unknown, directo
     out.push({ title: original[i].title, items });
   }
   return { ok: true, sections: out };
-}
-
-/** The brief as plain text (the email body). */
-export function briefText(b: Brief): string {
-  return [b.greeting, "", ...b.sections.flatMap((s) => [s.title, ...s.items.map((i) => `- ${i}`), ""]), b.closing].join("\n").trim();
 }

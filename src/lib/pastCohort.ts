@@ -7,18 +7,16 @@ import { roleTip } from "@/data/milestoneRewards";
 import { addDays, journeyDay } from "./dates";
 import type { Employee, Feedback, QuizAttemptSummary, Task } from "./types";
 
-export { PAST_COHORT_LABEL };
 export const CORRELATION_NOTE = "Correlation, not proof";
 /** Small-sample guard: a pattern with fewer than this many people in either group is an early signal — shown, but it
  *  never drives a recommendation, a map tip or the practice checklist (the default / rules choice is used instead). */
 export const MIN_GROUP = 10;
-export const EARLY_SIGNAL = "Early signal (small sample)";
 
 /** A strong outcome: a 90-day review of 4 or 5 and still at AceVector after 12 months. */
-export const goodOutcome = (p: PastJoiner) => p.review_rating >= 4 && p.retained_12m;
+const goodOutcome = (p: PastJoiner) => p.review_rating >= 4 && p.retained_12m;
 
-export type BehaviourId = "shadow_by_25" | "buddy_2plus_m1" | "check_first_try" | "manager_3plus_m1" | "posh_week1" | "kra_by_16";
-export const BEHAVIOURS: { id: BehaviourId; label: string; step: string; test: (p: PastJoiner) => boolean; numbers: number[] }[] = [
+type BehaviourId = "shadow_by_25" | "buddy_2plus_m1" | "check_first_try" | "manager_3plus_m1" | "posh_week1" | "kra_by_16";
+const BEHAVIOURS: { id: BehaviourId; label: string; step: string; test: (p: PastJoiner) => boolean; numbers: number[] }[] = [
   { id: "shadow_by_25", label: "finished shadowing by Day 25", step: "Finish role shadowing by Day 25: watch, try, then get feedback", test: (p) => p.shadow_done_day !== null && p.shadow_done_day <= 25, numbers: [25] },
   { id: "buddy_2plus_m1", label: "had 2+ buddy calls in month 1", step: "Have at least 2 calls with your buddy in month 1", test: (p) => p.buddy_calls_m1 >= 2, numbers: [2, 1] },
   { id: "check_first_try", label: "passed the job check first try", step: "Read the job material fully before the job check, to pass it first try", test: (p) => p.job_check_first_try, numbers: [] },
@@ -45,7 +43,7 @@ export interface Pattern {
   early: boolean;
 }
 
-export const PATTERN_RULES = { MIN_WITH: 4, MIN_WITHOUT: 3, MIN_LIFT: 1.3 } as const;
+const PATTERN_RULES = { MIN_WITH: 4, MIN_WITHOUT: 3, MIN_LIFT: 1.3 } as const;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
 /** Every behaviour × scope that clears the minimum sample sizes and lift, strongest first. */
@@ -199,7 +197,7 @@ export interface ReadinessEvidence {
   /** Day-30 survey (1–5), or null. */
   survey30: number | null;
 }
-export const READINESS_WEIGHTS = { mandatory: 30, checks: 20, shadowing: 20, feedback: 15, survey: 15 } as const;
+const READINESS_WEIGHTS = { mandatory: 30, checks: 20, shadowing: 20, feedback: 15, survey: 15 } as const;
 
 export function readinessScore(e: Pick<ReadinessEvidence, "mandatoryShare" | "checkAvg" | "shadowingDone" | "managerFeedback" | "survey30">): number {
   const w = READINESS_WEIGHTS;
@@ -207,7 +205,7 @@ export function readinessScore(e: Pick<ReadinessEvidence, "mandatoryShare" | "ch
 }
 
 /** The same score for successful past joiners at Day 30 (their department, else everyone): the benchmark. */
-export function readinessBenchmark(department: string, cohort: PastJoiner[] = PAST_COHORT): { score: number; n: number; scope: string } {
+function readinessBenchmark(department: string, cohort: PastJoiner[] = PAST_COHORT): { score: number; n: number; scope: string } {
   const own = cohort.filter((p) => p.department === department && goodOutcome(p));
   const rows = own.length >= 3 ? own : cohort.filter(goodOutcome);
   const scores = rows.map((p) => readinessScore({ mandatoryShare: p.mandatory_done_by_d30 ? 1 : 0.7, checkAvg: p.check_score, shadowingDone: p.shadow_done_day !== null && p.shadow_done_day <= 30, managerFeedback: p.manager_calls_m1 >= 1, survey30: p.survey30 }));

@@ -9,10 +9,10 @@ export const TEAM_CHATS = [
 ] as const;
 export type TeamChatId = (typeof TEAM_CHATS)[number]["id"];
 
-export const TEAM_CHAT_KEY = "pravah.teamChat.v1";
+const TEAM_CHAT_KEY = "pravah.teamChat.v1";
 
 export const teamChatName = (id: TeamChatId) => TEAM_CHATS.find((c) => c.id === id)!.name;
-export const isTeamChat = (v: unknown): v is TeamChatId => TEAM_CHATS.some((c) => c.id === v);
+const isTeamChat = (v: unknown): v is TeamChatId => TEAM_CHATS.some((c) => c.id === v);
 
 /** The note a joiner sees after picking a chat app for their cohort channel. */
 export function teamChatNote(id: TeamChatId, cohort: string): string {

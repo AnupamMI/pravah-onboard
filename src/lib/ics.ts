@@ -49,7 +49,7 @@ export function escapeText(s: string): string {
 }
 
 /** Lines longer than 75 octets are folded: CRLF + one space (§3.1). */
-export function fold(line: string): string {
+function fold(line: string): string {
   const bytes = new TextEncoder().encode(line);
   if (bytes.length <= 75) return line;
   const out: string[] = [];
@@ -120,4 +120,3 @@ export function daysToStart(joiner: Pick<Employee, "joining_date">, today: strin
   const day = journeyDay(joiner.joining_date, today);
   return day < 0 ? -day : day === 0 ? 0 : null;
 }
-

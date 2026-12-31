@@ -21,7 +21,7 @@ export interface RolePlay {
   tools: string[];
 }
 
-export const ROLE_PLAYBOOK: RolePlay[] = [
+const ROLE_PLAYBOOK: RolePlay[] = [
   {
     match: /software engineer|developer/i,
     projects: ["A starter bug from the team backlog", "A small feature behind a flag with a code review", "Reading the on-call runbook"],

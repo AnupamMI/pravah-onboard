@@ -3,13 +3,13 @@
 // theme, short labels, no person's name); otherwise keyword grouping by rules. Counts are always computed by code.
 import type { Employee } from "@/lib/types";
 
-export const THEMES: { id: string; label: string; words: RegExp }[] = [
+const THEMES: { id: string; label: string; words: RegExp }[] = [
   { id: "career", label: "Career growth", words: /\b(career|promot\w*|grow(th)?|skills?|course|certif\w*|learn\w*|mentor\w*|move between teams|level)\b/i },
   { id: "roadmap", label: "Product roadmap", words: /\b(roadmap|product|features?|launch\w*|bets?|customers? (are )?asking|release)\b/i },
   { id: "culture", label: "Culture & ways of working", words: /\b(culture|hybrid|remote|office|values|work-?life|flexib\w*|policy|twice the size)\b/i },
   { id: "company", label: "Company direction", words: /\b(strategy|vision|funding|profit\w*|revenue|market|compet\w*|ipo|expand\w*|hiring)\b/i },
 ];
-export const OTHER = "Other questions";
+const OTHER = "Other questions";
 
 export interface Theme {
   label: string;
@@ -34,8 +34,6 @@ export function keywordThemes(questions: { id: string; question: string }[]): Th
   }
   return sortThemes([...by.entries()].map(([label, qs]) => ({ label, count: qs.length, questions: qs })));
 }
-
-export const themeLine = (t: Pick<Theme, "label" | "count">) => `${t.label} (${t.count})`;
 
 export const COHORT_SYSTEM_PROMPT = [
   "You group anonymous questions for a company's CEO session into 2 to 6 themes.",

@@ -74,7 +74,7 @@ export const TOOL_SPECS = {
 } as const;
 
 export type ToolName = keyof typeof TOOL_SPECS;
-export const TOOL_NAMES = Object.keys(TOOL_SPECS) as ToolName[];
+const TOOL_NAMES = Object.keys(TOOL_SPECS) as ToolName[];
 
 export function canUseTool(role: Role, name: string): name is ToolName {
   return name in TOOL_SPECS && TOOL_SPECS[name as ToolName].roles.includes(role);
@@ -115,7 +115,7 @@ const taskView = (snap: Snapshot, t: Task) => ({
 const firstName = (e: Employee) => e.name.split(" ")[0];
 
 /** The role-appropriate "that's not yours to see" line for a meeting question about someone else. */
-export function outOfScope(me: Employee, who: Employee): string {
+function outOfScope(me: Employee, who: Employee): string {
   const them = `${firstName(who)}'s`;
   if (me.role === "joiner") return `I can only see your own meetings — for ${them}, ask HR.`;
   if (me.role === "buddy") return `I can only see the meetings you attend (like your buddy lunches) — for ${them} other meetings, ask their manager or HR.`;

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEMO_TODAY } from "@/data/constants";
 import { freshMemory } from "@/lib/server/store";
-import { JOINER_DEFAULT_SECTION, JOINER_NAV_ALL, JOINER_SECTION_IDS, JOINER_VIEWS, joinerNav, joinerNavFlags, joinerNavFor } from "./joinerNav";
+import { JOINER_DEFAULT_SECTION, JOINER_NAV_ALL, JOINER_VIEWS, joinerNav, joinerNavFlags, joinerNavFor } from "./joinerNav";
 import { daysToDay90, pickNextObjective } from "./nextObjective";
 import { isLegacyUrl, oneSectionCss, pickSection, resolveSection, sectionIds, sectionLabel, viewIds } from "./sectionNav";
 import type { Employee, Task } from "./types";

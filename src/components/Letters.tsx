@@ -17,7 +17,7 @@ async function download(p: LetterParts) {
 }
 
 /** The letter as paper: letterhead, reference and date, title, text, signature line, verification code. */
-export function LetterPaper({ p }: { p: LetterParts }) {
+function LetterPaper({ p }: { p: LetterParts }) {
   return (
     <article className="relative overflow-hidden rounded-[6px] border-2 border-edge bg-raised p-5 text-[14px] leading-[1.6] text-fg sm:p-7" aria-label={`${p.title} preview`}>
       {/* Faint "SAMPLE" watermark, drawn by CSS (::after) so it's decoration only — not text to read or contrast-check. */}

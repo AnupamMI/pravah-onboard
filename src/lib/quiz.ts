@@ -12,11 +12,11 @@ import { llmReject } from "@/lib/llmReject";
 import { scenarioChip } from "./scenarios";
 
 /** Lower-case, no markdown bold, straight quotes, single spaces — so "word for word" ignores formatting only. */
-export function norm(s: string): string {
+function norm(s: string): string {
   return s.toLowerCase().replace(/\*\*/g, "").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
 }
 
-export const QuestionSchema = z.object({
+const QuestionSchema = z.object({
   q: z.string().min(10).max(240),
   options: z.array(z.string().min(1).max(160)).length(4),
   answer: z.number().int().min(0).max(3),

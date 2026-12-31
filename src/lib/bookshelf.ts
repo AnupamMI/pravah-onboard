@@ -24,11 +24,11 @@ export const BOOK_DESC: Record<Key, string> = {
 };
 export const BOOK_DESC_MAX_WORDS = 25;
 
-export const INK = "#1c1b19";
-export const PAPER = "#fbf8f2";
+const INK = "#1c1b19";
+const PAPER = "#fbf8f2";
 /** Spine colours: each book's accent, sampled from its illustration (teal, ochre, rust, sand), with ink or paper
  *  text — whichever reads at 4.5:1 or better (tested). */
-export const SPINE: Record<Key, { bg: string; text: string }> = {
+const SPINE: Record<Key, { bg: string; text: string }> = {
   journey: { bg: "#2f6f6c", text: PAPER },
   ai: { bg: "#d0963a", text: INK },
   checks: { bg: "#a9502f", text: PAPER },

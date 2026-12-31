@@ -122,7 +122,7 @@ function goLiveDecision(snap: Snapshot, j: Employee): { action: "approved" | "ex
 }
 
 // ------------------------------------------------------------------ AI wording of the patterns (HR, on demand)
-export const PATTERN_PROMPT =
+const PATTERN_PROMPT =
   "Rewrite each statistic about past joiners as ONE plain-English sentence for an HR team. Use ONLY the numbers given, " +
   "keep the sample size, and say it is a correlation, not proof. No names. Reply with JSON only: " +
   '{"items":[{"id":"…","text":"…"}]}.';

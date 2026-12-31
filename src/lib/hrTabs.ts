@@ -74,7 +74,7 @@ export const HR_TABS: HrTab[] = [
   },
 ];
 
-export const HR_TAB_IDS = HR_TABS.map((t) => t.id);
+const HR_TAB_IDS = HR_TABS.map((t) => t.id);
 
 export function parseHrTab(v: string | null | undefined): HrTabId | null {
   return HR_TAB_IDS.includes(v as HrTabId) ? (v as HrTabId) : null;

@@ -1,4 +1,4 @@
-import { ArrowRight, BellRing, Brain, Building2, Calculator, ClipboardCheck, Filter, GitBranch, HeartPulse, Inbox, Lightbulb, LogOut, Mail, Map as MapIcon, MapPin, PlayCircle, Route, ShieldCheck, Sparkles, Sunrise, UserCheck, UserPlus, UserRound, Users, Workflow, History, Plug, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellRing, Building2, Calculator, ClipboardCheck, Filter, GitBranch, HeartPulse, Inbox, Lightbulb, PlayCircle, Route, ShieldCheck, Sparkles, UserCheck, UserPlus, UserRound, Users, Workflow, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Bookshelf } from "@/components/Bookshelf";
@@ -70,7 +70,7 @@ function HeroArt() {
 }
 
 type Agent = { key: string; icon: LucideIcon; name: string; body: string; x: number; y: number };
-// Positions (% of the diagram box) for the desktop diagram: Coordinator in the centre-left, the five agents around it.
+// Positions (% of the diagram box) for the desktop diagram: Coordinator in the centre-left, the other five of the six agents around it.
 const AGENTS: Agent[] = [
   { key: "journey", icon: Route, ...AGENT_COPY.journey, x: 10, y: 18 },
   { key: "risk", icon: HeartPulse, ...AGENT_COPY.risk, x: 10, y: 50 },

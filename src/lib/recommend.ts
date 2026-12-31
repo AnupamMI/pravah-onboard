@@ -71,7 +71,7 @@ export interface RecInput {
 }
 
 /** Topics a low pulse or survey can mention → the document that helps. Phrases are what the reason says. */
-export const REC_TOPICS: { id: string; match: RegExp; doc_id: string; phrase: string }[] = [
+const REC_TOPICS: { id: string; match: RegExp; doc_id: string; phrase: string }[] = [
   { id: "support", match: /payroll|who to ask|who do i ask|facilities|helpdesk|who handles/i, doc_id: "doc_support", phrase: "who to ask for help" },
   { id: "posh", match: /\bposh\b|harass/i, doc_id: "doc_posh", phrase: "POSH training" },
   { id: "pii", match: /\bpii\b|personal data|data handling|data privacy/i, doc_id: "doc_pii", phrase: "data handling" },
@@ -205,7 +205,7 @@ function nextRecs(input: RecInput, taken: Set<string>): Recommendation[] {
 }
 
 /** Learning work in a department plan (trainings, overviews, walkthroughs, shadowing, practice), by its title. */
-export const LEARNING_TITLE = /training|orientation|overview|walkthrough|shadow|practice|playbook|sit-in|basics/i;
+const LEARNING_TITLE = /training|orientation|overview|walkthrough|shadow|practice|playbook|sit-in|basics/i;
 /** When every document is read: the joiner's next open learning task, started ones first, then by start date. */
 function nextLearningTasks(input: RecInput): Recommendation[] {
   const { joiner, today } = input;
@@ -262,7 +262,7 @@ function patternRec(input: RecInput): { taskId: string; rec: Recommendation } | 
 }
 
 // ------------------------------------------------------------------ LLM wording (optional)
-export const REC_WHY_MAX = 160;
+const REC_WHY_MAX = 160;
 const GENDERED = /\b(he|she|him|his|her|hers|himself|herself)\b/i;
 const numbers = (s: string) => (s.match(/\d+/g) ?? []).sort();
 /** An LLM rewording is used only if it is short, keeps exactly the same numbers, and uses no gendered pronoun. */

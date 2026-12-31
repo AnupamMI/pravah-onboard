@@ -37,7 +37,7 @@ export interface ChipEntry {
 }
 
 /** Run the calls again for this person and hash what comes back (null if any fails or is no longer allowed). */
-export function fingerprint(calls: { name: string; args: unknown }[], ctx: ToolCtx): string | null {
+function fingerprint(calls: { name: string; args: unknown }[], ctx: ToolCtx): string | null {
   const log: ToolCall[] = [];
   const results: unknown[] = [];
   for (const c of calls) {

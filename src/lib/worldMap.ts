@@ -312,7 +312,7 @@ export interface Rect {
 export const overlaps = (a: Rect, b: Rect, gap = 0) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 /** Rough width of a label at full marker size: region labels are 13 px bold; chips are 12 px semibold uppercase with
  *  letter-spacing (a little wider), plus padding and border. A slight overestimate on purpose. */
-export const chipWidth = (text: string, upper = false) => Math.ceil(text.length * (upper ? 8.4 : 7.4) + 22);
+const chipWidth = (text: string, upper = false) => Math.ceil(text.length * (upper ? 8.4 : 7.4) + 22);
 export const CHIP_H = 26;
 const centred = (p: Pt, w: number, h: number): Rect => ({ x: p.x - w / 2, y: p.y - h / 2, w, h });
 const ref = (p: Pt): Pt => ({ x: p.x * REF_SCALE, y: p.y * REF_SCALE });
@@ -334,7 +334,7 @@ export interface ChipSpot {
   nx: number;
   dy: number;
 }
-export const chipOffset = (spot: ChipSpot, w: number) => ({ dx: -spot.ax * w + spot.nx, dy: spot.dy });
+const chipOffset = (spot: ChipSpot, w: number) => ({ dx: -spot.ax * w + spot.nx, dy: spot.dy });
 export function chipRect(at: Pt, spot: ChipSpot, text: string): Rect {
   const w = chipWidth(text, true);
   const p = ref(at);
@@ -349,7 +349,7 @@ function placeChip(at: Pt, spots: ChipSpot[], text: string, obstacles: Rect[]): 
  *  shifted sideways; then higher; then below; then beside. */
 export const PIN_SIZE = { w: 64, h: 69 } as const;
 const abovePin = (lift: number) => -PIN_SIZE.h - 6 - CHIP_H - lift;
-export const PIN_CHIP_SPOTS: ChipSpot[] = [
+const PIN_CHIP_SPOTS: ChipSpot[] = [
   ...[0, 34, 68].flatMap((lift) => [
     { ax: 0.5, nx: 0, dy: abovePin(lift) },
     { ax: 0, nx: -14, dy: abovePin(lift) },
@@ -377,7 +377,7 @@ const sides = (dy: number): ChipSpot[] => [
   { ax: 0, nx: -12, dy },
   { ax: 1, nx: 12, dy },
 ];
-export const OBJECTIVE_SPOTS: ChipSpot[] = [
+const OBJECTIVE_SPOTS: ChipSpot[] = [
   ...sides(-18 - 7 - CHIP_H),
   ...sides(18 + 7),
   ...sides(-18 - 7 - CHIP_H - 30),

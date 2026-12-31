@@ -5,9 +5,9 @@
 import { z } from "zod";
 import type { DocumentRow } from "./types";
 
-export const SUMMARY = { MIN_POINTS: 2, MAX_POINTS: 5, QUOTE_MIN: 12, TEXT_MAX: 220, FOR_YOU_MAX: 260 } as const;
+const SUMMARY = { MIN_POINTS: 2, MAX_POINTS: 5, QUOTE_MIN: 12, TEXT_MAX: 220, FOR_YOU_MAX: 260 } as const;
 /** Departments a "what this means for you" line is written for (plus a general line). */
-export const SUMMARY_AUDIENCES = ["general", "Technology", "HR", "Customer Success", "Product"] as const;
+const SUMMARY_AUDIENCES = ["general", "Technology", "HR", "Customer Success", "Product"] as const;
 
 export interface DocSummary {
   doc_id: string;
@@ -18,7 +18,7 @@ export interface DocSummary {
   source: "llm" | "rules";
 }
 
-export const LlmSummary = z.object({
+const LlmSummary = z.object({
   points: z.array(z.object({ text: z.string().min(3).max(400), quote: z.string().min(1).max(400) })).min(1).max(8),
   for_you: z.record(z.string(), z.string().max(600)),
 });

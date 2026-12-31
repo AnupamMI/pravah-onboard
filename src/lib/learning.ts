@@ -11,9 +11,9 @@
 import { PAST_CASES } from "@/data/pastStrategies";
 import { addDays } from "./dates";
 
-export const LEARN_SEED = 20261231;
+const LEARN_SEED = 20261231;
 export const MIN_CASES = 10;
-export const REWARD_DAYS = 3; // working days
+const REWARD_DAYS = 3; // working days
 export const EARLY_SIGNAL = "Early signal (small sample)";
 
 export type DecisionId = "at_risk" | "reminder_time" | "reminder_tone" | "welcome_email";
@@ -79,7 +79,7 @@ export interface Case {
 }
 export const historyCases = (): Case[] => PAST_CASES.map((c) => ({ decision: c.decision, arm: c.arm, reward: c.reward, source: "history" }));
 
-export interface ArmStats {
+interface ArmStats {
   arm: string;
   plus: number;
   minus: number;

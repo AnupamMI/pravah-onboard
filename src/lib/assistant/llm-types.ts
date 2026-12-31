@@ -1,6 +1,6 @@
 // Provider-neutral chat types (OpenAI-style function calling, which Groq and Gemini both speak).
 import type { AuditFeature } from "@/lib/aiAudit";
-export interface ToolCallMsg {
+interface ToolCallMsg {
   id: string;
   type: "function";
   function: { name: string; arguments: string };

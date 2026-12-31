@@ -11,7 +11,7 @@ type Step = { step: string; ok: boolean; detail: string };
 type Ev = { id: string; platform: string; status: string; steps: Step[]; joiner_id: string | null; simulated: boolean; created_at: string };
 type View = { configured: boolean; endpoint: string; header: string; platforms: string[]; events: Ev[] };
 
-export function Steps({ steps }: { steps: Step[] }) {
+function Steps({ steps }: { steps: Step[] }) {
   return (
     <ol className="space-y-1.5 text-[14px]" data-hrms-steps>
       {steps.map((s, i) => (

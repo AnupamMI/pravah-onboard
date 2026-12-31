@@ -6,7 +6,7 @@ import { expectedProgress, overdueTasks, phaseProgress, progress } from "./rules
 import type { Employee, Phase, Snapshot, Task } from "./types";
 
 export const PHASE_LABEL: Record<Phase, string> = { pre: "Pre-joining", onboarding: "Onboarding (Day 1–30)", post: "Post-onboarding (Day 30–90)" };
-export const OWNER_LABEL = { joiner: "You", manager: "Manager", buddy: "Buddy", hr: "HR", it: "IT" } as const;
+const OWNER_LABEL = { joiner: "You", manager: "Manager", buddy: "Buddy", hr: "HR", it: "IT" } as const;
 
 export function currentPhase(day: number): Phase | "done" {
   if (day < 1) return "pre";

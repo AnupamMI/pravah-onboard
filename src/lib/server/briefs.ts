@@ -34,7 +34,7 @@ const soft = async <T,>(p: Promise<T>, fallback: T): Promise<T> => {
   }
 };
 
-export async function briefData(store: Store): Promise<{ data: BriefData; people: Employee[] }> {
+async function briefData(store: Store): Promise<{ data: BriefData; people: Employee[] }> {
   const snap = await loadSnapshot(store);
   const drafts = await soft(store.all<{ joiner_id: string; kind: string; status: string; content: string }>("ai_drafts"), []);
   return {
@@ -44,7 +44,7 @@ export async function briefData(store: Store): Promise<{ data: BriefData; people
 }
 
 /** AI polish of a rules brief; the rules wording if the AI is off, fails or doesn't pass the check. */
-export async function polish(brief: Brief, people: Employee[], llm: LlmProvider): Promise<{ brief: Brief; source: "llm" | "rules"; model: string | null; reason: string | null }> {
+async function polish(brief: Brief, people: Employee[], llm: LlmProvider): Promise<{ brief: Brief; source: "llm" | "rules"; model: string | null; reason: string | null }> {
   if (!llm.available) return { brief, source: "rules", model: null, reason: llm.reason ?? "AI offline" };
   try {
     const res = await llm.chat(

@@ -11,12 +11,12 @@ import { forYouLine, rulesSummary, type DocSummary } from "@/lib/summary";
 import { Bar, Empty, Modal, Section, ShowAll, Tag } from "./ui";
 
 /** Feedback is stamped with the simulated day: say how long ago that was in simulated time. */
-export function simAgo(iso: string, today: string): string {
+function simAgo(iso: string, today: string): string {
   const d = diffDays(iso.slice(0, 10), today);
   return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
 }
 
-export function timeAgo(iso: string): string {
+function timeAgo(iso: string): string {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
   if (s < 60) return `${s}s ago`;
   if (s < 3600) return `${Math.round(s / 60)}m ago`;
@@ -207,7 +207,7 @@ function Reader({ doc, onClose, reading, department }: { doc: DocumentRow; onClo
 }
 
 /** Minimal markdown: headings, bullets, numbered items, tables, **bold**. Enough for the seeded docs. */
-export function Markdown({ text }: { text: string }) {
+function Markdown({ text }: { text: string }) {
   const bold = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith("**") ? <b key={i} className="font-semibold text-fg">{p.slice(2, -2)}</b> : p));
   const lines = text.split("\n");
   const out: React.ReactNode[] = [];
@@ -327,7 +327,7 @@ export function FeedbackList({ snap, ids, limit = 3, kinds }: { snap: Snapshot; 
   );
 }
 
-export const FEEDBACK_LABEL: Record<FeedbackKind, string> = {
+const FEEDBACK_LABEL: Record<FeedbackKind, string> = {
   manager_note: "Manager note",
   buddy_note: "Buddy note",
   day30_survey: "Day-30 survey",
@@ -338,4 +338,4 @@ export const FEEDBACK_LABEL: Record<FeedbackKind, string> = {
   success_measures: "Success measures",
 };
 /** What feedback lists show by default: notes, surveys and check-ins (expectations and success measures have their own card). */
-export const FEEDBACK_LIST_KINDS: FeedbackKind[] = ["manager_note", "buddy_note", "week1_checkin", "day30_survey", "day60_survey", "day90_survey"];
+const FEEDBACK_LIST_KINDS: FeedbackKind[] = ["manager_note", "buddy_note", "week1_checkin", "day30_survey", "day60_survey", "day90_survey"];

@@ -10,14 +10,14 @@ import { parseJsonObject } from "@/lib/agents/insight";
 import { llmReject } from "@/lib/llmReject";
 import { bankFor, generateQuestions, grade, pickQuestions, publicQuestions, rng } from "@/lib/quiz";
 import { simStamp } from "@/lib/timeline";
-import type { DocumentRow, Employee, QuizQuestion, Task } from "@/lib/types";
+import type { DocumentRow, QuizQuestion, Task } from "@/lib/types";
 import { passMarkPct, quizPassed, VERIFY } from "@/lib/verification";
 import { ActionError, afterTaskChange, eventRow, load, TASK_CONFLICT } from "./actions";
 import { getLlm } from "./llm";
 import { getStore, StoreConflict, type Store } from "./store";
 
-export const OVERVIEW_DOC = "doc_business";
-export const OVERVIEW_KEY = "functional_overview";
+const OVERVIEW_DOC = "doc_business";
+const OVERVIEW_KEY = "functional_overview";
 
 interface SummaryRow {
   id: string;
@@ -131,7 +131,7 @@ async function secondOpinion(reviewer: LlmProvider, system: string, user: string
 }
 
 /** The question pool: cached AI questions (grounded + reviewed), else generated now and saved, else the bank. */
-export async function overviewQuestions(store: Store, llm: LlmProvider = getLlm("quizzes"), reviewer: LlmProvider = getLlm("review")): Promise<{ pool: QuizQuestion[]; source: "llm" | "bank" }> {
+async function overviewQuestions(store: Store, llm: LlmProvider = getLlm("quizzes"), reviewer: LlmProvider = getLlm("review")): Promise<{ pool: QuizQuestion[]; source: "llm" | "bank" }> {
   const doc = await overviewDoc(store);
   const cached = await soft(store.get<{ id: string; questions: QuizQuestion[] }>("quiz_cache", keyOf(doc)), null);
   if (cached && cached.questions.length >= VERIFY.MIN_QUESTIONS) return { pool: cached.questions, source: "llm" };
@@ -220,6 +220,3 @@ export async function submitOverviewCheck(input: { actorId: string; attemptId: s
   await afterTaskChange(store, today);
   return { score, total, passed, passMarkPct: passMarkPct("quiz"), results, taskId: task.id };
 }
-
-export type OverviewView = Awaited<ReturnType<typeof overviewView>>;
-export type { Employee };

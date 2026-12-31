@@ -37,11 +37,11 @@ export function timingLabel(start: number, end: number): string {
 }
 
 /** Which timeline columns an activity spans. */
-export const columnsOf = (start: number, end: number): ColumnId[] => TIMELINE.filter((c) => start <= c.to && end >= c.from).map((c) => c.id);
+const columnsOf = (start: number, end: number): ColumnId[] => TIMELINE.filter((c) => start <= c.to && end >= c.from).map((c) => c.id);
 /** The column for a journey day ("You are here"). */
 export const columnForDay = (day: number): ColumnId => TIMELINE.find((c) => day >= c.from && day <= c.to)!.id;
 
-export type ChipKind = "not_started" | "in_progress" | "completed" | "not_needed";
+type ChipKind = "not_started" | "in_progress" | "completed" | "not_needed";
 export interface StatusChip {
   kind: ChipKind;
   label: string;

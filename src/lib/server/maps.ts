@@ -10,7 +10,7 @@
 import "server-only";
 import { AREAS, OFFICE, type Area } from "@/lib/arrival";
 
-export interface LiveArea {
+interface LiveArea {
   id: string;
   metroMin: number | null;
   cabMin: number | null;
@@ -29,7 +29,7 @@ type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 const mask = (s: string, key: string) => (key ? s.split(key).join("[key]") : s).replace(/key=[^&\s]+/g, "key=[key]").slice(0, 160);
 
 /** Next weekday 09:00 IST, as a Unix time (for a typical morning commute). */
-export function nextMorning(now = new Date()): number {
+function nextMorning(now = new Date()): number {
   const d = new Date(now.getTime());
   for (let i = 1; i <= 7; i++) {
     const c = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + i, 3, 30)); // 09:00 IST = 03:30 UTC

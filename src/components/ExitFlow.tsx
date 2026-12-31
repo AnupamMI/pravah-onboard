@@ -34,7 +34,7 @@ import { Empty, Metric, MetricStrip, PageHeader, PersonRow, Section } from "./ui
 const field = "block space-y-1";
 const first = (e: Pick<Employee, "name">) => e.name.split(" ")[0];
 
-export function ExitChip({ exit, today }: { exit: ExitRecord; today: string }) {
+function ExitChip({ exit, today }: { exit: ExitRecord; today: string }) {
   const st = exitState(exit, today);
   return <span className={`chip normal-case tracking-normal ${st === "leaving" ? "bg-warn-soft" : "bg-neutral-soft"}`}>{EXIT_STATE_LABEL[st]}</span>;
 }

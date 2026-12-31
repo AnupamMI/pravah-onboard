@@ -267,7 +267,7 @@ export function TaskEvidence({ task, snap, me, onOpenDoc }: { task: Task; snap: 
 type Started = { attemptId: string; check: string; questions: { id: string; q: string; options: string[]; doc_id: string; kind?: "scenario"; situation?: string; chip?: string }[]; passMarkPct: number; needsAck: boolean; source: "llm" | "bank"; attemptNo: number; timeLimitS: number };
 type Result = { score: number; total: number; passed: boolean; passMarkPct: number; missingAck: boolean; durationS: number; fast: boolean; results: GradedQuestion[] };
 
-export function QuizDialog({ task, me, onClose }: { task: Task; me: Employee; onClose: () => void }) {
+function QuizDialog({ task, me, onClose }: { task: Task; me: Employee; onClose: () => void }) {
   const { post, notify } = useData();
   const [quiz, setStarted] = useState<Started | null>(null);
   const [answers, setAnswers] = useState<(number | null)[]>([]);

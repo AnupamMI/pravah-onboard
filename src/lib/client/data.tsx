@@ -17,7 +17,7 @@ import { AUTOPILOT_ACTOR, AUTOPILOT_NAME } from "@/lib/autopilot";
 const REALTIME_TABLES = ["tasks", "feedback", "nudges", "events", "agent_messages", "app_clock", "pulses"] as const;
 
 /** POSTs that only read (or end the preview): allowed while the time slider previews another date. */
-export const PREVIEW_OK = new Set(["/api/clock", "/api/assistant", "/api/attention-insights", "/api/expectations", "/api/review", "/api/verify"]);
+const PREVIEW_OK = new Set(["/api/clock", "/api/assistant", "/api/attention-insights", "/api/expectations", "/api/review", "/api/verify"]);
 
 /** True when this write must wait: the browser previews another date (the server refuses it too). */
 export function blockedByPreview(snap: Pick<Snapshot, "preview"> | null, url: string, read?: boolean): boolean {

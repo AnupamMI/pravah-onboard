@@ -11,7 +11,7 @@ import { getStore, type Store } from "./store";
 /** Budgets and limits run on the real calendar day (UTC), not the simulated demo date. */
 export const realDay = (now: Date = new Date()) => now.toISOString().slice(0, 10);
 
-export class BudgetError extends Error {
+class BudgetError extends Error {
   budget = true;
   constructor() {
     super(BUDGET_REASON);
@@ -19,7 +19,7 @@ export class BudgetError extends Error {
 }
 
 /** Calls made today across all features. */
-export async function callsToday(store: Store = getStore(), day = realDay()): Promise<number> {
+async function callsToday(store: Store = getStore(), day = realDay()): Promise<number> {
   const rows = await store.all<UsageRow>("ai_usage");
   return rows.filter((r) => String(r.day).slice(0, 10) === day && isFeatureKey(r.key)).reduce((s, r) => s + Number(r.calls ?? 0), 0);
 }
@@ -33,7 +33,7 @@ export async function usageSummary(store: Store = getStore()): Promise<UsageSumm
 }
 
 /** Count something without failing the caller (usage is bookkeeping, never a reason to break a feature). */
-export async function recordUsage(feature: AiFeature | `user:${string}` | `model:${string}` | `setup:${string}`, delta: Parameters<Store["bumpUsage"]>[2], store: Store = getStore()): Promise<void> {
+async function recordUsage(feature: AiFeature | `user:${string}` | `model:${string}` | `setup:${string}`, delta: Parameters<Store["bumpUsage"]>[2], store: Store = getStore()): Promise<void> {
   try {
     await store.bumpUsage(realDay(), feature, delta);
   } catch (e) {

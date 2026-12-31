@@ -185,7 +185,6 @@ function OpenBook({ book, phase, source, onOpened, onClose, onClosed }: OpenProp
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
   // Closing: the cover shuts, the book goes back to its place, the room comes back.

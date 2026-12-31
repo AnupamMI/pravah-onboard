@@ -11,7 +11,7 @@ export const LETTER_LABEL: Record<LetterType, string> = { relieving_letter: "Rel
 
 /** Letters are issued by a fictional company: a letter naming a real employer could be passed off as genuine. */
 export const LETTER_ISSUER = { name: "Pravah Demo Company", code: "PDC", note: "Fictional sample company · not a real document" } as const;
-export const SIGNATORY = "Authorised signatory (sample)";
+const SIGNATORY = "Authorised signatory (sample)";
 
 export interface LetterTemplate {
   title: string;

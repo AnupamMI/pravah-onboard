@@ -77,14 +77,14 @@ export function GlidePill({ active, className }: { active: string | null; classN
 
 // ------------------------------------------------------------------ ProgressButton
 export type Phase = "idle" | "working" | "done" | "error";
-export const DONE_MS = 1500;
-export const ERROR_MS = 4000;
+const DONE_MS = 1500;
+const ERROR_MS = 4000;
 
 /**
  * idle → working (while `busy`) → done for 1.5 s, or error for 4 s if `failed` → idle. Pure transitions on the
  * `busy` edge, so it works for a local request and for a server run that other tabs can start too.
  */
-export function usePhase(busy: boolean, failed: boolean): Phase {
+function usePhase(busy: boolean, failed: boolean): Phase {
   const [prevBusy, setPrevBusy] = useState(busy);
   const [settled, setSettled] = useState<"done" | "error" | null>(null);
   // On the busy → idle edge (adjusting state while rendering, not in an effect): done, or error if it failed.
@@ -100,7 +100,7 @@ export function usePhase(busy: boolean, failed: boolean): Phase {
   return busy ? "working" : (settled ?? "idle");
 }
 
-export const PHASE_TEXT = { working: "Working…", done: "Done ✓", error: "Couldn't — try again" } as const;
+const PHASE_TEXT = { working: "Working…", done: "Done ✓", error: "Couldn't — try again" } as const;
 
 /**
  * A button that shows its state inside itself. All labels share one grid cell, so the button keeps the width of
@@ -158,7 +158,7 @@ function PhaseLabel({ phase, icon, children }: { phase: Phase; icon?: React.Reac
 }
 
 // ------------------------------------------------------------------ HoldButton
-export const HOLD_MS = 1000;
+const HOLD_MS = 1000;
 const CONFIRM_MS = 5000;
 
 /**

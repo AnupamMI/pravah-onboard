@@ -62,7 +62,7 @@ export function materialDocs(task: Pick<Task, "activity_id">, activities: Templa
   return [...new Set(ids)].filter((id) => !approved || approved.has(id));
 }
 
-export function materialOpened(task: Pick<Task, "opened_docs">, docs: string[]): boolean {
+function materialOpened(task: Pick<Task, "opened_docs">, docs: string[]): boolean {
   return docs.length > 0 && docs.every((d) => (task.opened_docs ?? []).includes(d));
 }
 
@@ -191,7 +191,7 @@ export function checkName(title: string): string {
 }
 
 // ------------------------------------------------------------------ reading gate
-export function wordCount(text: string): number {
+function wordCount(text: string): number {
   return text.replace(/[#*|`>-]/g, " ").split(/\s+/).filter(Boolean).length;
 }
 

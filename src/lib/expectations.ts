@@ -22,7 +22,7 @@ export const EXPECTATION_QUESTIONS = [
   { key: "unsure", q: "What are you most unsure about?" },
 ] as const;
 export const ROLE_MATCH_Q = "How close is the role to what you expected?";
-export type ExpectationKey = (typeof EXPECTATION_QUESTIONS)[number]["key"];
+type ExpectationKey = (typeof EXPECTATION_QUESTIONS)[number]["key"];
 
 export type AlignmentStatus = "aligned" | "partly" | "gap";
 export const ALIGNMENT_LABEL: Record<AlignmentStatus, string> = { aligned: "Aligned", partly: "Partly aligned", gap: "Gap" };

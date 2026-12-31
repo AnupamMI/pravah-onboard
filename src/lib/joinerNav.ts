@@ -4,10 +4,10 @@
 // Cards that only make sense on some days are left out of the menu on the other days (same conditions as the page).
 import { ARRIVAL } from "./arrival";
 import { journeyDay } from "./dates";
-import { sectionIds, type NavConfig, type NavGroup } from "./sectionNav";
+import type { NavConfig, NavGroup } from "./sectionNav";
 import type { Employee, Snapshot } from "./types";
 
-export type JoinerGroupId = "home" | "learn" | "people" | "voice" | "progress";
+type JoinerGroupId = "home" | "learn" | "people" | "voice" | "progress";
 
 /** Which day-dependent cards the page shows (the same conditions as src/components/JoinerDashboard.tsx). */
 export interface JoinerNavFlags {
@@ -101,7 +101,6 @@ export function joinerNav(f: JoinerNavFlags): NavConfig {
 
 /** Every item that can appear (the tour resolves its targets against this). */
 export const JOINER_NAV_ALL: NavConfig = { name: "Your", groups: ALL_GROUPS, defaultSection: JOINER_DEFAULT_SECTION, views: JOINER_VIEWS };
-export const JOINER_SECTION_IDS = sectionIds(ALL_GROUPS);
 
 const OPEN = (status: string) => status !== "completed" && status !== "not_needed";
 

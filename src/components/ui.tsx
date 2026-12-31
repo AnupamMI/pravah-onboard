@@ -22,7 +22,7 @@ export const STATUS_COLOR: Record<VisualStatus, string> = {
   not_started: "var(--neutral)",
   not_needed: "var(--neutral)",
 };
-export const STATUS_TINT: Record<VisualStatus, string> = {
+const STATUS_TINT: Record<VisualStatus, string> = {
   completed: "bg-ok-soft",
   in_progress: "bg-accent-soft",
   awaiting_verification: "bg-warn-soft",
@@ -298,7 +298,7 @@ export function StatusControl({ task, onChange, options = ["not_started", "in_pr
 
 // ------------------------------------------------------------------ health
 export const BAND_COLOR: Record<Band, string> = { on_track: "var(--ok)", watch: "var(--warn)", needs_support: "var(--bad)" };
-export const BAND_TINT: Record<Band, string> = { on_track: "bg-ok-soft", watch: "bg-warn-soft", needs_support: "bg-bad-soft" };
+const BAND_TINT: Record<Band, string> = { on_track: "bg-ok-soft", watch: "bg-warn-soft", needs_support: "bg-bad-soft" };
 export const HEALTH_DISCLAIMER = "Early-warning indicator, not a performance judgement.";
 
 export function BandChip({ band }: { band: Band }) {
@@ -320,7 +320,7 @@ export function mainReason(health: Health): string | null {
   return top ? `${top.label} — ${top.detail}` : null;
 }
 /** Footnote when the floor applies: "Signals add up to 94; scores never go below 20, so the score shows 20." */
-export function floorNote(health: Health): string | null {
+function floorNote(health: Health): string | null {
   if (!health.signals.some((s) => s.key === "floor")) return null;
   const lost = scoreSignals(health).reduce((t, s) => t - s.points, 0);
   return `Signals add up to ${lost}; scores never go below ${HEALTH.FLOOR}, so the score shows ${health.score}.`;

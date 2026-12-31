@@ -68,7 +68,7 @@ type Variant = {
   extra?: ActivityDef[];
 };
 
-export const VARIANTS: Variant[] = [
+const VARIANTS: Variant[] = [
   { template: { id: "tpl_default", name: "AceVector 90-day plan", match_rules: {}, is_default: true } },
   {
     template: { id: "tpl_tech", name: "Technology 90-day plan", match_rules: { department: "Technology" }, is_default: false },
