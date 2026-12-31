@@ -8,6 +8,7 @@ import { asOf } from "@/lib/timeline";
 import { requestPreview } from "./requestPreview";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildSeed } from "@/data/seed";
+import { PAST_COHORT } from "@/data/pastCohort";
 import { seedScenarioBank } from "@/data/scenarioSeed";
 import type { DemoSeed } from "@/data/seedPayload";
 import type { ExitRecord, Meeting, PodMember, PolicyVersion, PrejoinDoc, Pulse, QuizAttemptSummary, Snapshot } from "@/lib/types";
@@ -29,7 +30,7 @@ export type Table =
   | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "scenario_bank" | "anon_questions"
   | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members" | "exits" | "exit_surveys" | "relocations" | "arrival_checkins"
   | "issued_documents" | "policy_versions" | "prejoin_documents"
-  | "circle_profiles" | "circle_intros" | "circle_posts" | "circle_reports" | "meetings" | "app_settings" | "ai_drafts";
+  | "circle_profiles" | "circle_intros" | "circle_posts" | "circle_reports" | "meetings" | "app_settings" | "ai_drafts" | "past_cohort" | "learning_plans";
 
 type Row = Record<string, unknown> & { id?: string | number };
 /** Where a meeting must still be for a write to go ahead (its slot, and optionally its status). */
@@ -251,7 +252,7 @@ function rpcCheck(res: { error: { message: string; code?: string } | null }, wha
 // ------------------------------------------------------------------ In-memory
 type Mem = Record<Table, Row[]>;
 /** What a demo reset (db:reset, the nightly reset) keeps: AI output, real quota use and the AI audit. */
-export const RESET_KEEPS = new Set<Table>(["quiz_cache", "scenario_bank", "ai_cache", "ai_usage", "ai_calls"]);
+export const RESET_KEEPS = new Set<Table>(["quiz_cache", "scenario_bank", "ai_cache", "ai_usage", "ai_calls", "past_cohort"]);
 const g = globalThis as unknown as { __pravahMem?: Mem };
 
 export function freshMemory(): Mem {
@@ -275,6 +276,10 @@ export function freshMemory(): Mem {
     arrival_checkins: clone(s.arrival_checkins) as unknown as Row[],
     meetings: clone(s.meetings) as unknown as Row[],
     ai_drafts: clone(s.ai_drafts) as unknown as Row[],
+    // Fictional earlier cohort (demo data): static, the same rows as migration 027.
+    past_cohort: clone(PAST_COHORT) as unknown as Row[],
+    // Saved AI learning plans (made on demand; none in the seed).
+    learning_plans: [],
     issued_documents: [],
     policy_versions: [],
     prejoin_documents: [],
@@ -332,6 +337,7 @@ export function memoryStore(mem: Mem): Store {
         for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses", "pod_members", "exits", "relocations", "arrival_checkins", "issued_documents", "prejoin_documents", "circle_profiles"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
         mem.meetings = mem.meetings.filter((r) => r.joiner_id !== id);
         mem.ai_drafts = mem.ai_drafts.filter((r) => r.joiner_id !== id);
+        mem.learning_plans = mem.learning_plans.filter((r) => r.joiner_id !== id);
         mem.circle_intros = mem.circle_intros.filter((r) => r.from_id !== id && r.to_id !== id);
         const gone = new Set(mem.circle_posts.filter((r) => r.author_id === id).map((r) => r.id));
         mem.circle_posts = mem.circle_posts.filter((r) => !gone.has(r.id as string) && !gone.has(r.parent_id as string));

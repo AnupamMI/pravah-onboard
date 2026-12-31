@@ -1,6 +1,6 @@
 "use client";
 // HR · AI tab: the AI core, agent findings, the approval queue, the AI summary, the Control Room link and activity.
-import { ArrowRight, Cpu, Sparkles } from "lucide-react";
+import { ArrowRight, Cpu, History, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { latestInsight } from "@/lib/agents/view";
 import { whoNeedsAttention } from "@/lib/attention";
@@ -9,6 +9,7 @@ import type { Snapshot } from "@/lib/types";
 import type { JoinerSummary } from "@/lib/views";
 import { AgentBoard, AgentChip, ApprovalQueue } from "../Agents";
 import { AiCoreCard } from "../AiCoreCard";
+import { WhatWorkedPanel } from "../PastCohort";
 import { ActivityPanel } from "../shared";
 import { Tip, TipBody } from "../Tip";
 import { Empty, HealthBadge, Section } from "../ui";
@@ -34,6 +35,9 @@ export default function AiTab({ snap, me, all }: HrTabProps) {
         <Link href={`/hr/ai?as=${me.id}`} className="btn-primary w-fit">
           Open the AI Control Room <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
+      </Section>
+      <Section title="What worked for past joiners" subtitle="Onboarding habits that went with good outcomes, computed in code" icon={History}>
+        <WhatWorkedPanel snap={snap} me={me} />
       </Section>
       <ActivityPanel snap={snap} me={me} limit={4} />
     </>

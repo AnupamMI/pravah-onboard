@@ -15,6 +15,7 @@ export const MEETING_KIND_LABEL: Record<MeetingKind, string> = {
   check_in_60: "Day-60 check-in",
   check_in_90: "Day-90 check-in",
   cohort: "Joining cohort",
+  shadowing: "Role shadowing",
 };
 export const MEETING_STATUS_LABEL: Record<MeetingStatus, string> = { scheduled: "Scheduled", postponed: "Moved", cancelled: "Cancelled", done: "Done" };
 

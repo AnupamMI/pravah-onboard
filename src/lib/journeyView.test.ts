@@ -137,8 +137,8 @@ describe("Your first 90 days — the table", () => {
     expect(Object.keys(PLAN_AI).sort()).toEqual([...ACTIVITY_KEYS].sort());
     const rows = journeyRows(person("emp_sneha"), seed.tasks, seed.activities, seed.today);
     for (const r of rows) expect(r.ai, r.key).toBe(PLAN_AI[r.key].live ? PLAN_AI[r.key].ai : null);
-    expect(liveAiKeys()).toEqual(["joining_docs", "welcome_email", "manager_brief", "success_measures", "mgr_buddy_calls", "readiness", "business_orientation", "buddy_lunch", "support_directory", "posh_pii", "job_training", "kra", "survey30", "milestone90", "survey90"]);
-    expect(rows.filter((r) => r.ai === null).map((r) => r.key)).toEqual(["welcome_essentials", "workspace_setup", "role_shadowing", "functional_overview", "cohort_ceo", "go_live", "skip_level"]);
+    expect(liveAiKeys()).toEqual(["joining_docs", "welcome_email", "manager_brief", "success_measures", "mgr_buddy_calls", "readiness", "business_orientation", "buddy_lunch", "support_directory", "posh_pii", "job_training", "kra", "role_shadowing", "go_live", "survey30", "milestone90", "survey90"]);
+    expect(rows.filter((r) => r.ai === null).map((r) => r.key)).toEqual(["welcome_essentials", "workspace_setup", "functional_overview", "cohort_ceo", "skip_level"]);
   });
 });
 

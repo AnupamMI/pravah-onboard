@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { demoSeed } from "@/data/seedPayload";
 import { testDb } from "@/test/pgHarness";
 
-const DEMO_TABLES = ["employees", "journey_templates", "template_activities", "tasks", "feedback", "documents", "anon_questions", "pulses", "pod_members", "quiz_attempts", "relocations", "arrival_checkins", "app_clock", "nudges", "agent_messages", "exits", "exit_surveys", "issued_documents", "policy_versions", "prejoin_documents", "circle_profiles", "circle_intros", "circle_posts", "circle_reports", "meetings", "app_settings", "ai_drafts"];
+const DEMO_TABLES = ["employees", "journey_templates", "template_activities", "tasks", "feedback", "documents", "anon_questions", "pulses", "pod_members", "quiz_attempts", "relocations", "arrival_checkins", "app_clock", "nudges", "agent_messages", "exits", "exit_surveys", "issued_documents", "policy_versions", "prejoin_documents", "circle_profiles", "circle_intros", "circle_posts", "circle_reports", "meetings", "app_settings", "ai_drafts", "learning_plans", "past_cohort"];
 // Columns filled by now() at insert time differ between two loads by design.
 const VOLATILE = new Set(["created_at", "updated_at", "at", "reviewed_at"]);
 

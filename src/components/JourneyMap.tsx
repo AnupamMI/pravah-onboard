@@ -5,7 +5,8 @@
 // alternative (Map | Table toggle).
 import { BadgeCheck, Check, CircleDashed, Circle, Flag, Gift, Loader, Lock, MapPin, Sparkles, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
-import { CERTIFICATE, roleTip, WELCOME_KIT } from "@/data/milestoneRewards";
+import { CERTIFICATE, WELCOME_KIT } from "@/data/milestoneRewards";
+import { mapTip } from "@/lib/pastCohort";
 import { formatDate, journeyDay } from "@/lib/dates";
 import { boxState, desktopPoints, edgeAlign, hereAfter, herePoint, journeyViewKey, journeyViews, MAP_STAGES, mapMotion, mapNodes, mobilePoints, pathThrough, STOP_LABEL, stopState, type MapBox, type MapNode, type StopState } from "@/lib/journeyMap";
 import { journeyRows, youAreHere, type JourneyRow } from "@/lib/journeyView";
@@ -336,11 +337,11 @@ function BoxButton({ box, i, rows, snap, joiner, onKey, animate }: NodeProps & {
 
 function Reward({ box, snap, joiner }: { box: MapBox; snap: Snapshot; joiner: Employee }) {
   if (box.reward === "tip") {
-    const tip = roleTip(joiner.designation, joiner.department);
+    const tip = mapTip(joiner.designation, joiner.department);
     return (
       <blockquote className="border-l-4 border-accent pl-3">
-        <p>“{tip.text}”</p>
-        <footer className="meta mt-1">— {tip.from}</footer>
+        <p>{tip.source === "pattern" ? "Tip from past joiners: " : ""}“{tip.text}”</p>
+        <footer className="meta mt-1" data-tip-source={tip.source}>— {tip.from}</footer>
       </blockquote>
     );
   }

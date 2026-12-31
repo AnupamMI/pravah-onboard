@@ -11,6 +11,8 @@ import { z } from "zod";
 import { hashKey } from "./aiUsage";
 import { formatDate, journeyDay } from "./dates";
 import { learningItems, todaysLearning } from "./paced";
+import { behindPattern } from "./pastCohort";
+import type { PastJoiner } from "@/data/pastCohort";
 import type { DocumentRow, Employee, Feedback, Pulse, QuizQuestion, Task, TemplateActivity } from "./types";
 
 export const RECOMMEND = {
@@ -63,6 +65,9 @@ export interface RecInput {
   attempts: AttemptForRec[];
   pulses: Pulse[];
   feedback: Feedback[];
+  /** The fictional earlier cohort (src/data/pastCohort.ts). When given, one more rule: a step the joiner is behind on,
+   *  that went with good outcomes for past joiners (lowest priority, after everything above). */
+  pastCohort?: PastJoiner[];
 }
 
 /** Topics a low pulse or survey can mention → the document that helps. Phrases are what the reason says. */
@@ -226,7 +231,34 @@ export function recommendFor(input: RecInput): Recommendation[] {
   topicRecs(input, taken).forEach(add);
   add(buddyRec(input));
   nextRecs(input, taken).forEach(add);
+  // Behind a success pattern: the step that worked for past joiners. Already recommended → its Why names the
+  // pattern instead (same place in the list); otherwise it's added last, if there's room.
+  const p = patternRec(input);
+  if (p) {
+    const i = out.findIndex((r) => r.id === `task:${p.taskId}`);
+    if (i >= 0) out[i] = { ...out[i], why: p.rec.why, why_rules: p.rec.why_rules, why_manager: p.rec.why_manager };
+    else add(p.rec);
+  }
   return out;
+}
+
+/** Behind a success pattern of past joiners (e.g. shadowing not started by Day 20): recommend that step, with a Why
+ *  naming the pattern and its sample size. */
+function patternRec(input: RecInput): { taskId: string; rec: Recommendation } | null {
+  if (!input.pastCohort) return null;
+  const b = behindPattern(input.joiner, input.tasks, input.today, input.pastCohort);
+  if (!b) return null;
+  const p = b.pattern;
+  const whoDid = p.scope === "All departments" ? "Past joiners" : `Past ${p.scope} joiners`;
+  const rec = make(
+    "next",
+    `pattern:${p.id}`,
+    b.task.title,
+    {},
+    (v) => `${whoDid} who ${p.label} onboarded well ${p.pWith}% vs ${p.pWithout}% (${p.nWith} vs ${p.nWithout} joiners); ${v.yourL === "your" ? "you're" : `${v.you} is`} on Day ${dayOf(input.joiner, input.today)}.`,
+    input.joiner,
+  );
+  return { taskId: b.task.id, rec };
 }
 
 // ------------------------------------------------------------------ LLM wording (optional)

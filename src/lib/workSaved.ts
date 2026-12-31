@@ -19,6 +19,9 @@ export const MINUTES_PER_TASK = {
   manager_brief: 30,
   success_measures: 30,
   kra: 20,
+  mentor_suggestion: 15,
+  learning_plan: 45,
+  readiness: 20,
 } as const;
 export type WorkKind = keyof typeof MINUTES_PER_TASK;
 
@@ -35,8 +38,11 @@ export const WORK_LABEL: Record<WorkKind, { one: string; many: string; assumptio
   manager_brief: { one: "manager brief drafted", many: "manager briefs drafted", assumption: "writing a one-page brief for the hiring manager" },
   success_measures: { one: "set of success measures drafted", many: "sets of success measures drafted", assumption: "drafting 30/60/90-day success measures for a role" },
   kra: { one: "KRA draft written", many: "KRA drafts written", assumption: "turning success measures into 3–5 KRAs" },
+  mentor_suggestion: { one: "mentor suggested", many: "mentors suggested", assumption: "finding a mentor in the same role who onboarded well and opted in" },
+  learning_plan: { one: "learning plan generated", many: "learning plans generated", assumption: "building a role learning plan with resources and a short check" },
+  readiness: { one: "go-live readiness assessed", many: "go-live readiness assessments", assumption: "pulling together a joiner's Day-30 go-live evidence" },
 };
-export const WORK_ORDER: WorkKind[] = ["reminder", "plan_change", "knowledge_check", "scenario", "question", "reschedule", "risk_flag", "auto_approved", "welcome_email", "manager_brief", "success_measures", "kra"];
+export const WORK_ORDER: WorkKind[] = ["reminder", "plan_change", "knowledge_check", "scenario", "question", "reschedule", "risk_flag", "auto_approved", "welcome_email", "manager_brief", "success_measures", "kra", "mentor_suggestion", "learning_plan", "readiness"];
 /** Pre-joining pack drafts counted on the card (src/lib/prejoinPack.ts). */
 export const PACK_WORK = ["welcome_email", "manager_brief", "success_measures", "kra"] as const;
 
@@ -65,6 +71,9 @@ export interface WorkInput {
   runBands: Record<string, Record<string, { band: string }>>;
   /** Pre-joining pack drafts (real time; the seeded ones are left out). Optional for older callers. */
   drafts?: { kind: string; created_at: string; seeded?: boolean }[];
+  /** Past-cohort learning: mentor suggestions and open readiness assessments now (src/lib/pastCohort.ts learningWork),
+   *  and saved learning plans (real time). Optional for older callers. */
+  learning?: { mentorSuggestions: number; readinessAssessments: number; plans: { created_at: string }[] };
 }
 
 export interface WorkSummary {
@@ -104,6 +113,9 @@ export function summariseWork(input: WorkInput): WorkSummary {
     auto_approved: input.events.filter((e) => (e.action === "nudge.auto_approved" || e.action === "draft.auto_approved") && inDemo(evDay(e))).length,
     // Drafts carry only the real time (like scenarios): the last 7 real days. One per joiner and kind (a rewrite isn't counted again).
     ...(Object.fromEntries(PACK_WORK.map((k) => [k, (input.drafts ?? []).filter((d) => d.kind === k && !d.seeded && inReal(day(d.created_at))).length])) as Record<(typeof PACK_WORK)[number], number>),
+    mentor_suggestion: input.learning?.mentorSuggestions ?? 0,
+    learning_plan: (input.learning?.plans ?? []).filter((p) => inReal(day(p.created_at))).length,
+    readiness: input.learning?.readinessAssessments ?? 0,
   };
   const minutes = WORK_ORDER.reduce((m, k) => m + counts[k] * MINUTES_PER_TASK[k], 0);
   const approvals = input.events.filter((e) => APPROVAL_ENTITIES.has(e.entity) && APPROVAL_ACTIONS.has(e.action) && isPersonActor(e.actor) && inDemo(evDay(e)));

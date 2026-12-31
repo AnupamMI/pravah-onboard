@@ -32,6 +32,7 @@ import { ActivityPanel, FeedbackForm, FeedbackList } from "./shared";
 import { GroupedPending, shortDue } from "./TaskList";
 import { RecommendationLine, useRecommendations } from "./Recommended";
 import { FirstNinetyDaysButton } from "./FirstNinetyDays";
+import { JoinerLearningLine } from "./PastCohort";
 import { PrejoinPackButton } from "./PrejoinPack";
 import type { Recommendation } from "@/lib/recommend";
 import { InfoButton, Tip, TipBody } from "./Tip";
@@ -281,6 +282,7 @@ function JoinerCard({ s, snap, me, recs, onFeedback }: { s: JoinerSummary; snap:
         </p>
       )}
       <RecommendationLine items={recs} />
+      <JoinerLearningLine snap={snap} me={me} joiner={s.joiner} />
       <div className="mt-auto space-y-2">
         <PrepareReviewButton snap={snap} viewer={me} joiner={s.joiner} className="w-full" />
         <FirstNinetyDaysButton snap={snap} viewer={me} joiner={s.joiner} className="w-full" />

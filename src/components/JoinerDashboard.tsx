@@ -28,6 +28,7 @@ import { PodCard } from "./Pods";
 import { ActivityPanel, DocViewer, FeedbackList, type ReadStats } from "./shared";
 import { TaskList } from "./TaskList";
 import { RecommendedCard } from "./Recommended";
+import { MyRoleLearning } from "./PastCohort";
 import { MyPrejoinPack } from "./PrejoinPack";
 import { FirstNinetyDays } from "./FirstNinetyDays";
 import { InfoButton, Tip, TipBody } from "./Tip";
@@ -88,6 +89,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
       </div>
 
       {s.day > 0 && <RecommendedCard snap={snap} me={me} onOpen={openDoc} />}
+      {s.day > 0 && <MyRoleLearning snap={snap} me={me} onOpenDoc={openDoc} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
         <Section title="This week" subtitle="What to do next — the most urgent first" icon={ClipboardList} info="this_week" className="lg:col-span-2">

@@ -16,6 +16,7 @@ AI-native 90-day onboarding, built for the AceVector challenge: three connected 
 7. Sneha's page › **Recommended for you**: up to 3 items, each with a "Why:" built from her data (a low Day-30 survey and pulses, "Not really" to having someone to ask). Ananya sees the same reasons on Sneha's card. On `/hr`, **AI did this for you** counts the last 7 days' AI work, with "≈ hours saved" at fixed, listed minutes per task (hover the ⓘ).
 8. The top of Sneha's page, **Your first 90 days**: AceVector's 22-activity plan as her table — what to expect, what Pravah's AI does (only what works today), a timeline with "You are here" on Day 31, her status per row (13 overdue), and "By Day 90, you will…". Managers and HR open it from **First 90 days**. Joiners see it first as a **Map** (Map | Table): a winding path through four stages, "You are here", and four mystery boxes — Rohan has three open (a past joiner's tip, the welcome kit, his cohort invite); Sneha's are all locked.
 9. HR › **Add new joiner** → the agent drafts the **pre-joining pack** at once: welcome email, manager brief, 30/60/90 success measures, KRAs, manager & buddy call slots and the IT readiness reminder (AI-written, or the rules if the AI is offline or a draft fails the checks). Open it from **Pre-joining pack** on the joiner's card or **Draft with AI** on a pre-joining task: edit, approve, regenerate. The seeded joiners show theirs "written by rules (demo seed)"; Aarav sees his welcome email and confirmed KRAs on his page.
+10. HR › AI › **What worked for past joiners**: onboarding habits that went with good outcomes in a *fictional earlier cohort (demo data)*, each with its lift and sample size, and "correlation, not proof". Neha's card for Priya suggests a mentor in her role (who opted in) with the reason and **Book shadowing session**; Aarav's and Sneha's cards show **go-live readiness** against successful past joiners — Rahul or Ananya approves go-live or extends it. Joiners get **Learn your role**: a learning plan from the approved learning path ("Make my plan with AI"), a practice checklist with its sources and their mentor's name.
 
 The demo is shared — the time slider is per browser, so use it freely; please try write actions on Aarav or Kabir.
 
@@ -29,7 +30,7 @@ The demo is shared — the time slider is per browser, so use it freely; please 
 npm install
 cp .env.example .env.local   # optional: leave it empty → in-memory store, AI offline, every feature still works
 npm run dev                  # http://localhost:3000 · /demo for three panes
-npm test                     # 708 tests · npm run lint · npm run typecheck
+npm test                     # 737 tests · npm run lint · npm run typecheck
 ```
 
 With Supabase: fill in the Supabase variables, then `npm run db:reset` (schema + seed). More in [Setup](docs/ARCHITECTURE.md#setup).

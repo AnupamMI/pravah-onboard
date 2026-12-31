@@ -97,12 +97,12 @@ describe("nightly demo reset", () => {
     expect(p.links.length).toBeGreaterThan(0);
     expect(p.employees.every((e) => e.manager_id === null && e.buddy_id === null)).toBe(true);
     expect(p.today).toBe(DEMO_TODAY);
-    expect([...RESET_KEEPS].sort()).toEqual(["ai_cache", "ai_calls", "ai_usage", "quiz_cache", "scenario_bank"]);
+    expect([...RESET_KEEPS].sort()).toEqual(["ai_cache", "ai_calls", "ai_usage", "past_cohort", "quiz_cache", "scenario_bank"]);
   });
 
   it("the SQL keeps the same tables as schema.sql's reset, and only the service role can run it", () => {
-    // The newest demo_reset (026 adds ai_drafts, 024 app_settings, 021 meetings); 019 still holds the helper and its revoke.
-    const m = readFileSync("supabase/migrations/026_ai_drafts.sql", "utf8") + readFileSync("supabase/migrations/019_demo_reset.sql", "utf8");
+    // The newest demo_reset (027 adds learning_plans, 026 ai_drafts, 024 app_settings, 021 meetings); 019 still holds the helper and its revoke.
+    const m = readFileSync("supabase/migrations/027_past_cohort.sql", "utf8") + readFileSync("supabase/migrations/019_demo_reset.sql", "utf8");
     const schema = readFileSync("supabase/schema.sql", "utf8").replace(/\r\n/g, "\n");
     const dropped = /drop table if exists ([^;]+?) cascade;/.exec(schema)![1].split(",").map((t) => t.trim()).sort();
     const truncated = /truncate ([^;]+);/.exec(m.slice(m.indexOf("create or replace function demo_reset")))![1].split(",").map((t) => t.trim()).sort();

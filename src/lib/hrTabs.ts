@@ -57,6 +57,7 @@ export const HR_TABS: HrTab[] = [
       { id: "approvals", title: "Approval queue" },
       { id: "ai-summary-and-interventions", title: "AI summary & interventions" },
       { id: "ai-control-room", title: "AI Control Room" },
+      { id: "what-worked-for-past-joiners", title: "What worked for past joiners" },
       { id: "activity", title: "Activity" },
     ],
   },

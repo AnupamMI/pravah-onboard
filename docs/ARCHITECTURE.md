@@ -15,7 +15,7 @@ How Pravah Onboard is built, every feature in detail, setup and deployment, the 
 | **AI layer** | Groq (gpt-oss-120b / 20b, qwen backup) → optional Gemini → deterministic rules. The LLM only explains, summarises, answers and drafts; it never decides a number. Every call is audited (HR › AI Control Room, optional Langfuse) · [details](AI.md#rules-vs-llm) |
 | **Guardrails** | Every score shows its signals ("Why?"). Agents only propose; messages, escalations and plan changes need a human approval click (HR's optional Autopilot approves only low-risk reminders to joiners, buddy check-ins and welcome emails, and is off by default). Document answers are grounded or "I don't know — ask {owner}". No key or a failed call → the same feature with an "AI offline" badge |
 | **Simulated** | Sending: approved reminders, escalations and letters are marked **"Demo — not really sent"**. Also the date, the HRMS check-in times and the documents' content · [full table](#built-vs-simulated) · [known limitations](../README.md#known-limitations--next-steps) |
-| **Tests** | 708 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
+| **Tests** | 737 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
 
 ## Problem and users
 
@@ -89,6 +89,8 @@ flowchart LR
 | `ai_calls` | AI audit: one row per LLM call, cache hit, validation reject or fallback — feature, model, prompt version, latency, tokens, outcome, reasons, `run_id`, `actor_role` (a role, **no person id column**), masked input/output previews (≤ 300 chars). Kept across `db:reset`. Server only. See "AI audit & observability" |
 | `app_clock` | The simulated "today" |
 | `meetings` | A joiner's first-90-day meetings: `kind` (hr_session / manager_1on1 / buddy_lunch / buddy_coffee / team_intro / check_in_30 / 60 / 90 / cohort — the Week-4 CEO session, migration `025`), `attendee_ids`, `date` + `start_time` / `end_time` (IST), fictional `location` / `link`, `status` (scheduled / postponed / cancelled / done), optional `task_id`. `request` is a pending postpone; `prev_slot`, `reschedule_reason` and `rescheduled_on` record an approved move; `created_on` and `done_on` are used by the time slider. Anon can read it (RLS select); writes go through the service role only (`meeting_write`, `decide_reschedule`, migrations `021`–`022`) |
+| `past_cohort` | Fictional earlier cohort (demo data): 60 past joiners' onboarding behaviour and outcomes, `mentor_opt_in`, `years_in_role`; no personal attributes. Static: the nightly reset keeps it (migration `027`) |
+| `learning_plans` | Saved AI learning plans: topics, the check (answers server-side), practice steps with sources, `generated_by`, `model`, the second model's `review` (migration `027`; emptied by the reset) |
 | `ai_drafts` | The pre-joining pack: one draft per kind per joiner (welcome_email / manager_brief / success_measures / kra / calls / it_readiness), `content`, `status` (draft / edited / approved / sent — sent is simulated), `generated_by` (llm / rules) and `model`, `seeded`, `data` (call slots), `approved_by` (a person, or `agent:autopilot` for a welcome email), KRA `confirmed_by`. Anon can read it (RLS select); writes go through the service role only (migration `026`) |
 
 ## Live sync and time travel
@@ -225,6 +227,18 @@ Each item has a one-line "Why" built from the data ("You missed 2 questions on l
 - **Approval.** HR and the joiner's manager edit, approve and regenerate; a buddy sees nothing. Approving the welcome email or the IT reminder "sends" it (simulated: "Demo — not really sent"). KRAs can be approved only after the success measures; the joiner then confirms them on their page, where they also see their sent welcome email. **Autopilot** may send only an untouched welcome email (`draftAutopilotClass`), logged as `draft.auto_approved`; the brief, measures, KRAs, calls and IT reminder always wait for a person.
 - **The seed.** The five seeded joiners are past pre-joining: each has a rules-written welcome email (sent), manager brief, success measures and KRAs (approved; confirmed where the KRA task is done — Aarav, Rohan), so they can be viewed. Deterministic, reloaded by `demo_reset()`. Percentages and the 14 proposals are unchanged.
 - **AI did this for you** also counts welcome emails (15 min), manager briefs (30), success measures (30) and KRA drafts (20) written in the last 7 real days (not the seeded ones), and draft approvals and Autopilot's sends.
+
+## Past-cohort learning — what worked, mentors, readiness, learning plan
+
+`src/data/pastCohort.ts` (the *fictional earlier cohort (demo data)*: 60 past joiners, fixed seed), `src/lib/pastCohort.ts` (pure: success patterns, the number check, mentors, the practice checklist, map tips, the "behind a pattern" check, go-live readiness), `src/lib/learningPlan.ts`, `src/lib/server/pastCohort.ts`, `src/app/api/learning/route.ts`, `src/components/PastCohort.tsx`, migration `027_past_cohort.sql`.
+
+- **Data.** Table `past_cohort` (static reference data; the nightly reset leaves it alone): department, designation, years in role, mentor opt-in, the onboarding record (shadowing finished on day N, shadowing days, buddy and manager calls in month 1, job check first try and score, POSH day, KRA day, mandatory done by Day 30) and outcomes (days to go-live, 90-day review, 30/90-day surveys, still here at 12 months). No personal attributes.
+- **Success patterns** (code): for each behaviour, by department and company-wide, the share with a good outcome (review 4+ and retained 12 months) among those who did vs didn't; kept if both groups are big enough (4+ / 3+) and the lift is 1.3× or more. HR may ask the AI for plain-English sentences; each is kept only if every number in it is a computed stat (`validPatternSentence`).
+- **Mentors.** Past joiners in the same department who opted in, are still here and reviewed 4+; same role first, then outcome. Joiner: name, role, "mentor". Manager: plus the reason. HR: plus review, check score and shadowing day. **Book shadowing session** (manager or HR) books a `shadowing` meeting through the meetings engine and logs `shadowing.booked`; it is not a proposal.
+- **Recommendations.** One extra rule in `recommend.ts` (lowest priority, max 3 kept): behind a pattern (shadowing not started by Day 20, POSH after week 1, KRAs after Day 16) → that step, "Why" naming the pattern and its sample size; if the step is already recommended, its Why names the pattern instead.
+- **Go-live readiness** (Day 25 on): mandatory items done by Day 30 (30), check average (20), shadowing (20), manager feedback (15), 30-day survey (15), against the same score for successful past joiners. Ready, or extend by 5 days per missing step (max 15). Only the joiner's manager approves (completes the go-live task) or extends (moves it); events `golive.approved` / `golive.extended`.
+- **AI learning plan** (Job-Specific Training): on demand, saved in `learning_plans`; topics must be real sections of the approved learning path, questions grounded word for word; a second model call (`review` feature) checks the questions, else the pre-written check. Rules plan for everyone else.
+- **AI did this for you** also counts mentor suggestions (15 min), learning plans generated (45) and readiness assessments (20).
 
 ## Autopilot — low-risk proposals
 
@@ -471,7 +485,7 @@ Status key: ✅ built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 708 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
+| Tests (40+) | ✅ 737 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
 | Vercel deploy | ✅ | Live at https://pravah-onboard.vercel.app (auto-deploys from `main`) |
 
 ## What I'd do with 2 more days

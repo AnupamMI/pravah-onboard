@@ -46,7 +46,7 @@ describe("AI did this for you — counts", () => {
     const w = summariseWork(fixed());
     expect(w.from).toBe("2026-12-17");
     expect(w.to).toBe(TODAY);
-    expect(w.counts).toEqual({ reminder: 2, plan_change: 1, knowledge_check: 1, scenario: 1, question: 3, reschedule: 1, risk_flag: 2, auto_approved: 1, welcome_email: 0, manager_brief: 0, success_measures: 0, kra: 0 });
+    expect(w.counts).toEqual({ reminder: 2, plan_change: 1, knowledge_check: 1, scenario: 1, question: 3, reschedule: 1, risk_flag: 2, auto_approved: 1, welcome_email: 0, manager_brief: 0, success_measures: 0, kra: 0, mentor_suggestion: 0, learning_plan: 0, readiness: 0 });
   });
 
   it("the viewer's approvals and other people's; Autopilot, the system and dismissals don't count as approvals", () => {
@@ -106,8 +106,8 @@ describe("AI did this for you — hours", () => {
     const store = memoryStore(freshMemory());
     await runAgents({ trigger: "demo_reset", actorId: "system" }, store);
     const w = await workSaved({ actorId: "emp_meera" }, store, new Date("2026-12-31T06:00:00Z"));
-    expect(w.counts).toEqual({ reminder: 11, plan_change: 1, knowledge_check: 1, scenario: 0, question: 0, reschedule: 1, risk_flag: 2, auto_approved: 0, welcome_email: 0, manager_brief: 0, success_measures: 0, kra: 0 });
-    expect(w.hours).toBe(2);
+    expect(w.counts).toEqual({ reminder: 11, plan_change: 1, knowledge_check: 1, scenario: 0, question: 0, reschedule: 1, risk_flag: 2, auto_approved: 0, welcome_email: 0, manager_brief: 0, success_measures: 0, kra: 0, mentor_suggestion: 3, learning_plan: 0, readiness: 2 });
+    expect(w.hours).toBe(3.4); // + 3 mentor suggestions (15 min) and 2 readiness assessments (20 min)
     expect(w.approvedByYou + w.approvedByOthers).toBe(0);
     await expect(workSaved({ actorId: "emp_ananya" }, store)).rejects.toThrow(/for HR/);
   });

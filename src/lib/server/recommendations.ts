@@ -12,6 +12,7 @@ import type { Employee } from "@/lib/types";
 import { ActionError } from "./actions";
 import { cacheGet, cacheSet } from "./ai";
 import { getLlm } from "./llm";
+import { pastCohortRows } from "./pastCohort";
 import { getStore, loadSnapshot, type Store } from "./store";
 
 /** The joiners whose recommendations this person may see. */
@@ -30,10 +31,11 @@ export async function rulesRecommendations(viewerId: string, store: Store = getS
   if (!viewer) throw new ActionError("Unknown person", 404);
   const scope = scopeFor(viewer, snap.employees);
   if (!scope.length) return {};
+  const pastCohort = await pastCohortRows(store);
   const attempts = (await store.all<AttemptForRec>("quiz_attempts")).map((a) => ({ ...a, on_date: String(a.on_date).slice(0, 10) }));
   const out: Record<string, Recommendation[]> = {};
   for (const joiner of scope)
-    out[joiner.id] = recommendFor({ joiner, employees: snap.employees, today: snap.today, tasks: snap.tasks, activities: snap.activities, documents: snap.documents, attempts, pulses: snap.pulses, feedback: snap.feedback });
+    out[joiner.id] = recommendFor({ joiner, employees: snap.employees, today: snap.today, tasks: snap.tasks, activities: snap.activities, documents: snap.documents, attempts, pulses: snap.pulses, feedback: snap.feedback, pastCohort });
   return out;
 }
 
