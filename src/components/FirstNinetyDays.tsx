@@ -7,6 +7,7 @@ import { BadgeCheck, Building2, Hammer, Map as MapIcon, Rocket, Sparkles, Users 
 import { Fragment, useState } from "react";
 import { byDay90, journeyRows, PHASE_BAND, TIMELINE, youAreHere, type JourneyRow, type StatusChip } from "@/lib/journeyView";
 import type { Employee, Phase, Snapshot } from "@/lib/types";
+import { JourneyViews } from "./JourneyMap";
 import { TaskRow } from "./TaskList";
 import { Tip, TipBody } from "./Tip";
 import { Modal, Section } from "./ui";
@@ -47,7 +48,7 @@ export function FirstNinetyDays({ snap, me, onOpenDoc }: { snap: Snapshot; me: E
             </li>
           ))}
         </ul>
-        <JourneyTable snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} />
+        <JourneyViews snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} />
         <ByDay90 snap={snap} joiner={me} />
       </div>
     </Section>
@@ -66,7 +67,7 @@ export function FirstNinetyDaysButton({ snap, viewer, joiner, className = "" }: 
       {open && (
         <Modal title={`${joiner.name}'s first 90 days`} onClose={() => setOpen(false)}>
           <div className="space-y-8">
-            <JourneyTable snap={snap} joiner={joiner} viewer={viewer} />
+            <JourneyViews snap={snap} joiner={joiner} viewer={viewer} />
             <ByDay90 snap={snap} joiner={joiner} self={viewer.id === joiner.id} />
           </div>
         </Modal>

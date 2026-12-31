@@ -71,6 +71,11 @@ export interface JourneyRow {
   /** Shown only when this activity's AI line is live (src/lib/planAi.ts). */
   ai: string | null;
   timing: string;
+  start_day: number;
+  end_day: number;
+  /** The joiner's own dates (null without a task). */
+  start_date: string | null;
+  due_date: string | null;
   columns: ColumnId[];
   task_id: string | null;
   status: StatusChip;
@@ -92,6 +97,10 @@ export function journeyRows(joiner: Employee, tasks: Task[], activities: Templat
       what: act?.what_to_expect ?? def.what_to_expect,
       ai: aiLine(key),
       timing: timingLabel(start, end),
+      start_day: start,
+      end_day: end,
+      start_date: task?.start_date ?? null,
+      due_date: task?.due_date ?? null,
       columns: columnsOf(start, end),
       task_id: task?.id ?? null,
       status: statusChip(task, today),

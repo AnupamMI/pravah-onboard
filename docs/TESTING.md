@@ -3,7 +3,7 @@
 [← README](../README.md) · [Architecture & features](ARCHITECTURE.md) · [AI](AI.md) · [Testing](TESTING.md)
 
 ```bash
-npm test            # 676 Vitest tests, no network, no live database, no model calls
+npm test            # 690 Vitest tests, no network, no live database, no model calls
 npm run lint        # ESLint, zero warnings (--max-warnings 0 in CI-style runs)
 npm run typecheck   # tsc --noEmit
 npm run build       # production build (next build); npm start serves it — used for the load test and Lighthouse
@@ -17,6 +17,7 @@ All tests live next to the code (`src/**/*.test.ts`) and run on the in-memory st
 - **Permissions:** every assistant tool per role, HR-only pages and routes, `/api/state` filtered per role for display (a joiner's view leaves out other joiners' rows, proposals about them, agent runs and admin events). This filtering is not access control until real login exists: in the demo anyone can pick any person ([draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1) adds sessions and per-role database security).
 - **Agents:** idempotent runs, guards, approvals with undo, plan changes, time-travel consistency (`timeline.test.ts`, including live-change playbook (b)).
 - **Your first 90 days** (`journeyView.test.ts`): the 22 activities with their exact titles, phases, timings and what-to-expect lines on every department plan, KRA confirmed by the joiner, a cohort meeting per joiner, the exact percentages and the brief's 15 scenario checks, phase-wise completion including the new activities, status chips, "You are here" (before Day 1 too), the timeline columns, the AI column showing live rows only, and the By-Day-90 mapping and rings.
+- **Journey map** (`journeyMap.test.ts`): the four stages hold the 22 activities in order with the boxes after their milestones; stop status from task data (verified, overdue wins, ahead when not yet open); Sneha's and Rohan's stops; "You are here" per joiner and before Day 1; box unlock rules (Rohan 3 open, Sneha 0; in progress keeps it locked); rewards are real and never points; Map for joiners and Table for managers/HR; reduced motion turns off the pulse and box animation; the winding and vertical layouts.
 - **Recommended for you** (`recommend.test.ts`): Sneha's and Priya's items and reasons from the seed (scores, missed questions and attempts in the text, the manager's voice), no refresher for a single passed check, max 3 and no duplicates, the plan fallback, scoping (buddy sees none), rules text without an LLM, a rewording that changes a number is rejected and a good one cached, a copied line shows as rules wording without an offline badge, a bad reply falls back.
 - **AI did this for you** (`workSaved.test.ts`): counts from a fixed event set with decoys just outside the window, Ask Pravah answers once per question per day (tool steps, repeats and setup calls don't add), people's approvals vs Autopilot / system, the hours maths and the documented minutes, the seeded numbers after the reset's agent run (≈ 2 h), HR only.
 - **Autopilot** (`autopilot.test.ts`): every proposal type classified (unknown → a person), auto-approval through the same path and events as a person plus `nudge.auto_approved`, never an always-human type, people win, idempotent on a second run, Undo, HR-only switch, the reset turns it off.
