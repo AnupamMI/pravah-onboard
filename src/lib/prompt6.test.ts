@@ -317,11 +317,18 @@ describe("the pre-joining pack consults the welcome-email decision", () => {
     const ev = await ingestNewHire({ platform: "keka", raw: SAMPLE_EVENTS.keka }, store, { llm: OFFLINE, runAgents: false });
     const draftId = `drf_${ev.joiner_id}__welcome_email`;
     const draft = (await store.get<{ data: { strategy: { arm: string; line: string } }; content: string }>("ai_drafts", draftId))!;
-    expect(draft.data.strategy.arm).toBe("detailed");
-    expect(draft.data.strategy.line).toMatch(/^Chose detailed welcome email: worked \d+% across \d+ past cases\.$/);
-    expect(draft.content).toMatch(/Your first week:/);
-    const events = await store.all<{ kind: string; decision: string; nudge_id: string; reward: number; rule: string }>("reward_events");
-    expect(events.filter((e) => e.kind === "choice" && e.decision === "welcome_email").map((e) => e.nudge_id)).toEqual([`${draftId}#0`]);
+    // Thompson sampling, seeded by the joiner's id (random per simulated hire): detailed is the favourite, so it is
+    // picked most of the time but not always. What must hold every time: the draft follows the recorded choice.
+    const { learningStats, historyCases } = await import("@/lib/learning");
+    expect(learningStats(historyCases()).welcome_email.favourite).toBe("detailed");
+    const arm = draft.data.strategy.arm;
+    expect(["detailed", "short"]).toContain(arm);
+    expect(draft.data.strategy.line).toMatch(new RegExp(`^Chose ${arm} welcome email: worked \\d+% across \\d+ past cases\\.$`));
+    if (arm === "detailed") expect(draft.content).toMatch(/Your first week:/);
+    else expect(draft.content).not.toMatch(/Your first week:/);
+    const events = await store.all<{ kind: string; decision: string; nudge_id: string; arm: string; reward: number; rule: string }>("reward_events");
+    const choices = events.filter((e) => e.kind === "choice" && e.decision === "welcome_email");
+    expect(choices.map((e) => [e.nudge_id, e.arm])).toEqual([[`${draftId}#0`, arm]]);
     await approveDraft({ actorId: "emp_meera", draftId }, store);
     const rw = (await store.all<{ kind: string; nudge_id: string; reward: number; rule: string }>("reward_events")).find((e) => e.kind === "reward" && e.nudge_id === `${draftId}#0`)!;
     expect([rw.reward, rw.rule]).toEqual([1, "done_in_time"]);
