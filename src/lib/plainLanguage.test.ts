@@ -167,7 +167,7 @@ describe("landing page stays short", () => {
     expect(words(`${L.HEADLINE.before} ${L.HEADLINE.highlight}`)).toBeLessThanOrEqual(8);
     const lines = [
       // SUBLINE is the one exception: the agreed wording is 9 words, and it is pinned word for word below.
-      L.EYEBROW, L.TRY_TITLE, L.INSIDE_TITLE, L.HOW_TITLE, L.TEAM_TITLE, L.TEAM_SUB, L.CREDIT, L.trustChecks(999),
+      L.EYEBROW, L.TRY_TITLE, L.INSIDE_TITLE, L.HOW_TITLE, L.TEAM_TITLE, L.TEAM_SUB, L.CREDIT, L.trustChecks(999), L.trustEval({ passed: 999, total: 999 }),
       L.ROLES_TITLE, L.START_TAG,
       ...L.ROLES.flatMap((r) => [r.label, r.who]),
       ...Object.values(L.HOTSPOT_COPY).flatMap((h) => [h.label, h.more]),
@@ -189,6 +189,7 @@ describe("landing page stays short", () => {
       "Missed POSH → escalation — HR approves the follow-up",
       "Bad Day-30 survey → buddy check-in — Manager approves a check-in",
       "New Product joiner → plan built — A 90-day plan in seconds",
+      "HRMS new hire → plan and AI pack — One click; every step shown",
     ]);
   });
 });

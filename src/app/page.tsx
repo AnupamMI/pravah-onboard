@@ -1,21 +1,22 @@
-import { ArrowRight, BellRing, Building2, Calculator, ClipboardCheck, Filter, GitBranch, HeartPulse, Inbox, Lightbulb, LogOut, MapPin, PlayCircle, Route, ShieldCheck, Sparkles, UserCheck, UserPlus, UserRound, Users, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellRing, Brain, Building2, Calculator, ClipboardCheck, Filter, GitBranch, HeartPulse, Inbox, Lightbulb, LogOut, Mail, Map as MapIcon, MapPin, PlayCircle, Route, ShieldCheck, Sparkles, Sunrise, UserCheck, UserPlus, UserRound, Users, Workflow, History, Plug, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { RevealOnScroll } from "@/components/Reveal";
 import { ThemeToggle } from "@/components/ThemeToggle";
 // Imported (not a /landing/ URL string) so the URL carries a content hash: a re-cropped picture is never served stale.
 import officeHero from "../../public/landing/office-hero.webp";
-import { AGENT_COPY, COORDINATOR, CREDIT, EYEBROW, HEADLINE, HOTSPOT_COPY, HOW_TITLE, INSIDE, INSIDE_TITLE, ROLES, ROLES_TITLE, SCENARIOS, START_TAG, STEPS, SUBLINE, TEAM_SUB, TEAM_TITLE, TRUST, TRY_TITLE, trustChecks } from "@/lib/landingCopy";
+import { AGENT_COPY, COORDINATOR, CREDIT, EYEBROW, HEADLINE, HOTSPOT_COPY, HOW_TITLE, INSIDE, INSIDE_TITLE, ROLES, ROLES_TITLE, SCENARIOS, START_TAG, STEPS, SUBLINE, TEAM_SUB, TEAM_TITLE, TRUST, TRY_TITLE, trustChecks, trustEval } from "@/lib/landingCopy";
+import { EVAL_RESULT } from "@/lib/assistant/evalResult";
 
 const REPO = "https://github.com/AnupamMI/pravah-onboard";
 /** Walkthrough video (Google Drive). Empty string shows a disabled "coming soon" button instead. */
 const VIDEO_URL = "https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing";
 /** Automated checks in the repo (keep in step with `npm test`). */
-const TEST_COUNT = 784;
+const TEST_COUNT = 812;
 
 // The words live in src/lib/landingCopy.ts (their length limits are tested); this file maps them to icons and layout.
 const ROLE_ICON: Record<(typeof ROLES)[number]["key"], LucideIcon> = { joiner: UserRound, manager: Users, hr: Building2 };
-const INSIDE_ICON: Record<(typeof INSIDE)[number]["key"], LucideIcon> = { journey: Route, ai: Inbox, checks: ClipboardCheck, exit: LogOut, relocation: MapPin, circle: Users };
+const INSIDE_ICON: Record<(typeof INSIDE)[number]["key"], LucideIcon> = { journey: Route, ai: Inbox, checks: ClipboardCheck, exit: LogOut, relocation: MapPin, circle: Users, plan: MapIcon, pack: Mail, past: History, learn: Brain, hrms: Plug, brief: Sunrise };
 const STEP_ICON: Record<(typeof STEPS)[number]["key"], LucideIcon> = { rules: Calculator, ai: Sparkles, person: UserCheck };
 
 /** Hero hotspots: chips that sit NEXT TO their object, a short tail pointing at it. (x, y) is the tail's tip, in % of
@@ -195,6 +196,8 @@ export default function Home() {
           {INSIDE.map((t) => {
             const Icon = INSIDE_ICON[t.key];
             const art: string | undefined = t.art;
+            // The newer tiles describe their illustration; the original six are decorative.
+            const alt: string = "alt" in t ? t.alt : "";
             return (
               <li key={t.title}>
                 <Link href={t.href} className="card card-link flex h-full items-center gap-4">
@@ -207,7 +210,7 @@ export default function Home() {
                     <span className="block text-[18px] leading-[24px] font-bold">{t.title}</span>
                     <span className="mt-1 block text-[15px] leading-[1.5] text-fg-2">{t.body}</span>
                   </span>
-                  {art && <Image src={art} alt="" width={400} height={400} sizes="80px" className="tile-art h-20 w-20 shrink-0 rounded-[10px]" />}
+                  {art && <Image src={art} alt={alt} width={400} height={400} sizes="80px" className="tile-art h-20 w-20 shrink-0 rounded-[10px]" />}
                 </Link>
               </li>
             );
@@ -257,6 +260,7 @@ export default function Home() {
           { icon: UserCheck, text: TRUST[1] },
           { icon: ShieldCheck, text: TRUST[2] },
           { icon: ClipboardCheck, text: trustChecks(TEST_COUNT) },
+          { icon: Sparkles, text: trustEval(EVAL_RESULT) },
         ].map(({ icon: Icon, text }) => (
           <span key={text} className="flex items-center gap-2">
             <Icon className="h-[18px] w-[18px] text-accent-text" aria-hidden /> {text}
