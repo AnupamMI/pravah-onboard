@@ -49,8 +49,6 @@ export function exitState(x: Pick<ExitRecord, "kind" | "last_day">, today: strin
 }
 
 export const exitOf = (snap: Pick<Snapshot, "exits">, employeeId: string): ExitRecord | null => (snap.exits ?? []).find((x) => x.employee_id === employeeId) ?? null;
-export const exitedIds = (snap: Pick<Snapshot, "exits">): Set<string> => new Set((snap.exits ?? []).map((x) => x.employee_id));
-
 /** HR, or the joiner's own manager. */
 export function canRaiseExit(actor: Employee, joiner: Employee): boolean {
   return joiner.role === "joiner" && (actor.role === "hr" || (actor.role === "manager" && joiner.manager_id === actor.id));
@@ -146,9 +144,6 @@ export function exitPlanTasks(joiner: Employee, lastDay: string, today: string, 
 }
 
 export const isExitTask = (t: Task) => t.origin === "exit";
-/** The onboarding plan only (what progress, overdue and health read). */
-export const onboardingOnly = (tasks: Task[]) => tasks.filter((t) => t.origin !== "exit" && t.status !== "not_needed");
-
 /** Joiner's exit checklist: the exit tasks, soonest first, and days to the last working day. */
 export function exitChecklist(tasks: Task[], exit: ExitRecord, today: string) {
   const list = tasks.filter(isExitTask).sort((a, b) => a.due_date.localeCompare(b.due_date) || a.title.localeCompare(b.title));

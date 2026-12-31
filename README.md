@@ -4,7 +4,7 @@
 
 AI-native 90-day onboarding, built for the AceVector challenge: three connected dashboards (New Joiner, Hiring Manager, HR) on one live database, plus a small agent team that spots trouble early and **proposes** what to do. **Rules decide the numbers, agents propose, people approve.** All people and data are fictional.
 
-**Live:** https://pravah-onboard.vercel.app · three panes side by side: [/demo](https://pravah-onboard.vercel.app/demo) · no login, pick a person in the header · **Video:** _link to be added_
+**Live:** https://pravah-onboard.vercel.app · three panes side by side: [/demo](https://pravah-onboard.vercel.app/demo) · no login, pick a person in the header · **Video:** [4 min walkthrough](https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing)
 
 **2-minute tour**
 1. Open [/demo](https://pravah-onboard.vercel.app/demo). In a joiner's pane, complete a task (for example read a document and pass its short check): the Manager and HR panes update live.
