@@ -29,7 +29,7 @@ export type Table =
   | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "scenario_bank" | "anon_questions"
   | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members" | "exits" | "exit_surveys" | "relocations" | "arrival_checkins"
   | "issued_documents" | "policy_versions" | "prejoin_documents"
-  | "circle_profiles" | "circle_intros" | "circle_posts" | "circle_reports" | "meetings" | "app_settings";
+  | "circle_profiles" | "circle_intros" | "circle_posts" | "circle_reports" | "meetings" | "app_settings" | "ai_drafts";
 
 type Row = Record<string, unknown> & { id?: string | number };
 /** Where a meeting must still be for a write to go ahead (its slot, and optionally its status). */
@@ -274,6 +274,7 @@ export function freshMemory(): Mem {
     relocations: clone(s.relocations) as unknown as Row[],
     arrival_checkins: clone(s.arrival_checkins) as unknown as Row[],
     meetings: clone(s.meetings) as unknown as Row[],
+    ai_drafts: clone(s.ai_drafts) as unknown as Row[],
     issued_documents: [],
     policy_versions: [],
     prejoin_documents: [],
@@ -330,6 +331,7 @@ export function memoryStore(mem: Mem): Store {
         // Same as the Postgres ON DELETE CASCADE rules.
         for (const t of ["tasks", "feedback", "nudges", "quiz_attempts", "pulses", "pod_members", "exits", "relocations", "arrival_checkins", "issued_documents", "prejoin_documents", "circle_profiles"] as const) mem[t] = mem[t].filter((r) => r.employee_id !== id);
         mem.meetings = mem.meetings.filter((r) => r.joiner_id !== id);
+        mem.ai_drafts = mem.ai_drafts.filter((r) => r.joiner_id !== id);
         mem.circle_intros = mem.circle_intros.filter((r) => r.from_id !== id && r.to_id !== id);
         const gone = new Set(mem.circle_posts.filter((r) => r.author_id === id).map((r) => r.id));
         mem.circle_posts = mem.circle_posts.filter((r) => !gone.has(r.id as string) && !gone.has(r.parent_id as string));

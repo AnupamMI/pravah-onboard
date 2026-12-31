@@ -15,11 +15,11 @@ export interface PlanAi {
 export const PLAN_AI: Record<ActivityKey, PlanAi> = {
   // ---- Pre-onboarding
   joining_docs: { ai: "Spots missing documents and drafts a reminder; HR approves", live: true, where: "agentRules.ts prejoin:* reminders" },
-  welcome_email: { ai: "Drafts your welcome email from your Day-1 plan", live: false },
-  manager_brief: { ai: "Suggests first projects from the role and the team's plan", live: false },
-  success_measures: { ai: "Compares your expectations with your manager's success measures", live: true, where: "expectations.ts + server/expectations.ts" },
-  mgr_buddy_calls: { ai: "Finds a time that suits your manager, buddy and you", live: false },
-  readiness: { ai: "Checks laptop, access and seat before Day 1 and reminds the owner if anything slips", live: true, where: "Day1Readiness + overdue reminders (agentRules.ts)" },
+  welcome_email: { ai: "Drafts your welcome email from your Day-1 plan: time, venue, documents, your manager and buddy; HR approves (or Autopilot sends it)", live: true, where: "prejoinPack.ts welcome_email + server/prejoinPack.ts" },
+  manager_brief: { ai: "Writes your manager a one-page brief: your first week, first projects to prepare, what to watch for", live: true, where: "prejoinPack.ts manager_brief" },
+  success_measures: { ai: "Drafts 30/60/90-day success measures for your role for your manager to edit and approve, then compares them with your expectations", live: true, where: "prejoinPack.ts success_measures + expectations.ts" },
+  mgr_buddy_calls: { ai: "Proposes call times that suit your manager, buddy and you; booked once your manager approves", live: true, where: "prejoinPack.ts proposeCalls (meetings engine)" },
+  readiness: { ai: "Drafts the IT readiness reminder 5 days before Day 1 (laptop, access, seat, kit) and reminds the owner if anything slips", live: true, where: "prejoinPack.ts it_readiness + overdue reminders (agentRules.ts)" },
   // ---- Onboarding
   welcome_essentials: { ai: "Answers payroll and benefits questions from the policies", live: false },
   business_orientation: { ai: "Writes and marks a knowledge check, with practice scenarios, from the policies", live: true, where: "quiz.ts + scenarios.ts (verify quiz_ack)" },
@@ -28,7 +28,7 @@ export const PLAN_AI: Record<ActivityKey, PlanAi> = {
   support_directory: { ai: "Ask Pravah answers “who do I contact for…?” from the directory", live: true, where: "assistant document search over doc_support" },
   posh_pii: { ai: "Knowledge check with scenarios; overdue compliance is escalated to HR", live: true, where: "quiz.ts + scenarios.ts; agentRules.ts compliance_escalation" },
   job_training: { ai: "A knowledge check from your department's learning path", live: true, where: "plan.ts department overrides (verify quiz) + quiz.ts" },
-  kra: { ai: "Books the goals conversation and reminds your manager if it slips", live: true, where: "meetings.ts KRA 1:1 + overdue reminders + expectations gap 1:1" },
+  kra: { ai: "Drafts 3–5 KRAs from the approved success measures; your manager approves, you confirm; books the goals conversation", live: true, where: "prejoinPack.ts kra + meetings.ts KRA 1:1" },
   role_shadowing: { ai: "Suggests what to practise next from your feedback", live: false },
   functional_overview: { ai: "Summarises how the functions fit together, from the documents", live: false },
   cohort_ceo: { ai: "Collects your cohort's questions for the CEO, anonymously", live: false },

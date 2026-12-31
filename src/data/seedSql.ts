@@ -45,6 +45,7 @@ export function seedSql(s = buildSeed()): string {
     insert("relocations", s.relocations as unknown as Row[]),
     insert("arrival_checkins", s.arrival_checkins as unknown as Row[]),
     insert("meetings", s.meetings as unknown as Row[], ["prev_slot", "request"]),
+    insert("ai_drafts", s.ai_drafts as unknown as Row[]),
     `insert into app_clock (id, today) values (1, ${lit(s.today)});\n\n`,
     `insert into events (actor, action, entity, entity_id, after) values ('system', 'seed', 'database', 'all', ${lit(JSON.stringify({ tasks: s.tasks.length }))}::jsonb);\n`,
     // The scenario bank survives resets (it's AI output). A reset puts its review state back to the demo's seed

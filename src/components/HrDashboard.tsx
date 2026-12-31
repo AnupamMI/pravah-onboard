@@ -2,6 +2,7 @@
 import { ExpectationPanel } from "./Checkins";
 import { AiWorkCard } from "./AiWorkCard";
 import { FirstNinetyDaysButton } from "./FirstNinetyDays";
+import { PrejoinPackButton } from "./PrejoinPack";
 import { AlertTriangle, BarChart3, Grid3x3, ListChecks } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -460,6 +461,7 @@ function Risks({ all, snap, me }: { all: JoinerSummary[]; snap: Snapshot; me: Em
           <div className="mt-auto space-y-2 pt-4">
             <PrepareReviewButton snap={snap} viewer={me} joiner={current.joiner} className="w-full" />
             <FirstNinetyDaysButton snap={snap} viewer={me} joiner={current.joiner} className="w-full" />
+            <PrejoinPackButton snap={snap} viewer={me} joiner={current.joiner} className="w-full" />
           </div>
         </div>
       </div>

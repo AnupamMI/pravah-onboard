@@ -28,6 +28,7 @@ import { PodCard } from "./Pods";
 import { ActivityPanel, DocViewer, FeedbackList, type ReadStats } from "./shared";
 import { TaskList } from "./TaskList";
 import { RecommendedCard } from "./Recommended";
+import { MyPrejoinPack } from "./PrejoinPack";
 import { FirstNinetyDays } from "./FirstNinetyDays";
 import { InfoButton, Tip, TipBody } from "./Tip";
 import { Bar, Metric, MetricStrip, PageHeader, PersonRow, Section } from "./ui";
@@ -66,6 +67,7 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         subtitle={`${me.designation} · joined ${formatDate(me.joining_date!)} · ${s.phase === "done" ? "journey complete" : PHASE_LABEL[s.phase].toLowerCase()}`}
       />
       <FirstNinetyDays snap={snap} me={me} onOpenDoc={openDoc} />
+      <MyPrejoinPack snap={snap} me={me} />
       <SinceLastVisit snap={snap} me={me} joinerIds={[me.id]} />
       {s.day <= 0 && <Day1Readiness snap={snap} me={me} />}
       <ExpectationsCard snap={snap} me={me} />

@@ -53,5 +53,8 @@ export async function runAutopilot(store: Store, opts: { joinerIds?: string[] } 
       else throw e;
     }
   }
+  // The pre-joining pack: untouched welcome emails go out (simulated), logged as draft.auto_approved.
+  const { autopilotDrafts } = await import("./prejoinPack");
+  approved.push(...(await autopilotDrafts(store, opts)));
   return { approved, skipped };
 }

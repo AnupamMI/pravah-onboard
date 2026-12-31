@@ -14,6 +14,7 @@ import { ackOf } from "@/lib/policyAcks";
 import { AckControl } from "./Policies";
 import { ownerName } from "@/lib/views";
 import { TaskEvidence, TrustChip } from "./Verification";
+import { DraftWithAiButton } from "./PrejoinPack";
 import { Tip, TipBody } from "./Tip";
 import { Avatar, Chevron, Collapse, Empty, HealthBadge, ShowAll, STATUS_LABEL, StatusChip, Tag } from "./ui";
 
@@ -167,6 +168,7 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc, compact
           ) : (
             <p className="meta">Only {owner === "IT Helpdesk" ? "IT" : owner}, the manager or HR can update this.</p>
           )}
+          {task.phase === "pre" || task.id.endsWith("__kra") ? <DraftWithAiButton snap={snap} viewer={me} task={task} /> : null}
         </div>
       </Collapse>
     </li>

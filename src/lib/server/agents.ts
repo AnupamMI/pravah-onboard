@@ -22,6 +22,7 @@ import { exitSurveys } from "./exits";
 import type { ArrivalCheckin, RelocationAnswer } from "@/lib/arrival";
 import { learningLine } from "@/lib/agents/exit";
 import { autopilotOn, runAutopilot } from "./autopilot";
+import { fillPacks } from "./prejoinPack";
 import { getLlm } from "./llm";
 import { getStore, loadSnapshot, StoreConflict, type Store } from "./store";
 import { recordAgentRun, recordAiCall, withAudit } from "./audit";
@@ -251,6 +252,8 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     }
   }
   const r = result!;
+  // Pre-joining pack: every pre-Day-1 joiner in scope gets the drafts they're missing (never an LLM call on the reset).
+  await fillPacks(store, { joinerIds: opts.joinerIds, useLlm: opts.trigger !== "demo_reset", llm }).catch((e) => console.error("pre-joining pack", e));
   // Autopilot (HR's switch): approve the low-risk ones now, through the same approval code as a person's click.
   const auto = autopilot ? await runAutopilot(store, { joinerIds: opts.joinerIds }) : { approved: [], skipped: [] };
   recordAgentRun({ runId: run_id, startedAt: new Date(t0).toISOString(), durationMs: r.duration_ms, summary: `${TRIGGER_LABEL[opts.trigger]}: ${r.created} new, ${r.updated} updated, ${r.closed} closed · drafts: ${DRAFTS_WORDED[llmUsed.drafts]} · Analyst: ${ANALYST_WORDED[llmUsed.insight]}` }, store);

@@ -578,6 +578,413 @@ insert into meetings (id, title, kind, joiner_id, attendee_ids, date, start_time
   ('mt_sneha_buddy_coffee', 'Coffee with Pooja', 'buddy_coffee', 'emp_sneha', array['emp_sneha', 'emp_pooja']::text[], '2026-12-30', '16:30', '17:00', 'AceVector Bengaluru — café, ground floor', null, 'scheduled', null, 'null'::jsonb, null, null, 'null'::jsonb, null, null),
   ('mt_kabir_buddy_coffee', 'Coffee with Dev', 'buddy_coffee', 'emp_kabir', array['emp_kabir', 'emp_dev']::text[], '2026-12-31', '16:30', '17:00', 'AceVector Bengaluru — café, ground floor', null, 'scheduled', null, 'null'::jsonb, null, null, 'null'::jsonb, null, null);
 
+insert into ai_drafts (id, joiner_id, kind, content, status, generated_by, model, seeded, data, approved_by, approved_at, confirmed_by, confirmed_at, created_at, updated_at) values
+  ('drf_emp_aarav__welcome_email', 'emp_aarav', 'welcome_email', 'Subject: Welcome to AceVector, Aarav — your Day-1 plan
+
+Hi Aarav,
+
+We''re glad you''re joining Technology as Software Engineer. Here is your Day 1 on 25 Nov.
+
+Arrive at 09:30 at AceVector Bengaluru — reception, ground floor.
+- 11:00–12:00: Welcome & business orientation (AceVector Bengaluru — meeting room 4B)
+- 13:00–14:00: Buddy lunch with Karan (AceVector Bengaluru — cafeteria, 2nd floor)
+
+Please bring:
+- Original government photo ID
+- PAN card
+- Two passport-size photos
+- A cancelled cheque for salary details
+
+Your manager is Rahul Verma.
+Your buddy is Karan Desai: ask them anything, big or small.
+
+Your first week:
+- 25 Nov: Welcome & business orientation, 11:00–12:00
+- 25 Nov: Buddy lunch with Karan, 13:00–14:00
+- 26 Nov: Technology team introduction, 10:30–11:15
+- 26 Nov: Welcome & Joining Essentials
+- 26 Nov: Business Orientation
+- 26 Nov: Workspace & Systems Setup
+- 26 Nov: Meet Your Buddy & Team Lunch
+- 26 Nov: Employee Support Directory
+- 26 Nov: POSH & PII Training
+- 27 Nov: Technical Training: dev setup, codebase & code review
+- 30 Nov: KRA conversation with Rahul, 16:00–16:45
+
+See you soon,
+Meera Joshi, People team', 'sent', 'rules', null, true, null, 'emp_meera', '2026-11-19T05:00:00.000Z', null, null, '2026-11-17T05:00:00.000Z', '2026-11-19T05:00:00.000Z'),
+  ('drf_emp_aarav__manager_brief', 'emp_aarav', 'manager_brief', 'Manager brief: Aarav Mehta joins on 25 Nov
+
+Who: Aarav Mehta, Software Engineer, Technology. Buddy: Karan Desai.
+
+First week:
+- 25 Nov: Welcome & business orientation, 11:00–12:00
+- 25 Nov: Buddy lunch with Karan, 13:00–14:00
+- 26 Nov: Technology team introduction, 10:30–11:15
+- 26 Nov: Welcome & Joining Essentials
+- 26 Nov: Business Orientation
+- 26 Nov: Workspace & Systems Setup
+- 26 Nov: Meet Your Buddy & Team Lunch
+- 26 Nov: Employee Support Directory
+- 26 Nov: POSH & PII Training
+- 27 Nov: Technical Training: dev setup, codebase & code review
+- 30 Nov: KRA conversation with Rahul, 16:00–16:45
+
+First projects to prepare:
+- A starter bug from the team backlog
+- A small feature behind a flag with a code review
+- Reading the on-call runbook
+
+What to watch for:
+- Getting stuck on access or setup for more than a day
+- Too few reviews requested in the first weeks', 'approved', 'rules', null, true, null, 'emp_rahul', '2026-11-19T05:00:00.000Z', null, null, '2026-11-17T05:00:00.000Z', '2026-11-19T05:00:00.000Z'),
+  ('drf_emp_aarav__success_measures', 'emp_aarav', 'success_measures', 'Success measures for Aarav Mehta (Software Engineer)
+
+By Day 30:
+- Development environment running and first pull request merged
+- 3 code reviews given with comments
+
+By Day 60:
+- 2 small features shipped to production
+- Takes part in one on-call shadow week
+
+By Day 90:
+- Owns one service area with no open review comments older than 2 days
+- Fixes 5 production bugs end to end', 'approved', 'rules', null, true, null, 'emp_rahul', '2026-11-19T05:00:00.000Z', null, null, '2026-11-17T05:00:00.000Z', '2026-11-19T05:00:00.000Z'),
+  ('drf_emp_aarav__kra', 'emp_aarav', 'kra', 'KRAs for Aarav Mehta (Software Engineer)
+Built from the approved success measures.
+
+1. Code delivery: Fixes 5 production bugs end to end
+2. Code quality: Owns one service area with no open review comments older than 2 days
+3. Production ownership: Takes part in one on-call shadow week
+4. Team collaboration: 2 small features shipped to production', 'approved', 'rules', null, true, null, 'emp_rahul', '2026-12-08T05:00:00.000Z', 'emp_aarav', '2026-12-11T05:00:00.000Z', '2026-11-17T05:00:00.000Z', '2026-12-08T05:00:00.000Z'),
+  ('drf_emp_priya__welcome_email', 'emp_priya', 'welcome_email', 'Subject: Welcome to AceVector, Priya — your Day-1 plan
+
+Hi Priya,
+
+We''re glad you''re joining Technology as Product Engineer. Here is your Day 1 on 6 Dec.
+
+Arrive at 09:30 at AceVector Bengaluru — reception, ground floor.
+- Your manager will walk you through the day
+
+Please bring:
+- Original government photo ID
+- PAN card
+- Two passport-size photos
+- A cancelled cheque for salary details
+
+Your manager is Neha Kapoor.
+Your buddy is Isha Reddy: ask them anything, big or small.
+
+Your first week:
+- 7 Dec: Technology team introduction, 10:30–11:15
+- 7 Dec: Welcome & business orientation, 11:00–12:00
+- 7 Dec: Buddy lunch with Isha, 13:00–14:00
+- 7 Dec: Welcome & Joining Essentials
+- 7 Dec: Business Orientation
+- 7 Dec: Workspace & Systems Setup
+- 7 Dec: Meet Your Buddy & Team Lunch
+- 7 Dec: Employee Support Directory
+- 7 Dec: POSH & PII Training
+- 8 Dec: Technical Training: dev setup, codebase & code review
+- 9 Dec: KRA conversation with Neha, 16:00–16:45
+
+See you soon,
+Meera Joshi, People team', 'sent', 'rules', null, true, null, 'emp_meera', '2026-11-30T05:00:00.000Z', null, null, '2026-11-28T05:00:00.000Z', '2026-11-30T05:00:00.000Z'),
+  ('drf_emp_priya__manager_brief', 'emp_priya', 'manager_brief', 'Manager brief: Priya Nair joins on 6 Dec
+
+Who: Priya Nair, Product Engineer, Technology. Buddy: Isha Reddy.
+
+First week:
+- 7 Dec: Technology team introduction, 10:30–11:15
+- 7 Dec: Welcome & business orientation, 11:00–12:00
+- 7 Dec: Buddy lunch with Isha, 13:00–14:00
+- 7 Dec: Welcome & Joining Essentials
+- 7 Dec: Business Orientation
+- 7 Dec: Workspace & Systems Setup
+- 7 Dec: Meet Your Buddy & Team Lunch
+- 7 Dec: Employee Support Directory
+- 7 Dec: POSH & PII Training
+- 8 Dec: Technical Training: dev setup, codebase & code review
+- 9 Dec: KRA conversation with Neha, 16:00–16:45
+
+First projects to prepare:
+- A UI fix from the product backlog
+- Sitting in on one customer call
+- A small A/B test set-up
+
+What to watch for:
+- No customer exposure by Week 3
+- Unclear priorities between Product and Engineering', 'approved', 'rules', null, true, null, 'emp_neha', '2026-11-30T05:00:00.000Z', null, null, '2026-11-28T05:00:00.000Z', '2026-11-30T05:00:00.000Z'),
+  ('drf_emp_priya__success_measures', 'emp_priya', 'success_measures', 'Success measures for Priya Nair (Product Engineer)
+
+By Day 30:
+- First pull request merged
+- Has heard 2 customer calls
+
+By Day 60:
+- Ships one user-facing improvement
+- Writes one short product note from customer feedback
+
+By Day 90:
+- Owns one product area''s bug queue
+- Ships 3 improvements tied to a product metric', 'approved', 'rules', null, true, null, 'emp_neha', '2026-11-30T05:00:00.000Z', null, null, '2026-11-28T05:00:00.000Z', '2026-11-30T05:00:00.000Z'),
+  ('drf_emp_priya__kra', 'emp_priya', 'kra', 'KRAs for Priya Nair (Product Engineer)
+Built from the approved success measures.
+
+1. Feature delivery: Ships 3 improvements tied to a product metric
+2. Customer understanding: Owns one product area''s bug queue
+3. Product quality: Writes one short product note from customer feedback
+4. Collaboration with Product: Ships one user-facing improvement', 'approved', 'rules', null, true, null, 'emp_neha', '2026-12-19T05:00:00.000Z', null, null, '2026-11-28T05:00:00.000Z', '2026-12-19T05:00:00.000Z'),
+  ('drf_emp_rohan__welcome_email', 'emp_rohan', 'welcome_email', 'Subject: Welcome to AceVector, Rohan — your Day-1 plan
+
+Hi Rohan,
+
+We''re glad you''re joining HR as Talent Acquisition Associate. Here is your Day 1 on 30 Sept.
+
+Arrive at 09:30 at AceVector Bengaluru — reception, ground floor.
+- 11:00–12:00: Welcome & business orientation (AceVector Bengaluru — meeting room 4B)
+- 13:00–14:00: Buddy lunch with Pooja (AceVector Bengaluru — cafeteria, 2nd floor)
+
+Please bring:
+- Original government photo ID
+- PAN card
+- Two passport-size photos
+- A cancelled cheque for salary details
+
+Your manager is Ananya Sharma.
+Your buddy is Pooja Bansal: ask them anything, big or small.
+
+Your first week:
+- 30 Sept: Welcome & business orientation, 11:00–12:00
+- 30 Sept: Buddy lunch with Pooja, 13:00–14:00
+- 1 Oct: HR team introduction, 10:30–11:15
+- 1 Oct: Welcome & Joining Essentials
+- 1 Oct: Business Orientation
+- 1 Oct: Workspace & Systems Setup
+- 1 Oct: Meet Your Buddy & Team Lunch
+- 1 Oct: Employee Support Directory
+- 1 Oct: POSH & PII Training
+- 1 Oct: Employee Data Access & Confidentiality Sign-off
+- 2 Oct: Job-Specific Training
+- 2 Oct: HRMS & ATS Tools Training
+- 3 Oct: Labour Law & Statutory Compliance Basics
+- 5 Oct: KRA conversation with Ananya, 16:00–16:45
+
+See you soon,
+Meera Joshi, People team', 'sent', 'rules', null, true, null, 'emp_meera', '2026-09-24T05:00:00.000Z', null, null, '2026-09-22T05:00:00.000Z', '2026-09-24T05:00:00.000Z'),
+  ('drf_emp_rohan__manager_brief', 'emp_rohan', 'manager_brief', 'Manager brief: Rohan Gupta joins on 30 Sept
+
+Who: Rohan Gupta, Talent Acquisition Associate, HR. Buddy: Pooja Bansal.
+
+First week:
+- 30 Sept: Welcome & business orientation, 11:00–12:00
+- 30 Sept: Buddy lunch with Pooja, 13:00–14:00
+- 1 Oct: HR team introduction, 10:30–11:15
+- 1 Oct: Welcome & Joining Essentials
+- 1 Oct: Business Orientation
+- 1 Oct: Workspace & Systems Setup
+- 1 Oct: Meet Your Buddy & Team Lunch
+- 1 Oct: Employee Support Directory
+- 1 Oct: POSH & PII Training
+- 1 Oct: Employee Data Access & Confidentiality Sign-off
+- 2 Oct: Job-Specific Training
+- 2 Oct: HRMS & ATS Tools Training
+- 3 Oct: Labour Law & Statutory Compliance Basics
+- 5 Oct: KRA conversation with Ananya, 16:00–16:45
+
+First projects to prepare:
+- Shadowing three interview loops
+- Taking over one open role''s pipeline
+- Cleaning up candidate records in the ATS
+
+What to watch for:
+- Candidates waiting too long for replies
+- Not yet confident with the ATS by Week 2', 'approved', 'rules', null, true, null, 'emp_ananya', '2026-09-24T05:00:00.000Z', null, null, '2026-09-22T05:00:00.000Z', '2026-09-24T05:00:00.000Z'),
+  ('drf_emp_rohan__success_measures', 'emp_rohan', 'success_measures', 'Success measures for Rohan Gupta (Talent Acquisition Associate)
+
+By Day 30:
+- Shadowed 3 interview loops
+- ATS records for one role are complete
+
+By Day 60:
+- Runs 5 screening calls a week on their own
+- Keeps time-to-first-response under 2 working days
+
+By Day 90:
+- Owns 2 open roles end to end
+- Candidate feedback score at or above the team average', 'approved', 'rules', null, true, null, 'emp_ananya', '2026-09-24T05:00:00.000Z', null, null, '2026-09-22T05:00:00.000Z', '2026-09-24T05:00:00.000Z'),
+  ('drf_emp_rohan__kra', 'emp_rohan', 'kra', 'KRAs for Rohan Gupta (Talent Acquisition Associate)
+Built from the approved success measures.
+
+1. Pipeline ownership: Candidate feedback score at or above the team average
+2. Candidate experience: Owns 2 open roles end to end
+3. Hiring-manager partnership: Keeps time-to-first-response under 2 working days
+4. Data accuracy: Runs 5 screening calls a week on their own', 'approved', 'rules', null, true, null, 'emp_ananya', '2026-10-13T05:00:00.000Z', 'emp_rohan', '2026-10-16T05:00:00.000Z', '2026-09-22T05:00:00.000Z', '2026-10-13T05:00:00.000Z'),
+  ('drf_emp_sneha__welcome_email', 'emp_sneha', 'welcome_email', 'Subject: Welcome to AceVector, Sneha — your Day-1 plan
+
+Hi Sneha,
+
+We''re glad you''re joining HR as People Operations Associate. Here is your Day 1 on 22 Nov.
+
+Arrive at 09:30 at AceVector Bengaluru — reception, ground floor.
+- Your manager will walk you through the day
+
+Please bring:
+- Original government photo ID
+- PAN card
+- Two passport-size photos
+- A cancelled cheque for salary details
+
+Your manager is Ananya Sharma.
+Your buddy is Pooja Bansal: ask them anything, big or small.
+
+Your first week:
+- 23 Nov: HR team introduction, 10:30–11:15
+- 23 Nov: Welcome & business orientation, 11:00–12:00
+- 23 Nov: Buddy lunch with Pooja, 13:00–14:00
+- 23 Nov: Welcome & Joining Essentials
+- 23 Nov: Business Orientation
+- 23 Nov: Workspace & Systems Setup
+- 23 Nov: Meet Your Buddy & Team Lunch
+- 23 Nov: Employee Support Directory
+- 23 Nov: POSH & PII Training
+- 23 Nov: Employee Data Access & Confidentiality Sign-off
+- 24 Nov: Job-Specific Training
+- 24 Nov: HRMS & ATS Tools Training
+- 25 Nov: Labour Law & Statutory Compliance Basics
+
+See you soon,
+Meera Joshi, People team', 'sent', 'rules', null, true, null, 'emp_meera', '2026-11-16T05:00:00.000Z', null, null, '2026-11-14T05:00:00.000Z', '2026-11-16T05:00:00.000Z'),
+  ('drf_emp_sneha__manager_brief', 'emp_sneha', 'manager_brief', 'Manager brief: Sneha Iyer joins on 22 Nov
+
+Who: Sneha Iyer, People Operations Associate, HR. Buddy: Pooja Bansal.
+
+First week:
+- 23 Nov: HR team introduction, 10:30–11:15
+- 23 Nov: Welcome & business orientation, 11:00–12:00
+- 23 Nov: Buddy lunch with Pooja, 13:00–14:00
+- 23 Nov: Welcome & Joining Essentials
+- 23 Nov: Business Orientation
+- 23 Nov: Workspace & Systems Setup
+- 23 Nov: Meet Your Buddy & Team Lunch
+- 23 Nov: Employee Support Directory
+- 23 Nov: POSH & PII Training
+- 23 Nov: Employee Data Access & Confidentiality Sign-off
+- 24 Nov: Job-Specific Training
+- 24 Nov: HRMS & ATS Tools Training
+- 25 Nov: Labour Law & Statutory Compliance Basics
+
+First projects to prepare:
+- Updating one batch of employee records in the HRMS
+- Preparing the next joining cohort''s paperwork
+- Answering HR helpdesk tickets with the buddy
+
+What to watch for:
+- Not knowing who to ask for help
+- Policy training (POSH) left late', 'approved', 'rules', null, true, null, 'emp_ananya', '2026-11-16T05:00:00.000Z', null, null, '2026-11-14T05:00:00.000Z', '2026-11-16T05:00:00.000Z'),
+  ('drf_emp_sneha__success_measures', 'emp_sneha', 'success_measures', 'Success measures for Sneha Iyer (People Operations Associate)
+
+By Day 30:
+- Closes 10 HR helpdesk tickets with the buddy
+- Knows where every joining document lives
+
+By Day 60:
+- Runs one joining cohort''s paperwork
+- Tickets answered within 2 working days
+
+By Day 90:
+- Owns the joining paperwork process
+- No open record errors in the monthly HRMS audit', 'approved', 'rules', null, true, null, 'emp_ananya', '2026-11-16T05:00:00.000Z', null, null, '2026-11-14T05:00:00.000Z', '2026-11-16T05:00:00.000Z'),
+  ('drf_emp_sneha__kra', 'emp_sneha', 'kra', 'KRAs for Sneha Iyer (People Operations Associate)
+Built from the approved success measures.
+
+1. Accurate HR operations: No open record errors in the monthly HRMS audit
+2. Employee support: Owns the joining paperwork process
+3. Process ownership: Tickets answered within 2 working days
+4. Compliance: Runs one joining cohort''s paperwork', 'approved', 'rules', null, true, null, 'emp_ananya', '2026-12-05T05:00:00.000Z', null, null, '2026-11-14T05:00:00.000Z', '2026-12-05T05:00:00.000Z'),
+  ('drf_emp_kabir__welcome_email', 'emp_kabir', 'welcome_email', 'Subject: Welcome to AceVector, Kabir — your Day-1 plan
+
+Hi Kabir,
+
+We''re glad you''re joining Customer Success as CS Associate. Here is your Day 1 on 11 Dec.
+
+Arrive at 09:30 at AceVector Bengaluru — reception, ground floor.
+- 11:00–12:00: Welcome & business orientation (AceVector Bengaluru — meeting room 4B)
+- 13:00–14:00: Buddy lunch with Dev (AceVector Bengaluru — cafeteria, 2nd floor)
+
+Please bring:
+- Original government photo ID
+- PAN card
+- Two passport-size photos
+- A cancelled cheque for salary details
+
+Your manager is Vikram Singh.
+Your buddy is Dev Khanna: ask them anything, big or small.
+
+Your first week:
+- 11 Dec: Welcome & business orientation, 11:00–12:00
+- 11 Dec: Buddy lunch with Dev, 13:00–14:00
+- 12 Dec: Welcome & Joining Essentials
+- 12 Dec: Business Orientation
+- 12 Dec: Workspace & Systems Setup
+- 12 Dec: Meet Your Buddy & Team Lunch
+- 12 Dec: Employee Support Directory
+- 12 Dec: POSH & PII Training
+- 13 Dec: Customer Success Playbook Training
+- 13 Dec: Product Training
+- 14 Dec: Customer Success team introduction, 10:30–11:15
+- 14 Dec: KRA conversation with Vikram, 16:00–16:45
+
+See you soon,
+Meera Joshi, People team', 'sent', 'rules', null, true, null, 'emp_meera', '2026-12-05T05:00:00.000Z', null, null, '2026-12-03T05:00:00.000Z', '2026-12-05T05:00:00.000Z'),
+  ('drf_emp_kabir__manager_brief', 'emp_kabir', 'manager_brief', 'Manager brief: Kabir Malhotra joins on 11 Dec
+
+Who: Kabir Malhotra, CS Associate, Customer Success. Buddy: Dev Khanna.
+
+First week:
+- 11 Dec: Welcome & business orientation, 11:00–12:00
+- 11 Dec: Buddy lunch with Dev, 13:00–14:00
+- 12 Dec: Welcome & Joining Essentials
+- 12 Dec: Business Orientation
+- 12 Dec: Workspace & Systems Setup
+- 12 Dec: Meet Your Buddy & Team Lunch
+- 12 Dec: Employee Support Directory
+- 12 Dec: POSH & PII Training
+- 13 Dec: Customer Success Playbook Training
+- 13 Dec: Product Training
+- 14 Dec: Customer Success team introduction, 10:30–11:15
+- 14 Dec: KRA conversation with Vikram, 16:00–16:45
+
+First projects to prepare:
+- Reading the last month of escalations
+- Shadowing 5 customer calls
+- Taking over 3 low-risk accounts
+
+What to watch for:
+- Product training not finished before taking accounts
+- Escalations handled alone too early', 'approved', 'rules', null, true, null, 'emp_vikram', '2026-12-05T05:00:00.000Z', null, null, '2026-12-03T05:00:00.000Z', '2026-12-05T05:00:00.000Z'),
+  ('drf_emp_kabir__success_measures', 'emp_kabir', 'success_measures', 'Success measures for Kabir Malhotra (CS Associate)
+
+By Day 30:
+- Shadowed 5 customer calls
+- Knows the top 10 product questions
+
+By Day 60:
+- Manages 5 accounts with the manager reviewing
+- First replies within 1 working day
+
+By Day 90:
+- Owns 10 accounts
+- Renewal-risk notes up to date for every account', 'approved', 'rules', null, true, null, 'emp_vikram', '2026-12-05T05:00:00.000Z', null, null, '2026-12-03T05:00:00.000Z', '2026-12-05T05:00:00.000Z'),
+  ('drf_emp_kabir__kra', 'emp_kabir', 'kra', 'KRAs for Kabir Malhotra (CS Associate)
+Built from the approved success measures.
+
+1. Account ownership: Renewal-risk notes up to date for every account
+2. Response quality: Owns 10 accounts
+3. Product knowledge: First replies within 1 working day
+4. Renewal health: Manages 5 accounts with the manager reviewing', 'approved', 'rules', null, true, null, 'emp_vikram', '2026-12-24T05:00:00.000Z', null, null, '2026-12-03T05:00:00.000Z', '2026-12-24T05:00:00.000Z');
+
 insert into app_clock (id, today) values (1, '2026-12-23');
 
 insert into events (actor, action, entity, entity_id, after) values ('system', 'seed', 'database', 'all', '{"tasks":120}'::jsonb);

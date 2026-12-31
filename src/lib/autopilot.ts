@@ -2,6 +2,7 @@
 // a person's click (src/lib/server/approvals.ts), as "agent:autopilot". Everything that affects someone's job waits for
 // a person. Rules decide what is low risk — here, in one table — never the LLM. An unknown kind or reason is never
 // auto-approved. Off by default, and the nightly reset turns it off again.
+import type { DraftKind } from "./prejoinPack";
 import type { Nudge } from "./types";
 
 /** The actor written on everything Autopilot approves (decided_by, events). */
@@ -55,10 +56,27 @@ export function autopilotClass(n: Classified): AutopilotClass {
   return { auto: false, rule: "Unknown type — a person decides" };
 }
 
+/** The pre-joining pack's drafts (src/lib/prejoinPack.ts): only the welcome email to the joiner is low risk. */
+export const AUTOPILOT_DRAFTS: { kind: DraftKind; what: string; auto: "low risk" | "always a person"; why: string }[] = [
+  { kind: "welcome_email", what: "Welcome email to the new joiner (their Day-1 plan)", auto: "low risk", why: "A welcome to the joiner, written from their own plan data and checked: no invented names, dates or times." },
+  { kind: "manager_brief", what: "Manager brief — to the manager", auto: "always a person", why: "A message to a manager." },
+  { kind: "success_measures", what: "Success measures (30/60/90)", auto: "always a person", why: "Defines what's expected of someone: the manager edits and approves." },
+  { kind: "kra", what: "KRA draft", auto: "always a person", why: "Someone's goals: the manager approves, then the joiner confirms." },
+  { kind: "calls", what: "Manager & buddy calls — proposed slots", auto: "always a person", why: "Books time on other people's calendars." },
+  { kind: "it_readiness", what: "IT readiness reminder — to the IT desk", auto: "always a person", why: "A message to another team." },
+];
+
+/** May Autopilot approve (and "send") this draft? Only an untouched welcome email; anything else → a person. */
+export function draftAutopilotClass(d: { kind: string; status: string }): AutopilotClass {
+  if (d.kind !== "welcome_email") return { auto: false, rule: AUTOPILOT_DRAFTS.find((r) => r.kind === d.kind)?.why ?? "Unknown draft — a person decides" };
+  if (d.status !== "draft") return { auto: false, rule: d.status === "edited" ? "A person edited it: a person sends it" : "Already decided" };
+  return { auto: true, rule: "A welcome email to the joiner" };
+}
+
 export const isAutoApproved = (n: Pick<Nudge, "decided_by" | "status">) => n.decided_by === AUTOPILOT_ACTOR && n.status !== "proposed";
 /** Closed by the agents themselves (the Coordinator's "no longer applies"), not decided — Autopilot's approvals count as decisions. */
 export const closedByAgents = (n: Pick<Nudge, "decided_by">) => !!n.decided_by?.startsWith("agent:") && n.decided_by !== AUTOPILOT_ACTOR;
 
 /** The one-line explanation next to the switch. */
-export const AUTOPILOT_COVERS = "Reminders to joiners about their own tasks, and buddy check-in suggestions.";
-export const AUTOPILOT_NEVER = "Escalations, POSH / compliance, messages to managers or HR, plan changes, meeting moves and exits always wait for a person.";
+export const AUTOPILOT_COVERS = "Reminders to joiners about their own tasks, buddy check-in suggestions, and welcome emails to new joiners.";
+export const AUTOPILOT_NEVER = "Escalations, POSH / compliance, messages to managers or HR, plan changes, meeting moves, exits, manager briefs, success measures, KRAs and IT reminders always wait for a person.";

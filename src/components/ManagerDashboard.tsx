@@ -32,6 +32,7 @@ import { ActivityPanel, FeedbackForm, FeedbackList } from "./shared";
 import { GroupedPending, shortDue } from "./TaskList";
 import { RecommendationLine, useRecommendations } from "./Recommended";
 import { FirstNinetyDaysButton } from "./FirstNinetyDays";
+import { PrejoinPackButton } from "./PrejoinPack";
 import type { Recommendation } from "@/lib/recommend";
 import { InfoButton, Tip, TipBody } from "./Tip";
 import { Avatar, Bar, Chevron, Collapse, Empty, HealthBadge, mainReason, Metric, MetricStrip, Modal, PageHeader, Section, Skeleton, Tag } from "./ui";
@@ -283,6 +284,7 @@ function JoinerCard({ s, snap, me, recs, onFeedback }: { s: JoinerSummary; snap:
       <div className="mt-auto space-y-2">
         <PrepareReviewButton snap={snap} viewer={me} joiner={s.joiner} className="w-full" />
         <FirstNinetyDaysButton snap={snap} viewer={me} joiner={s.joiner} className="w-full" />
+        <PrejoinPackButton snap={snap} viewer={me} joiner={s.joiner} className="w-full" />
         <button type="button" className="btn w-full" onClick={onFeedback}>
           <MessageSquarePlus className="h-4 w-4" aria-hidden /> Add feedback
         </button>

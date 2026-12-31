@@ -15,6 +15,10 @@ export const MINUTES_PER_TASK = {
   reschedule: 10,
   risk_flag: 10,
   auto_approved: 2,
+  welcome_email: 15,
+  manager_brief: 30,
+  success_measures: 30,
+  kra: 20,
 } as const;
 export type WorkKind = keyof typeof MINUTES_PER_TASK;
 
@@ -27,13 +31,20 @@ export const WORK_LABEL: Record<WorkKind, { one: string; many: string; assumptio
   reschedule: { one: "meeting reschedule drafted", many: "meeting reschedules drafted", assumption: "finding a new slot and writing the notices" },
   risk_flag: { one: "at-risk joiner flagged", many: "at-risk joiners flagged", assumption: "reviewing a joiner's signals to spot risk" },
   auto_approved: { one: "item auto-approved by Autopilot", many: "items auto-approved by Autopilot", assumption: "opening, checking and approving a low-risk item" },
+  welcome_email: { one: "welcome email drafted", many: "welcome emails drafted", assumption: "writing a joiner's personal Day-1 welcome email" },
+  manager_brief: { one: "manager brief drafted", many: "manager briefs drafted", assumption: "writing a one-page brief for the hiring manager" },
+  success_measures: { one: "set of success measures drafted", many: "sets of success measures drafted", assumption: "drafting 30/60/90-day success measures for a role" },
+  kra: { one: "KRA draft written", many: "KRA drafts written", assumption: "turning success measures into 3–5 KRAs" },
 };
-export const WORK_ORDER: WorkKind[] = ["reminder", "plan_change", "knowledge_check", "scenario", "question", "reschedule", "risk_flag", "auto_approved"];
+export const WORK_ORDER: WorkKind[] = ["reminder", "plan_change", "knowledge_check", "scenario", "question", "reschedule", "risk_flag", "auto_approved", "welcome_email", "manager_brief", "success_measures", "kra"];
+/** Pre-joining pack drafts counted on the card (src/lib/prejoinPack.ts). */
+export const PACK_WORK = ["welcome_email", "manager_brief", "success_measures", "kra"] as const;
 
 /** Who made a decision: a person, or the agents / system. */
 export const isPersonActor = (actor: string) => !!actor && actor !== "system" && !actor.startsWith("agent:");
 /** Events that are a person's yes to an agent proposal (the Autopilot ones are made by "agent:autopilot"). */
-export const APPROVAL_ACTIONS = new Set(["nudge.sent_simulated", "nudge.plan_change_approved", "nudge.learning_accepted", "nudge.exit_action_approved"]);
+export const APPROVAL_ACTIONS = new Set(["nudge.sent_simulated", "nudge.plan_change_approved", "nudge.learning_accepted", "nudge.exit_action_approved", "draft.sent_simulated", "draft.approved"]);
+const APPROVAL_ENTITIES = new Set(["nudge", "ai_draft"]);
 
 export interface WorkInput {
   /** The demo's "today" (app clock). */
@@ -52,6 +63,8 @@ export interface WorkInput {
   scenarios: { created_at: string }[];
   /** run_end messages by run id: the health band of each joiner the run looked at. */
   runBands: Record<string, Record<string, { band: string }>>;
+  /** Pre-joining pack drafts (real time; the seeded ones are left out). Optional for older callers. */
+  drafts?: { kind: string; created_at: string; seeded?: boolean }[];
 }
 
 export interface WorkSummary {
@@ -88,10 +101,12 @@ export function summariseWork(input: WorkInput): WorkSummary {
     question: askPravahAnswers(input.aiCalls, inReal) + input.anonQuestions.filter((q) => q.status === "ai_answered" && inDemo(day(q.created_at))).length,
     reschedule: proposed("reschedule"),
     risk_flag: flagged.size,
-    auto_approved: input.events.filter((e) => e.action === "nudge.auto_approved" && inDemo(evDay(e))).length,
+    auto_approved: input.events.filter((e) => (e.action === "nudge.auto_approved" || e.action === "draft.auto_approved") && inDemo(evDay(e))).length,
+    // Drafts carry only the real time (like scenarios): the last 7 real days. One per joiner and kind (a rewrite isn't counted again).
+    ...(Object.fromEntries(PACK_WORK.map((k) => [k, (input.drafts ?? []).filter((d) => d.kind === k && !d.seeded && inReal(day(d.created_at))).length])) as Record<(typeof PACK_WORK)[number], number>),
   };
   const minutes = WORK_ORDER.reduce((m, k) => m + counts[k] * MINUTES_PER_TASK[k], 0);
-  const approvals = input.events.filter((e) => e.entity === "nudge" && APPROVAL_ACTIONS.has(e.action) && isPersonActor(e.actor) && inDemo(evDay(e)));
+  const approvals = input.events.filter((e) => APPROVAL_ENTITIES.has(e.entity) && APPROVAL_ACTIONS.has(e.action) && isPersonActor(e.actor) && inDemo(evDay(e)));
   const byYou = approvals.filter((e) => e.actor === input.viewerId).length;
   return { from, to: input.today, counts, minutes, hours: hoursOf(minutes), approvedByYou: byYou, approvedByOthers: approvals.length - byYou };
 }
