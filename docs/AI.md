@@ -43,6 +43,8 @@ Health is an **early-warning indicator, not a performance judgement**. Every sco
 | Global budget | `AI_DAILY_CALL_LIMIT` (default 600) per real UTC day. When reached, every feature falls back to rules with an **"AI offline — daily limit"** badge |
 | Visibility | HR › AI Control Room (`/hr/ai`) › "AI usage": calls today vs limit, cache hit rate, tokens in / out, fallbacks, and a per-feature table (assistant, anonymous answers, Helpdesk agent, agents, knowledge checks, review pack, document fixes, 2-minute summaries, expectation check, attention insights) |
 
+"Recommended for you" (`src/lib/server/recommendations.ts`) shares the attention insights' small-model chain, usage line and audit feature (`attention`): one batched call may reword the joiner's "Why" lines, used only if every number stays the same, cached per line; otherwise the rules text.
+
 `npm run quiz:warm` is a setup script (knowledge-check questions, 2-minute summaries and attention insights) and isn't counted against the budget. `npm run scenario:warm` is counted (and audited), so its calls show in the AI Control Room.
 
 ## AI Control Room (HR)

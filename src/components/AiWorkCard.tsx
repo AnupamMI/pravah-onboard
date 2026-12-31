@@ -1,0 +1,92 @@
+"use client";
+// "AI did this for you" (HR overview, top): what the AI and the agents did in the last 7 days, and the HR time that is
+// worth at fixed, listed minutes per task (src/lib/workSaved.ts). Counts come from the server; nothing is estimated here.
+import { Bot, Info } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useData } from "@/lib/client/data";
+import { formatDate } from "@/lib/dates";
+import type { Employee, Snapshot } from "@/lib/types";
+import { MINUTES_PER_TASK, WORK_LABEL, WORK_ORDER, WORK_WINDOW_DAYS, workAssumptions, type WorkSummary } from "@/lib/workSaved";
+import { Tip, TipBody } from "./Tip";
+import { Skeleton } from "./ui";
+
+export function AiWorkCard({ snap, me }: { snap: Snapshot; me: Employee }) {
+  const { post } = useData();
+  const key = `${me.id}|${snap.today}|${snap.stamp ?? ""}`;
+  const [res, setRes] = useState<{ key: string; r: WorkSummary | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    post<WorkSummary>("/api/work-saved", { actorId: me.id })
+      .then((r) => live && setRes({ key, r }))
+      .catch(() => live && setRes({ key, r: null }));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const w = res?.r;
+  return (
+    <section className="card" aria-label="AI did this for you" data-ai-work>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Bot className="h-5 w-5 text-accent-text" aria-hidden />
+          <h2 className="text-[19px] leading-[26px] font-semibold">AI did this for you</h2>
+          <Tip
+            content={
+              <TipBody
+                title="How the hours are worked out"
+                lines={[
+                  `Counts: the last ${WORK_WINDOW_DAYS} days up to the demo's today, from the activity log, proposals, knowledge checks and anonymous questions. Ask Pravah answers and new scenarios carry the real time, so they count over the last ${WORK_WINDOW_DAYS} real days.`,
+                  "Minutes per task (fixed assumptions):",
+                  ...workAssumptions(),
+                  "Hours = Σ count × minutes ÷ 60. An estimate, not a measurement.",
+                ]}
+              />
+            }
+          >
+            <button type="button" className="rounded-full p-0.5 text-fg-2 hover:text-fg" aria-label="How the hours saved are worked out">
+              <Info className="h-4 w-4" aria-hidden />
+            </button>
+          </Tip>
+        </div>
+        {w && (
+          <span className="meta">
+            {formatDate(w.from)} – {formatDate(w.to)}
+          </span>
+        )}
+      </div>
+      {!res ? (
+        <Skeleton rows={2} className="mt-4 h-10" />
+      ) : !w ? (
+        <p className="meta mt-3">Couldn&apos;t load the summary right now.</p>
+      ) : (
+        <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-[auto_1fr] md:items-center md:gap-8">
+          <div className="panel border-2 border-edge px-5 py-4">
+            <div className="num text-[34px] leading-[40px] font-bold" data-hours>
+              ≈ {w.hours} h
+            </div>
+            <div className="meta">of HR work saved (estimate)</div>
+            <p className="mt-2 text-fg-2" data-approved>
+              You approved <b className="font-semibold text-fg">{w.approvedByYou}</b> item{w.approvedByYou === 1 ? "" : "s"}
+              {w.approvedByOthers > 0 ? `; managers approved ${w.approvedByOthers}` : ""}.
+            </p>
+          </div>
+          <ul className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2" aria-label="What the AI did">
+            {WORK_ORDER.map((k) => {
+              const n = w.counts[k];
+              return (
+                <li key={k} className={`flex items-baseline gap-2 ${n ? "" : "text-fg-3"}`} data-work={k}>
+                  <span className="num w-8 shrink-0 text-right font-semibold">{n}</span>
+                  <span className="min-w-0 flex-1">{n === 1 ? WORK_LABEL[k].one : WORK_LABEL[k].many}</span>
+                  <span className="meta shrink-0" title={`${MINUTES_PER_TASK[k]} min each`}>
+                    {n * MINUTES_PER_TASK[k]} min
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}

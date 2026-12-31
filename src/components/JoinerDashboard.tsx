@@ -27,6 +27,7 @@ import { TodaysLearning } from "./Paced";
 import { PodCard } from "./Pods";
 import { ActivityPanel, DocViewer, FeedbackList, type ReadStats } from "./shared";
 import { TaskList } from "./TaskList";
+import { RecommendedCard } from "./Recommended";
 import { InfoButton, Tip, TipBody } from "./Tip";
 import { Bar, Metric, MetricStrip, PageHeader, PersonRow, Section } from "./ui";
 
@@ -81,6 +82,8 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         </div>
         <PodCard snap={snap} me={me} />
       </div>
+
+      {s.day > 0 && <RecommendedCard snap={snap} me={me} onOpen={openDoc} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
         <Section title="This week" subtitle="What to do next — the most urgent first" icon={ClipboardList} info="this_week" className="lg:col-span-2">

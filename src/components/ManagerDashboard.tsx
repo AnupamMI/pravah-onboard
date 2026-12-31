@@ -30,6 +30,8 @@ import { OneOnOnePrompts, VerifyQueue } from "./Verification";
 import { OverdueTrend } from "./charts";
 import { ActivityPanel, FeedbackForm, FeedbackList } from "./shared";
 import { GroupedPending, shortDue } from "./TaskList";
+import { RecommendationLine, useRecommendations } from "./Recommended";
+import type { Recommendation } from "@/lib/recommend";
 import { InfoButton, Tip, TipBody } from "./Tip";
 import { Avatar, Bar, Chevron, Collapse, Empty, HealthBadge, mainReason, Metric, MetricStrip, Modal, PageHeader, Section, Skeleton, Tag } from "./ui";
 
@@ -43,6 +45,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
   // Exit flow: people leaving or not joining are listed under "Leaving or not joining", not in the numbers below.
   const team = joinersOf(snap, (j) => j.manager_id === me.id);
   const mine = team.filter((s) => !s.exit);
+  const recs = useRecommendations(snap, me.id);
   const heads = headcount(team.map((s) => s.joiner.id), snap.exits ?? [], snap.today);
   const [feedbackFor, setFeedbackFor] = useState<Employee | null>(null);
   const section = useManagerSection(me);
@@ -117,7 +120,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         ) : (
           <div className={`grid grid-cols-1 gap-6 md:grid-cols-2 ${mine.length >= 3 ? "xl:grid-cols-3" : ""}`}>
             {mine.map((s) => (
-              <JoinerCard key={s.joiner.id} s={s} snap={snap} me={me} onFeedback={() => setFeedbackFor(s.joiner)} />
+              <JoinerCard key={s.joiner.id} s={s} snap={snap} me={me} recs={recs?.byJoiner[s.joiner.id] ?? (recs ? [] : undefined)} onFeedback={() => setFeedbackFor(s.joiner)} />
             ))}
           </div>
         )}
@@ -206,7 +209,7 @@ function InsightLine({ insight }: { insight: InsightState | undefined }) {
   );
 }
 
-function JoinerCard({ s, snap, me, onFeedback }: { s: JoinerSummary; snap: Snapshot; me: Employee; onFeedback: () => void }) {
+function JoinerCard({ s, snap, me, recs, onFeedback }: { s: JoinerSummary; snap: Snapshot; me: Employee; recs: Recommendation[] | undefined; onFeedback: () => void }) {
   const today = snap.today;
   const m = s.nextMilestone;
   const behind = s.progress < s.expected - 15;
@@ -275,6 +278,7 @@ function JoinerCard({ s, snap, me, onFeedback }: { s: JoinerSummary; snap: Snaps
           {diffDays(today, m.due_date) >= 0 ? `in ${diffDays(today, m.due_date)} days` : <b className="font-semibold text-bad">{-diffDays(today, m.due_date)} days late</b>}
         </p>
       )}
+      <RecommendationLine items={recs} />
       <div className="mt-auto space-y-2">
         <PrepareReviewButton snap={snap} viewer={me} joiner={s.joiner} className="w-full" />
         <button type="button" className="btn w-full" onClick={onFeedback}>

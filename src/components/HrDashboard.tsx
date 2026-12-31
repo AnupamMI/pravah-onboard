@@ -1,5 +1,6 @@
 "use client";
 import { ExpectationPanel } from "./Checkins";
+import { AiWorkCard } from "./AiWorkCard";
 import { AlertTriangle, BarChart3, Grid3x3, ListChecks } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -170,6 +171,8 @@ function OverviewTab({ snap, me, all, everyone, heads, anyExit, section }: HrTab
         <Metric label="Overdue" value={overdue.length} unit={overdue.length === 1 ? "task" : "tasks"} sub={`${overdue.filter((t) => t.mandatory).length} mandatory`} info="overdue" tone={overdue.length ? "bad" : undefined} />
         <Metric label="Survey score" value={avgSurvey} unit="/ 5" sub={`from ${surveys.length} survey${surveys.length === 1 ? "" : "s"}`} info="survey_score" />
       </MetricStrip>
+
+      <AiWorkCard snap={snap} me={me} />
       </div>
 
       <Section title="Organisation overview" subtitle="How many joiners are healthy, and whether late work is growing" icon={BarChart3} info="bands">

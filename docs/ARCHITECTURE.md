@@ -15,7 +15,7 @@ How Pravah Onboard is built, every feature in detail, setup and deployment, the 
 | **AI layer** | Groq (gpt-oss-120b / 20b, qwen backup) → optional Gemini → deterministic rules. The LLM only explains, summarises, answers and drafts; it never decides a number. Every call is audited (HR › AI Control Room, optional Langfuse) · [details](AI.md#rules-vs-llm) |
 | **Guardrails** | Every score shows its signals ("Why?"). Agents only propose; messages, escalations and plan changes need a human approval click (HR's optional Autopilot approves only low-risk reminders to joiners and buddy check-ins, and is off by default). Document answers are grounded or "I don't know — ask {owner}". No key or a failed call → the same feature with an "AI offline" badge |
 | **Simulated** | Sending: approved reminders, escalations and letters are marked **"Demo — not really sent"**. Also the date, the HRMS check-in times and the documents' content · [full table](#built-vs-simulated) · [known limitations](../README.md#known-limitations--next-steps) |
-| **Tests** | 644 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
+| **Tests** | 661 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
 
 ## Problem and users
 
@@ -186,6 +186,21 @@ flowchart LR
 ### Why pods are cooperative, not competitive
 
 New joiners are already anxious about measuring up; a leaderboard would turn onboarding into a race and punish the people who most need support (often for reasons outside their control — a late laptop, a travelling manager). So pods have **shared** milestones only: a phase counts when *everyone* in the pod has finished it, and the celebration goes to all of them. There are no leaderboards, rankings or individual comparisons anywhere (tested), HR sees pod-level completion only, pods are listed by joining date (never by completion), the app prescribes no social activities, and opting out is private.
+
+## Recommended for you — adaptive learning
+
+`src/lib/recommend.ts` (pure rules), `src/lib/server/recommendations.ts`, `src/app/api/recommendations/route.ts`, `src/components/Recommended.tsx`. Computed at read time from rows that already exist: no new table, no proposal. Up to 3 items, in this order:
+
+1. **Refresher** — a failed or retried knowledge check: the document section(s) behind the questions the joiner got wrong (questions and answers stay on the server).
+2. **Topic** — a pulse or Day-30/90 survey of 2/5 or less in the last 35 days that mentions a topic (who to ask, POSH, data handling, leave, IT access, conduct) → that document.
+3. **Buddy chat** — "Not really" to "someone to ask for help" in a recent pulse (or a low signal that mentions the buddy).
+4. **Next** — otherwise the next learning item for the plan and journey day (`paced.ts`), then the next open training / overview / shadowing task in the department plan.
+
+Each item has a one-line "Why" built from the data ("You missed 2 questions on leave in the Business Orientation check (2 attempts)."), in the joiner's voice and the manager's (the manager's joiner card shows the top one, the rest on hover). The small model may reword the joiner's line only, in one batched call; a rewording is used only if it keeps exactly the same numbers, is short and has no gendered pronoun, and is cached under a hash of the rules line. AI offline or a failed check → the rules text. Scope: joiner their own, manager their joiners, HR everyone, buddies none.
+
+## AI did this for you — work summary
+
+`src/lib/workSaved.ts` (the minutes per task, in one place, and the counting), `src/lib/server/workSaved.ts`, `src/app/api/work-saved/route.ts`, `src/components/AiWorkCard.tsx` (top of the HR overview). HR only, read-only. Over the 7 days up to the demo's today: reminders, plan changes and reschedules drafted (proposals by `created_on`), knowledge checks written & graded (`quiz_attempts.on_date`), anonymous questions answered by the AI, at-risk joiners flagged (non-"on track" bands in the agent runs of the window), items auto-approved by Autopilot (`nudge.auto_approved`). Ask Pravah answers (`ai_calls`, feature assistant, outcome ok) and scenarios written after the seed carry only the real time, so they count over the last 7 real days. Minutes per task: reminder 5, plan change 15, knowledge check 20, scenario 15, question 5, reschedule 10, risk flag 10, auto-approval 2; hours = Σ count × minutes ÷ 60, one decimal, labelled an estimate. "You approved N items" counts the viewer's own approvals (people only, not Autopilot or the system); other people's approvals are shown next to it. After the nightly reset it shows about 2 hours (11 reminders, 1 plan change, 1 knowledge check, 1 reschedule, 2 at-risk joiners), plus any Ask Pravah answers from the last 7 real days.
 
 ## Autopilot — low-risk proposals
 
@@ -431,7 +446,7 @@ Status key: ✅ built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 644 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
+| Tests (40+) | ✅ 661 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
 | Vercel deploy | ✅ | Live at https://pravah-onboard.vercel.app (auto-deploys from `main`) |
 
 ## What I'd do with 2 more days

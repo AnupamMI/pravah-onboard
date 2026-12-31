@@ -13,6 +13,7 @@ AI-native 90-day onboarding, built for the AceVector challenge: three connected 
 4. HR › Tools › **Time slider**: jump Sneha to Day 8 or Day 89 and watch every number recompute.
 5. **Meetings** (on every dashboard): Sneha's Day-30 check-in was missed and Ananya is double-booked on 29 Dec. Postpone a meeting, or approve the Follow-up agent's reschedule, and the notices appear as "Demo — not really sent". "Add to calendar" downloads a real .ics file.
 6. HR › **AI Control Room** › **Autopilot: low-risk actions** (off by default; the nightly reset turns it off): switch it on and run the agents. Reminders to joiners about their own tasks and buddy check-in suggestions are approved by Autopilot ("Auto-approved by Autopilot", with Undo); escalations, POSH / compliance, messages to managers or HR, plan changes, meeting moves and exits show "Needs a person".
+7. Sneha's page › **Recommended for you**: up to 3 items, each with a "Why:" built from her data (a low Day-30 survey and pulses, "Not really" to having someone to ask). Ananya sees the same reasons on Sneha's card. On `/hr`, **AI did this for you** counts the last 7 days' AI work, with "≈ hours saved" at fixed, listed minutes per task (hover the ⓘ).
 
 The demo is shared — the time slider is per browser, so use it freely; please try write actions on Aarav or Kabir.
 
@@ -26,7 +27,7 @@ The demo is shared — the time slider is per browser, so use it freely; please 
 npm install
 cp .env.example .env.local   # optional: leave it empty → in-memory store, AI offline, every feature still works
 npm run dev                  # http://localhost:3000 · /demo for three panes
-npm test                     # 644 tests · npm run lint · npm run typecheck
+npm test                     # 661 tests · npm run lint · npm run typecheck
 ```
 
 With Supabase: fill in the Supabase variables, then `npm run db:reset` (schema + seed). More in [Setup](docs/ARCHITECTURE.md#setup).

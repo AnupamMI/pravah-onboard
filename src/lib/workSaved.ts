@@ -1,0 +1,101 @@
+// "AI did this for you" — what the AI and the agents did in the last 7 days, and roughly how much HR time that is.
+// Pure: counts come from rows that already exist (events, proposals, knowledge-check attempts, anonymous questions,
+// the AI audit, the scenario bank). The minutes per task are fixed assumptions, listed here and shown in the UI.
+import { addDays } from "./dates";
+
+export const WORK_WINDOW_DAYS = 7;
+
+/** Assumed minutes of HR work each task replaces. Change them here only: the card and its tooltip read this list. */
+export const MINUTES_PER_TASK = {
+  reminder: 5,
+  plan_change: 15,
+  knowledge_check: 20,
+  scenario: 15,
+  question: 5,
+  reschedule: 10,
+  risk_flag: 10,
+  auto_approved: 2,
+} as const;
+export type WorkKind = keyof typeof MINUTES_PER_TASK;
+
+export const WORK_LABEL: Record<WorkKind, { one: string; many: string; assumption: string }> = {
+  reminder: { one: "reminder drafted", many: "reminders drafted", assumption: "writing a reminder to the right person" },
+  plan_change: { one: "plan change drafted", many: "plan changes drafted", assumption: "re-planning a joiner's journey" },
+  knowledge_check: { one: "knowledge check written & graded", many: "knowledge checks written & graded", assumption: "writing and marking a knowledge check" },
+  scenario: { one: "scenario written & checked", many: "scenarios written & checked", assumption: "writing and checking a practice scenario" },
+  question: { one: "question answered by Ask Pravah", many: "questions answered by Ask Pravah", assumption: "answering a policy question" },
+  reschedule: { one: "meeting reschedule drafted", many: "meeting reschedules drafted", assumption: "finding a new slot and writing the notices" },
+  risk_flag: { one: "at-risk joiner flagged", many: "at-risk joiners flagged", assumption: "reviewing a joiner's signals to spot risk" },
+  auto_approved: { one: "item auto-approved by Autopilot", many: "items auto-approved by Autopilot", assumption: "opening, checking and approving a low-risk item" },
+};
+export const WORK_ORDER: WorkKind[] = ["reminder", "plan_change", "knowledge_check", "scenario", "question", "reschedule", "risk_flag", "auto_approved"];
+
+/** Who made a decision: a person, or the agents / system. */
+export const isPersonActor = (actor: string) => !!actor && actor !== "system" && !actor.startsWith("agent:");
+/** Events that are a person's yes to an agent proposal (the Autopilot ones are made by "agent:autopilot"). */
+export const APPROVAL_ACTIONS = new Set(["nudge.sent_simulated", "nudge.plan_change_approved", "nudge.learning_accepted", "nudge.exit_action_approved"]);
+
+export interface WorkInput {
+  /** The demo's "today" (app clock). */
+  today: string;
+  /** The real date: rows stamped only with the real time (Ask Pravah calls, new scenarios) use this window. */
+  realToday: string;
+  viewerId: string;
+  nudges: { kind: string; created_on?: string | null; created_at: string }[];
+  events: { actor: string; action: string; entity: string; entity_id: string; on_date?: string | null; at: string; after: unknown }[];
+  quizAttempts: { on_date: string; submitted_at: string | null }[];
+  anonQuestions: { status: string; created_at: string }[];
+  aiCalls: { feature: string; outcome: string; at: string }[];
+  /** Scenario rows written by the AI after the seed (seed-bank rows are left out by the caller). */
+  scenarios: { created_at: string }[];
+  /** run_end messages by run id: the health band of each joiner the run looked at. */
+  runBands: Record<string, Record<string, { band: string }>>;
+}
+
+export interface WorkSummary {
+  from: string;
+  to: string;
+  counts: Record<WorkKind, number>;
+  minutes: number;
+  /** minutes ÷ 60, one decimal. */
+  hours: number;
+  /** People's approvals in the window: the viewer's, and everyone else's. */
+  approvedByYou: number;
+  approvedByOthers: number;
+}
+
+const day = (s: string | null | undefined) => (s ? String(s).slice(0, 10) : "");
+
+export function summariseWork(input: WorkInput): WorkSummary {
+  const from = addDays(input.today, -(WORK_WINDOW_DAYS - 1));
+  const realFrom = addDays(input.realToday, -(WORK_WINDOW_DAYS - 1));
+  const inDemo = (d: string) => !!d && d >= from && d <= input.today;
+  const inReal = (d: string) => !!d && d >= realFrom && d <= input.realToday;
+  const evDay = (e: WorkInput["events"][number]) => day(e.on_date) || day(e.at);
+
+  const proposed = (kind: string) => input.nudges.filter((n) => n.kind === kind && inDemo(day(n.created_on) || day(n.created_at))).length;
+  const runs = input.events.filter((e) => e.action === "agents.run" && inDemo(evDay(e)));
+  const flagged = new Set<string>();
+  for (const r of runs) for (const [id, b] of Object.entries(input.runBands[r.entity_id] ?? {})) if (b.band !== "on_track") flagged.add(id);
+
+  const counts: Record<WorkKind, number> = {
+    reminder: proposed("reminder"),
+    plan_change: proposed("plan_change"),
+    knowledge_check: input.quizAttempts.filter((a) => a.submitted_at && inDemo(day(a.on_date))).length,
+    scenario: input.scenarios.filter((s) => inReal(day(s.created_at))).length,
+    question: input.aiCalls.filter((c) => c.feature === "assistant" && c.outcome === "ok" && inReal(day(c.at))).length + input.anonQuestions.filter((q) => q.status === "ai_answered" && inDemo(day(q.created_at))).length,
+    reschedule: proposed("reschedule"),
+    risk_flag: flagged.size,
+    auto_approved: input.events.filter((e) => e.action === "nudge.auto_approved" && inDemo(evDay(e))).length,
+  };
+  const minutes = WORK_ORDER.reduce((m, k) => m + counts[k] * MINUTES_PER_TASK[k], 0);
+  const approvals = input.events.filter((e) => e.entity === "nudge" && APPROVAL_ACTIONS.has(e.action) && isPersonActor(e.actor) && inDemo(evDay(e)));
+  const byYou = approvals.filter((e) => e.actor === input.viewerId).length;
+  return { from, to: input.today, counts, minutes, hours: hoursOf(minutes), approvedByYou: byYou, approvedByOthers: approvals.length - byYou };
+}
+
+/** Minutes → hours, one decimal (125 → 2.1). */
+export const hoursOf = (minutes: number) => Math.round((minutes / 60) * 10) / 10;
+
+/** The assumptions, one line each, for the info tooltip. */
+export const workAssumptions = (): string[] => WORK_ORDER.map((k) => `${WORK_LABEL[k].assumption}: ${MINUTES_PER_TASK[k]} min`);
