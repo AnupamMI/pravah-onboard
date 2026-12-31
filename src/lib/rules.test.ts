@@ -3,7 +3,7 @@ import { buildSeed, DEMO_TODAY, EXPECTED_PROGRESS } from "@/data/seed";
 import { BASE_ACTIVITIES } from "@/data/plan";
 import { addDays, diffDays, journeyDay } from "./dates";
 import { matchTemplate } from "./journey";
-import { byUrgency, dueSoon, expectedProgress, isOverdue, outcomeProgress, overdueTasks, phaseProgress, progress, thisWeek } from "./rules";
+import { byUrgency, dueSoon, expectedProgress, isOverdue, outcomeProgress, overdueTasks, phaseProgress, progress, surveyOpen, surveyResubmittable, thisWeek } from "./rules";
 import type { Task } from "./types";
 
 const seed = buildSeed();
@@ -140,5 +140,17 @@ describe("due this week vs overdue", () => {
   it("Sneha's 'Due this week' differs from her overdue count at the demo date", () => {
     const tasks = buildSeed().tasks.filter((t) => t.employee_id === "emp_sneha");
     expect(dueSoon(tasks, DEMO_TODAY).length).not.toBe(overdueTasks(tasks, DEMO_TODAY).length);
+  });
+});
+
+describe("Day-30 survey: open, then answerable again", () => {
+  it("open before it's submitted; answerable again only after (Day-30 only, never before its window)", () => {
+    const rohan = tasksOf("emp_rohan"); // Day 84, Day-30 submitted
+    const aarav = tasksOf("emp_aarav"); // Day 28, window not open
+    expect(surveyOpen("day30_survey", rohan, DEMO_TODAY)).toBe(false);
+    expect(surveyResubmittable("day30_survey", rohan, DEMO_TODAY)).toBe(true);
+    expect(surveyResubmittable("day30_survey", aarav, DEMO_TODAY)).toBe(false);
+    expect(surveyOpen("day30_survey", aarav, DEMO_TODAY)).toBe(false);
+    expect(surveyResubmittable("day90_survey", rohan.map((t) => (t.id.endsWith("__survey90") ? { ...t, status: "completed" as const, start_date: DEMO_TODAY } : t)), DEMO_TODAY)).toBe(false);
   });
 });

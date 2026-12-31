@@ -52,7 +52,7 @@ export function fitToToday(tasks: Task[], today: string, joining: string): Task[
 }
 
 /** Who owns a task for this joiner. IT has no employee record: it is a queue (owner_id = null). */
-export function resolveOwner(role: OwnerRole, joiner: Employee, hrPartnerId: string): string | null {
+function resolveOwner(role: OwnerRole, joiner: Employee, hrPartnerId: string): string | null {
   switch (role) {
     case "joiner":
       return joiner.id;

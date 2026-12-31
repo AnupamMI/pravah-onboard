@@ -16,7 +16,6 @@ export const ACK = {
   REMIND_AFTER_DAYS: 3,
 } as const;
 
-
 export const isPolicy = (d: Pick<DocumentRow, "kind">) => d.kind === "policy";
 export const policyVersionId = (docId: string, version: number) => `${docId}@v${version}`;
 export const ackTaskId = (employeeId: string, docId: string, version: number) => `${employeeId}__ack_${docId}_v${version}`;
@@ -35,7 +34,7 @@ export function ackOf(t: Pick<Task, "origin" | "tags">): { doc_id: string; versi
 }
 
 /** The task that holds a joiner's acknowledgement of a version: v1 = the plan's knowledge check on that document. */
-export function ackTasks(tasks: Task[], activities: TemplateActivity[], employeeId: string, docId: string, version: number): Task[] {
+function ackTasks(tasks: Task[], activities: TemplateActivity[], employeeId: string, docId: string, version: number): Task[] {
   const mine = tasks.filter((t) => t.employee_id === employeeId);
   if (version === 1) return mine.filter((t) => isQuiz(t.verify) && materialDocs(t, activities).includes(docId));
   return mine.filter((t) => {
@@ -45,13 +44,13 @@ export function ackTasks(tasks: Task[], activities: TemplateActivity[], employee
 }
 
 /** The highest version this joiner has acknowledged (0 = none yet). */
-export function latestAck(tasks: Task[], activities: TemplateActivity[], employeeId: string, docId: string, upTo: number): number {
+function latestAck(tasks: Task[], activities: TemplateActivity[], employeeId: string, docId: string, upTo: number): number {
   for (let v = upTo; v >= 1; v--) if (ackTasks(tasks, activities, employeeId, docId, v).some((t) => t.status === "completed")) return v;
   return 0;
 }
 
 /** The new "Acknowledge … vN" task for one joiner (due in ACK.DUE_DAYS, owned by the joiner, mandatory). */
-export function ackTask(joiner: Employee, doc: Pick<DocumentRow, "id" | "title">, version: number, today: string): Task {
+function ackTask(joiner: Employee, doc: Pick<DocumentRow, "id" | "title">, version: number, today: string): Task {
   const day = joiner.joining_date ? diffDays(joiner.joining_date, today) : 0;
   const phase = currentPhase(day);
   return {

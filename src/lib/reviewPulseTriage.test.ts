@@ -1,4 +1,4 @@
-// Round 2: review pack, weekly pulse, Day-1 calendar, document quality, anonymous triage + guards, AI usage controls.
+// Review pack, weekly pulse, Day-1 calendar, document quality, anonymous triage + guards, AI usage controls.
 import { beforeEach, describe, expect, it } from "vitest";
 import { EXPECTED_PROGRESS } from "@/data/seed";
 import { isSafetyQuestion, publicFaq, type AnonQuestion } from "@/lib/anon";

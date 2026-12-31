@@ -8,7 +8,7 @@ import { parseJsonObject } from "./agents/insight";
 import type { DocumentRow } from "./types";
 import { llmReject } from "@/lib/llmReject";
 
-export const TALK = { COUNT: 3, MAX_LEN: 160 } as const;
+const TALK = { COUNT: 3, MAX_LEN: 160 } as const;
 
 export const talkCacheKey = (doc: Pick<DocumentRow, "id" | "version">) => `talk:${doc.id}@v${doc.version ?? 1}`;
 

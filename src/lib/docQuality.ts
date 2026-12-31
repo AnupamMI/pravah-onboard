@@ -18,7 +18,7 @@ export interface AttemptRow {
   on_date: string;
 }
 
-export interface MissedQuestion {
+interface MissedQuestion {
   id: string;
   q: string;
   section: string;
@@ -63,6 +63,6 @@ export function mostMissed(attempts: AttemptRow[], docs: DocumentRow[], today: s
     .sort((a, b) => b.missed[0].pct - a.missed[0].pct);
 }
 
-export function ruleFix(m: MissedQuestion): string {
+function ruleFix(m: MissedQuestion): string {
   return `Make “${m.section}” say it plainly near the top — “${m.quote}” — perhaps with a one-line example; ${m.pct}% missed “${m.q}”.`;
 }

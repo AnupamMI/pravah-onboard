@@ -23,7 +23,7 @@ import { Avatar, Chevron, Collapse, Empty, Section } from "./ui";
 
 // ------------------------------------------------------------------ agent identity
 type AgentKey = "coordinator" | "journey" | "nudge" | "risk" | "insight" | "triage";
-export const AGENT_META: Record<AgentKey, { label: string; short: string; icon: LucideIcon; role: string }> = {
+const AGENT_META: Record<AgentKey, { label: string; short: string; icon: LucideIcon; role: string }> = {
   coordinator: { label: "Coordinator", short: "Coordinator", icon: Workflow, role: "Starts runs, enforces the guards, collects proposals." },
   journey: { label: "Journey agent", short: "Journey", icon: Route, role: "Picks the template and proposes plan changes." },
   nudge: { label: "Follow-up agent", short: "Follow-up", icon: BellRing, role: "Finds late work, the right owner and tone, drafts reminders and escalations." },
@@ -66,8 +66,6 @@ export function ago(iso: string, now: number) {
 }
 
 // ------------------------------------------------------------------ run trigger
-// Runs in flight from this tab: src/lib/client/runInFlight.ts (the header reads it without loading this file).
-export { useLocalRunInFlight } from "@/lib/client/runInFlight";
 
 export function useRunAgents(me: Employee) {
   const { post } = useData();
@@ -475,7 +473,7 @@ function QueueGroupBlock({ g, gid, snap, me, now, open, onToggle }: { g: QueueGr
   );
 }
 
-export function StatusLabel({ n }: { n: Nudge }) {
+function StatusLabel({ n }: { n: Nudge }) {
   if (n.status === "sent")
     return (
       <Tip content={<TipBody title="Sent · demo" lines={[DEMO_TIP]} />}>
@@ -801,5 +799,3 @@ function ProposalRow({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; m
     </li>
   );
 }
-
-export { QueueBadge } from "./QueueBadge";

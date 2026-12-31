@@ -3,14 +3,14 @@
 import type { LetterParts } from "./letters";
 
 /** pdf-lib's standard fonts only cover WinAnsi; swap the few characters outside it. */
-export function winAnsi(text: string): string {
+function winAnsi(text: string): string {
   return text
     .replace(/₹\s?/g, "INR ")
     .replace(/→/g, "->")
     .replace(/[^\x20-\x7E\xA0-\xFF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u20AC\u2122]/g, "?");
 }
 
-export async function letterPdf(p: LetterParts, verifyUrl: string): Promise<Uint8Array> {
+async function letterPdf(p: LetterParts, verifyUrl: string): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts, rgb, degrees } = await import("pdf-lib");
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${p.title} ${p.refNo} (SAMPLE)`);
@@ -80,7 +80,7 @@ export async function letterPdf(p: LetterParts, verifyUrl: string): Promise<Uint
   return pdf.save();
 }
 
-export function letterFileName(p: Pick<LetterParts, "title" | "refNo">) {
+function letterFileName(p: Pick<LetterParts, "title" | "refNo">) {
   return `${p.title.replace(/[^A-Za-z]+/g, "-")}-${p.refNo.replace(/\//g, "-")}-SAMPLE.pdf`;
 }
 

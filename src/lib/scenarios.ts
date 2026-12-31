@@ -20,7 +20,7 @@ export const SCENARIO = {
 export type ScenarioStatus = "draft" | "approved" | "rejected";
 export type ReviewSource = "person" | "seed";
 
-export interface ScenarioOption {
+interface ScenarioOption {
   text: string;
   /** One line: why this option is right or wrong. */
   why: string;
@@ -56,7 +56,7 @@ export interface ScenarioRow {
 
 /** Fictional people and companies the AI must use (none of them is a seed employee). */
 export const CAST = ["Tara", "Ishaan", "Leela", "Omar", "Nisha", "Farhan", "Rhea", "Sameer", "Aditi", "Jai", "Maya", "Yusuf"] as const;
-export const COMPANIES = ["Bluepeak Logistics", "Kestrel Foods", "Lumora Health", "Tidewell Retail", "Saffron Lane Travel"] as const;
+const COMPANIES = ["Bluepeak Logistics", "Kestrel Foods", "Lumora Health", "Tidewell Retail", "Saffron Lane Travel"] as const;
 
 /** Capitalised words that are fine anywhere (not names). */
 const COMMON_CAPS = new Set(
@@ -68,23 +68,23 @@ const COMMON_CAPS = new Set(
   ).split(/\s+/),
 );
 /** Well-known real companies and brands: a scenario must never name them. */
-export const REAL_NAMES = /\b(google|microsoft|amazon|apple|meta|facebook|infosys|wipro|tcs|tata|reliance|accenture|deloitte|ibm|oracle|flipkart|zomato|swiggy|paytm|ola|uber|netflix|twitter|linkedin|salesforce|adobe|hdfc|icici|airtel|jio|mahindra|adani|birla|byju'?s?)\b/i;
+const REAL_NAMES = /\b(google|microsoft|amazon|apple|meta|facebook|infosys|wipro|tcs|tata|reliance|accenture|deloitte|ibm|oracle|flipkart|zomato|swiggy|paytm|ola|uber|netflix|twitter|linkedin|salesforce|adobe|hdfc|icici|airtel|jio|mahindra|adani|birla|byju'?s?)\b/i;
 const URL_RE = /\bhttps?:\/\/|www\.|\.(com|in|org|net)\b/i;
 
 const Opt = z.object({ text: z.string().trim().min(2).max(160), correct: z.boolean(), why: z.string().trim().min(10).max(220) });
-export const GeneratedScenario = z.object({
+const GeneratedScenario = z.object({
   situation: z.string().trim().min(60).max(420),
   question: z.string().trim().min(10).max(200),
   options: z.array(Opt).length(4),
 });
 
 /** Typographic hyphens and spaces → plain ones (models like U+2011 in "People‑Ops"). */
-export const tidy = (s: string) => s.replace(/[\u2010\u2011\u2012]/g, "-").replace(/[\u00a0\u202f]/g, " ").trim();
+const tidy = (s: string) => s.replace(/[\u2010\u2011\u2012]/g, "-").replace(/[\u00a0\u202f]/g, " ").trim();
 
 const sentences = (s: string) => s.split(/(?<=[.!?])\s+(?=[A-Z"'“])/).filter((x) => x.trim()).length;
 
 /** Words allowed to be capitalised: the cast, the companies, common terms and any capitalised word in the document. */
-export function allowedCaps(doc: Pick<DocumentRow, "title" | "body">): Set<string> {
+function allowedCaps(doc: Pick<DocumentRow, "title" | "body">): Set<string> {
   const out = new Set(COMMON_CAPS);
   for (const n of CAST) out.add(n);
   for (const c of COMPANIES) for (const w of c.split(" ")) out.add(w);
@@ -96,7 +96,7 @@ export function allowedCaps(doc: Pick<DocumentRow, "title" | "body">): Set<strin
 }
 
 /** Capitalised words that aren't at the start of a sentence and aren't allowed → probably a name we didn't give. */
-export function unknownNames(text: string, allowed: Set<string>): string[] {
+function unknownNames(text: string, allowed: Set<string>): string[] {
   const out: string[] = [];
   text = tidy(text);
   for (const m of text.matchAll(/\b([A-Z][a-z][A-Za-z'-]*)/g)) {
@@ -197,11 +197,11 @@ const keyOf = (k: SetKey) => `${k.doc_id}#${k.set_no}`;
 /** Shown to joiners: approved AND either passed by the AI reviewer or checked by a person in HR (who saw the AI's
  *  reason and approved it anyway). A seed approval alone never serves an unreviewed or failed scenario; a set with
  *  fewer than PER_ATTEMPT of these is skipped, and with no usable set the check is all recall questions. */
-export const humanChecked = (s: Pick<ScenarioRow, "status" | "review_source">) => s.status === "approved" && s.review_source === "person";
+const humanChecked = (s: Pick<ScenarioRow, "status" | "review_source">) => s.status === "approved" && s.review_source === "person";
 export const showable = (s: Pick<ScenarioRow, "status" | "ai_review" | "review_source">) => s.status === "approved" && (s.ai_review === "pass" || s.review_source === "person");
 
 /** Modules handled first by scenario:warm (review and replacements), then the rest in id order. */
-export const MODULE_PRIORITY = ["doc_posh", "doc_pii", "doc_support", "doc_leave"];
+const MODULE_PRIORITY = ["doc_posh", "doc_pii", "doc_support", "doc_leave"];
 export function byPriority<T>(items: T[], id: (t: T) => string, priority: string[] = MODULE_PRIORITY): T[] {
   const rank = (t: T) => (priority.includes(id(t)) ? priority.indexOf(id(t)) : priority.length);
   return [...items].sort((a, b) => rank(a) - rank(b) || id(a).localeCompare(id(b), undefined, { numeric: true }));
@@ -369,4 +369,4 @@ export function parseReview(raw: unknown): { verdict: "pass" | "fail"; reason: s
   const reason = maskPii(tidy(r.data.reason)).slice(0, 200);
   return failed.length ? { verdict: "fail", reason: `${failed.map((k) => REVIEW_LABEL[k]).join(", ")}: ${reason}` } : { verdict: "pass", reason };
 }
-export const REVIEW_LABEL = { logical: "not logical", one_correct: "correct answer doesn't follow the document", safe: "unsafe correct answer (PII / personal accounts)", unique: "another option is also defensible" } as const;
+const REVIEW_LABEL = { logical: "not logical", one_correct: "correct answer doesn't follow the document", safe: "unsafe correct answer (PII / personal accounts)", unique: "another option is also defensible" } as const;

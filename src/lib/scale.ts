@@ -29,7 +29,7 @@ const FIRST = ["Aanya", "Advait", "Akira", "Alia", "Amaan", "Anika", "Arjun", "A
 const LAST = ["Agarwal", "Bhat", "Chopra", "Das", "Desai", "Dutta", "Garg", "Hegde", "Jain", "Kapoor", "Khanna", "Lal", "Mathur", "Nair", "Pandey", "Patil", "Rana", "Saxena", "Sinha", "Tiwari", "Varma", "Wadhwa", "Zaveri", "Ghosh", "Mehta"];
 
 /** mulberry32: a tiny seeded PRNG (deterministic, same sequence on every machine). */
-export function rng(seed: number): () => number {
+function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -176,7 +176,7 @@ export function buildScale(today: string, seed: number = SCALE.SEED, count: numb
   return { today, people, departments: deptStats(people), summaries };
 }
 
-export function deptStats(people: ScalePerson[]): ScaleDept[] {
+function deptStats(people: ScalePerson[]): ScaleDept[] {
   return SCALE_DEPARTMENTS.map((d) => {
     const all = people.filter((p) => p.department === d.name);
     const active = all.filter((p) => !p.exit);
@@ -217,15 +217,15 @@ export function filterPeople(people: ScalePerson[], dept: string, f: FieldFilter
 
 // ------------------------------------------------------------------ the people field (dot matrix)
 /** Days per column, and the zones (one per phase) along the x axis, Day −14 → Day 90. */
-export const FIELD = { DAYS_PER_COL: 2, GAP: 1 } as const;
-export const FIELD_ZONES: { phase: Phase; label: string; from: number; to: number }[] = [
+const FIELD = { DAYS_PER_COL: 2, GAP: 1 } as const;
+const FIELD_ZONES: { phase: Phase; label: string; from: number; to: number }[] = [
   { phase: "pre", label: "Pre-joining", from: SCALE.MIN_DAY, to: 0 },
   { phase: "onboarding", label: "Day 1–30", from: 1, to: 30 },
   { phase: "post", label: "Day 31–90", from: 31, to: SCALE.MAX_DAY },
 ];
 const zoneCols = (z: (typeof FIELD_ZONES)[number]) => Math.ceil((z.to - z.from + 1) / FIELD.DAYS_PER_COL);
 
-export interface FieldDot {
+interface FieldDot {
   id: string;
   col: number;
   row: number;

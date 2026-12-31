@@ -22,7 +22,7 @@ export const STATUS_COLOR: Record<VisualStatus, string> = {
   not_started: "var(--neutral)",
   not_needed: "var(--neutral)",
 };
-export const STATUS_TINT: Record<VisualStatus, string> = {
+const STATUS_TINT: Record<VisualStatus, string> = {
   completed: "bg-ok-soft",
   in_progress: "bg-accent-soft",
   awaiting_verification: "bg-warn-soft",
@@ -298,7 +298,7 @@ export function StatusControl({ task, onChange, options = ["not_started", "in_pr
 
 // ------------------------------------------------------------------ health
 export const BAND_COLOR: Record<Band, string> = { on_track: "var(--ok)", watch: "var(--warn)", needs_support: "var(--bad)" };
-export const BAND_TINT: Record<Band, string> = { on_track: "bg-ok-soft", watch: "bg-warn-soft", needs_support: "bg-bad-soft" };
+const BAND_TINT: Record<Band, string> = { on_track: "bg-ok-soft", watch: "bg-warn-soft", needs_support: "bg-bad-soft" };
 export const HEALTH_DISCLAIMER = "Early-warning indicator, not a performance judgement.";
 
 export function BandChip({ band }: { band: Band }) {
@@ -320,7 +320,7 @@ export function mainReason(health: Health): string | null {
   return top ? `${top.label} — ${top.detail}` : null;
 }
 /** Footnote when the floor applies: "Signals add up to 94; scores never go below 20, so the score shows 20." */
-export function floorNote(health: Health): string | null {
+function floorNote(health: Health): string | null {
   if (!health.signals.some((s) => s.key === "floor")) return null;
   const lost = scoreSignals(health).reduce((t, s) => t - s.points, 0);
   return `Signals add up to ${lost}; scores never go below ${HEALTH.FLOOR}, so the score shows ${health.score}.`;
@@ -415,7 +415,10 @@ export function HealthBadge({ health, name }: { health: Health; name: string }) 
   );
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+/** Open modals, oldest first: Esc goes to the last one. */
+const MODAL_STACK: symbol[] = [];
+
+export function Modal({ title, onClose, children, layer = "z-50" }: { title: string; onClose: () => void; children: React.ReactNode; /** Stacking class (the journey map opens its task above itself). */ layer?: string }) {
   // Origin-aware: the panel grows out of the button that opened it (the focused element at mount).
   const panel = useRef<HTMLDivElement>(null);
   const [origin] = useState(() => {
@@ -430,14 +433,24 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     // offsetLeft/Top: the panel's untransformed spot inside the fixed overlay (= the viewport).
     if (el && origin) el.style.transformOrigin = `${origin.x - el.offsetLeft}px ${origin.y - el.offsetTop}px`;
   }, [origin]);
+  // Esc closes only the topmost window (a task opened from the journey map over "First 90 days" closes alone).
+  const id = useRef(Symbol("modal"));
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const me = id.current;
+    MODAL_STACK.push(me);
+    return () => {
+      const i = MODAL_STACK.lastIndexOf(me);
+      if (i >= 0) MODAL_STACK.splice(i, 1);
+    };
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && MODAL_STACK[MODAL_STACK.length - 1] === id.current && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
+    <div className={`fixed inset-0 ${layer} flex items-end justify-center bg-ink/40 sm:items-center sm:p-4`} onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
       <m.div
         ref={panel}
         initial={{ opacity: 0, scale: 0.92 }}

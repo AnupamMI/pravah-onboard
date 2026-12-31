@@ -11,7 +11,7 @@ import type { Employee, Meeting, Task } from "./types";
 
 export const DRAFT_KINDS = ["welcome_email", "manager_brief", "success_measures", "kra", "calls", "it_readiness"] as const;
 export type DraftKind = (typeof DRAFT_KINDS)[number];
-export type DraftStatus = "draft" | "edited" | "approved" | "sent";
+type DraftStatus = "draft" | "edited" | "approved" | "sent";
 /** Kinds the LLM may write (the call slots come from the meetings engine, never from a model). */
 export const LLM_KINDS = ["welcome_email", "manager_brief", "success_measures", "kra", "it_readiness"] as const satisfies readonly DraftKind[];
 
@@ -59,7 +59,7 @@ export const draftId = (joinerId: string, kind: DraftKind) => `drf_${joinerId}__
 export const DEMO_NOT_SENT = "Demo — not really sent";
 
 // ------------------------------------------------------------------ facts (everything a draft may use)
-export interface PackPerson {
+interface PackPerson {
   id: string;
   name: string;
   first: string;
@@ -119,7 +119,7 @@ const weekdayOnOrAfter = (d: string) => {
 };
 /** Two short video calls before Day 1 — manager 4 days before, buddy 3 days before (weekdays, never before today) —
  *  placed by the meetings engine so nobody is double-booked. */
-export function proposeCalls(joiner: Employee, people: Employee[], meetings: Meeting[], today: string): CallSlot[] {
+function proposeCalls(joiner: Employee, people: Employee[], meetings: Meeting[], today: string): CallSlot[] {
   if (!joiner.joining_date) return [];
   const j = joiner.joining_date;
   const plan: { who: "manager" | "buddy"; e: Employee | undefined; before: number; title: string }[] = [
@@ -188,7 +188,7 @@ export function callMeetings(joiner: Employee, slots: CallSlot[], today: string)
 const d = formatDate;
 const list = (xs: string[]) => xs.map((x) => `- ${x}`).join("\n");
 
-export function rulesWelcome(f: PackFacts): string {
+function rulesWelcome(f: PackFacts): string {
   const day1 = f.dayOne.meetings.length ? f.dayOne.meetings.map((m) => `- ${m.start}–${m.end}: ${m.title} (${m.location})`).join("\n") : "- Your manager will walk you through the day";
   return [
     `Subject: Welcome to AceVector, ${f.joiner.first} — your Day-1 plan`,
@@ -235,7 +235,7 @@ export function rulesWelcomeShort(f: PackFacts): string {
     .trim();
 }
 
-export function rulesBrief(f: PackFacts): string {
+function rulesBrief(f: PackFacts): string {
   return [
     `Manager brief: ${f.joiner.name} joins on ${d(f.joiner.joining_date)}`,
     "",
@@ -252,7 +252,7 @@ export function rulesBrief(f: PackFacts): string {
   ].join("\n");
 }
 
-export function rulesMeasures(f: PackFacts): string {
+function rulesMeasures(f: PackFacts): string {
   return [
     `Success measures for ${f.joiner.name} (${f.joiner.designation})`,
     "",
@@ -276,7 +276,7 @@ export const measureLines = (text: string) =>
     .map((l) => l.replace(/^[-•*]\s+/, ""));
 
 /** 3–5 KRAs, one per KRA area of the role, each measured by a line of the (approved) success measures. */
-export function rulesKra(f: PackFacts, measures: string, approved: boolean): string {
+function rulesKra(f: PackFacts, measures: string, approved: boolean): string {
   const lines = measureLines(measures);
   const later = [...lines].reverse(); // Day-90 outcomes first: KRAs are about the steady state
   const n = Math.min(5, Math.max(3, f.play.kraAreas.length));
@@ -284,12 +284,12 @@ export function rulesKra(f: PackFacts, measures: string, approved: boolean): str
   return [`KRAs for ${f.joiner.name} (${f.joiner.designation})`, approved ? "Built from the approved success measures." : "Built from the success-measures draft (approve those first).", "", ...items].join("\n");
 }
 
-export function rulesCalls(f: PackFacts): string {
+function rulesCalls(f: PackFacts): string {
   if (!f.calls.length) return "No manager or buddy is set yet, so there is no call to propose.";
   return [`Proposed pre-joining calls for ${f.joiner.name} (video, 30 minutes):`, ...f.calls.map((c) => `- ${c.title}: ${d(c.date)}, ${c.start}–${c.end}`), "", "Approving books them on everyone's calendar (no double-bookings)."].join("\n");
 }
 
-export function rulesIt(f: PackFacts): string {
+function rulesIt(f: PackFacts): string {
   return [
     `To: IT desk (${DEMO_NOT_SENT})`,
     `Subject: Ready for ${f.joiner.name} by ${d(f.readyBy)}`,
@@ -392,7 +392,7 @@ export const PACK_SYSTEM_PROMPT = [
   `it_readiness: to the IT desk, first line 'To: IT desk (${DEMO_NOT_SENT})'; what to have ready (the tools in FACTS, a seat, the joining kit) and by when.`,
 ].join("\n");
 
-export const SHORT_WELCOME_NOTE = "welcome_email style: SHORT — under 90 words: greeting, Day-1 date, arrival time and venue, documents to bring, manager and buddy names, sign-off. No first-week outline.";
+const SHORT_WELCOME_NOTE = "welcome_email style: SHORT — under 90 words: greeting, Day-1 date, arrival time and venue, documents to bring, manager and buddy names, sign-off. No first-week outline.";
 export function packUserMessage(kinds: DraftKind[], f: PackFacts, measures: string, welcome: "short" | "detailed" = "detailed"): string {
   const facts = {
     joiner: { name: f.joiner.name, first_name: f.joiner.first, role: f.joiner.designation, department: f.joiner.department, joining_date: d(f.joiner.joining_date) },

@@ -1,5 +1,5 @@
-// "Journey map": the same 22 activities as the table (src/lib/journeyView.ts), drawn as a winding path through four
-// stages named after AceVector's pillars, with four mystery boxes at milestones. Pure: rules and layout only.
+// "Journey map": the same 22 activities as the table (src/lib/journeyView.ts), in four stages named after AceVector's
+// pillars, with four mystery boxes at milestones. Pure rules; the world map's layout is in src/lib/worldMap.ts.
 // No points, scores or comparison between joiners: every state comes from this joiner's own tasks.
 import { ACTIVITY_KEYS, type ActivityKey } from "@/data/plan";
 import type { JourneyRow } from "./journeyView";
@@ -31,7 +31,7 @@ export function stopState(row: Pick<JourneyRow, "status" | "start_date">, today:
   return row.start_date && row.start_date > today ? "ahead" : "not_started";
 }
 
-export type BoxReward = "tip" | "kit" | "cohort" | "certificate";
+type BoxReward = "tip" | "kit" | "cohort" | "certificate";
 export interface MapBox {
   id: "pre" | "d30" | "d45" | "d90";
   label: string;
@@ -88,59 +88,8 @@ export function hereAfter(nodes: MapNode[], rows: Pick<JourneyRow, "key" | "star
 export const journeyViews = (self: boolean): readonly ["map", "table"] | readonly ["table", "map"] => (self ? (["map", "table"] as const) : (["table", "map"] as const));
 export const journeyViewKey = (self: boolean) => (self ? "pravah.journey.view" : "pravah.journey.view.others");
 
-/** prefers-reduced-motion → no pulsing marker and no box animation. */
-export const mapMotion = (reduced: boolean) => ({ pulse: !reduced, boxAnimation: !reduced });
-
-// ------------------------------------------------------------------ layout (SVG units)
+/** A point on a map picture (the world map's coordinates live in src/lib/worldMap.ts). */
 export interface Pt {
   x: number;
   y: number;
-}
-export const DESKTOP = { W: 1000, PER_ROW: 7, ROW_H: 180, TOP: 90, LEFT: 100, TURN: 100 } as const;
-/** Wide screens: rows of PER_ROW, alternating direction (a winding path). */
-export function desktopPoints(n: number): { points: Pt[]; height: number } {
-  const step = (DESKTOP.W - 2 * DESKTOP.LEFT) / (DESKTOP.PER_ROW - 1);
-  const points = Array.from({ length: n }, (_, i) => {
-    const row = Math.floor(i / DESKTOP.PER_ROW);
-    const col = i % DESKTOP.PER_ROW;
-    const x = DESKTOP.LEFT + (row % 2 === 0 ? col : DESKTOP.PER_ROW - 1 - col) * step;
-    return { x, y: DESKTOP.TOP + row * DESKTOP.ROW_H };
-  });
-  return { points, height: DESKTOP.TOP + (Math.ceil(n / DESKTOP.PER_ROW) - 1) * DESKTOP.ROW_H + 110 };
-}
-export const MOBILE = { ROW: 72, X: 36, SWAY: 14 } as const;
-/** Narrow screens: one stop per row, running down, swaying a little left and right. */
-export function mobilePoints(n: number): { points: Pt[]; height: number } {
-  return { points: Array.from({ length: n }, (_, i) => ({ x: MOBILE.X + (i % 2 === 0 ? -1 : 1) * MOBILE.SWAY * 0.5, y: MOBILE.ROW / 2 + i * MOBILE.ROW })), height: n * MOBILE.ROW };
-}
-/** Where the "You are here" pin goes: halfway along the path from the joiner's stop to the next node (lower on
- *  the turn's curve when the next node is on the next row); before the first stop, just ahead of it. */
-export function herePoint(points: Pt[], at: number): Pt {
-  if (at < 0) return { x: points[0].x - 50, y: points[0].y };
-  const a = points[at];
-  const b = points[Math.min(at + 1, points.length - 1)];
-  if (a === b) return a;
-  if (a.y === b.y) return { x: (a.x + b.x) / 2, y: a.y };
-  // On a turn: 75 % of the way down (clear of the captions above), on the curve.
-  if (a.x === b.x) return { x: a.x + (a.x > DESKTOP.W / 2 ? 1 : -1) * DESKTOP.TURN * 0.66, y: a.y + (b.y - a.y) * 0.75 };
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-}
-/** Labels near the edges hang inwards so they stay inside the map. */
-export const edgeAlign = (x: number): "start" | "center" | "end" => (x < 200 ? "start" : x > 800 ? "end" : "center");
-
-/** A smooth path through the points: straight along a row, a rounded turn between rows. */
-export function pathThrough(points: Pt[]): string {
-  if (!points.length) return "";
-  let d = `M ${points[0].x} ${points[0].y}`;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
-    const b = points[i];
-    if (a.y === b.y) d += ` L ${b.x} ${b.y}`;
-    else if (a.x === b.x) {
-      // A row turn: leave sideways and come back, clear of the captions under the stops.
-      const out = a.x > DESKTOP.W / 2 ? DESKTOP.TURN : -DESKTOP.TURN;
-      d += ` C ${a.x + out} ${a.y} ${b.x + out} ${b.y} ${b.x} ${b.y}`;
-    } else d += ` C ${a.x} ${a.y + (b.y - a.y) * 0.45} ${b.x} ${b.y - (b.y - a.y) * 0.45} ${b.x} ${b.y}`;
-  }
-  return d;
 }

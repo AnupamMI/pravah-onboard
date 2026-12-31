@@ -24,7 +24,7 @@ const TONE_GUIDE = {
 
 /** Most important first: escalations and plan changes, then everything else (the input is already worst-health first). */
 const PRIORITY = { escalation: 0, plan_change: 1, reschedule: 1, exit_action: 1, learning: 1, reminder: 2 } as const;
-export const MAX_LLM_DRAFTS = 12;
+const MAX_LLM_DRAFTS = 12;
 
 export async function draftAll(all: Planned[], llm: LlmProvider): Promise<DraftResult> {
   const texts: DraftResult["texts"] = new Map(all.map((p) => [p.key, { text: p.template, source: "template" }]));

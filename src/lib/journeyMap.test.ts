@@ -3,7 +3,7 @@ import { ACTIVITY_KEYS } from "@/data/plan";
 import { CERTIFICATE, roleTip, ROLE_TIPS, WELCOME_KIT } from "@/data/milestoneRewards";
 import { buildSeed, EXPECTED_PROGRESS } from "@/data/seed";
 import { journeyDay } from "@/lib/dates";
-import { boxState, desktopPoints, hereAfter, journeyViewKey, journeyViews, MAP_BOXES, MAP_STAGES, mapMotion, mapNodes, mobilePoints, pathThrough, stopState } from "@/lib/journeyMap";
+import { boxState, hereAfter, journeyViewKey, journeyViews, MAP_BOXES, MAP_STAGES, mapNodes, stopState } from "@/lib/journeyMap";
 import { journeyRows, type JourneyRow } from "@/lib/journeyView";
 import { progress } from "@/lib/rules";
 
@@ -128,28 +128,10 @@ describe("mystery boxes", () => {
   });
 });
 
-describe("toggle and motion", () => {
+describe("toggle", () => {
   it("joiners open on the map, managers and HR on the table, remembered separately", () => {
     expect(journeyViews(true)[0]).toBe("map");
     expect(journeyViews(false)[0]).toBe("table");
     expect(journeyViewKey(true)).not.toBe(journeyViewKey(false));
-  });
-  it("prefers-reduced-motion turns off the pulse and the box animation", () => {
-    expect(mapMotion(true)).toEqual({ pulse: false, boxAnimation: false });
-    expect(mapMotion(false)).toEqual({ pulse: true, boxAnimation: true });
-  });
-});
-
-describe("layout", () => {
-  it("wide: rows that wind left and right; narrow: one column running down", () => {
-    const n = mapNodes().length;
-    const d = desktopPoints(n).points;
-    expect(d[1].x).toBeGreaterThan(d[0].x);
-    expect(d[8].x).toBeLessThan(d[7].x); // second row runs back
-    expect(new Set(d.map((p) => p.y)).size).toBe(Math.ceil(n / 7));
-    const m = mobilePoints(n).points;
-    expect(m.every((p, i) => i === 0 || p.y > m[i - 1].y)).toBe(true);
-    expect(Math.max(...m.map((p) => p.x)) - Math.min(...m.map((p) => p.x))).toBeLessThan(30);
-    expect(pathThrough(d)).toMatch(/^M [\d.]+ [\d.]+( (L|C) [-\d. ]+)+$/);
   });
 });

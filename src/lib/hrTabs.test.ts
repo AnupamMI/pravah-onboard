@@ -87,7 +87,8 @@ describe("HR navigation (sidebar groups → one section at a time)", () => {
     for (const id of ["approvals", "add-joiner", "agents", "exit-letters"]) expect(landing).toContain(`section=${id}"`);
     // The guided tour opens each HR step's section first.
     const tour = readFileSync("src/components/PageNav.tsx", "utf8");
-    expect(tour).toMatch(/cur\.nav && shown && shown !== cur\.target/);
+    expect(tour).toMatch(/cur\.nav && shown && shown !== item/);
+    expect(tour).toContain("resolveSection(nav, cur.target) ?? cur.target");
     for (const id of ["risks-and-onboarding-health", "approvals", "anonymous-questions", "time-slider"]) expect(tour).toContain(`{ target: "${id}", nav: true,`);
   });
   it("every listed section title is rendered by the HR page or one of its tab modules", () => {

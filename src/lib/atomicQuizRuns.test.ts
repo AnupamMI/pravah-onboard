@@ -1,4 +1,4 @@
-// Atomic writes, part 2: knowledge-check submission (attempt + task + event) and agent-run results (proposals +
+// Atomic writes for knowledge-check submission (attempt + task + event) and agent-run results (proposals +
 // board messages + event) are written together or not at all; stale or concurrent writes never overwrite a change.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { LlmProvider } from "@/lib/assistant/llm-types";

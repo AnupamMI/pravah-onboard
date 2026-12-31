@@ -133,9 +133,9 @@ export const AREAS: Area[] = [
 ];
 
 export const areaById = (id: string) => AREAS.find((a) => a.id === id) ?? null;
-export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 export const rentText = ([a, b]: [number, number]) => `${rupees(a)}–${rupees(b)}`;
-export const minText = ([a, b]: Range) => `${a}–${b} min`;
+const minText = ([a, b]: Range) => `${a}–${b} min`;
 const kmText = (km: number) => `~${km} km`;
 /** e.g. "~1.9 km · walk 20–25 min · auto/cab 7–10 min" or "~8 km · metro 25–30 min · auto/cab 20–30 min". */
 export function commuteText(a: Pick<Area, "commute" | "distanceKm">): string {
@@ -205,7 +205,7 @@ export interface RelocationAnswer {
 }
 /** Delhi NCR — joining from here is "local" (no kit unless relocating). */
 const NCR = ["gurugram", "gurgaon", "delhi", "new delhi", "noida", "greater noida", "ghaziabad", "faridabad", "manesar", "dwarka"];
-export const isNcr = (city: string) => NCR.includes(city.trim().toLowerCase().replace(/\s+/g, " "));
+const isNcr = (city: string) => NCR.includes(city.trim().toLowerCase().replace(/\s+/g, " "));
 /** The kit appears when they're relocating, or joining from outside Delhi NCR. */
 export const needsKit = (a: Pick<RelocationAnswer, "current_city" | "relocating"> | null | undefined) => !!a && (a.relocating || !isNcr(a.current_city));
 export function relocationProblem(input: { current_city: string; relocating: boolean; commute_minutes?: number | null }): string | null {

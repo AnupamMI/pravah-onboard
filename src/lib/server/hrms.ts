@@ -12,7 +12,7 @@ import { ActionError, getToday, logEvent } from "./actions";
 import { addJoiner } from "./joiners";
 import { getStore, type Store } from "./store";
 
-export interface HrmsStep {
+interface HrmsStep {
   step: string;
   ok: boolean;
   detail: string;

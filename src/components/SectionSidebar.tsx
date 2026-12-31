@@ -1,5 +1,5 @@
 "use client";
-// ONE left sidebar for a page with many sections (HR, manager / buddy). Groups as an accordion — one open at a time,
+// ONE left sidebar for a page with many sections (HR, manager / buddy, joiner). Groups as an accordion — one open at a time,
 // the group of the section on screen stays open — and the page shows only the chosen section (?section=meetings,
 // src/lib/sectionNav.ts). Below 1280px (and in /demo panes) the same list opens from a "Sections" button as a
 // slide-in drawer. Keyboard: ↑ / ↓ / Home / End move through the items, Enter or Space opens.
@@ -29,13 +29,13 @@ export function OneSection({ cfg, section, children }: { cfg: NavConfig; section
   const pathname = usePathname();
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (isLegacyUrl(cfg.groups, params, location.hash)) router.replace(`${pathname}${sectionQuery(params, section)}`, { scroll: false });
+    if (isLegacyUrl(cfg.groups, params, location.hash, cfg.views)) router.replace(`${pathname}${sectionQuery(params, section)}`, { scroll: false });
     // A #section link on the same page (no reload): open that section.
     const onHash = () => {
       const now = new URLSearchParams(location.search);
       now.delete("section");
       const id = pickSection(cfg, null, null, location.hash);
-      if (isLegacyUrl(cfg.groups, now, location.hash)) router.replace(`${pathname}${sectionQuery(now, id)}`, { scroll: false });
+      if (isLegacyUrl(cfg.groups, now, location.hash, cfg.views)) router.replace(`${pathname}${sectionQuery(now, id)}`, { scroll: false });
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -54,7 +54,7 @@ export function OneSection({ cfg, section, children }: { cfg: NavConfig; section
       <p className="sr-only" aria-live="polite">
         Showing {group?.label}: {findSection(cfg.groups, section)?.title}
       </p>
-      <style>{oneSectionCss(section)}</style>
+      <style>{oneSectionCss(section, cfg.views?.[section] ?? [])}</style>
       <div className="space-y-8" data-one={section} data-shown-section={section}>
         {children}
       </div>

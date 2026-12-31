@@ -17,7 +17,7 @@ const first = (e: Pick<Employee, "name">) => e.name.split(" ")[0];
 const DEMO = "(Demo: nothing is really sent.)";
 export const ARRIVAL_HELP_LABEL = "Arrival help suggested";
 
-export function relocationCallCandidate(snap: Snapshot, joiner: Employee, answer: RelocationAnswer | null): Candidate | null {
+function relocationCallCandidate(snap: Snapshot, joiner: Employee, answer: RelocationAnswer | null): Candidate | null {
   if (!joiner.joining_date || !needsKit(answer) || diffDays(joiner.joining_date, snap.today) >= 0) return null;
   const buddy = snap.employees.find((e) => e.id === joiner.buddy_id);
   if (!buddy) return null;
@@ -51,7 +51,7 @@ export function relocationCallCandidate(snap: Snapshot, joiner: Employee, answer
   };
 }
 
-export function arrivalHelpCandidate(snap: Snapshot, joiner: Employee, input: ArrivalInput): Candidate | null {
+function arrivalHelpCandidate(snap: Snapshot, joiner: Employee, input: ArrivalInput): Candidate | null {
   const answer = input.relocations.find((r) => r.employee_id === joiner.id) ?? null;
   const sig = arrivalSignal(joiner, input.checkins, answer, snap.today);
   if (!sig.fires) return null;

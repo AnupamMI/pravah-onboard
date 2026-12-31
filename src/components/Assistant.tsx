@@ -14,8 +14,6 @@ import { AnonAskBox, FaqList } from "./AnonQuestions";
 import { DocViewer } from "./shared";
 import { Tip } from "./Tip";
 
-export { SUGGESTED };
-
 const TOOL_LABEL: Record<string, string> = {
   get_my_tasks: "your tasks",
   get_my_journey: "your journey",

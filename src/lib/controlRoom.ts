@@ -9,7 +9,7 @@ import type { Employee, Snapshot } from "./types";
 
 export type CoreState = "idle" | "working" | "attention";
 export type NodeKey = "risk" | "journey" | "nudge" | "insight" | "triage";
-export type NodeStatus = "idle" | "ran" | "fallback" | "on_demand" | "loading";
+type NodeStatus = "idle" | "ran" | "fallback" | "on_demand" | "loading";
 
 /** What a node's (or the core's) popover says about its last run, and where its button goes. */
 export interface NodeDetail {
@@ -88,7 +88,7 @@ export function hourlySpark(calls: AiCallRow[], nowMs: number): number[] {
 }
 
 /** How the latest run worded things: the AI, the rules because the AI failed, or the rules because nothing needed wording. */
-export function runMode(run: RunView): RunMode {
+function runMode(run: RunView): RunMode {
   const llm = run.end ? content(run.end).llm : undefined;
   if (!llm) return "rules";
   if (llm.drafts === "llm" || llm.insight === "llm") return "ai";

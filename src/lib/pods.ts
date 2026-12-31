@@ -23,7 +23,7 @@ export interface Pod {
 }
 
 const byDate = (a: Employee, b: Employee) => String(a.joining_date).localeCompare(String(b.joining_date)) || a.id.localeCompare(b.id);
-export const podIdFor = (founder: Employee, taken: Set<string>) => {
+const podIdFor = (founder: Employee, taken: Set<string>) => {
   const base = `pod_${String(founder.joining_date).replace(/-/g, "")}`;
   let id = base;
   for (let i = 2; taken.has(id); i++) id = `${base}_${i}`;
@@ -82,7 +82,7 @@ export function podsOf(memberships: PodMember[], employees: Employee[]): Pod[] {
 export const podOf = (pods: Pod[], employeeId: string) => pods.find((p) => p.members.some((m) => m.id === employeeId)) ?? null;
 
 /** Has this person finished every task of the phase? Returns the day the last one was completed. */
-export function phaseDoneOn(tasks: Task[], employeeId: string, phase: Phase): string | null {
+function phaseDoneOn(tasks: Task[], employeeId: string, phase: Phase): string | null {
   const mine = tasks.filter((t) => t.employee_id === employeeId && t.phase === phase);
   if (!mine.length || mine.some((t) => t.status !== "completed" || !t.completed_at)) return null;
   return mine.map((t) => t.completed_at!.slice(0, 10)).sort().at(-1)!;

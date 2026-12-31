@@ -30,7 +30,7 @@ export const ANON = {
  */
 export const AskBody = z.object({ question: z.string().min(1).max(700), department: z.string().max(80).nullable().optional() });
 
-export type AnonStatus = "ai_answered" | "pending" | "answered" | "hidden" | "held";
+type AnonStatus = "ai_answered" | "pending" | "answered" | "hidden" | "held";
 
 /** The full row. Read only on the server (RLS: no anon access) and by HR through /api/questions. */
 export interface AnonQuestion {

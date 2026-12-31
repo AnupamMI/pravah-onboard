@@ -1,6 +1,7 @@
 # deps / build
 node_modules/
 .next/
+# .next-build, .next-mem, .next-old and other local build dirs
 .next-*/
 out/
 build/
@@ -20,6 +21,10 @@ next-env.d.ts
 
 # Local-only notes (never committed)
 private/
+
+# Local-only agent / editor files
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
 
 # scratch / audit output (never commit)
 lh-*.json

@@ -5,9 +5,6 @@ import { PREVIEW_COOKIE, PREVIEW_NOTE, validPreviewDate } from "@/lib/preview";
 import { ActionError } from "./actions";
 import type { Store } from "./store";
 
-export { PREVIEW_COOKIE, PREVIEW_NOTE };
-export { requestPreview } from "./requestPreview";
-
 /** The preview date in a Cookie header, if it is a valid date. */
 export function previewFromCookieHeader(header: string | null | undefined): string | null {
   if (!header) return null;

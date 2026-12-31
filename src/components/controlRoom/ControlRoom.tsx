@@ -90,7 +90,7 @@ const TITLE = (c: TeamCard) => (c.key === "core" ? "Coordinator — the AI core"
 const STATUS_TEXT = (n: TeamCard, now: number) =>
   n.status === "loading" ? "Loading…" : n.status === "idle" ? "Idle · never ran" : n.status === "on_demand" ? "On demand" : `${n.status === "fallback" ? "Fell back to rules" : "Ran"} · ${ago(n.lastAt!, now)}`;
 
-export type Phase = "out" | "back";
+type Phase = "out" | "back";
 
 // One card highlighted at a time (the same controller as before: hover after 150 ms, 200 ms grace to move on).
 const realClock: Clock = { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t as ReturnType<typeof setTimeout>) };

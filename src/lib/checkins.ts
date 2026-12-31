@@ -16,7 +16,7 @@ export type CheckinKind = keyof typeof CHECKIN_WINDOWS;
 
 export type Choice = "yes" | "partly" | "no";
 export const CHOICE_LABEL: Record<Choice, string> = { yes: "Yes", partly: "Partly", no: "Not yet" };
-export const CHOICE_SCORE: Record<Choice, number> = { yes: 5, partly: 3, no: 1 };
+const CHOICE_SCORE: Record<Choice, number> = { yes: 5, partly: 3, no: 1 };
 
 export const WEEK1_QUESTIONS = [
   { key: "setup", q: "Is your setup ready (laptop, accounts, tools)?" },
@@ -72,7 +72,7 @@ export function checkinOpen(kind: CheckinKind, joiner: Employee, feedback: Feedb
 export const opensIn = (s: CheckpointState, today: string) => (s.opens ? diffDays(today, s.opens) : null);
 
 /** A 1–5 score for a Week-1 check-in (average of its three answers), so the HR summary can show one number. */
-export function week1Score(answers: Record<string, unknown> | null | undefined): number | null {
+function week1Score(answers: Record<string, unknown> | null | undefined): number | null {
   const vals = WEEK1_QUESTIONS.map((q) => CHOICE_SCORE[answers?.[q.key] as Choice]).filter((v) => v !== undefined);
   return vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : null;
 }

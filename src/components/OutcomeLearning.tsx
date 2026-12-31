@@ -53,6 +53,9 @@ export function HowAgentsLearn({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Empty title="Nothing to show yet" />
       ) : (
         <>
+          <p className="mb-2 font-semibold" data-synthetic-note>
+            History is synthetic demo data (fixed seed); real outcomes update it live.
+          </p>
           <p className="mb-3 text-[14px] text-fg-2">
             +1 when it worked (done within 3 working days, the next pulse went up, the meeting happened); −1 when it didn&apos;t (ignored past 3 working days, the pulse dropped, or a person rejected or undid it). Starting history: <span className="chip bg-neutral-soft">{panel.label}</span> · {panel.liveUpdates} live update{panel.liveUpdates === 1 ? "" : "s"} since the reset.
           </p>

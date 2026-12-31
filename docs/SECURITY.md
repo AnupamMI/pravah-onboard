@@ -190,7 +190,7 @@ through the REST API). Keep that window short, and do step 1 to 6 in one sitting
 All run offline: the database tests use PGlite (real Postgres in memory) with a stubbed `auth.uid()`; the Supabase
 session is mocked. Nothing touches the live database.
 
-- `src/lib/rls.test.ts` (67 tests): every role's reads, table by table (meetings included); joiners never see other joiners or the
+- `src/lib/rls.test.ts` (68 tests): every table in the schema has RLS on, anon holds no privilege on any of them and no signed-in role can write directly (read from the catalog, so a new table without RLS fails the test); every role's reads, table by table (meetings included); joiners never see other joiners or the
   proposals about them addressed to their manager or HR; answer keys and auth ids are not readable; server-only tables
   stay closed even for HR; anon reads nothing; a signed-in user without an employee reads nothing; nobody writes directly; buddies read only
   the buddy notes they wrote and no pulses or knowledge-check attempts; the rollback SQL in section 4 restores the demo's
@@ -200,11 +200,11 @@ session is mocked. Nothing touches the live database.
   column) and HR-only, skip-level talking points only for the skip-level manager and HR (not the joiner, not the
   direct manager; the SQL helper matches `src/data/skipLevel.ts` for every employee), morning briefs their own person,
   document summaries every signed-in person; anon reads none of them and nobody writes any of them directly.
-- `src/lib/auth.test.ts` (32 tests): the `DEMO_MODE` switch; session → employee linking (verified email only, no
+- `src/lib/auth.test.ts` (33 tests): the `DEMO_MODE` switch; session → employee linking (verified email only, no
   takeover of a linked record); `?as=` and `actorId` ignored with real login (`/api/state`, a write route, a GET route);
   401 without a session; the proxy's redirects, 401s, public paths and HR gate; the login callback (code exchange,
   linking, safe `next`, no-employee sign-out, bad code) and sign-out; demo mode unchanged. The routes from 025–029 (briefs, business overview, cohort, Integrations, learning, outcome learning, pre-joining pack,
   recommendations, AI work summary): 401 without a session even claiming HR; a joiner claiming HR can't simulate a hire,
   group the CEO's questions or open HR summaries; skip-level talking points by the session's person; a session's
   anonymous question stores no person or event; the HRMS webhook passes the proxy without a session and needs the
-  secret only (503 unset, 401 wrong — even with an HR session — 200 with it and no session).
+  secret only (503 unset, 401 wrong — even with an HR session — 200 with it and no session). The Day-30 survey's "Update my answers" goes through `/api/feedback`, which takes the joiner from the session: 401 without one, 403 for a manager or HR session claiming to be her, and her own session adds the new answer as hers (whatever `actorId` says) while earlier answers stay.

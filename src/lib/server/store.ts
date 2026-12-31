@@ -35,10 +35,10 @@ export type Table =
 
 type Row = Record<string, unknown> & { id?: string | number };
 /** Where a meeting must still be for a write to go ahead (its slot, and optionally its status). */
-export type MeetingExpect = { date: string; start: string; end: string; status?: string };
+type MeetingExpect = { date: string; start: string; end: string; status?: string };
 
 /** AI audit rows: the newest this many are read (the audit page and its tiles); memory mode keeps a few more. */
-export const AI_CALLS_READ = 500;
+const AI_CALLS_READ = 500;
 const AI_CALLS_KEEP_MEMORY = 2000;
 
 export interface Store {
@@ -91,7 +91,7 @@ export interface Store {
   circleWrite(input: { op: CircleOp; row: Row; expected: string | null; event: EventRow }): Promise<void>;
 }
 
-export type CircleOp = "profile" | "intro_new" | "intro_decide" | "post" | "report" | "moderate";
+type CircleOp = "profile" | "intro_new" | "intro_decide" | "post" | "report" | "moderate";
 
 export interface EventRow {
   actor: string;
@@ -109,7 +109,7 @@ export class StoreConflict extends Error {
   conflict = true;
 }
 
-export interface UsageDelta {
+interface UsageDelta {
   calls?: number;
   cache_hits?: number;
   tokens_in?: number;

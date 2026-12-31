@@ -18,7 +18,7 @@ import { buildTemplates } from "./plan";
 import { DEMO_TODAY } from "./constants";
 
 export { DEMO_TODAY };
-export const HR_PARTNER_ID = "emp_meera";
+const HR_PARTNER_ID = "emp_meera";
 
 const emp = (e: Omit<Employee, "email">): Employee => ({
   ...e,
@@ -56,7 +56,7 @@ const without = (list: string[], ...drop: string[]) => list.filter((k) => !drop.
  * Task states by activity key. Anything not listed is not_started.
  * Progress = (completed + ½ · in_progress) / tasks — see src/lib/rules.ts. Targets are from the brief.
  */
-export const TASK_STATES: Record<string, { completed: string[]; in_progress: string[] }> = {
+const TASK_STATES: Record<string, { completed: string[]; in_progress: string[] }> = {
   // Tech plan, 22 tasks, Day 28 → 16 + ½ = 16.5 / 22 = 75%. Technical training done; manager note missing.
   emp_aarav: {
     completed: [...PRE, ...DAY1, "posh_pii", "job_training", "kra", "role_shadowing", "functional_overview"],
@@ -106,7 +106,7 @@ function week1(id: J, setup: string, who: string, clarity: string, text: string)
   return { id: `fb_${id.slice(4)}_w1`, employee_id: id, author_id: id, kind: "week1_checkin", rating: null, text, answers: { setup, who_to_ask: who, clarity }, created_at: at(dayOf(id, 6)) };
 }
 
-export const FEEDBACK: Feedback[] = [
+const FEEDBACK: Feedback[] = [
   {
     id: "fb_sneha_s30", employee_id: "emp_sneha", author_id: "emp_sneha", kind: "day30_survey", rating: 2,
     text: "Felt lost in week 1, nobody told me when POSH was. My buddy lunch never happened and I still don't know who to ask about payroll.",
@@ -172,7 +172,7 @@ const DOCS: Omit<DocumentRow, "version" | "approved">[] = [
 /** Seeded documents are approved, version 1 (generated quiz questions are cached per version). */
 // The relocation guide is a joining document too, so Ask Pravah can answer "where should I stay?" and cite it.
 const RELOCATION_DOC = { id: "doc_relocation", title: "Relocation & stay guide (Gurugram)", kind: "joining_doc" as const, department: null, owner: "Meera Joshi (People Partner)", body: guideMarkdown() };
-export const DOCUMENTS: DocumentRow[] = [...DOCS, RELOCATION_DOC].map((d) => ({ ...d, version: 1, approved: true }));
+const DOCUMENTS: DocumentRow[] = [...DOCS, RELOCATION_DOC].map((d) => ({ ...d, version: 1, approved: true }));
 
 /** Build every seeded table. Used by the SQL generator and the in-memory store. */
 export function buildSeed() {
@@ -281,7 +281,6 @@ function triaged(triage: NonNullable<AnonQuestion["triage"]>, reason: string | n
   return { triage, triage_reason: reason, triage_source: "rules", answered_from: null, draft_reply: null, me_too: 1, topic, board_queue: [] };
 }
 
-
 /**
  * Weekly pulses (fictional), Monday-dated, consistent with each scenario: Sneha trending down (two low weeks →
  * the health signal), Rohan steady high, the rest fine. This week (from 21 Dec) is left open for Aarav and Sneha so
@@ -296,7 +295,7 @@ const pulse = (employee_id: string, week_start: string, score: number, blocker: 
   help,
   created_at: addDays(week_start, 4), // the Friday of that week
 });
-export const PULSES: Pulse[] = [
+const PULSES: Pulse[] = [
   pulse("emp_sneha", "2026-11-23", 4),
   pulse("emp_sneha", "2026-11-30", 3, "Didn't know when the POSH training was due."),
   pulse("emp_sneha", "2026-12-07", 2, "My buddy lunch still hasn't happened and I don't know who to ask about payroll.", false),

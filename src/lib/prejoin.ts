@@ -2,7 +2,7 @@
 // says a document is ready (submitted) and HR ticks "checked the original" in person. No row = not submitted.
 import type { PrejoinDoc, PrejoinKind, PrejoinStatus } from "./types";
 
-export const PREJOIN_KINDS: PrejoinKind[] = ["id_proof", "pan", "address_proof", "education", "bank_details"];
+const PREJOIN_KINDS: PrejoinKind[] = ["id_proof", "pan", "address_proof", "education", "bank_details"];
 export const PREJOIN_LABEL: Record<PrejoinKind, string> = {
   id_proof: "ID proof",
   pan: "PAN card",
@@ -15,7 +15,7 @@ export const PREJOIN_NOTE = "Documents are checked in person; Pravah stores stat
 
 export const prejoinId = (employeeId: string, kind: PrejoinKind) => `${employeeId}__${kind}`;
 
-export function prejoinStatus(rows: PrejoinDoc[], employeeId: string, kind: PrejoinKind): PrejoinStatus {
+function prejoinStatus(rows: PrejoinDoc[], employeeId: string, kind: PrejoinKind): PrejoinStatus {
   return rows.find((r) => r.id === prejoinId(employeeId, kind))?.status ?? "not_submitted";
 }
 

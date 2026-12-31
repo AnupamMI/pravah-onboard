@@ -14,14 +14,14 @@ import { personScopeRefusal, toolDefinitions, type ToolCtx } from "./tools";
 
 // Token budget (free tiers allow 8K tokens a minute per model): the last 4 turns, 800 characters each, and tool
 // results cut at 3,500 characters (~900 tokens) keep a whole question well inside one minute's allowance.
-export const ASSISTANT = { MAX_ROUNDS: 4, MAX_HISTORY: 4, MAX_HISTORY_CHARS: 800, MAX_TOOL_RESULT_CHARS: 3500, MAX_TOKENS: 600 } as const;
+const ASSISTANT = { MAX_ROUNDS: 4, MAX_HISTORY: 4, MAX_HISTORY_CHARS: 800, MAX_TOOL_RESULT_CHARS: 3500, MAX_TOKENS: 600 } as const;
 
 export interface Turn {
   role: "user" | "assistant";
   content: string;
 }
 
-export function systemPrompt(ctx: ToolCtx): string {
+function systemPrompt(ctx: ToolCtx): string {
   const { me, snap } = ctx;
   return [
     `You are Pravah, the onboarding assistant at AceVector (a fictional company). You are talking to ${me.name}, role: ${me.role}, department: ${me.department}. Today (simulated date) is ${formatDate(snap.today)}.`,

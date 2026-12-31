@@ -7,6 +7,9 @@ import type { SessionUser } from "@/lib/server/auth/session";
 import { freshMemory, memoryStore, type Store } from "@/lib/server/store";
 import type { Employee, Snapshot } from "@/lib/types";
 
+// next/server's after() needs a real request scope; here it only records the follow-up (the agent run) without running it.
+const deferred = vi.hoisted(() => ({ calls: 0 }));
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => void deferred.calls++ }));
 const session = vi.hoisted(() => ({ user: null as SessionUser | null, signedOut: 0, exchanged: [] as string[] }));
 vi.mock("@/lib/server/auth/session", () => ({
   sessionUser: async () => session.user,
@@ -298,4 +301,35 @@ describe("routes from 025–029 with real login", () => {
     expect((await store.get<Employee>("employees", out.result.joiner_id))?.name).toBe("Tara Fernandes");
     vi.stubEnv("HRMS_WEBHOOK_SECRET", "");
   }, 60_000);
+});
+
+describe("Day-30 survey: \"Update my answers\" with real login", () => {
+  const ANANYA_UID = "22222222-2222-4222-8222-222222222222";
+  const survey = (actorId: string) => ({ actorId, employeeId: "emp_sneha", kind: "day30_survey", rating: 2, text: "Still finding my feet", answers: null });
+  const day30 = async () => (await store.all<{ id: string; employee_id: string; author_id: string; kind: string; rating: number | null }>("feedback")).filter((f) => f.employee_id === "emp_sneha" && f.kind === "day30_survey");
+  it("goes through the server route, which takes the joiner from the session: no session → 401; a manager or HR session claiming to be Sneha → 403; Sneha's own session updates hers", async () => {
+    const { POST } = await import("@/app/api/feedback/route");
+    const before = await day30();
+    expect(before.length).toBeGreaterThan(0); // she has answered once already, so this is the update
+    expect((await POST(post("/api/feedback", survey("emp_sneha")))).status).toBe(401);
+    await employeeForUser({ id: ANANYA_UID, email: await emailOf("emp_ananya"), emailVerified: true }, store);
+    signIn(ANANYA_UID, null);
+    expect((await POST(post("/api/feedback", survey("emp_sneha")))).status).toBe(403);
+    await employeeForUser({ id: MEERA_UID, email: await emailOf("emp_meera"), emailVerified: true }, store);
+    signIn(MEERA_UID, null);
+    expect((await POST(post("/api/feedback", survey("emp_sneha")))).status).toBe(403);
+    expect((await day30()).length).toBe(before.length);
+    // Sneha signed in: the claim in actorId plays no part; the new answer is hers and the earlier ones stay.
+    await employeeForUser({ id: SNEHA_UID, email: await emailOf("emp_sneha"), emailVerified: true }, store);
+    signIn(SNEHA_UID, null);
+    const queued = deferred.calls;
+    const res = await POST(post("/api/feedback", survey("emp_meera")));
+    expect(res.status).toBe(200);
+    const after = await day30();
+    expect(after.length).toBe(before.length + 1);
+    const added = after.find((f) => !before.some((b) => b.id === f.id))!;
+    expect([added.author_id, added.rating]).toEqual(["emp_sneha", 2]);
+    // The survey still queues the adaptive agent run for her (a low score can propose a buddy check-in).
+    expect(deferred.calls).toBe(queued + 1);
+  });
 });

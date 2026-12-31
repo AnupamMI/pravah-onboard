@@ -4,7 +4,7 @@
 // counts. The stats the agents choose by = the fictional earlier cohort's history + these live events. Every hook is
 // best-effort: learning never blocks the action that triggered it. No LLM anywhere here.
 import "server-only";
-import { ARM_LABEL, choiceLine, DECISION_ORDER, decisionReward, EARLY_SIGNAL, historyCases, learningStats, liveCases, MIN_CASES, pendingReward, pulseReward, REWARD, REWARD_TEXT, taskReward, type Choice, type DecisionId, type RewardEvent, type RewardRule } from "@/lib/learning";
+import { ARM_LABEL, choiceLine, DECISION_ORDER, decisionReward, EARLY_SIGNAL, historyCases, learningStats, liveCases, MIN_CASES, pendingReward, pulseReward, REWARD, REWARD_TEXT, taskReward, type Choice, type RewardEvent, type RewardRule } from "@/lib/learning";
 import type { Employee, Meeting, Nudge, Task } from "@/lib/types";
 import { ActionError } from "./actions";
 import { getStore, type Store } from "./store";
@@ -145,5 +145,3 @@ export async function learningPanel(input: { actorId: string }, store: Store = g
     liveUpdates: live.length,
   };
 }
-export type LearningPanel = Awaited<ReturnType<typeof learningPanel>>;
-export type { DecisionId };

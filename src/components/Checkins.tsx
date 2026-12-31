@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useData } from "@/lib/client/data";
 import { CHECKPOINTS, checkpointState, checkpointSummaries, CHOICE_LABEL, DAY60_QUESTIONS, opensIn, WEEK1_QUESTIONS, type CheckpointState, type Choice } from "@/lib/checkins";
 import { formatDate } from "@/lib/dates";
+import { surveyResubmittable } from "@/lib/rules";
 import { alignment, ALIGNMENT_LABEL, EXPECT, EXPECTATION_QUESTIONS, latestExpectations, ROLE_MATCH_Q, successMeasures, type Alignment, type Difference } from "@/lib/expectations";
 import type { Answers, Employee, Snapshot } from "@/lib/types";
 import { FeedbackForm } from "./shared";
@@ -241,6 +242,15 @@ export function CheckpointCards({ snap, me }: { snap: Snapshot; me: Employee }) 
               <button type="button" className="btn-primary mt-3" onClick={() => setForm(c.kind)}>
                 {c.kind === "week1_checkin" ? "Start the check-in" : "Take the survey"}
               </button>
+            )}
+            {/* Day-30: answer again if the month changed — the latest answer counts, earlier ones stay in the history. */}
+            {c.kind === "day30_survey" && c.state === "done" && form !== c.kind && surveyResubmittable("day30_survey", snap.tasks.filter((t) => t.employee_id === me.id), snap.today) && (
+              <>
+                <p className="meta mt-1">Your latest answer counts; earlier ones stay in your history.</p>
+                <button type="button" className="btn mt-3" onClick={() => setForm(c.kind)}>
+                  Update my answers
+                </button>
+              </>
             )}
           </div>
         ))}

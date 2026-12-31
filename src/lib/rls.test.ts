@@ -202,6 +202,13 @@ describe("everyone", () => {
       await expect(as("anon", `select * from ${t}`), t).rejects.toThrow(/permission denied/);
     }
   });
+  it("every table in the schema has RLS on, anon holds no privilege on any of them, and no signed-in role can write directly", async () => {
+    const tables = (await db.query<{ t: string; rls: boolean }>("select c.relname t, c.relrowsecurity rls from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by 1")).rows;
+    expect(tables.length).toBeGreaterThanOrEqual(40);
+    expect(tables.filter((r) => !r.rls).map((r) => r.t)).toEqual([]);
+    const grants = (await db.query<{ t: string; who: string; p: string }>("select table_name t, grantee who, privilege_type p from information_schema.role_table_grants where table_schema = 'public' and (grantee = 'anon' or (grantee = 'authenticated' and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')))")).rows;
+    expect(grants).toEqual([]);
+  });
   it("a signed-in user with no employee record reads nothing", async () => {
     for (const t of ["employees", "tasks", "documents", "app_clock", "journey_templates"]) expect(await count("stranger", t), t).toBe(0);
   });

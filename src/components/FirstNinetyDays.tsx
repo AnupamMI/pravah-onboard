@@ -22,7 +22,7 @@ const PILLARS = [
 ];
 
 /** Joiner page: the whole welcome section. */
-export function FirstNinetyDays({ snap, me, onOpenDoc }: { snap: Snapshot; me: Employee; onOpenDoc?: (id: string) => void }) {
+export function FirstNinetyDays({ snap, me, onOpenDoc, only }: { snap: Snapshot; me: Employee; onOpenDoc?: (id: string) => void; /** "map": Home shows the map only (the table is under Learn › 90-day journey). */ only?: "map" | "table" }) {
   return (
     <Section title="Your first 90 days" subtitle="A clear path to get started and make an impact" icon={MapIcon} info="journey">
       <div className="space-y-8" data-first-90>
@@ -48,14 +48,16 @@ export function FirstNinetyDays({ snap, me, onOpenDoc }: { snap: Snapshot; me: E
             </li>
           ))}
         </ul>
-        <JourneyViews snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} />
+        {/* Home: the mini-map (M or a click opens the full map, with a Table tab). */}
+        <JourneyViews snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} only={only} />
         <ByDay90 snap={snap} joiner={me} />
       </div>
     </Section>
   );
 }
 
-/** Manager's joiner card / HR's person panel: the table and the outcomes in a modal. */
+/** Manager's joiner card / HR's person panel: Map | Table (table first) and the outcomes in a modal. The Map tab is
+ *  the joiner's mini-map, opening the same full-screen map they see — view-only for the manager and HR. */
 export function FirstNinetyDaysButton({ snap, viewer, joiner, className = "" }: { snap: Snapshot; viewer: Employee; joiner: Employee; className?: string }) {
   const [open, setOpen] = useState(false);
   if (!joiner.joining_date) return null;
@@ -229,7 +231,7 @@ function Ring({ pct, label }: { pct: number; label: string }) {
   );
 }
 
-export function ByDay90({ snap, joiner, self = true }: { snap: Snapshot; joiner: Employee; self?: boolean }) {
+function ByDay90({ snap, joiner, self = true }: { snap: Snapshot; joiner: Employee; self?: boolean }) {
   const outcomes = byDay90(joiner, snap.tasks);
   return (
     <div>

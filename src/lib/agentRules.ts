@@ -46,8 +46,8 @@ export const AGENT_RULES = {
   TRIAGE_LINES: 4,
 } as const;
 
-export type Tone = "friendly" | "direct" | "formal";
-export const toneFor = (role: OwnerRole): Tone => (role === "joiner" ? "friendly" : role === "manager" || role === "buddy" ? "direct" : "formal");
+type Tone = "friendly" | "direct" | "formal";
+const toneFor = (role: OwnerRole): Tone => (role === "joiner" ? "friendly" : role === "manager" || role === "buddy" ? "direct" : "formal");
 
 export type AgentName = "coordinator" | "journey" | "nudge" | "risk" | "insight" | "triage";
 
@@ -74,7 +74,7 @@ export interface Candidate {
 }
 
 export const proposalKey = (c: { employee_id: string; task_id: string | null; reason: string }) => `${c.employee_id}|${c.task_id ?? ""}|${c.reason}`;
-export const taskKey = (t: Pick<Task, "id">) => t.id.split("__")[1] ?? t.id;
+const taskKey = (t: Pick<Task, "id">) => t.id.split("__")[1] ?? t.id;
 const first = (name: string) => name.split(" ")[0];
 export const daysLate = (n: number) => `${n} day${n === 1 ? "" : "s"} late`;
 const quoteTask = (t: Task, today: string) => `“${t.title}”${isOverdue(t, today) ? ` (${daysLate(daysOverdue(t, today))})` : ` (due ${formatDate(t.due_date)})`}`;
@@ -315,7 +315,10 @@ export interface AdaptiveTrigger {
 
 export function adaptiveTrigger(snap: Snapshot, joiner: Employee): AdaptiveTrigger {
   const today = snap.today;
-  const survey = snap.feedback.find((f) => f.employee_id === joiner.id && f.kind === "day30_survey" && f.rating !== null);
+  // The latest Day-30 answer counts (it can be answered again; earlier answers stay in the history).
+  const survey = snap.feedback
+    .filter((f) => f.employee_id === joiner.id && f.kind === "day30_survey" && f.rating !== null)
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
   const worst = snap.tasks
     .filter((t) => t.employee_id === joiner.id && isCritical(t) && isOverdue(t, today))
     .sort((a, b) => daysOverdue(b, today) - daysOverdue(a, today))[0];

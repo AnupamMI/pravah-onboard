@@ -37,7 +37,7 @@ const first = (name: string) => name.split(" ")[0];
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 /** 0 = Sunday … 6 = Saturday. */
-export const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
+const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 export const isWeekend = (date: string) => weekday(date) === 0 || weekday(date) === 6;
 /** The same day, or the next Monday for a weekend. */
 export const toWeekday = (date: string) => (weekday(date) === 6 ? addDays(date, 2) : weekday(date) === 0 ? addDays(date, 1) : date);
@@ -314,7 +314,7 @@ export function placeWithoutClashes(fresh: Meeting[], booked: Meeting[], people:
 /** Who sees a meeting (the same rule as the draft RLS policy on feat/auth-rls):
  *  everyone → the meetings they attend; a manager → also all their joiners' meetings; a buddy → also their buddy
  *  joiners' buddy lunches (never the manager's 1:1s or HR check-ins they aren't in); HR → all. */
-export function canSeeMeeting(me: Employee, m: Pick<Meeting, "joiner_id" | "attendee_ids" | "kind">, people: Employee[]): boolean {
+function canSeeMeeting(me: Employee, m: Pick<Meeting, "joiner_id" | "attendee_ids" | "kind">, people: Employee[]): boolean {
   if (me.role === "hr" || m.attendee_ids.includes(me.id)) return true;
   const joiner = people.find((e) => e.id === m.joiner_id);
   if (!joiner) return false;

@@ -17,7 +17,7 @@ const credit = (t: Task) => (t.status === "completed" ? 1 : t.status === "in_pro
 
 /** Exit flow: tasks closed as "Not needed" and the exit plan's own tasks are not onboarding work — they never count
  *  towards progress, expected progress or overdue (src/lib/exits.ts). */
-export const countsForOnboarding = (t: Task) => t.status !== "not_needed" && t.origin !== "exit";
+const countsForOnboarding = (t: Task) => t.status !== "not_needed" && t.origin !== "exit";
 
 /** Journey progress 0–100: (completed + ½ · in-progress / awaiting verification) / all tasks, rounded. */
 export function progress(all: Task[]): number {
@@ -57,7 +57,7 @@ export function phaseProgress(tasks: Task[]): Record<Phase, { done: number; tota
   return out;
 }
 
-export const OUTCOMES = [
+const OUTCOMES = [
   { tag: "business", label: "Know the business" },
   { tag: "people", label: "Know your people" },
   { tag: "role", label: "Own your role" },
@@ -96,6 +96,15 @@ export const SURVEY_ACTIVITY = { day30_survey: "survey30", day90_survey: "survey
 export function surveyOpen(kind: keyof typeof SURVEY_ACTIVITY, tasks: Task[], today: string): boolean {
   const t = tasks.find((x) => x.id.endsWith(`__${SURVEY_ACTIVITY[kind]}`));
   return !!t && t.start_date <= today && t.status !== "completed";
+}
+
+/** The Day-30 survey can be answered again once it's submitted (a joiner past Day 30 whose month changed): the
+ *  latest answer counts everywhere (health, the adaptive journey, the expectation check); earlier ones stay in the
+ *  feedback history. Only the Day-30 survey — the Day-90 one closes the journey. */
+export function surveyResubmittable(kind: keyof typeof SURVEY_ACTIVITY, tasks: Task[], today: string): boolean {
+  if (kind !== "day30_survey") return false;
+  const t = tasks.find((x) => x.id.endsWith(`__${SURVEY_ACTIVITY[kind]}`));
+  return !!t && t.start_date <= today && t.status === "completed";
 }
 
 /** Open-overdue count on each of the last `days` days (task counts as open until its completed_at). */

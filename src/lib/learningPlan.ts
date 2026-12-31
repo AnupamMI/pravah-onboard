@@ -32,7 +32,7 @@ export interface LearningPlan {
   created_at: string | null;
 }
 
-export const PLAN_RULES = { MIN_TOPICS: 3, MAX_TOPICS: 6, CHECK_QUESTIONS: 3, TITLE_MAX: 90 } as const;
+const PLAN_RULES = { MIN_TOPICS: 3, MAX_TOPICS: 6, CHECK_QUESTIONS: 3, TITLE_MAX: 90 } as const;
 export const planId = (joinerId: string) => `lp_${joinerId}`;
 
 /** The numbered items of a learning path: `1. **Week 1:** text`. */
@@ -84,7 +84,7 @@ export const PLAN_SYSTEM_PROMPT =
 export const planUserMessage = (joiner: Pick<Employee, "designation" | "department">, doc: DocumentRow) =>
   `<role>${joiner.designation}, ${joiner.department}</role>\n<document id="${doc.id}" title="${doc.title}">\n${doc.body}\n</document>`;
 
-export const LlmPlan = z.object({ topics: z.array(z.object({ title: z.string(), section: z.string() })), questions: z.array(z.unknown()) });
+const LlmPlan = z.object({ topics: z.array(z.object({ title: z.string(), section: z.string() })), questions: z.array(z.unknown()) });
 
 /** An AI plan is used only if every topic comes from a real section of the approved path (no repeats), titles are
  *  short with no links, and at least 2 questions are grounded word for word in the document. Else null. */

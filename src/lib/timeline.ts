@@ -28,7 +28,7 @@ export function simStamp(today: string, now: Date = new Date()): string {
 }
 
 /** The task as it was on `today`, or null if it didn't exist yet. */
-export function taskAsOf(t: Task, today: string): Task | null {
+function taskAsOf(t: Task, today: string): Task | null {
   let out = t;
   // Exit flow: an exit task added after today doesn't exist yet; a task an exit closed after today is still open.
   if ((t.origin === "exit" || t.origin === "policy_ack") && after(day(t.closed_on), today)) return null;
@@ -50,11 +50,11 @@ export function taskAsOf(t: Task, today: string): Task | null {
   return out;
 }
 
-export const feedbackAsOf = (f: Feedback[], today: string) => f.filter((x) => !after(day(x.created_at), today));
-export const nudgesAsOf = (n: Nudge[], today: string) => n.filter((x) => !after(x.created_on, today) && !after(x.decided_on, today));
-export const messagesAsOf = (m: AgentMessage[], today: string) => m.filter((x) => !after((x.content as { on?: string }).on, today));
-export const eventsAsOf = (e: AppEvent[], today: string) => e.filter((x) => !after(x.on_date, today));
-export const attemptsAsOf = (a: QuizAttemptSummary[], today: string) => a.filter((x) => !after(x.on_date, today));
+const feedbackAsOf = (f: Feedback[], today: string) => f.filter((x) => !after(day(x.created_at), today));
+const nudgesAsOf = (n: Nudge[], today: string) => n.filter((x) => !after(x.created_on, today) && !after(x.decided_on, today));
+const messagesAsOf = (m: AgentMessage[], today: string) => m.filter((x) => !after((x.content as { on?: string }).on, today));
+const eventsAsOf = (e: AppEvent[], today: string) => e.filter((x) => !after(x.on_date, today));
+const attemptsAsOf = (a: QuizAttemptSummary[], today: string) => a.filter((x) => !after(x.on_date, today));
 export const tasksAsOf = (t: Task[], today: string) => t.map((x) => taskAsOf(x, today)).filter((x): x is Task => x !== null);
 
 export function asOf(snap: Snapshot): Snapshot {

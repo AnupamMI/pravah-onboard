@@ -1,4 +1,4 @@
-// Round 3: expectation check, belonging + survey cadence, paced content + 2-minute summaries, onboarding pods.
+// Expectation check, belonging + survey cadence, paced content + 2-minute summaries, onboarding pods.
 import { beforeEach, describe, expect, it } from "vitest";
 import { EXPECTED_PROGRESS } from "@/data/seed";
 import { expectationCandidate, podLunchCandidates } from "@/lib/agentRules";

@@ -115,7 +115,12 @@ function controlRoomLines(file: string): Set<number> {
 const skipLines = controlRoomLines("src/lib/explain.ts");
 
 const ALL = [...ROOTS.flatMap(files), ...EXTRA].filter((f) => !SKIP.some((re) => re.test(f)));
-const found = ALL.flatMap((f) => visibleText(f)).filter((x) => !(x.file.replace(/\\/g, "/").endsWith("lib/explain.ts") && skipLines.has(x.line)));
+// The landing page's eval figure is a credential for technical reviewers and must say plainly what it measured
+// ("offline, no LLM"): the one landing line allowed to name the LLM. Nothing else on the landing page may.
+const EVAL_LINE = /^Retrieval eval \(offline, no LLM\): \{x\}/;
+const found = ALL.flatMap((f) => visibleText(f))
+  .filter((x) => !(x.file.replace(/\\/g, "/").endsWith("lib/explain.ts") && skipLines.has(x.line)))
+  .filter((x) => !(x.file.replace(/\\/g, "/").endsWith("lib/landingCopy.ts") && EVAL_LINE.test(x.text)));
 const where = (x: Found) => `${x.file.replace(/\\/g, "/")}:${x.line}  “${x.text.slice(0, 110)}”`;
 
 // PLAIN_DUMP=<file> writes every finding (handy while fixing).
@@ -167,17 +172,17 @@ describe("landing page stays short", () => {
     expect(words(`${L.HEADLINE.before} ${L.HEADLINE.highlight}`)).toBeLessThanOrEqual(8);
     const lines = [
       // SUBLINE is the one exception: the agreed wording is 9 words, and it is pinned word for word below.
-      L.EYEBROW, L.TRY_TITLE, L.INSIDE_TITLE, L.HOW_TITLE, L.TEAM_TITLE, L.TEAM_SUB, L.CREDIT, L.trustChecks(999),
+      L.EYEBROW, L.TRY_TITLE, L.INSIDE_TITLE, L.HOW_TITLE, L.TEAM_TITLE, L.TEAM_SUB, L.CREDIT, L.trustChecks(999), L.trustEval({ passed: 999, total: 999 }),
       L.ROLES_TITLE, L.START_TAG,
       ...L.ROLES.flatMap((r) => [r.label, r.who]),
       ...Object.values(L.HOTSPOT_COPY).flatMap((h) => [h.label, h.more]),
-      ...L.SCENARIOS.map((x) => x.title), ...L.INSIDE.map((t) => t.title), ...L.STEPS.map((s) => s.title), ...L.TRUST,
+      ...L.SCENARIOS.map((x) => x.title), ...L.INSIDE.map((t) => t.title), L.IDEAS_TITLE, L.MORE_LABEL, ...L.IDEAS.map((x) => x.title), ...L.STEPS.map((s) => s.title), ...L.TRUST,
     ];
     expect(over(lines, 8)).toEqual([]);
   });
 
   it("descriptions ≤ 6 words, AI helpers ≤ 4", () => {
-    expect(over([...L.SCENARIOS, ...L.INSIDE, ...L.STEPS].map((x) => x.body), 6)).toEqual([]);
+    expect(over([...L.SCENARIOS, ...L.INSIDE, ...L.STEPS, ...L.IDEAS].map((x) => x.body), 6)).toEqual([]);
     expect(over([L.COORDINATOR, ...Object.values(L.AGENT_COPY)].map((a) => a.body), 4)).toEqual([]);
   });
 
@@ -189,6 +194,7 @@ describe("landing page stays short", () => {
       "Missed POSH → escalation — HR approves the follow-up",
       "Bad Day-30 survey → buddy check-in — Manager approves a check-in",
       "New Product joiner → plan built — A 90-day plan in seconds",
+      "HRMS new hire → plan and AI pack — One click; every step shown",
     ]);
   });
 });

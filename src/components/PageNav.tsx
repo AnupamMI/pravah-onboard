@@ -8,7 +8,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HR_NAV } from "@/lib/hrTabs";
 import { BUDDY_NAV, MANAGER_NAV } from "@/lib/managerNav";
-import { sectionIds, sectionQuery } from "@/lib/sectionNav";
+import { JOINER_NAV_ALL } from "@/lib/joinerNav";
+import { resolveSection, sectionQuery } from "@/lib/sectionNav";
 import { pickActive, readingLine, scrollProgress, shortLabel } from "@/lib/scrollspy";
 import { describeEvent } from "@/lib/client/data";
 import type { Employee, Role, Snapshot } from "@/lib/types";
@@ -381,10 +382,10 @@ export function SectionNavPlaceholder({ chips = true }: { chips?: boolean }) {
 // pointing at it. Buddies take the manager tour, without the sections their page doesn't have.
 const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string; text: string; nav?: boolean }[]> = {
   joiner: [
-    { target: "this-week", title: "Start here every day", text: "The most urgent things for this week. Open a task to see what proves it's done — some need a short knowledge check." },
-    { target: "your-90-day-journey", title: "Your whole 90 days", text: "Every activity from pre-joining to Day 90, by phase. Hover or tap a bar for details." },
-    { target: "documents-and-learning", title: "Read before the check", text: "Policies and your learning path. A knowledge check unlocks once you've read its documents to the end — take your time, the check is short." },
-    { target: "ask-hr", title: "Ask anything, anonymously", text: "No name is stored. The documents answer first; HR answers the rest publicly for everyone." },
+    { target: "this-week", nav: true, title: "Start here every day", text: "The most urgent things for this week. Open a task to see what proves it's done — some need a short knowledge check." },
+    { target: "your-90-day-journey", nav: true, title: "Your whole 90 days", text: "Every activity from pre-joining to Day 90, by phase. Hover or tap a bar for details." },
+    { target: "documents-and-learning", nav: true, title: "Read before the check", text: "Policies and your learning path. A knowledge check unlocks once you've read its documents to the end — take your time, the check is short." },
+    { target: "ask-hr", nav: true, title: "Ask anything, anonymously", text: "No name is stored. The documents answer first; HR answers the rest publicly for everyone." },
   ],
   manager: [
     { target: "who-needs-attention", nav: true, title: "Who needs you", text: "Joiners with a warning signal, why, and one or two things to do. Every score shows the signals behind it." },
@@ -402,7 +403,7 @@ const TOURS: Record<"joiner" | "manager" | "hr", { target: string; title: string
 
 // First visit: three plain bullets per role, then "Show me around" (the tour) or "Got it".
 const WELCOME: Record<"joiner" | "manager" | "hr", string[]> = {
-  joiner: ["Start with “This week” — it shows what to do next.", "Your 90-day plan, documents and short knowledge checks are below.", "Questions? Ask HR anonymously — no name is kept."],
+  joiner: ["Home shows your next objective — the one thing to do next.", "The menu on the left opens one view at a time: learning, people, your voice and progress.", "Questions? Ask HR anonymously — no name is kept."],
   manager: ["Overview shows who needs you this week, and why.", "Approvals holds the AI's suggestions and what joiners marked done. Nothing happens until you approve.", "The menu on the left opens one section at a time — your joiners, meetings and feedback."],
   hr: ["Overview shows who may need support, and why.", "AI › Approval queue holds suggestions waiting for your approval.", "The menu on the left opens People, Feedback, AI and Tools — one section at a time."],
 };
@@ -415,8 +416,12 @@ export function GuidedTour({ role, version }: { role: Role; version: string }) {
   const router = useRouter();
   const [step, setStep] = useState<number | null>(null);
   const [welcome, setWelcome] = useState(false);
-  const nav = role === "hr" ? HR_NAV : role === "manager" ? MANAGER_NAV : role === "buddy" ? BUDDY_NAV : null;
-  const steps = TOURS[role === "buddy" ? "manager" : role].filter((s) => (s.nav ? !!nav && sectionIds(nav.groups).includes(s.target) : typeof document === "undefined" || document.getElementById(s.target)));
+  const nav = role === "hr" ? HR_NAV : role === "manager" ? MANAGER_NAV : role === "buddy" ? BUDDY_NAV : role === "joiner" ? JOINER_NAV_ALL : null;
+  // A step's target is a menu item, or a card inside one (the joiner's #this-week lives in Today). Cards that only show
+  // on some days are skipped when they aren't on the page.
+  const steps = TOURS[role === "buddy" ? "manager" : role].filter(
+    (s) => (s.nav ? !!nav && !!resolveSection(nav, s.target) : true) && (typeof document === "undefined" || role !== "joiner" || !!document.getElementById(s.target)) && (s.nav || typeof document === "undefined" || !!document.getElementById(s.target)),
+  );
 
   // First visit for this role on this browser: start the tour once the page has rendered.
   useEffect(() => {
@@ -451,13 +456,14 @@ export function GuidedTour({ role, version }: { role: Role; version: string }) {
       el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
     };
     const shown = document.querySelector<HTMLElement>("main [data-shown-section]")?.dataset.shownSection;
-    if (cur.nav && shown && shown !== cur.target) router.replace(`${location.pathname}${sectionQuery(new URLSearchParams(location.search), cur.target)}`, { scroll: false });
+    const item = cur.nav && nav ? (resolveSection(nav, cur.target) ?? cur.target) : cur.target;
+    if (cur.nav && shown && shown !== item) router.replace(`${location.pathname}${sectionQuery(new URLSearchParams(location.search), item)}`, { scroll: false });
     whenPresent(cur.target, show);
     return () => {
       gone = true;
       el?.classList.remove("tour-target");
     };
-  }, [cur, version, router]);
+  }, [cur, version, router, nav]);
 
   const done = () => {
     store(key, "done");

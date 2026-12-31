@@ -130,7 +130,7 @@ function DraftCard({ d, viewer, joiner, onChanged, focus }: { d: AiDraft; viewer
 }
 
 /** Every draft of a joiner's pack, for HR and their manager. */
-export function PrejoinPackPanel({ snap, viewer, joiner, focus }: { snap: Snapshot; viewer: Employee; joiner: Employee; focus?: DraftKind | null }) {
+function PrejoinPackPanel({ snap, viewer, joiner, focus }: { snap: Snapshot; viewer: Employee; joiner: Employee; focus?: DraftKind | null }) {
   const { post, notify } = useData();
   const { pack, error, loading, reload } = usePack(joiner.id, viewer.id, `${snap.stamp ?? ""}`);
   const [busy, setBusy] = useState(false);

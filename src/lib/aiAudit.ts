@@ -74,9 +74,9 @@ export const PROMPT_VERSION: Record<AuditFeature, string> = {
   scenario_gen: "scenario_gen@1",
 };
 
-export const PREVIEW_MAX = 300;
+const PREVIEW_MAX = 300;
 /** Anonymous question text: only this much is kept, never with an identity. */
-export const ANON_PREVIEW_MAX = 120;
+const ANON_PREVIEW_MAX = 120;
 
 /**
  * Who asked, as a role only. Helpdesk (anonymous questions) is always "joiner" and agent work is "system",
@@ -122,7 +122,7 @@ export function anonPreview(text: string | null | undefined): string | null {
 }
 
 /** The value at fraction p (0–1) of the sorted list (nearest rank). */
-export function percentile(values: number[], p: number): number | null {
+function percentile(values: number[], p: number): number | null {
   if (!values.length) return null;
   const s = [...values].sort((a, b) => a - b);
   return s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))];
@@ -204,7 +204,7 @@ export interface TraceMessage {
   content: { type?: string; text?: string; seq?: number; trigger?: string };
 }
 
-export type TraceStep =
+type TraceStep =
   | { kind: "line"; at: string; agent: string; to: string; type: string; text: string }
   | { kind: "llm"; at: string; feature: AuditFeature; model: string | null; latency_ms: number; tokens_in: number; tokens_out: number; outcome: AuditOutcome; reason: string | null; prompt_version: string };
 

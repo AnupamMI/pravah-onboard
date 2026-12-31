@@ -13,12 +13,24 @@ type DrawerT = (typeof import("./Assistant"))["Drawer"];
 let loading: Promise<DrawerT> | null = null;
 const load = () => (loading ??= import("./Assistant").then((m) => m.Drawer));
 
+export const OPEN_ASSISTANT = "pravah:assistant";
+
 export function AssistantButton({ me }: { me: Employee }) {
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false); // mounted from the first open on, then kept (see below)
   const [Drawer, setDrawer] = useState<DrawerT | null>(null);
   const warm = () => void load().then((d) => setDrawer(() => d), () => (loading = null));
   useEffect(() => whenIdle(warm, 5000), []);
+  // Other places can open it too (the joiner menu's "Ask Pravah" view): window.dispatchEvent(new Event(OPEN_ASSISTANT)).
+  useEffect(() => {
+    const onOpen = () => {
+      setOpened(true);
+      setOpen(true);
+      warm();
+    };
+    window.addEventListener(OPEN_ASSISTANT, onOpen);
+    return () => window.removeEventListener(OPEN_ASSISTANT, onOpen);
+  }, []);
   return (
     <>
       <Tip content={<b>Ask Pravah</b>} side="left">

@@ -24,7 +24,7 @@ const OPEN_ITEM: Record<string, string> = {
 const openItem = (s: Signal) => OPEN_ITEM[s.key] ?? `a warning signal (${s.label.toLowerCase()})`;
 
 /** A big signal on an on-track joiner: the same threshold "Who needs attention" uses. */
-export const ATTENTION_POINTS = -10;
+const ATTENTION_POINTS = -10;
 
 export interface Overview {
   total: number;

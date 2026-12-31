@@ -29,8 +29,31 @@ describe("landing illustrations", () => {
     expect(copy).toContain('CREDIT = "Illustrations generated with AI (Google Gemini)"');
     expect(page).toContain("{CREDIT}");
     expect(page).toMatch(/const HERO_ALT =\s*"Illustration of an open-plan office/);
-    expect(page).toContain('alt=""');
+    // The original six tiles are decorative (alt=""); the newer ones describe their picture (see below).
+    expect(page).toContain('const alt: string = "alt" in t ? t.alt : "";');
+    expect(page).toContain("alt={alt}");
     // Four keyboard-reachable hotspots, each with its own accessible name.
     expect(copy.match(/aria: "/g)).toHaveLength(4);
+  });
+});
+
+// The six tiles added for the new AI features (web copies of the originals, which stay outside the repo).
+describe("new feature tiles", () => {
+  const NEW = ["journey-map", "prejoin-pack", "past-cohort", "agents-learn", "hrms-connect", "morning-brief"];
+  it.each(NEW)("%s: a 400 × 400 WebP within the tile budget, used by one tile", async (f) => {
+    const sharp = (await import("sharp")).default;
+    const file = join(DIR, `${f}.webp`);
+    expect(statSync(file).size).toBeLessThan(40 * 1024);
+    const m = await sharp(file).metadata();
+    expect([m.format, m.width, m.height]).toEqual(["webp", 400, 400]);
+    expect(copy.split(`/landing/${f}.webp`).length - 1).toBe(1);
+  });
+  it("each new tile describes its picture; the original six stay decorative", async () => {
+    const { INSIDE } = await import("@/lib/landingCopy");
+    for (const t of INSIDE) {
+      const alt = "alt" in t ? t.alt : "";
+      if (t.art.startsWith("/landing/tile-")) expect(alt, t.key).toBe("");
+      else expect(alt, t.key).toMatch(/^Illustration: .{10,80}$/);
+    }
   });
 });

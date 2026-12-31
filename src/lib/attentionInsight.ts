@@ -66,7 +66,7 @@ export function rulesInsight(f: InsightFacts): string {
   return `${lead}${label}: ${lowerFirst(top.label)} (${detail}).${f.actions.length ? " Start with the first action below." : ""}`;
 }
 
-export const INSIGHT_MAX = 260;
+const INSIGHT_MAX = 260;
 const MISOWNED = /\byour (\w+ )?(training|tasks?|orientation|setup|survey|plan|milestone)\b|\byou have (\d+ )?(\w+ )?tasks?\b/i;
 const GENDERED = /\b(he|she|him|his|her|hers|himself|herself)\b/i;
 

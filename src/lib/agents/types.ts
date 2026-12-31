@@ -27,7 +27,7 @@ export interface Line {
   audience?: "hr";
 }
 
-export type ProposalState = "new" | "changed" | "unchanged" | "suppressed";
+type ProposalState = "new" | "changed" | "unchanged" | "suppressed";
 
 export interface Planned extends Candidate {
   key: string;
@@ -56,7 +56,7 @@ export interface InsightReport {
   questions?: RecurringQuestionLite[];
 }
 
-export interface RecurringQuestionLite {
+interface RecurringQuestionLite {
   sample: string;
   count: number;
   gap: { doc: string | null } | null;

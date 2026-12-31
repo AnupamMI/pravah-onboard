@@ -57,19 +57,19 @@ export interface TurnForTrace {
 export const COORDINATOR = "Coordinator";
 const AGENT_NAME: Record<string, string> = Object.fromEntries(NODE_META.map((m) => [m.key, m.label]));
 /** Which agent makes each kind of AI call inside a run. */
-export const AGENT_OF_FEATURE: Partial<Record<AuditFeature, string>> = { agent_draft: "nudge", insight: "insight" };
+const AGENT_OF_FEATURE: Partial<Record<AuditFeature, string>> = { agent_draft: "nudge", insight: "insight" };
 /** Trace names for calls outside a run (Control Room / app names). */
-export function traceName(feature: AuditFeature): string {
+function traceName(feature: AuditFeature): string {
   if (feature === "helpdesk") return AGENT_NAME.triage; // "Helpdesk"
   if (feature === "assistant") return "Ask Pravah";
   return AUDIT_FEATURE_LABEL[feature];
 }
 /** Agents that take part in every run, in board order. */
-export const RUN_AGENTS = ["risk", "journey", "nudge"] as const;
+const RUN_AGENTS = ["risk", "journey", "nudge"] as const;
 export const agentSpanId = (runId: string, agent: string) => `${runId}:${agent}`;
 
 /** The metadata on every AI call: model, latency, tokens, cache hit, fallback and the validation result. */
-export function callMetadata(r: AiCallRow) {
+function callMetadata(r: AiCallRow) {
   return {
     feature: r.feature,
     model: r.model,

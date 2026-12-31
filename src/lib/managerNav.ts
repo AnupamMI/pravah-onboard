@@ -4,7 +4,7 @@
 import { sectionIds, type NavConfig, type NavGroup } from "./sectionNav";
 import type { Role } from "./types";
 
-export type ManagerGroupId = "overview" | "approvals" | "joiners" | "meetings";
+type ManagerGroupId = "overview" | "approvals" | "joiners" | "meetings";
 
 const MANAGER_GROUPS: NavGroup<ManagerGroupId>[] = [
   {

@@ -17,7 +17,7 @@ import { MotionRoot } from "./Motion";
 import { QueueBadge } from "./QueueBadge";
 import { ThemeToggle } from "./ThemeToggle";
 import { GuidedTour, restartTour, SectionNav, SectionNavPlaceholder } from "./PageNav";
-import { HrNav, ManagerNav } from "./HrNav";
+import { HrNav, JoinerNav, ManagerNav } from "./HrNav";
 import { RevealOnScroll } from "./Reveal";
 import { QuizHost } from "./Verification";
 
@@ -47,10 +47,10 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
   // The demo-scale view has no section chips, so its loading state doesn't reserve a row for them (no jump).
   const dataParam = useSearchParams().get("data");
   const noChips = pathname === "/hr" && dataParam === "scale";
-  // HR (brief data) and manager / buddy: one left sidebar with the groups and their sections instead of the
+  // HR (brief data), manager / buddy and joiner: one left sidebar with the groups and their sections instead of the
   // "On this page" rail.
-  const sideNav = pathname === "/hr" && !noChips ? "hr" : pathname === "/manager" ? "manager" : null;
-  const Side = sideNav === "manager" ? ManagerNav : HrNav;
+  const sideNav = pathname === "/hr" && !noChips ? "hr" : pathname === "/manager" ? "manager" : pathname === "/joiner" ? "joiner" : null;
+  const Side = sideNav === "manager" ? ManagerNav : sideNav === "joiner" ? JoinerNav : HrNav;
   // Header height → --header-h, so the sticky section menu and anchor scrolling sit just below it.
   const headerRef = useRef<HTMLElement>(null);
   useEffect(() => {

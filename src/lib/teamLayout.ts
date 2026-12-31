@@ -14,8 +14,8 @@ const ROW: Record<TeamKey, number> = { core: 0, risk: 1, journey: 2, nudge: 0, i
 export const STAGE_H = 620;
 export const STRIP_H = 150;
 export const BODY_H = STAGE_H + STRIP_H;
-export const CARD_W = 236;
-export const CARD_H = 150;
+const CARD_W = 236;
+const CARD_H = 150;
 export const CORE_PX = 300; // the core is drawn at this size and scaled
 export const OPEN_SCALE = 0.8; // open: the core settles a little smaller ("it released the team") — less if space is tight
 const CORE_EDGE = 0.47; // the visible blob's radius, as a share of its box
@@ -27,7 +27,7 @@ export interface Pt {
   x: number;
   y: number;
 }
-export interface CardBox {
+interface CardBox {
   key: TeamKey;
   x: number;
   y: number;
@@ -83,8 +83,8 @@ const COUNT_DELAY = 120;
 const COUNT_MS = 380;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-export const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-export const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 export interface CardPhase {
   /** 0 → 1: droplet travelling (and its line drawing). */

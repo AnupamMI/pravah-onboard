@@ -7,7 +7,7 @@ import { DEFAULT_VIEWER } from "@/lib/eventScope";
 import type { Employee, Role, Snapshot } from "@/lib/types";
 import { useData } from "./data";
 
-export const DEFAULT_AS: Record<"joiner" | "manager" | "hr", string> = DEFAULT_VIEWER;
+const DEFAULT_AS: Record<"joiner" | "manager" | "hr", string> = DEFAULT_VIEWER;
 
 export function useIdentity(snap: Snapshot | null, page: "joiner" | "manager" | "hr"): Employee | null {
   const params = useSearchParams();

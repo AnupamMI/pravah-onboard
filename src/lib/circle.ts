@@ -49,7 +49,7 @@ export interface CircleProfile {
 }
 export const emptyProfile = (employeeId: string, today: string): CircleProfile => ({ employee_id: employeeId, opted_in: false, area_id: null, area_text: null, commute_mode: null, hometown: null, interests: [], updated_on: today });
 
-export type IntroStatus = "pending" | "accepted" | "ignored";
+type IntroStatus = "pending" | "accepted" | "ignored";
 export interface CircleIntro {
   id: string;
   from_id: string;
@@ -61,7 +61,7 @@ export interface CircleIntro {
 }
 
 export type PostKind = "flat" | "thread" | "reply";
-export type PostStatus = "visible" | "hidden" | "held" | "ic_routed";
+type PostStatus = "visible" | "hidden" | "held" | "ic_routed";
 export interface CirclePost {
   id: string;
   kind: PostKind;
@@ -129,10 +129,10 @@ export function isLive(p: Pick<CirclePost, "status" | "created_on" | "expires_on
 export const flatExpiry = (today: string) => addDays(today, CIRCLE.FLAT_DAYS);
 
 // ------------------------------------------------------------------ commute buddies
-export const areaKey = (p: Pick<CircleProfile, "area_id" | "area_text">) => p.area_id ?? (p.area_text ? p.area_text.trim().toLowerCase().replace(/\s+/g, " ") : null);
-export const areaName = (p: Pick<CircleProfile, "area_id" | "area_text">) => (p.area_id ? (areaById(p.area_id)?.name ?? p.area_id) : p.area_text);
+const areaKey = (p: Pick<CircleProfile, "area_id" | "area_text">) => p.area_id ?? (p.area_text ? p.area_text.trim().toLowerCase().replace(/\s+/g, " ") : null);
+const areaName = (p: Pick<CircleProfile, "area_id" | "area_text">) => (p.area_id ? (areaById(p.area_id)?.name ?? p.area_id) : p.area_text);
 /** Metro lines near a guide area, e.g. "Sikanderpur (Yellow Line + Rapid Metro)" → ["Yellow Line", "Rapid Metro"]. */
-export function metroLines(areaId: string | null): string[] {
+function metroLines(areaId: string | null): string[] {
   const a = areaId ? areaById(areaId) : null;
   const m = a?.nearestMetro.match(/\(([^)]+)\)/);
   return m ? m[1].split("+").map((x) => x.trim()) : [];

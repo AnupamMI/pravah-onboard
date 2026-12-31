@@ -7,7 +7,7 @@ import { canAddFeedback, canUpdateTask } from "@/lib/permissions";
 import { checkinOpen, DAY60_QUESTIONS, WEEK1_QUESTIONS, type Choice } from "@/lib/checkins";
 import { EXPECT, EXPECTATION_QUESTIONS } from "@/lib/expectations";
 import { exitsAsOf, exitState } from "@/lib/exits";
-import { SURVEY_ACTIVITY, surveyOpen } from "@/lib/rules";
+import { SURVEY_ACTIVITY, surveyOpen, surveyResubmittable } from "@/lib/rules";
 import { simStamp, tasksAsOf } from "@/lib/timeline";
 import type { Answers, DocumentRow, Employee, ExitRecord, Feedback, FeedbackKind, TemplateActivity, Task, TaskStatus } from "@/lib/types";
 import { materialDocs, resolveStatusChange, VerifyError } from "@/lib/verification";
@@ -25,7 +25,7 @@ export class ActionError extends Error {
 }
 
 export const TASK_CONFLICT = "Someone just changed this task — refreshed";
-export const CONFLICT = "Someone just changed this — refreshed";
+const CONFLICT = "Someone just changed this — refreshed";
 
 /** Run an atomic store write; a StoreConflict becomes a 409 with `message`. */
 export async function atomically<T>(write: () => Promise<T>, message: string = CONFLICT): Promise<T> {
@@ -133,7 +133,8 @@ export async function addFeedback(
 
   const isSurvey = input.kind === "day30_survey" || input.kind === "day90_survey";
   const own = tasks.filter((t) => t.employee_id === joiner.id);
-  if (isSurvey && !surveyOpen(input.kind as keyof typeof SURVEY_ACTIVITY, own, today)) {
+  // Day-30: once submitted it can be answered again (the latest counts; earlier answers are kept).
+  if (isSurvey && !surveyOpen(input.kind as keyof typeof SURVEY_ACTIVITY, own, today) && !surveyResubmittable(input.kind as keyof typeof SURVEY_ACTIVITY, own, today)) {
     throw new ActionError("This survey isn't open yet", 409);
   }
   // Week-1 check-in, Day-60 survey and the pre-joining expectations: fixed journey-day windows, once each.

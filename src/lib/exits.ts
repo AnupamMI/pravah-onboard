@@ -69,7 +69,7 @@ export function exitProblem(kind: ExitKind, joiner: Employee, today: string, las
 // ------------------------------------------------------------------ the plan: close, add, restore
 
 /** Onboarding work an exit closes: everything still open. Completed work stays as history (read-only). */
-export const closable = (t: Task) => t.origin !== "exit" && t.status !== "completed" && t.status !== "not_needed";
+const closable = (t: Task) => t.origin !== "exit" && t.status !== "completed" && t.status !== "not_needed";
 
 /** Patches that close the open onboarding tasks; the status before goes into exit_prev (undo restores exactly that). */
 export function closePatches(tasks: Task[], kind: ExitKind, today: string, actorId: string) {
@@ -91,7 +91,7 @@ export function restorePlan(tasks: Task[]) {
 }
 
 /** The exit plan, dated relative to the last working day (never before today). */
-export const EXIT_PLAN: { key: string; title: string; owner: "joiner" | "manager" | "hr" | "it"; from: number; to: number; mandatory: boolean; simulated?: boolean }[] = [
+const EXIT_PLAN: { key: string; title: string; owner: "joiner" | "manager" | "hr" | "it"; from: number; to: number; mandatory: boolean; simulated?: boolean }[] = [
   { key: "exit_handover", title: "Write a handover note", owner: "manager", from: -10, to: -2, mandatory: true },
   { key: "exit_laptop", title: "Return laptop & ID card", owner: "joiner", from: -3, to: 0, mandatory: true },
   { key: "exit_access", title: "Remove system access (demo)", owner: "it", from: 0, to: 0, mandatory: true, simulated: true },
@@ -143,7 +143,7 @@ export function exitPlanTasks(joiner: Employee, lastDay: string, today: string, 
   });
 }
 
-export const isExitTask = (t: Task) => t.origin === "exit";
+const isExitTask = (t: Task) => t.origin === "exit";
 /** Joiner's exit checklist: the exit tasks, soonest first, and days to the last working day. */
 export function exitChecklist(tasks: Task[], exit: ExitRecord, today: string) {
   const list = tasks.filter(isExitTask).sort((a, b) => a.due_date.localeCompare(b.due_date) || a.title.localeCompare(b.title));
@@ -270,7 +270,7 @@ export interface ExitSurveyRow {
 
 // ------------------------------------------------------------------ Analyst: "What we can fix for future joiners"
 
-export const LEARNING_THEMES = [
+const LEARNING_THEMES = [
   {
     id: "expectation_gap",
     title: "The role didn't match what was expected",
