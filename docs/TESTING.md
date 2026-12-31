@@ -3,7 +3,7 @@
 [← README](../README.md) · [Architecture & features](ARCHITECTURE.md) · [AI](AI.md) · [Testing](TESTING.md)
 
 ```bash
-npm test            # 629 Vitest tests, no network, no live database, no model calls
+npm test            # 644 Vitest tests, no network, no live database, no model calls
 npm run lint        # ESLint, zero warnings (--max-warnings 0 in CI-style runs)
 npm run typecheck   # tsc --noEmit
 npm run build       # production build (next build); npm start serves it — used for the load test and Lighthouse
@@ -16,6 +16,7 @@ All tests live next to the code (`src/**/*.test.ts`) and run on the in-memory st
 - **Rules:** progress, health and its "Why?" sum, overdue, phases, survey windows, outcomes; the brief's progress figures at the demo date (75 / 45 / 90 / 35 / 60).
 - **Permissions:** every assistant tool per role, HR-only pages and routes, `/api/state` filtered per role for display (a joiner's view leaves out other joiners' rows, proposals about them, agent runs and admin events). This filtering is not access control until real login exists: in the demo anyone can pick any person ([draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1) adds sessions and per-role database security).
 - **Agents:** idempotent runs, guards, approvals with undo, plan changes, time-travel consistency (`timeline.test.ts`, including live-change playbook (b)).
+- **Autopilot** (`autopilot.test.ts`): every proposal type classified (unknown → a person), auto-approval through the same path and events as a person plus `nudge.auto_approved`, never an always-human type, people win, idempotent on a second run, Undo, HR-only switch, the reset turns it off.
 - **Atomic writes:** every write is all-or-nothing, and a stale write gets a 409 with nothing written.
 - **AI layer:** the model fallback chain (rate limits, pacing, skip-when-exhausted), the empty / invalid reply retry on the next model, the AI audit rows and masking, Langfuse wiring, daily limits as atomic counter rows.
 - **Ask Pravah:** grounding, partial grounding of multi-part questions, the HR-approved FAQ as a cited source, the offline answers to the three required questions, and the eval set below.

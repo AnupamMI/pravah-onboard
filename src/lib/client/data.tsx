@@ -12,6 +12,7 @@ import { formatDate } from "@/lib/dates";
 import { deferAction, onPageLeave, type Deferred } from "./deferred";
 import { PREVIEW_NOTE } from "@/lib/preview";
 import type { AppEvent, Snapshot } from "@/lib/types";
+import { AUTOPILOT_ACTOR, AUTOPILOT_NAME } from "@/lib/autopilot";
 
 const REALTIME_TABLES = ["tasks", "feedback", "nudges", "events", "agent_messages", "app_clock", "pulses"] as const;
 
@@ -55,6 +56,7 @@ export function toastKind(e: Pick<AppEvent, "action" | "after">): ToastKind {
     case "task.status_changed":
       return after.status === "completed" && after.verified_by ? "verified" : "info";
     case "nudge.sent_simulated":
+    case "nudge.auto_approved":
     case "task.verification_requested":
     case "task.verification_rejected":
       return "approval";
@@ -235,7 +237,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (lastEventId.current && newest && newest.id !== lastEventId.current) {
         // Everything new since the last refresh, from other tabs; people's decisions before agent runs.
         const seen = next.events.findIndex((e) => e.id === lastEventId.current);
-        const fresh = next.events.slice(0, seen < 0 ? 1 : seen).filter((e) => e.source !== TAB_ID && !e.action.endsWith("_by_plan_change") && e.action !== "quiz.reflection_added");
+        const fresh = next.events.slice(0, seen < 0 ? 1 : seen).filter((e) => e.source !== TAB_ID && !e.action.endsWith("_by_plan_change") && e.action !== "quiz.reflection_added" && !(e.actor === AUTOPILOT_ACTOR && e.action === "nudge.sent_simulated"));
         const picked = [...fresh.filter((e) => e.action !== "agents.run"), ...fresh.filter((e) => e.action === "agents.run")].slice(0, TOAST_MAX).reverse();
         for (const ev of picked) push(describeEvent(ev, next), toastKind(ev), true);
       }
@@ -355,7 +357,7 @@ export function useData(): DataCtx {
 }
 
 export function describeEvent(e: AppEvent, snap: Snapshot): string {
-  const who = snap.employees.find((p) => p.id === e.actor)?.name ?? e.actor;
+  const who = e.actor === AUTOPILOT_ACTOR ? AUTOPILOT_NAME : (snap.employees.find((p) => p.id === e.actor)?.name ?? e.actor);
   const after = (e.after ?? {}) as Record<string, unknown>;
   const whom = snap.employees.find((p) => p.id === after.employee_id)?.name;
   switch (e.action) {
@@ -385,6 +387,12 @@ export function describeEvent(e: AppEvent, snap: Snapshot): string {
       return `${who} approved a plan change${whom ? ` for ${whom}` : ""}`;
     case "nudge.dismissed":
       return `${who} dismissed an agent proposal`;
+    case "nudge.auto_approved":
+      return `Autopilot approved a low-risk reminder${whom ? ` about ${whom}` : ""} — sent (demo, not really sent)`;
+    case "nudge.auto_approval_undone":
+      return `${who} undid an Autopilot approval${whom ? ` about ${whom}` : ""} — back in the queue`;
+    case "settings.autopilot_changed":
+      return `${who} switched Autopilot ${after.on ? "on" : "off"}`;
     case "joiner.added":
       return `${who} added ${String(after.name)} (${String(after.template)}, ${String(after.tasks)} tasks)`;
     case "joiner.removed":

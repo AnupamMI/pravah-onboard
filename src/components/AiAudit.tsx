@@ -16,6 +16,7 @@ import { useIdentity } from "@/lib/client/identity";
 import type { Employee, Snapshot } from "@/lib/types";
 import { AgentChip } from "./Agents";
 import { AppShell } from "./AppShell";
+import { AutopilotCard } from "./AutopilotCard";
 import { AiUsageCard, fmt, Mini } from "./controlRoom/AiUsage";
 import { Bar, Empty, PageHeader, Section } from "./ui";
 
@@ -82,6 +83,7 @@ function AuditView({ snap, me }: { snap: Snapshot; me: Employee }) {
       <div id="ai-control-room">
         <ControlRoom snap={snap} me={me} calls={data ? data.calls : null} tracing={data ? data.tracing : null} onTraced={reload} />
       </div>
+      <AutopilotCard snap={snap} me={me} />
       <ScenarioBank snap={snap} me={me} />
       <EveryCall data={data} snap={snap} me={me} />
     </AuditFrame>

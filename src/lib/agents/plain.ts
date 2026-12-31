@@ -8,6 +8,7 @@ import { joinerSummary } from "../views";
 import { listText } from "../overview";
 import type { Employee, Nudge, Snapshot } from "../types";
 import { content, queueFor, scopeIds, type RunView } from "./view";
+import { closedByAgents } from "@/lib/autopilot";
 
 const first = (name: string) => name.split(" ")[0];
 const person = (snap: Snapshot, id: string | null | undefined) => (id ? snap.employees.find((e) => e.id === id) : undefined);
@@ -111,7 +112,7 @@ export function foundLines(snap: Snapshot, me: Employee): FoundLine[] {
 /** New proposals this run made for the viewer's joiners (not refreshed ones, not ones the agents closed). */
 export function newInRun(snap: Snapshot, me: Employee, run: Pick<RunView, "run_id" | "start">): number {
   const ids = scopeIds(snap, me);
-  return snap.nudges.filter((n) => n.run_id === run.run_id && ids.has(n.employee_id) && n.created_at >= run.start.created_at && !n.decided_by?.startsWith("agent:")).length;
+  return snap.nudges.filter((n) => n.run_id === run.run_id && ids.has(n.employee_id) && n.created_at >= run.start.created_at && !closedByAgents(n)).length;
 }
 
 // ------------------------------------------------------------------ "How the agents got here"

@@ -63,6 +63,11 @@ export function canMarkMeetingDone(actor: Employee, joiner: Employee, attendees:
 }
 
 /** Who may start an agent run (and over which joiners). */
+/** Only HR switches Autopilot on or off (checked on the server). */
+export function canSetAutopilot(actor: Employee): boolean {
+  return actor.role === "hr";
+}
+
 export function canRunAgents(actor: Employee): boolean {
   return actor.role === "hr" || actor.role === "manager";
 }

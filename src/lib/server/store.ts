@@ -29,7 +29,7 @@ export type Table =
   | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "scenario_bank" | "anon_questions"
   | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members" | "exits" | "exit_surveys" | "relocations" | "arrival_checkins"
   | "issued_documents" | "policy_versions" | "prejoin_documents"
-  | "circle_profiles" | "circle_intros" | "circle_posts" | "circle_reports" | "meetings";
+  | "circle_profiles" | "circle_intros" | "circle_posts" | "circle_reports" | "meetings" | "app_settings";
 
 type Row = Record<string, unknown> & { id?: string | number };
 /** Where a meeting must still be for a write to go ahead (its slot, and optionally its status). */
@@ -289,6 +289,8 @@ export function freshMemory(): Mem {
     anon_questions: clone(s.anon_questions) as unknown as Row[],
     events: [{ id: "ev_seed", actor: "system", action: "seed", entity: "database", entity_id: "all", before: null, after: { tasks: s.tasks.length }, at: new Date().toISOString(), source: null }],
     app_clock: [{ id: 1, today: s.today }],
+    // One row: HR's Autopilot switch, off (migration 024). The reset puts it back to this.
+    app_settings: [{ id: 1, autopilot: false, updated_by: null, updated_at: null }],
   };
 }
 
@@ -610,13 +612,18 @@ export function getStore(): Store {
   return cached;
 }
 
+/** HR's Autopilot row (migration 024). A database without the table yet reads as "off", so nothing else breaks. */
+export async function readSettings(store: Store): Promise<{ autopilot: boolean; updated_by: string | null; updated_at: string | null }[]> {
+  return store.all<{ autopilot: boolean; updated_by: string | null; updated_at: string | null }>("app_settings").catch(() => []);
+}
+
 /**
  * The snapshot for today — the shared clock, or the date this browser previews with the time slider (its cookie; pass
  * `opts.today` to choose, `null` for the shared clock). A preview is computed here, per request; the clock never moves.
  */
 export async function loadSnapshot(store: Store = getStore(), opts: { today?: string | null } = {}): Promise<Snapshot> {
   const wanted = opts.today === undefined ? requestPreview() : Promise.resolve(opts.today);
-  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses, pods, exits, policyVersions, prejoin, circlePosts, meetings] = await Promise.all([
+  const [employees, templates, activities, tasks, feedback, nudges, events, agent_messages, documents, clock, attempts, questions, pulses, pods, exits, policyVersions, prejoin, circlePosts, meetings, settings] = await Promise.all([
     store.all<Snapshot["employees"][number]>("employees"),
     store.all<Snapshot["templates"][number]>("journey_templates"),
     store.all<Snapshot["activities"][number]>("template_activities"),
@@ -636,6 +643,7 @@ export async function loadSnapshot(store: Store = getStore(), opts: { today?: st
     store.all<PrejoinDoc>("prejoin_documents"),
     store.all<{ created_on: string; status: string; reports: number }>("circle_posts"),
     store.all<Meeting>("meetings"),
+    readSettings(store),
   ]);
   const clockDay = String(clock[0]?.today ?? "").slice(0, 10);
   const previewDay = await wanted;
@@ -669,6 +677,7 @@ export async function loadSnapshot(store: Store = getStore(), opts: { today?: st
     policy_versions: policyVersions.map((v) => ({ ...v, published_on: String(v.published_on).slice(0, 10) })),
     circle_screens: circlePosts.map((p) => ({ on: String(p.created_on).slice(0, 10), flagged: p.status !== "visible" || Number(p.reports) > 0 })),
     meetings: meetings.map(normaliseMeeting),
+    autopilot: { on: settings[0]?.autopilot === true, updated_by: settings[0]?.updated_by ?? null, updated_at: settings[0]?.updated_at ?? null },
     prejoin_docs: prejoin.map((d) => ({ ...d, submitted_on: d.submitted_on ? String(d.submitted_on).slice(0, 10) : null, checked_on: d.checked_on ? String(d.checked_on).slice(0, 10) : null })),
   });
 }

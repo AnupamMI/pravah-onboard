@@ -2,7 +2,7 @@
 
 ## Read this first
 
-AI-native 90-day onboarding, built for the AceVector challenge: three connected dashboards (New Joiner, Hiring Manager, HR) on one live database, plus a small agent team that spots trouble early and **proposes** what to do. **Rules decide the numbers, agents propose, people approve.** All people and data are fictional.
+AI-native 90-day onboarding, built for the AceVector challenge: three connected dashboards (New Joiner, Hiring Manager, HR) on one live database, plus a small agent team that spots trouble early and **proposes** what to do. **Rules decide the numbers, agents propose, people approve.** (HR can switch on **Autopilot** for low-risk reminders only; it's off by default.) All people and data are fictional.
 
 **Live:** https://pravah-onboard.vercel.app · three panes side by side: [/demo](https://pravah-onboard.vercel.app/demo) · no login, pick a person in the header · **Video:** [4 min walkthrough](https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing)
 
@@ -12,6 +12,7 @@ AI-native 90-day onboarding, built for the AceVector challenge: three connected 
 3. On `/hr`, the left sidebar opens one section at a time (Overview, People, Feedback, AI, Tools; `/manager` works the same way): the agents' findings, the approval queue (approve → 10-second undo), and every score's "Why?".
 4. HR › Tools › **Time slider**: jump Sneha to Day 8 or Day 89 and watch every number recompute.
 5. **Meetings** (on every dashboard): Sneha's Day-30 check-in was missed and Ananya is double-booked on 29 Dec. Postpone a meeting, or approve the Follow-up agent's reschedule, and the notices appear as "Demo — not really sent". "Add to calendar" downloads a real .ics file.
+6. HR › **AI Control Room** › **Autopilot: low-risk actions** (off by default; the nightly reset turns it off): switch it on and run the agents. Reminders to joiners about their own tasks and buddy check-in suggestions are approved by Autopilot ("Auto-approved by Autopilot", with Undo); escalations, POSH / compliance, messages to managers or HR, plan changes, meeting moves and exits show "Needs a person".
 
 The demo is shared — the time slider is per browser, so use it freely; please try write actions on Aarav or Kabir.
 
@@ -25,7 +26,7 @@ The demo is shared — the time slider is per browser, so use it freely; please 
 npm install
 cp .env.example .env.local   # optional: leave it empty → in-memory store, AI offline, every feature still works
 npm run dev                  # http://localhost:3000 · /demo for three panes
-npm test                     # 629 tests · npm run lint · npm run typecheck
+npm test                     # 644 tests · npm run lint · npm run typecheck
 ```
 
 With Supabase: fill in the Supabase variables, then `npm run db:reset` (schema + seed). More in [Setup](docs/ARCHITECTURE.md#setup).
