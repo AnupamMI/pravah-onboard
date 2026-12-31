@@ -1,7 +1,7 @@
 // Scenario checks: the bank's rules, the attempt mix, rotation after a fail, server-side scoring of shuffled options,
 // nothing secret in the browser payload, and HR-only review.
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatResult, LlmProvider } from "@/lib/assistant/llm-types";
 import { buildSeed } from "@/data/seed";
 import { seedScenarioBank } from "@/data/scenarioSeed";
@@ -300,6 +300,8 @@ describe("Scenario bank: written by the smaller model, first sets first", () => 
   it("scenario:warm uses the setup model qwen/qwen3.8-27b (never a live model); a SETUP_MODEL equal to a live model is refused", async () => {
     const { scenarioLlm } = await import("@/lib/server/scenarios");
     const env = { ...process.env };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-30T00:00:00Z")); // before the setup deadline (31 Dec 12:00 IST), after which setup is offline
     try {
       Object.assign(process.env, { LLM_PROVIDER: "groq", GROQ_API_KEY: "test-not-a-key" });
       for (const k of ["SETUP_MODEL", "LLM_MODEL", "LLM_MODEL_SMALL"]) delete process.env[k];
@@ -310,6 +312,7 @@ describe("Scenario bank: written by the smaller model, first sets first", () => 
       }
     } finally {
       process.env = env;
+      vi.useRealTimers();
     }
   });
   it("maxSets: fills sets 1–2 completely, leaves 3–5 alone; ai_calls records the 20b model", async () => {
