@@ -32,6 +32,8 @@ const MANAGER_GROUPS: NavGroup<ManagerGroupId>[] = [
       { id: "pending-and-overdue", title: "Pending & overdue" },
       { id: "my-responsibilities", title: "My responsibilities", label: "Responsibilities" },
       { id: "exits", title: "Leaving or not joining", label: "Leaving" },
+      // Joiners whose Day-45 skip-level conversation this manager holds (their manager's manager).
+      { id: "skip-level-conversations", title: "Skip-level conversations", label: "Skip-level" },
       // Buddy mode only (a buddy's own open activities).
       { id: "your-items", title: "Your items" },
     ],

@@ -17,9 +17,18 @@ const DOC_TITLE: Record<string, string> = {
   doc_learn_hr: "HR learning path",
   doc_learn_cs: "Customer Success learning path",
   doc_learn_product: "Product learning path",
+  doc_business: "Business overview",
 };
 
 const BANK: Record<string, Def[]> = {
+  doc_business: [
+    ["Which three products does AceVector sell?", ["Hire, Onboard and Assist", "Payroll, Hire and Assist", "Onboard, Payroll and Travel", "Hire, Learn and Pay"], "Three products", "Hire for applicant tracking, Onboard for 90-day plans and check-ins, and Assist for an employee help desk"],
+    ["Which function keeps customers healthy and renews them?", ["Customer Success", "Product", "Technology", "Operations"], "How the functions fit", "Customer Success keeps customers healthy and renews them"],
+    ["How does AceVector make money?", ["Annual subscriptions priced per employee", "One-time licence fees", "Advertising", "Consulting hours"], "How we make money", "annual subscriptions priced per employee"],
+    ["What is AceVector's north-star metric?", ["Weekly active managers", "Monthly revenue", "Number of people hired", "Support tickets closed"], "North-star metric", "weekly active managers"],
+    ["How often does Product review customer requests?", ["Every two weeks", "Every day", "Once a quarter", "Once a year"], "How work flows", "Product reviews requests every two weeks"],
+    ["Roughly how much of revenue comes from renewals?", ["About 70%", "About 10%", "About 30%", "All of it"], "How we make money", "renewals are about 70% of revenue"],
+  ],
   doc_posh: [
     ["By when must the POSH training be completed?", ["Within your first week (by Day 7)", "By Day 30", "By Day 90", "Before your first day"], "Training is mandatory", "must be completed within your first week (by Day 7)"],
     ["How do you raise a POSH complaint?", ["In writing to ic@acevector.example", "Verbally to your buddy", "In the #general Slack channel", "Only through the Day-30 survey"], "Internal Committee (IC)", "complaints can be raised in writing to ic@acevector.example"],

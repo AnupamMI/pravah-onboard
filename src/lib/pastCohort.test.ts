@@ -314,11 +314,10 @@ describe("the AI learning plan for Job-Specific Training", () => {
 });
 
 describe("the AI column and the AI-did-this card", () => {
-  it("Role Shadowing, Go-Live and Job-Specific Training are live; Functional Business Overview isn't (no AI summary + check yet)", () => {
-    for (const k of ["role_shadowing", "go_live", "job_training"]) expect(liveAiKeys(), k).toContain(k);
-    expect(liveAiKeys()).not.toContain("functional_overview");
+  it("Role Shadowing, Go-Live and Job-Specific Training are live (Functional Business Overview went live with its summary + check)", () => {
+    for (const k of ["role_shadowing", "go_live", "job_training", "functional_overview"]) expect(liveAiKeys(), k).toContain(k);
     expect(PLAN_AI.job_training.ai).toMatch(/learning plan/);
-    expect(liveAiKeys()).toHaveLength(17);
+    expect(liveAiKeys()).toHaveLength(20);
   });
   it("counts mentor suggestions, learning plans (real time) and readiness assessments at their listed minutes", () => {
     const w = summariseWork({ today: "2026-12-23", realToday: "2026-12-31", viewerId: "emp_meera", nudges: [], events: [], quizAttempts: [], anonQuestions: [], aiCalls: [], scenarios: [], runBands: {}, learning: { mentorSuggestions: 3, readinessAssessments: 2, plans: [{ created_at: "2026-12-30T10:00:00Z" }, { created_at: "2026-11-01T10:00:00Z" }] } });

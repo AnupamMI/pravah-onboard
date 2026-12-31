@@ -10,7 +10,7 @@ describe("manager page navigation (sidebar groups → one section at a time)", (
     expect(outline(MANAGER_NAV.groups)).toEqual([
       ["Overview", ["What your AI team found", "Needs attention", "Overdue trend"]],
       ["Approvals", ["Approval queue", "To confirm"]],
-      ["My joiners", ["My joiners", "Pending & overdue", "Responsibilities", "Leaving"]],
+      ["My joiners", ["My joiners", "Pending & overdue", "Responsibilities", "Leaving", "Skip-level"]],
       ["Meetings & feedback", ["Meetings", "Recent feedback", "Activity"]],
     ]);
     const ids = sectionIds(MANAGER_NAV.groups);
@@ -47,7 +47,7 @@ describe("manager page navigation (sidebar groups → one section at a time)", (
   it("every listed section is rendered by the manager or buddy view (title = heading, id = its slug)", () => {
     const src = ["ManagerDashboard", "BuddyView"].map((f) => readFileSync(`src/components/${f}.tsx`, "utf8")).join("\n");
     // Sections rendered by shared components (their titles live in that component).
-    const owners: Record<string, string> = { "What your AI team found": "AgentBoard", "Approval queue": "ApprovalQueue", "Waiting for your confirmation": "VerifyQueue", "Leaving or not joining": "ExitDesk", Meetings: "MeetingsSection", Activity: "ActivityPanel" };
+    const owners: Record<string, string> = { "What your AI team found": "AgentBoard", "Approval queue": "ApprovalQueue", "Waiting for your confirmation": "VerifyQueue", "Leaving or not joining": "ExitDesk", Meetings: "MeetingsSection", Activity: "ActivityPanel", "Skip-level conversations": "SkipLevelSection" };
     for (const g of [...MANAGER_NAV.groups, ...BUDDY_NAV.groups]) for (const s of g.sections) expect(src.includes(`title="${s.title}"`) || src.includes(`<${owners[s.title]} `), s.title).toBe(true);
   });
 

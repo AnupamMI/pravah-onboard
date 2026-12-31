@@ -1,4 +1,5 @@
 // "AI did this for you" (server, HR only): gathers the rows summariseWork counts (src/lib/workSaved.ts). Read-only.
+import { skipLevelOf } from "@/data/skipLevel";
 import "server-only";
 import { seedScenarioBank } from "@/data/scenarioSeed";
 import type { AgentMessage, AppEvent, Nudge } from "@/lib/types";
@@ -46,6 +47,12 @@ async function gather(snap: Awaited<ReturnType<typeof loadSnapshot>>, viewerId: 
     pastCohortRows(store),
     soft(store.all<{ joiner_id: string; kind: string; reward: number; on_date: string }>("reward_events")),
   ]);
+  const [briefRows, hrmsRows, summaries, qcache] = await Promise.all([
+    soft(store.all<{ kind: string; subject_id: string; on_date: string }>("ai_briefs")),
+    soft(store.all<{ status: string; joiner_id: string | null; created_at: string }>("hrms_events")),
+    soft(store.all<{ source: string; created_at: string }>("doc_summaries")),
+    soft(store.all<{ id: string; created_at?: string }>("quiz_cache")),
+  ]);
   const inScope = (id: string | null | undefined) => !scope || (!!id && scope.has(id));
   const myNudges = nudges.filter((n) => inScope(n.employee_id));
   const nudgeIds = new Set(myNudges.map((n) => n.id));
@@ -67,5 +74,13 @@ async function gather(snap: Awaited<ReturnType<typeof loadSnapshot>>, viewerId: 
     drafts: drafts.filter((d) => inScope(d.joiner_id)).map((d) => ({ kind: d.kind, created_at: String(d.created_at), seeded: d.seeded })),
     learning: { ...learningWork(employees, snap.tasks, snap.today, cohort), plans: plans.filter((p) => inScope(p.joiner_id)).map((p) => ({ created_at: String(p.created_at) })) },
     rewards: rewards.filter((r) => inScope(r.joiner_id)).map((r) => ({ kind: r.kind, reward: r.reward, on_date: String(r.on_date).slice(0, 10) })),
+    // Managers: their own morning briefs, and skip-level briefs they hold (their joiners' are their skip-level's work).
+    extras: {
+      briefs: briefRows
+        .filter((b) => (!scope ? true : b.kind === "morning" ? b.subject_id === viewerId : b.kind === "skip_level" ? skipLevelOf(snap.employees.find((e) => e.id === b.subject_id) ?? { manager_id: null }) === viewerId : false))
+        .map((b) => ({ kind: b.kind, on_date: String(b.on_date).slice(0, 10) })),
+      hrms: scope ? hrmsRows.filter((h) => inScope(h.joiner_id)).map((h) => ({ status: h.status, created_at: String(h.created_at) })) : hrmsRows.map((h) => ({ status: h.status, created_at: String(h.created_at) })),
+      overview: scope ? [] : [...summaries.filter((s) => s.source === "llm"), ...qcache.filter((q) => q.id.startsWith("doc_business@") && q.created_at)].map((o) => ({ created_at: String(o.created_at) })),
+    },
   });
 }

@@ -35,7 +35,8 @@ export interface AiDraft {
   /** Written by the rules for the demo seed (the five seeded joiners). */
   seeded: boolean;
   /** Structured extras: the proposed call slots (kind "calls"). */
-  data: { slots?: CallSlot[] } | null;
+  /** slots: the proposed call slots (kind calls); strategy: the welcome-email style the learning chose (src/lib/learning.ts). */
+  data: { slots?: CallSlot[]; strategy?: { arm: string; how: string; line: string } } | null;
   approved_by: string | null;
   approved_at: string | null;
   /** KRAs only: the joiner's confirmation, after the manager's approval. */
@@ -216,6 +217,24 @@ export function rulesWelcome(f: PackFacts): string {
     .trim();
 }
 
+/** The "short" welcome email (outcome learning's other strategy): Day-1 time, venue, documents, manager and buddy. */
+export function rulesWelcomeShort(f: PackFacts): string {
+  return [
+    `Subject: Welcome to AceVector, ${f.joiner.first} — see you on ${d(f.dayOne.date)}`,
+    "",
+    `Hi ${f.joiner.first},`,
+    "",
+    `Welcome to ${f.joiner.department}! On ${d(f.dayOne.date)}, please arrive at ${f.dayOne.arrival} at ${f.dayOne.venue}, and bring: ${f.dayOne.documents.join(", ")}.`,
+    [f.manager ? `Your manager is ${f.manager.name}` : "", f.buddy ? `your buddy is ${f.buddy.name}` : ""].filter(Boolean).join(" and ") + (f.manager || f.buddy ? "." : ""),
+    "",
+    "See you soon,",
+    f.hr ? `${f.hr.name}, People team` : "The People team",
+  ]
+    .filter((l, i, a) => !(l === "" && a[i - 1] === "") && l !== ".")
+    .join("\n")
+    .trim();
+}
+
 export function rulesBrief(f: PackFacts): string {
   return [
     `Manager brief: ${f.joiner.name} joins on ${d(f.joiner.joining_date)}`,
@@ -282,10 +301,10 @@ export function rulesIt(f: PackFacts): string {
   ].join("\n");
 }
 
-export function rulesDraft(kind: DraftKind, f: PackFacts, measures = "", measuresApproved = false): string {
+export function rulesDraft(kind: DraftKind, f: PackFacts, measures = "", measuresApproved = false, welcome: "short" | "detailed" = "detailed"): string {
   switch (kind) {
     case "welcome_email":
-      return rulesWelcome(f);
+      return welcome === "short" ? rulesWelcomeShort(f) : rulesWelcome(f);
     case "manager_brief":
       return rulesBrief(f);
     case "success_measures":
@@ -373,7 +392,8 @@ export const PACK_SYSTEM_PROMPT = [
   `it_readiness: to the IT desk, first line 'To: IT desk (${DEMO_NOT_SENT})'; what to have ready (the tools in FACTS, a seat, the joining kit) and by when.`,
 ].join("\n");
 
-export function packUserMessage(kinds: DraftKind[], f: PackFacts, measures: string): string {
+export const SHORT_WELCOME_NOTE = "welcome_email style: SHORT — under 90 words: greeting, Day-1 date, arrival time and venue, documents to bring, manager and buddy names, sign-off. No first-week outline.";
+export function packUserMessage(kinds: DraftKind[], f: PackFacts, measures: string, welcome: "short" | "detailed" = "detailed"): string {
   const facts = {
     joiner: { name: f.joiner.name, first_name: f.joiner.first, role: f.joiner.designation, department: f.joiner.department, joining_date: d(f.joiner.joining_date) },
     manager: f.manager?.name ?? null,
@@ -388,5 +408,5 @@ export function packUserMessage(kinds: DraftKind[], f: PackFacts, measures: stri
     it_tools: f.play.tools,
     it_ready_by: d(f.readyBy),
   };
-  return `Write: ${kinds.join(", ")}\n\nFACTS:\n${JSON.stringify(facts, null, 1)}\n\nMEASURES:\n${measures}`;
+  return `Write: ${kinds.join(", ")}${welcome === "short" && kinds.includes("welcome_email") ? `\n${SHORT_WELCOME_NOTE}` : ""}\n\nFACTS:\n${JSON.stringify(facts, null, 1)}\n\nMEASURES:\n${measures}`;
 }

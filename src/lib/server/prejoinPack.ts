@@ -14,7 +14,9 @@ import { placeWithoutClashes } from "@/lib/meetings";
 import { callMeetings, checkDraft, DEMO_NOT_SENT, DRAFT_KINDS, DRAFT_META, draftId, LLM_KINDS, packFacts, PACK_SYSTEM_PROMPT, packUserMessage, rulesDraft, type AiDraft, type DraftKind, type PackFacts } from "@/lib/prejoinPack";
 import type { Employee } from "@/lib/types";
 import { ActionError, logEvent } from "./actions";
+import { choiceLine, chooseStrategy, type Choice } from "@/lib/learning";
 import { getLlm } from "./llm";
+import { recordDraftChoice, rewardDraftRejected, rewardDraftSent, strategyStats } from "./learning";
 import { getStore, loadSnapshot, type Store } from "./store";
 
 type Ctx = Awaited<ReturnType<typeof loadCtx>>;
@@ -42,6 +44,22 @@ function requireManager(ctx: Ctx, actorId: string): Employee {
 
 const now = () => new Date().toISOString();
 
+/** The welcome email's style for this draft. The key includes how many were written before, so a regenerate can differ. */
+async function chooseWelcome(store: Store, joinerId: string, drafts: AiDraft[], today: string, person: Employee | null): Promise<Choice> {
+  const existing = drafts.find((d) => d.kind === "welcome_email");
+  if (existing && person) await rewardDraftRejected(store, existing.id, person, today);
+  const stats = await strategyStats(store);
+  const tries = await draftChoiceCount(store, draftId(joinerId, "welcome_email"));
+  return chooseStrategy("welcome_email", `welcome_email|${joinerId}|${tries}`, stats);
+}
+async function draftChoiceCount(store: Store, id: string) {
+  try {
+    return (await store.all<{ kind: string; nudge_id: string | null }>("reward_events")).filter((e) => e.kind === "choice" && e.nudge_id?.startsWith(id)).length;
+  } catch {
+    return 0;
+  }
+}
+
 /** The measures the KRAs are built from: the approved ones if there are any, else the current draft. */
 function measuresFor(drafts: AiDraft[], facts: PackFacts): { text: string; approved: boolean } {
   const m = drafts.find((d) => d.kind === "success_measures");
@@ -50,7 +68,7 @@ function measuresFor(drafts: AiDraft[], facts: PackFacts): { text: string; appro
 }
 
 /** One LLM call for the asked kinds. Returns the drafts that passed the checks (and why the others didn't). */
-async function writeWithLlm(kinds: DraftKind[], ctx: Ctx, measures: string, llm: LlmProvider): Promise<{ texts: Map<DraftKind, string>; model: string | null; reason: string | null }> {
+async function writeWithLlm(kinds: DraftKind[], ctx: Ctx, measures: string, llm: LlmProvider, welcome: "short" | "detailed" = "detailed"): Promise<{ texts: Map<DraftKind, string>; model: string | null; reason: string | null }> {
   const ask = kinds.filter((k): k is (typeof LLM_KINDS)[number] => (LLM_KINDS as readonly string[]).includes(k));
   if (!ask.length) return { texts: new Map(), model: null, reason: null };
   if (!llm.available) return { texts: new Map(), model: null, reason: llm.reason ?? "No LLM key set" };
@@ -58,7 +76,7 @@ async function writeWithLlm(kinds: DraftKind[], ctx: Ctx, measures: string, llm:
     const res = await llm.chat(
       [
         { role: "system", content: PACK_SYSTEM_PROMPT },
-        { role: "user", content: packUserMessage(ask, ctx.facts, measures) },
+        { role: "user", content: packUserMessage(ask, ctx.facts, measures, welcome) },
       ],
       [],
       { json: true, maxTokens: 450 * ask.length, timeoutMs: 20_000 },
@@ -107,7 +125,11 @@ export async function generatePack(
 
   // KRAs come from the success measures: the approved ones, or the ones being written now.
   const measures = measuresFor(ctx.drafts, ctx.facts);
-  const llmOut = input.useLlm === false ? { texts: new Map<DraftKind, string>(), model: null, reason: "Written by the rules (no AI on this run)" } : await writeWithLlm(kinds, ctx, measures.text, llm);
+  // Outcome learning: the welcome email's style (short | detailed) by Thompson sampling; a person regenerating the
+  // previous one counts as a rejection of its style.
+  const welcome = kinds.includes("welcome_email") ? await chooseWelcome(store, ctx.joiner.id, ctx.drafts, ctx.snap.today, agent ? null : actorOf(ctx, input.actorId)) : null;
+  const style = (welcome?.arm ?? "detailed") as "short" | "detailed";
+  const llmOut = input.useLlm === false ? { texts: new Map<DraftKind, string>(), model: null, reason: "Written by the rules (no AI on this run)" } : await writeWithLlm(kinds, ctx, measures.text, llm, style);
   const newMeasures = kinds.includes("success_measures") ? (llmOut.texts.get("success_measures") ?? rulesDraft("success_measures", ctx.facts)) : measures.text;
   const measuresApproved = !kinds.includes("success_measures") && measures.approved;
 
@@ -120,12 +142,12 @@ export async function generatePack(
       id: draftId(ctx.joiner.id, kind),
       joiner_id: ctx.joiner.id,
       kind,
-      content: ai ?? rulesDraft(kind, ctx.facts, newMeasures, measuresApproved),
+      content: ai ?? rulesDraft(kind, ctx.facts, newMeasures, measuresApproved, style),
       status: "draft",
       generated_by: ai ? "llm" : "rules",
       model: ai ? llmOut.model : null,
       seeded: false,
-      data: kind === "calls" ? { slots: ctx.facts.calls } : null,
+      data: kind === "calls" ? { slots: ctx.facts.calls } : kind === "welcome_email" && welcome ? { strategy: { arm: welcome.arm, how: welcome.how, line: choiceLine(welcome) } } : null,
       approved_by: null,
       approved_at: null,
       confirmed_by: null,
@@ -136,6 +158,7 @@ export async function generatePack(
     await store.upsert("ai_drafts", row as unknown as Record<string, unknown>);
     written.push(row);
   }
+  if (welcome) await recordDraftChoice(store, draftId(ctx.joiner.id, "welcome_email"), ctx.joiner.id, welcome, ctx.snap.today);
   await logEvent(store, {
     actor: input.actorId,
     action: "draft.generated",
@@ -196,6 +219,7 @@ export async function approveDraft(input: { actorId: string; draftId: string; so
     if (placed.length) await store.insert("meetings", placed as unknown as Record<string, unknown>[]);
   }
   await store.update("ai_drafts", draft.id, { status, approved_by: input.actorId, approved_at: at, updated_at: at });
+  if (draft.kind === "welcome_email") await rewardDraftSent(store, draft.id, ctx.snap.today);
   const kindTitle = DRAFT_META[draft.kind].title;
   await logEvent(store, {
     actor: input.actorId,

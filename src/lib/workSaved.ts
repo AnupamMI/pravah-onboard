@@ -48,6 +48,19 @@ export const WORK_ORDER: WorkKind[] = ["reminder", "plan_change", "knowledge_che
 export const LEARNING_UPDATE_MINUTES = 5;
 export const LEARNING_LABEL = { one: "learning update (a result scored)", many: "learning updates (results scored)", assumption: "checking whether a reminder or intervention worked, and adjusting the approach" };
 export const learningAssumption = () => `${LEARNING_LABEL.assumption}: ${LEARNING_UPDATE_MINUTES} min`;
+
+/** Prompt 6 work, also kept beside `counts` (so older callers and their expectations are unchanged); in `minutes`. */
+export const EXTRA_KINDS = ["morning_brief", "skip_level_brief", "cohort_grouping", "hrms_event", "overview"] as const;
+export type ExtraKind = (typeof EXTRA_KINDS)[number];
+export const EXTRA_MINUTES: Record<ExtraKind, number> = { morning_brief: 10, skip_level_brief: 30, cohort_grouping: 20, hrms_event: 20, overview: 30 };
+export const EXTRA_LABEL: Record<ExtraKind, { one: string; many: string; assumption: string }> = {
+  morning_brief: { one: "morning brief prepared", many: "morning briefs prepared", assumption: "pulling someone's morning brief together from the dashboards" },
+  skip_level_brief: { one: "skip-level brief prepared", many: "skip-level briefs prepared", assumption: "preparing a skip-level conversation from a joiner's data, with questions" },
+  cohort_grouping: { one: "cohort question set grouped", many: "cohort question sets grouped", assumption: "grouping a cohort's questions for the CEO into themes" },
+  hrms_event: { one: "new hire set up from the HRMS", many: "new hires set up from the HRMS", assumption: "setting up a new hire from the HRMS: joiner, plan, pack and meetings" },
+  overview: { one: "business-overview summary or check written", many: "business-overview summaries or checks written", assumption: "writing the business overview's 2-minute summary or its knowledge check" },
+};
+export const extraAssumptions = () => EXTRA_KINDS.map((k) => `${EXTRA_LABEL[k].assumption}: ${EXTRA_MINUTES[k]} min`);
 /** Pre-joining pack drafts counted on the card (src/lib/prejoinPack.ts). */
 export const PACK_WORK = ["welcome_email", "manager_brief", "success_measures", "kra"] as const;
 
@@ -81,6 +94,8 @@ export interface WorkInput {
   learning?: { mentorSuggestions: number; readinessAssessments: number; plans: { created_at: string }[] };
   /** Outcome-learning reward events (demo days). Optional for older callers. */
   rewards?: { kind: string; reward: number; on_date: string }[];
+  /** Prompt 6 work (optional for older callers): briefs (demo days), HRMS events and overview summaries / question sets (real time). */
+  extras?: { briefs: { kind: string; on_date: string }[]; hrms: { status: string; created_at: string }[]; overview: { created_at: string }[] };
 }
 
 export interface WorkSummary {
@@ -89,6 +104,8 @@ export interface WorkSummary {
   counts: Record<WorkKind, number>;
   /** Outcome-learning updates in the window (beside `counts`; their minutes are in `minutes`). */
   learningUpdates: number;
+  /** Prompt 6 work in the window (beside `counts`; their minutes are in `minutes`). */
+  extras: Record<ExtraKind, number>;
   minutes: number;
   /** minutes ÷ 60, one decimal. */
   hours: number;
@@ -127,10 +144,19 @@ export function summariseWork(input: WorkInput): WorkSummary {
     readiness: input.learning?.readinessAssessments ?? 0,
   };
   const learningUpdates = (input.rewards ?? []).filter((r) => r.kind === "reward" && r.reward !== 0 && inDemo(day(r.on_date))).length;
-  const minutes = WORK_ORDER.reduce((m, k) => m + counts[k] * MINUTES_PER_TASK[k], 0) + learningUpdates * LEARNING_UPDATE_MINUTES;
+  const x = input.extras;
+  const briefs = (kind: string) => (x?.briefs ?? []).filter((b) => b.kind === kind && inDemo(day(b.on_date))).length;
+  const extras: Record<ExtraKind, number> = {
+    morning_brief: briefs("morning"),
+    skip_level_brief: briefs("skip_level"),
+    cohort_grouping: briefs("cohort_themes"),
+    hrms_event: (x?.hrms ?? []).filter((h) => h.status === "done" && inReal(day(h.created_at))).length,
+    overview: (x?.overview ?? []).filter((o) => inReal(day(o.created_at))).length,
+  };
+  const minutes = WORK_ORDER.reduce((m, k) => m + counts[k] * MINUTES_PER_TASK[k], 0) + learningUpdates * LEARNING_UPDATE_MINUTES + EXTRA_KINDS.reduce((m, k) => m + extras[k] * EXTRA_MINUTES[k], 0);
   const approvals = input.events.filter((e) => APPROVAL_ENTITIES.has(e.entity) && APPROVAL_ACTIONS.has(e.action) && isPersonActor(e.actor) && inDemo(evDay(e)));
   const byYou = approvals.filter((e) => e.actor === input.viewerId).length;
-  return { from, to: input.today, counts, learningUpdates, minutes, hours: hoursOf(minutes), approvedByYou: byYou, approvedByOthers: approvals.length - byYou };
+  return { from, to: input.today, counts, learningUpdates, extras, minutes, hours: hoursOf(minutes), approvedByYou: byYou, approvedByOthers: approvals.length - byYou };
 }
 
 /** Distinct Ask Pravah questions answered for a person (not setup scripts), once per question text per day. */

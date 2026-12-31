@@ -105,12 +105,23 @@ The agents learn which approach works from **results**, not from whether a box g
 - **Rewards.** +1 when it worked: the task was done within 3 working days, the next pulse went up, or the meeting happened. −1 when it didn't: ignored past 3 working days, the pulse dropped, or a person rejected or undid the proposal. 0 while we're still waiting. Rules score every result (`src/lib/learning.ts`); no AI is involved.
 - **Why people's rejections count.** When HR or a manager rejects a proposal, that's the clearest signal there is that the approach was wrong for that situation. Counting it as −1 means the agents learn from the people who know the joiners, not only from task data.
 - **Thompson sampling, in plain words.** For each strategy we keep its wins and losses. To choose, we draw a random "guess" of its success rate from a Beta distribution shaped by those counts — wide when there's little evidence, narrow when there's a lot — and pick the highest guess. A clear favourite wins almost every time; a strategy that might be better still gets tried now and then ("exploring"). The random numbers come from a fixed seed, so the same situation gets the same choice and the demo is stable. Every choice is recorded with why, and each proposal shows it: "Chose friendly tone: worked 80% across 30 past cases."
+- **The welcome email.** The pre-joining pack asks the learning which style to write (short or detailed; today's favourite is detailed), records the choice on the draft and scores it like the others: sent within 3 working days +1, later or still unsent −1, rewritten by a person −1.
 - **Starting history.** The counts start from the *fictional earlier cohort (demo data)* (`src/data/pastStrategies.ts`), tuned so today's favourites are what the agents already do: the seeded proposals are unchanged.
 - **The small-sample rule.** A strategy, or a "what worked" pattern, with fewer than 10 cases in either group is shown as **Early signal (small sample)** but never acted on: the agents use the default, and recommendations, map tips and checklists use only patterns with 10+ people in both groups.
 
+## Briefs, skip-level prep, CEO cohort questions and the business overview
+
+The same pattern everywhere: **rules build the content from the data; the AI only polishes or groups; code checks the AI's output; if the AI is off or fails a check, the rules version is shown** ("AI offline" or "Rules wording", with the reason). None of these run on the nightly reset.
+
+- **Morning brief** (`src/lib/briefs.ts`, `server/briefs.ts`): joiners get "your 2 things today" (overdue first, then the soonest due); managers "decisions waiting" and "joiners who need you"; HR "the week in onboarding" (risks, bottlenecks, wins). The AI may reword each item; `checkPolish` keeps the polish only if it has the same items and every number and name in an item is from the rules item. One brief per person per day is saved; "Send to me (demo)" is logged as "Demo — not really sent".
+- **Skip-level talking points** (Day 45): a one-page brief from the joiner's data (progress, KRAs, check results, survey themes, manager notes) and 4–5 questions on role and growth, polished under the same check. Only the skip-level manager (the manager's manager in a fictional org chart, `src/data/skipLevel.ts`) and HR can open it; the direct manager can't, and the joiner sees only "Your skip-level conversation is being prepared".
+- **CEO cohort questions** (Week 4): joiners in the cohort ask anonymously; only the text (directory names replaced by "[name]"), the session and the day are stored, with no person and no activity-log row. HR, for the CEO, sees themes with counts. The AI may group them; `checkThemes` requires every question in exactly one theme and no person's name in a label, and the counts are always computed in code. Fallback: keyword grouping (seeded: Career growth 4, Product roadmap 3, Culture & ways of working 2).
+- **Functional Business Overview**: the source document "How AceVector's business and products fit together" (fictional, in the documents store). The 2-minute summary is written by the AI on demand, kept only if its numbers are the document's and a second model passes it, else the document's own points; it's saved (`doc_summaries`, kept across resets). The knowledge check uses the existing pipeline (grounded questions, then a second-model review that drops unsupported ones, else the pre-written bank). Passing it verifies the joiner's activity.
+- **HRMS connector**: no AI decides anything; it runs the add-joiner path, then the AI pre-joining pack (rules if offline) and a Coordinator run, whose proposals wait for a person.
+
 ## Agent team
 
-A Coordinator plus four agents. Each is a small TypeScript module with its own rules (`src/lib/agents/`, `src/lib/agentRules.ts`). They talk **only through `agent_messages`** and their only output is a **proposal** in `nudges`. No agent writes tasks or feedback; plans change only when a person approves.
+**Six agents: a Coordinator plus five** — Risk, Journey, Follow-up, Analyst and Helpdesk. Each is a small TypeScript module with its own rules (`src/lib/agents/`, `src/lib/agentRules.ts`). They talk **only through `agent_messages`** and their only output is a **proposal** in `nudges`. No agent writes tasks or feedback; plans change only when a person approves.
 
 ```mermaid
 flowchart LR
@@ -120,6 +131,7 @@ flowchart LR
   J["Journey agent"]
   N["Follow-up agent"]
   I["Analyst agent"]
+  D["Helpdesk agent"]
   Q[("nudges table: approval queue")]
   H{"Person: manager or HR"}
   S["Sent · demo, not really sent"]
@@ -129,10 +141,12 @@ flowchart LR
   C -->|"adaptive journey check"| J
   C -->|"late work, owners, tone"| N
   C -->|"themes and evidence"| I
+  C -->|"anonymous questions to sort"| D
   R -->|"agent_messages"| C
   J -->|"agent_messages"| C
   N -->|"agent_messages"| C
   I -->|"agent_messages"| C
+  D -->|"agent_messages"| C
   C -->|"proposed"| Q
   Q -->|"approve, edit or dismiss"| H
   H -->|"reminder or escalation"| S
@@ -147,6 +161,7 @@ flowchart LR
 | Journey (`agents/journey.ts`) | templates, tasks, surveys | Template match; plan changes for the adaptive journey |
 | Follow-up (`agents/nudge.ts`) | tasks, people, feedback | Reminders to the right owner and tone; escalations to HR |
 | Analyst (`agents/insight.ts`) | feedback, surveys | Themes with evidence quotes (who, which survey); LLM summary and interventions for HR |
+| Helpdesk (`triage.ts`, `server/anon.ts`) | anonymous questions | Sorts each one (answer from the documents, send to HR, or hide); its decisions reach the board on the next run |
 
 The Helpdesk agent (`src/lib/triage.ts`, `server/anon.ts`) sorts anonymous questions; its decisions reach the board on the next run. Display names only: internal ids, file names and database values keep the original names (`nudge`, `insight`, `triage`).
 

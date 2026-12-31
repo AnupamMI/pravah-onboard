@@ -36,6 +36,7 @@ export const HR_TABS: HrTab[] = [
       { id: "pre-joining-documents", title: "Pre-joining documents" },
       { id: "missing-acknowledgements", title: "Missing acknowledgements" },
       { id: "onboarding-pods", title: "Onboarding pods" },
+      { id: "skip-level-conversations", title: "Skip-level conversations" },
     ],
   },
   {
@@ -47,6 +48,7 @@ export const HR_TABS: HrTab[] = [
       { id: "question-insights", title: "Question insights" },
       { id: "content-gaps", title: "Content gaps" },
       { id: "joiner-circle", title: "Joiner Circle" },
+      { id: "ceo-cohort-questions", title: "CEO cohort questions" },
     ],
   },
   {
@@ -61,7 +63,15 @@ export const HR_TABS: HrTab[] = [
       { id: "activity", title: "Activity" },
     ],
   },
-  { id: "tools", label: "Tools", sections: [{ id: "time-slider", title: "Time slider" }] },
+  {
+    id: "tools",
+    label: "Tools",
+    sections: [
+      { id: "time-slider", title: "Time slider" },
+      { id: "integrations", title: "Integrations" },
+      { id: "business-overview", title: "Business overview" },
+    ],
+  },
 ];
 
 export const HR_TAB_IDS = HR_TABS.map((t) => t.id);

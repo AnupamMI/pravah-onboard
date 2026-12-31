@@ -15,7 +15,7 @@ How Pravah Onboard is built, every feature in detail, setup and deployment, the 
 | **AI layer** | Groq (gpt-oss-120b / 20b, qwen backup) → optional Gemini → deterministic rules. The LLM only explains, summarises, answers and drafts; it never decides a number. Every call is audited (HR › AI Control Room, optional Langfuse) · [details](AI.md#rules-vs-llm) |
 | **Guardrails** | Every score shows its signals ("Why?"). Agents only propose; messages, escalations and plan changes need a human approval click (HR's optional Autopilot approves only low-risk reminders to joiners, buddy check-ins and welcome emails, and is off by default). Document answers are grounded or "I don't know — ask {owner}". No key or a failed call → the same feature with an "AI offline" badge |
 | **Simulated** | Sending: approved reminders, escalations and letters are marked **"Demo — not really sent"**. Also the date, the HRMS check-in times and the documents' content · [full table](#built-vs-simulated) · [known limitations](../README.md#known-limitations--next-steps) |
-| **Tests** | 758 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
+| **Tests** | 784 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
 
 ## Problem and users
 
@@ -90,6 +90,10 @@ flowchart LR
 | `app_clock` | The simulated "today" |
 | `meetings` | A joiner's first-90-day meetings: `kind` (hr_session / manager_1on1 / buddy_lunch / buddy_coffee / team_intro / check_in_30 / 60 / 90 / cohort — the Week-4 CEO session, migration `025`), `attendee_ids`, `date` + `start_time` / `end_time` (IST), fictional `location` / `link`, `status` (scheduled / postponed / cancelled / done), optional `task_id`. `request` is a pending postpone; `prev_slot`, `reschedule_reason` and `rescheduled_on` record an approved move; `created_on` and `done_on` are used by the time slider. Anon can read it (RLS select); writes go through the service role only (`meeting_write`, `decide_reschedule`, migrations `021`–`022`) |
 | `past_cohort` | Fictional earlier cohort (demo data): 60 past joiners' onboarding behaviour and outcomes, `mentor_opt_in`, `years_in_role`; no personal attributes. Static: the nightly reset keeps it (migration `027`) |
+| `hrms_events` | Each HRMS new-hire event: platform, the standard payload, the steps taken, the joiner created, simulated or not (migration `029`; emptied by the reset) |
+| `ai_briefs` | Morning briefs (per person per day), skip-level talking points (per joiner) and the CEO cohort's themes: content, AI or rules, why (migration `029`; server-only; emptied by the reset) |
+| `cohort_questions` | Anonymous Week-4 CEO-session questions: text, session, day — no person (migration `029`; server-only; reseeded by the reset) |
+| `doc_summaries` | 2-minute summaries of a document version with the second model's verdict (migration `029`; an AI cache kept by the reset) |
 | `reward_events` | Outcome learning: `kind` choice (the strategy chosen, reward 0, why) or reward (+1 / −1 and the rule), `decision`, `arm`, `nudge_id`, `joiner_id`, `on_date` (migration `028`; emptied by the reset, refilled by its agent run) |
 | `learning_plans` | Saved AI learning plans: topics, the check (answers server-side), practice steps with sources, `generated_by`, `model`, the second model's `review` (migration `027`; emptied by the reset) |
 | `ai_drafts` | The pre-joining pack: one draft per kind per joiner (welcome_email / manager_brief / success_measures / kra / calls / it_readiness), `content`, `status` (draft / edited / approved / sent — sent is simulated), `generated_by` (llm / rules) and `model`, `seeded`, `data` (call slots), `approved_by` (a person, or `agent:autopilot` for a welcome email), KRA `confirmed_by`. Anon can read it (RLS select); writes go through the service role only (migration `026`) |
@@ -245,11 +249,21 @@ Each item has a one-line "Why" built from the data ("You missed 2 questions on l
 
 `src/lib/learning.ts` (pure: decision points, reward rules, stats, the policy), `src/data/pastStrategies.ts` (the starting history: fictional earlier cohort), `src/lib/server/learning.ts` (choices, reward hooks, the ignored sweep, the panel), `src/app/api/outcome-learning/route.ts`, `src/components/OutcomeLearning.tsx`, migration `028_reward_events.sql`.
 
-- **Decision points.** At-risk intervention (buddy check-in / manager 1:1 / refresher & mentor shadowing — it changes the plan change's added session), reminder send time (morning / afternoon) and tone (friendly / firm — firm adds one line), welcome email (short / detailed; tracked, today's packs are detailed).
+- **Decision points.** At-risk intervention (buddy check-in / manager 1:1 / refresher & mentor shadowing — it changes the plan change's added session), reminder send time (morning / afternoon) and tone (friendly / firm — firm adds one line), welcome email (short / detailed; the pre-joining pack asks for it, records the choice on the draft as `<draft>#n`, and scores it: sent within 3 working days +1, later or unsent −1, rewritten by a person −1).
 - **Choosing.** `planRun` gets the stats (history + live rewards) and calls `chooseStrategy` per proposal key: Beta-Bernoulli Thompson sampling, seeded by `LEARN_SEED` + decision + key, so a re-run makes the same choice. Each choice is written to `reward_events` (kind `choice`, reward 0) with why. If any strategy at a decision point has fewer than 10 cases, the default is used ("Early signal (small sample)").
 - **Rewards** (kind `reward`, one per choice, the first result wins): task done within 3 working days +1 (later −1, `updateTaskStatus`); pulse up +1 / down −1 (`submitPulse`); the matching meeting held +1 (`markMeetingDone`); dismissed by a person −1 (`dismissNudge`), an Autopilot approval undone −1; still undecided — or approved with its task open — 3 working days on, −1 (swept before each agent run).
 - **Seed.** The history is tuned so today's favourites are what the agents already do: the reset's run makes the same 14 proposals (test against a fixture) and records 23 choices, none exploring.
 - **Views.** AI Control Room › "How the agents learn"; one line on each proposal ("Chose friendly tone: worked 80% across 30 past cases."). HR's AI-did-this card counts learning updates (5 min each, beside the other counts); managers get "AI saved you ≈ X hours this week" for their own joiners.
+
+## HRMS connector, morning briefs, skip-level prep, CEO cohort questions, business overview
+
+- **HRMS connector** (`src/lib/hrms.ts`, `src/lib/server/hrms.ts`, `src/app/api/integrations/hrms/new-hire/route.ts`, `src/components/Integrations.tsx`). `POST /api/integrations/hrms/new-hire?platform=keka|darwinbox|greythr|bamboohr|standard` with the platform's payload and the shared secret in `x-hrms-secret` (env `HRMS_WEBHOOK_SECRET`, compared in constant time, never logged or echoed). 503 until it's set, 401 for a wrong secret, 400 with the field errors for a bad payload (checked before anything is written). Adapters map each platform's field names and date formats to one standard payload (name, email, department, designation, manager, joining date, location); department names are normalised (Engineering → Technology, Human Resources → HR…). Then: the add-joiner path (template matched by department + designation → dated, owned tasks; first-90-day meetings placed without clashes; a pod) → the AI pre-joining pack (rules if offline) → manager & buddy call slots proposed for approval → a Coordinator run. Each step is recorded on the event. HR › Tools › **Integrations**: "Connect your HRMS (Keka, Darwinbox, greytHR, BambooHR…)", whether the secret is set, **Simulate new hire** (a sample event built on the server, joining 12 days from the demo's today; no secret needed) and the steps. The nightly reset removes the events and the joiners they created.
+- **Morning brief** (`src/lib/briefs.ts`, `src/lib/server/briefs.ts`, `src/app/api/briefs/route.ts`, `src/components/Briefs.tsx`): a "Morning brief" button on every dashboard; an email-style preview and "Send to me (demo)". See [AI.md](AI.md#briefs-skip-level-prep-ceo-cohort-questions-and-the-business-overview).
+- **Skip-level talking points**: HR › People › Skip-level conversations, and the manager page's My joiners › Skip-level (for the skip-level manager only); the joiner's page shows a line once they're prepared.
+- **CEO cohort questions** (`src/lib/cohort.ts`, `src/lib/server/cohort.ts`, `src/components/CohortQuestions.tsx`): the joiner's question box while their Week-4 Cohort activity is open; HR › Feedback › CEO cohort questions.
+- **Business overview** (`src/lib/server/businessOverview.ts`, `src/components/BusinessOverview.tsx`): the joiner's card while they have the activity (Kabir's is pending in the seed); HR › Tools › Business overview.
+- **AI column**: Week-4 Cohort, Skip-Level Dialogues and Functional Business Overview are live, 20 of 22. Not live: Welcome & Joining Essentials (no payroll or benefits policy document yet) and Workspace & Systems Setup (raising an IT ticket needs a helpdesk integration).
+- **AI did this for you**: also counts morning briefs (10 min), skip-level briefs (30), cohort question groupings (20), HRMS new hires (20) and business-overview summaries or question sets (30), beside the other counts and in the ⓘ tooltip. A manager's card counts their own briefs and the skip-level briefs they hold.
 
 ## Autopilot — low-risk proposals
 
@@ -349,6 +363,7 @@ If `DATABASE_URL` is empty, paste `supabase/schema.sql`, then `supabase/seed.sql
 | `LETTER_SIGNING_SECRET` | server (needed to issue letters on the live database) | HMAC secret for letter verification codes (at least 32 random characters). Set only in `.env.local` and Vercel, never committed. Without it the live site refuses to issue (503); memory mode uses a random per-process secret |
 | `GOOGLE_MAPS_API_KEY` | server (optional) | Live commute times (Distance Matrix) and nearest metro (Places) in the relocation kit. Without it the kit uses the curated guide and says so. Never sent to the browser |
 | `DATABASE_URL` | local scripts only | Postgres connection for `db:reset` / `db:migrate`; not needed on Vercel |
+| `HRMS_WEBHOOK_SECRET` | server only (Vercel) | Shared secret for the HRMS new-hire webhook (`x-hrms-secret` header). At least 32 random characters. Without it the webhook answers 503; "Simulate new hire" still works |
 | `CRON_SECRET` | server only (Vercel) | Protects the nightly demo reset (`/api/cron/demo-reset`). Vercel Cron sends it as `Authorization: Bearer …`; at least 16 random characters. Without it the reset never runs |
 | `TIME_SLIDER_MODE` | server (optional) | `shared` makes the time slider move the shared clock for everyone (the old behaviour, for a local run). Default: a per-browser preview |
 
@@ -480,7 +495,7 @@ Status key: ✅ built.
 | Integrity-friendly knowledge checks: reading gate, 2-minute timer, shuffled questions, integrity signals, 1:1 prompts | ✅ | `src/lib/verification.ts` (`readingGate`, `integrityLines`), `src/lib/talk.ts`, `Verification.tsx`, `shared.tsx › DocViewer` |
 | AI-generated learning (knowledge checks) | ✅ | `src/lib/quiz.ts`: 4–5 multiple-choice questions written by the LLM only from the linked approved documents, validated with zod and a word-for-word quote check, cached per document version; pre-written bank as the fallback (`src/data/questionBank.ts`) |
 | HR insights (themes and evidence) | ✅ | Analyst agent (`agents/insight.ts`) feeds HR › "AI summary & interventions": labelled "Analyst agent" when the LLM ran, rules fallback otherwise |
-| Agentic onboarding | ✅ | Coordinator + Journey, Follow-up, Risk, Analyst (`src/lib/agents/`); agent board and approval queue on the HR and manager dashboards (`Agents.tsx`) |
+| Agentic onboarding | ✅ | Six agents: Coordinator + Journey, Follow-up, Risk, Analyst, Helpdesk (`src/lib/agents/`, `src/lib/triage.ts`); agent board and approval queue on the HR and manager dashboards (`Agents.tsx`) |
 | Deterministic fallback and "AI offline" badge | ✅ | `src/lib/assistant/offline.ts`; badge in the assistant header and on each fallback answer |
 
 ### Innovation
@@ -496,7 +511,7 @@ Status key: ✅ built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 758 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
+| Tests (40+) | ✅ 784 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
 | Vercel deploy | ✅ | Live at https://pravah-onboard.vercel.app (auto-deploys from `main`) |
 
 ## What I'd do with 2 more days
@@ -504,12 +519,14 @@ Status key: ✅ built.
 1. **Real login** (Supabase Auth with magic links) and RLS policies per role, so the server checks become database checks too.
 2. **Real delivery** of approved nudges (Slack webhook / email) behind a feature flag, with delivery receipts in `events`.
 3. **Anonymous token at the edge:** a daily-rotating salted token issued by middleware, so the anonymous throttle never sees a network address at all.
-4. **Evaluation set** for the LLM parts: recorded assistant questions, Helpdesk agent examples and review packs, checked in CI for grounding, routing accuracy and tone.
+4. **Evaluation sets beyond Ask Pravah** (which has one): Helpdesk agent examples, review packs and morning briefs, checked in CI for grounding, routing accuracy and tone.
 5. **Template editor** in HR with versioning, so a running joiner's plan isn't changed by a template edit.
-6. **Weekly manager digest:** one email-style page each Monday per manager — each joiner's pulse trend, expectation check, what's late, and the 1:1 prompts — so nothing depends on opening the dashboard.
-7. **Calendar integration** (real invites instead of an `.ics` download).
-8. **History table for task changes** so time travel can also undo in-progress status changes.
-9. **Micro-checks and retention checks:** one question per document section, and a few questions again around Day 30 and Day 60, feeding the content-gap card.
+6. **Calendar integration** (real invites instead of an `.ics` download).
+7. **History table for task changes** so time travel can also undo in-progress status changes.
+8. **Micro-checks and retention checks:** one question per document section, and a few questions again around Day 30 and Day 60, feeding the content-gap card.
+9. **The two AI rows still off:** a payroll & benefits policy document for Ask Pravah to answer from (Welcome & Joining Essentials), and an IT helpdesk integration so access issues raise a real ticket (Workspace & Systems Setup).
+10. **Two-way HRMS sync:** today the connector only receives new hires; updates (a changed joining date, a withdrawn offer) and pushing completion back to the HRMS aren't built.
+11. **A CEO view:** the CEO sees the cohort's themes through HR today; a read-only login for leadership needs real auth first.
 
 ### Why no webcam proctoring
 

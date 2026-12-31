@@ -79,8 +79,33 @@ export async function sweepIgnored(store: Store, today: string) {
   const [nudges, tasks] = await Promise.all([soft(store.all<Nudge>("nudges"), [] as Nudge[]), soft(store.all<Task>("tasks"), [] as Task[])]);
   const open = (n: Nudge) => n.status === "proposed" || (n.status !== "dismissed" && tasks.some((t) => linksTask(n, t.id) && t.status !== "completed"));
   const late = new Set(nudges.filter((n) => n.created_on && n.created_on <= today && pendingReward(n.created_on, today) && open(n)).map((n) => n.id));
-  if (!late.size) return 0;
-  return settle(store, (c) => !!c.nudge_id && late.has(c.nudge_id), "ignored", today);
+  // Welcome emails still unsent 3 working days after the style was chosen.
+  const drafts = await soft(store.all<{ id: string; status: string }>("ai_drafts"), [] as { id: string; status: string }[]);
+  const unsent = new Set(drafts.filter((d) => d.status !== "sent").map((d) => d.id));
+  const lateDraft = (c: RewardEvent) => c.decision === "welcome_email" && !!c.nudge_id && unsent.has(c.nudge_id.split("#")[0]) && c.on_date <= today && !!pendingReward(c.on_date, today);
+  if (!late.size && !(await rewardEvents(store)).some((c) => c.kind === "choice" && lateDraft(c))) return 0;
+  return settle(store, (c) => (!!c.nudge_id && late.has(c.nudge_id)) || lateDraft(c), "ignored", today);
+}
+
+// ------------------------------------------------------------------ the welcome email (pre-joining pack)
+// A draft's choices use nudge_id "<draft id>#<n>" (n = the how-many-th style chosen for it), so a regenerate starts fresh.
+const forDraft = (draftId: string) => (c: RewardEvent) => !!c.nudge_id && c.nudge_id.startsWith(`${draftId}#`);
+
+/** The pack chose a welcome-email style: one "choice" row (reward 0 while pending). */
+export async function recordDraftChoice(store: Store, draftId: string, joinerId: string, choice: Choice, today: string) {
+  const n = (await rewardEvents(store)).filter((e) => e.kind === "choice" && forDraft(draftId)(e)).length;
+  await recordChoices(store, [{ nudge_id: `${draftId}#${n}`, joiner_id: joinerId, strategy: [choice] }], today);
+}
+/** Sent (approved): +1 within 3 working days of the draft, −1 later. */
+export async function rewardDraftSent(store: Store, draftId: string, today: string) {
+  const pending = (await rewardEvents(store)).filter((e) => e.kind === "choice" && forDraft(draftId)(e));
+  let n = 0;
+  for (const c of pending) n += await settle(store, (x) => x.id === c.id, taskReward(c.on_date, today), today, "welcome email sent");
+  return n;
+}
+/** A person regenerated it: their rejection of that style (−1). */
+export async function rewardDraftRejected(store: Store, draftId: string, actor: Pick<Employee, "name">, today: string) {
+  return settle(store, forDraft(draftId), "rejected", today, `${actor.name} rewrote the welcome email`);
 }
 
 // ------------------------------------------------------------------ the panel ("How the agents learn") + proposal lines

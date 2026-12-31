@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useData } from "@/lib/client/data";
 import { formatDate } from "@/lib/dates";
 import type { Employee, Snapshot } from "@/lib/types";
-import { LEARNING_LABEL, LEARNING_UPDATE_MINUTES, learningAssumption, MINUTES_PER_TASK, WORK_LABEL, WORK_ORDER, WORK_WINDOW_DAYS, workAssumptions, type WorkSummary } from "@/lib/workSaved";
+import { EXTRA_KINDS, EXTRA_LABEL, EXTRA_MINUTES, extraAssumptions, LEARNING_LABEL, LEARNING_UPDATE_MINUTES, learningAssumption, MINUTES_PER_TASK, WORK_LABEL, WORK_ORDER, WORK_WINDOW_DAYS, workAssumptions, type WorkSummary } from "@/lib/workSaved";
 import { Tip, TipBody } from "./Tip";
 import { Skeleton } from "./ui";
 
@@ -40,6 +40,7 @@ export function AiWorkCard({ snap, me }: { snap: Snapshot; me: Employee }) {
                   "Minutes per task (fixed assumptions):",
                   ...workAssumptions(),
                   learningAssumption(),
+                  ...extraAssumptions(),
                   "Hours = Σ count × minutes ÷ 60. An estimate, not a measurement.",
                 ]}
               />
@@ -92,6 +93,18 @@ export function AiWorkCard({ snap, me }: { snap: Snapshot; me: Employee }) {
                 {w.learningUpdates * LEARNING_UPDATE_MINUTES} min
               </span>
             </li>
+            {EXTRA_KINDS.map((k) => {
+              const n = w.extras?.[k] ?? 0;
+              return (
+                <li key={k} className={`flex items-baseline gap-2 ${n ? "" : "text-fg-3"}`} data-work={k}>
+                  <span className="num w-8 shrink-0 text-right font-semibold">{n}</span>
+                  <span className="min-w-0 flex-1">{n === 1 ? EXTRA_LABEL[k].one : EXTRA_LABEL[k].many}</span>
+                  <span className="meta shrink-0" title={`${EXTRA_MINUTES[k]} min each`}>
+                    {n * EXTRA_MINUTES[k]} min
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
@@ -128,8 +141,9 @@ export function ManagerAiSaved({ snap, me }: { snap: Snapshot; me: Employee }) {
       <span className="meta">
         {top.length ? top.map((k) => `${w.counts[k]} ${w.counts[k] === 1 ? WORK_LABEL[k].one : WORK_LABEL[k].many}`).join(" · ") : "nothing yet for your joiners"}
         {w.learningUpdates ? ` · ${w.learningUpdates} ${w.learningUpdates === 1 ? LEARNING_LABEL.one : LEARNING_LABEL.many}` : ""}
+        {EXTRA_KINDS.filter((k) => w.extras?.[k]).map((k) => ` · ${w.extras[k]} ${w.extras[k] === 1 ? EXTRA_LABEL[k].one : EXTRA_LABEL[k].many}`).join("")}
       </span>
-      <Tip content={<TipBody title="How it's worked out" lines={[`Your joiners only, the last ${WORK_WINDOW_DAYS} days. Minutes per task (fixed assumptions):`, ...workAssumptions(), learningAssumption(), "An estimate, not a measurement."]} />}>
+      <Tip content={<TipBody title="How it's worked out" lines={[`Your joiners only, the last ${WORK_WINDOW_DAYS} days. Minutes per task (fixed assumptions):`, ...workAssumptions(), learningAssumption(), ...extraAssumptions(), "An estimate, not a measurement."]} />}>
         <button type="button" className="ml-auto rounded-full p-0.5 text-fg-2 hover:text-fg" aria-label="How the time saved is worked out">
           <Info className="h-4 w-4" aria-hidden />
         </button>

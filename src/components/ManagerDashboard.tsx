@@ -33,6 +33,7 @@ import { GroupedPending, shortDue } from "./TaskList";
 import { RecommendationLine, useRecommendations } from "./Recommended";
 import { FirstNinetyDaysButton } from "./FirstNinetyDays";
 import { ManagerAiSaved } from "./AiWorkCard";
+import { MorningBrief, SkipLevelSection } from "./Briefs";
 import { JoinerLearningLine } from "./PastCohort";
 import { PrejoinPackButton } from "./PrejoinPack";
 import type { Recommendation } from "@/lib/recommend";
@@ -75,8 +76,14 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Metric label="Overdue" value={overdue.length} unit={overdue.length === 1 ? "task" : "tasks"} sub={`${overdue.filter((t) => t.owner_id === me.id).length} owned by you`} info="overdue" tone={overdue.length ? "bad" : undefined} />
         <Metric label="Need attention" value={attention.length} unit={attention.length === 1 ? "person" : "people"} sub="based on health signals" info="health" />
       </MetricStrip>
-      <ManagerAiSaved snap={snap} me={me} />
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <ManagerAiSaved snap={snap} me={me} />
+        </div>
+        <MorningBrief me={me} />
       </div>
+      </div>
+      <SkipLevelSection snap={snap} me={me} />
 
       {/* The AI card, then the queue full width below it (no empty column next to a long queue). */}
       <div className="space-y-6 lg:space-y-8">

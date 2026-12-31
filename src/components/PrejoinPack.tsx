@@ -86,6 +86,11 @@ function DraftCard({ d, viewer, joiner, onChanged, focus }: { d: AiDraft; viewer
       ) : (
         <pre className="mt-3 max-h-[320px] overflow-auto rounded-[8px] bg-surface-2 p-3 font-sans text-[14px] leading-[21px] whitespace-pre-wrap">{d.content}</pre>
       )}
+      {d.data?.strategy && (
+        <p className="mt-2 text-[13px] text-fg-2" data-strategy-line>
+          {d.data.strategy.line}
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-fg-2">
         {d.approved_by && <span>{d.approved_by === "agent:autopilot" ? "Sent by Autopilot" : `${d.status === "sent" ? "Sent" : "Approved"} ${d.approved_at ? formatDate(d.approved_at.slice(0, 10)) : ""}`}</span>}
         {d.kind === "kra" && d.status === "approved" && <span>{d.confirmed_by ? `· Confirmed by ${joiner.name.split(" ")[0]}` : `· Waiting for ${joiner.name.split(" ")[0]} to confirm`}</span>}

@@ -382,6 +382,16 @@ insert into documents (id, title, kind, department, owner, body, version, approv
 3. **Week 3–4:** sit in on renewals and QBR calls with your buddy.
 4. **Day 35–60:** own your first small book of accounts.
 5. **By Day 90:** run a QBR on your own.', 1, true),
+  ('doc_business', 'How AceVector''s business and products fit together', 'learning', null, 'Kavya Rao (Head of Product)', '# How AceVector''s business and products fit together
+
+- **What we do:** AceVector builds software that helps mid-size companies run their people operations: hiring, onboarding and employee support.
+- **Three products:** Hire for applicant tracking, Onboard for 90-day plans and check-ins, and Assist for an employee help desk. Customers usually start with one product and add the others within a year.
+- **How the functions fit:** Product decides what we build and why; Technology builds and runs it; Customer Success keeps customers healthy and renews them; HR hires and grows our own people; Operations handles finance, legal and facilities.
+- **How we make money:** annual subscriptions priced per employee; renewals are about 70% of revenue.
+- **Our customers:** around 400 companies, mostly with 200 to 2,000 employees, across India and South-East Asia.
+- **North-star metric:** weekly active managers, the managers who use AceVector at least once a week.
+- **How work flows:** a customer request goes to Customer Success, which logs it; Product reviews requests every two weeks and adds the top ones to the roadmap; Technology ships in two-week sprints.
+- **Questions:** your manager, or Kavya Rao (Head of Product) for the roadmap.', 1, true),
   ('doc_learn_product', 'Product learning path', 'learning', 'Product', 'Kavya Rao (Head of Product)', '# Product learning path
 
 1. **Week 1:** roadmap & metrics walkthrough with your manager; analytics and Jira access.
@@ -984,6 +994,17 @@ Built from the approved success measures.
 2. Response quality: Owns 10 accounts
 3. Product knowledge: First replies within 1 working day
 4. Renewal health: Manages 5 accounts with the manager reviewing', 'approved', 'rules', null, true, null, 'emp_vikram', '2026-12-24T05:00:00.000Z', null, null, '2026-12-03T05:00:00.000Z', '2026-12-24T05:00:00.000Z');
+
+insert into cohort_questions (id, session_id, question, on_date, created_at) values
+  ('cq_seed_1', 'ceo_2027_01_07', 'What does a typical career path look like for someone in my role over the next two years?', '2026-12-18', '2026-12-18T10:00:00.000Z'),
+  ('cq_seed_2', 'ceo_2027_01_07', 'How do promotions work here, and how often are they reviewed?', '2026-12-19', '2026-12-19T10:00:00.000Z'),
+  ('cq_seed_3', 'ceo_2027_01_07', 'Are there budgets for courses or certifications to grow my skills?', '2026-12-20', '2026-12-20T10:00:00.000Z'),
+  ('cq_seed_4', 'ceo_2027_01_07', 'Can we move between teams after a year if our interests change?', '2026-12-21', '2026-12-21T10:00:00.000Z'),
+  ('cq_seed_5', 'ceo_2027_01_07', 'What is the biggest bet on the product roadmap for 2027?', '2026-12-22', '2026-12-22T10:00:00.000Z'),
+  ('cq_seed_6', 'ceo_2027_01_07', 'Which new features are customers asking for the most right now?', '2026-12-18', '2026-12-18T10:00:00.000Z'),
+  ('cq_seed_7', 'ceo_2027_01_07', 'How do you decide what goes on the roadmap versus what waits?', '2026-12-19', '2026-12-19T10:00:00.000Z'),
+  ('cq_seed_8', 'ceo_2027_01_07', 'How will the hybrid work policy evolve as the company grows?', '2026-12-20', '2026-12-20T10:00:00.000Z'),
+  ('cq_seed_9', 'ceo_2027_01_07', 'What do you want the culture to feel like when we are twice the size?', '2026-12-21', '2026-12-21T10:00:00.000Z');
 
 insert into app_clock (id, today) values (1, '2026-12-23');
 

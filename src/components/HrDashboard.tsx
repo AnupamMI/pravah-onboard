@@ -1,6 +1,7 @@
 "use client";
 import { ExpectationPanel } from "./Checkins";
 import { AiWorkCard } from "./AiWorkCard";
+import { MorningBrief } from "./Briefs";
 import { FirstNinetyDaysButton } from "./FirstNinetyDays";
 import { PrejoinPackButton } from "./PrejoinPack";
 import { AlertTriangle, BarChart3, Grid3x3, ListChecks } from "lucide-react";
@@ -175,6 +176,9 @@ function OverviewTab({ snap, me, all, everyone, heads, anyExit, section }: HrTab
       </MetricStrip>
 
       <AiWorkCard snap={snap} me={me} />
+      <div className="flex justify-end">
+        <MorningBrief me={me} />
+      </div>
       </div>
 
       <Section title="Organisation overview" subtitle="How many joiners are healthy, and whether late work is growing" icon={BarChart3} info="bands">
