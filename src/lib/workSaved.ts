@@ -45,7 +45,9 @@ export interface WorkInput {
   events: { actor: string; action: string; entity: string; entity_id: string; on_date?: string | null; at: string; after: unknown }[];
   quizAttempts: { on_date: string; submitted_at: string | null }[];
   anonQuestions: { status: string; created_at: string }[];
-  aiCalls: { feature: string; outcome: string; at: string }[];
+  /** AI audit rows. One Ask Pravah answer can take several calls (tool steps, retries), and setup scripts run as
+   *  "system": an answer counts once per question text per day, asked by a person, with a reply. */
+  aiCalls: { feature: string; outcome: string; at: string; actor_role?: string; input_preview?: string | null; output_preview?: string | null }[];
   /** Scenario rows written by the AI after the seed (seed-bank rows are left out by the caller). */
   scenarios: { created_at: string }[];
   /** run_end messages by run id: the health band of each joiner the run looked at. */
@@ -83,7 +85,7 @@ export function summariseWork(input: WorkInput): WorkSummary {
     plan_change: proposed("plan_change"),
     knowledge_check: input.quizAttempts.filter((a) => a.submitted_at && inDemo(day(a.on_date))).length,
     scenario: input.scenarios.filter((s) => inReal(day(s.created_at))).length,
-    question: input.aiCalls.filter((c) => c.feature === "assistant" && c.outcome === "ok" && inReal(day(c.at))).length + input.anonQuestions.filter((q) => q.status === "ai_answered" && inDemo(day(q.created_at))).length,
+    question: askPravahAnswers(input.aiCalls, inReal) + input.anonQuestions.filter((q) => q.status === "ai_answered" && inDemo(day(q.created_at))).length,
     reschedule: proposed("reschedule"),
     risk_flag: flagged.size,
     auto_approved: input.events.filter((e) => e.action === "nudge.auto_approved" && inDemo(evDay(e))).length,
@@ -92,6 +94,13 @@ export function summariseWork(input: WorkInput): WorkSummary {
   const approvals = input.events.filter((e) => e.entity === "nudge" && APPROVAL_ACTIONS.has(e.action) && isPersonActor(e.actor) && inDemo(evDay(e)));
   const byYou = approvals.filter((e) => e.actor === input.viewerId).length;
   return { from, to: input.today, counts, minutes, hours: hoursOf(minutes), approvedByYou: byYou, approvedByOthers: approvals.length - byYou };
+}
+
+/** Distinct Ask Pravah questions answered for a person (not setup scripts), once per question text per day. */
+function askPravahAnswers(calls: WorkInput["aiCalls"], inWindow: (d: string) => boolean): number {
+  const seen = new Set<string>();
+  for (const c of calls) if (c.feature === "assistant" && c.outcome === "ok" && c.actor_role !== "system" && c.output_preview && inWindow(day(c.at))) seen.add(`${day(c.at)}|${c.input_preview ?? ""}`);
+  return seen.size;
 }
 
 /** Minutes → hours, one decimal (125 → 2.1). */

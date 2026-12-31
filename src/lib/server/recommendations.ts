@@ -52,7 +52,8 @@ async function reword(items: { key: string; why: string }[], llm: LlmProvider): 
   const out = new Map<string, string>();
   for (const i of items) {
     const text = p.data.items.find((x) => x.id === i.key)?.text.trim();
-    if (text && validWhy(text, i.why)) out.set(i.key, text);
+    // An unchanged line passes too (cached, so it isn't asked again); the caller shows it as the rules wording.
+    if (text && (text === i.why || validWhy(text, i.why))) out.set(i.key, text);
   }
   if (items.length && !out.size) llmReject(res, "No reason passed the checks");
   return out;
@@ -67,6 +68,7 @@ export async function recommendations(input: { actorId: string }, store: Store =
   for (const r of self) {
     const key = recWhyKey(input.actorId, r);
     const hit = await cacheGet<{ text: string }>(key, "attention", store);
+    if (hit?.text === r.why_rules) continue; // the model kept the rules wording: shown as rules, not asked again
     if (hit?.text && validWhy(hit.text, r.why_rules)) Object.assign(r, { why: hit.text, source: "llm" });
     else misses.push({ key, why: r.why_rules, rec: r });
   }
@@ -80,7 +82,7 @@ export async function recommendations(input: { actorId: string }, store: Store =
           const text = got.get(m.key);
           if (!text) continue;
           await cacheSet(m.key, "attention", { text }, null, store);
-          Object.assign(m.rec, { why: text, source: "llm" });
+          if (text !== m.why) Object.assign(m.rec, { why: text, source: "llm" });
         }
         if (got.size < misses.length) reason = "Some reasons didn't pass the check";
       } catch (e) {

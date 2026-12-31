@@ -136,6 +136,15 @@ describe("Recommended for you — AI wording with a rules fallback", () => {
     expect(state.calls).toBe(2);
   });
 
+  it("a reply that copies the rules line is shown as the rules wording, without an offline badge, and isn't asked again", async () => {
+    const { provider, state } = fake((items) => items.map((i) => ({ id: i.id, text: i.why })));
+    const r = await recommendations({ actorId: "emp_sneha" }, store, provider);
+    expect(r.reason).toBeNull();
+    expect(r.byJoiner.emp_sneha.every((x) => x.source === "rules" && x.why === x.why_rules)).toBe(true);
+    await recommendations({ actorId: "emp_sneha" }, store, provider);
+    expect(state.calls).toBe(1);
+  });
+
   it("a bad reply (not JSON) falls back to the rules text", async () => {
     const provider: LlmProvider = { name: "fake", model: "m", available: true, chat: async () => ({ content: "nope", tool_calls: [], usage: { in: 1, out: 1 } }) };
     const r = await recommendations({ actorId: "emp_sneha" }, store, provider);

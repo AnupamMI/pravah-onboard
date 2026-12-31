@@ -2,7 +2,7 @@
 import "server-only";
 import { seedScenarioBank } from "@/data/scenarioSeed";
 import type { AgentMessage, AppEvent, Nudge } from "@/lib/types";
-import { summariseWork, type WorkSummary } from "@/lib/workSaved";
+import { summariseWork, type WorkInput, type WorkSummary } from "@/lib/workSaved";
 import { ActionError } from "./actions";
 import { realDay } from "./ai";
 import { getStore, loadSnapshot, type Store } from "./store";
@@ -20,7 +20,7 @@ export async function workSaved(input: { actorId: string }, store: Store = getSt
     store.all<AppEvent>("events"),
     soft(store.all<{ on_date: string; submitted_at: string | null }>("quiz_attempts")),
     soft(store.all<{ status: string; created_at: string }>("anon_questions")),
-    soft(store.all<{ feature: string; outcome: string; at: string }>("ai_calls")),
+    soft(store.all<WorkInput["aiCalls"][number]>("ai_calls")),
     soft(store.all<{ id: string; created_at: string }>("scenario_bank")),
     soft(store.all<AgentMessage>("agent_messages")),
   ]);

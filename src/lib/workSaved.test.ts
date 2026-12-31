@@ -30,11 +30,11 @@ function fixed(): WorkInput {
     quizAttempts: [{ on_date: "2026-12-18", submitted_at: "2026-12-18T09:00:00Z" }, { on_date: "2026-12-19", submitted_at: null }, { on_date: "2026-12-07", submitted_at: "2026-12-07T09:00:00Z" }],
     anonQuestions: [{ status: "ai_answered", created_at: "2026-12-20" }, { status: "ai_answered", created_at: "2026-12-16" }, { status: "pending", created_at: "2026-12-22" }],
     aiCalls: [
-      { feature: "assistant", outcome: "ok", at: "2026-12-30T08:00:00Z" },
-      { feature: "assistant", outcome: "ok", at: "2026-12-25T08:00:00Z" },
-      { feature: "assistant", outcome: "ok", at: "2026-12-24T08:00:00Z" },
-      { feature: "assistant", outcome: "fallback", at: "2026-12-30T08:00:00Z" },
-      { feature: "attention", outcome: "ok", at: "2026-12-30T08:00:00Z" },
+      { feature: "assistant", outcome: "ok", at: "2026-12-30T08:00:00Z", actor_role: "joiner", input_preview: "sick days?", output_preview: "Up to 12 a year" },
+      { feature: "assistant", outcome: "ok", at: "2026-12-25T08:00:00Z", actor_role: "manager", input_preview: "KRA due?", output_preview: "By Day 30" },
+      { feature: "assistant", outcome: "ok", at: "2026-12-24T08:00:00Z", actor_role: "joiner", input_preview: "old", output_preview: "x" },
+      { feature: "assistant", outcome: "fallback", at: "2026-12-30T08:00:00Z", actor_role: "joiner", input_preview: "q", output_preview: "x" },
+      { feature: "attention", outcome: "ok", at: "2026-12-30T08:00:00Z", actor_role: "manager", input_preview: "q", output_preview: "x" },
     ],
     scenarios: [{ created_at: "2026-12-29T00:00:00Z" }, { created_at: "2026-12-01T00:00:00Z" }],
     runBands: { run_a: { emp_sneha: { band: "needs_support" }, emp_priya: { band: "watch" }, emp_rohan: { band: "on_track" } }, run_old: { emp_kabir: { band: "needs_support" } } },
@@ -63,6 +63,25 @@ describe("AI did this for you — counts", () => {
     expect(Object.values(w.counts).every((n) => n === 0)).toBe(true);
     expect(w.minutes).toBe(0);
     expect(w.hours).toBe(0);
+  });
+});
+
+describe("AI did this for you — Ask Pravah answers", () => {
+  it("one per question per day: tool steps, repeats, setup (system) calls and empty replies don't add", () => {
+    const call = (at: string, q: string, extra: Partial<WorkInput["aiCalls"][number]> = {}) => ({ feature: "assistant", outcome: "ok", at, actor_role: "joiner", input_preview: q, output_preview: "answer", ...extra });
+    const w = summariseWork({
+      ...fixed(),
+      anonQuestions: [],
+      aiCalls: [
+        call("2026-12-30T08:00:00Z", "sick days?", { output_preview: null }), // tool step
+        call("2026-12-30T08:00:02Z", "sick days?"),
+        call("2026-12-30T09:00:00Z", "sick days?"), // asked again the same day
+        call("2026-12-29T09:00:00Z", "sick days?"), // another day
+        call("2026-12-30T10:00:00Z", "wfh?", { cache_hit: true } as never),
+        call("2026-12-28T10:00:00Z", "chip warm-up", { actor_role: "system" }),
+      ],
+    });
+    expect(w.counts.question).toBe(3);
   });
 });
 

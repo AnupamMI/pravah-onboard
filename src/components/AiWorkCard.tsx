@@ -36,7 +36,7 @@ export function AiWorkCard({ snap, me }: { snap: Snapshot; me: Employee }) {
               <TipBody
                 title="How the hours are worked out"
                 lines={[
-                  `Counts: the last ${WORK_WINDOW_DAYS} days up to the demo's today, from the activity log, proposals, knowledge checks and anonymous questions. Ask Pravah answers and new scenarios carry the real time, so they count over the last ${WORK_WINDOW_DAYS} real days.`,
+                  `Counts: the last ${WORK_WINDOW_DAYS} days up to the demo's today, from the activity log, proposals, knowledge checks and anonymous questions. Ask Pravah answers (once per question per day) and new scenarios carry the real time, so they count over the last ${WORK_WINDOW_DAYS} real days.`,
                   "Minutes per task (fixed assumptions):",
                   ...workAssumptions(),
                   "Hours = Σ count × minutes ÷ 60. An estimate, not a measurement.",
