@@ -1,6 +1,8 @@
 import { ArrowRight, BellRing, Brain, Building2, Calculator, ClipboardCheck, Filter, GitBranch, HeartPulse, Inbox, Lightbulb, LogOut, Mail, Map as MapIcon, MapPin, PlayCircle, Route, ShieldCheck, Sparkles, Sunrise, UserCheck, UserPlus, UserRound, Users, Workflow, History, Plug, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { Bookshelf } from "@/components/Bookshelf";
+import { INSIDE_ICON } from "@/components/insideIcons";
 import { RevealOnScroll } from "@/components/Reveal";
 import { ThemeToggle } from "@/components/ThemeToggle";
 // Imported (not a /landing/ URL string) so the URL carries a content hash: a re-cropped picture is never served stale.
@@ -12,11 +14,10 @@ const REPO = "https://github.com/AnupamMI/pravah-onboard";
 /** Walkthrough video (Google Drive). Empty string shows a disabled "coming soon" button instead. */
 const VIDEO_URL = "https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing";
 /** Automated checks in the repo (keep in step with `npm test`). */
-const TEST_COUNT = 858;
+const TEST_COUNT = 876;
 
 // The words live in src/lib/landingCopy.ts (their length limits are tested); this file maps them to icons and layout.
 const ROLE_ICON: Record<(typeof ROLES)[number]["key"], LucideIcon> = { joiner: UserRound, manager: Users, hr: Building2 };
-const INSIDE_ICON: Record<(typeof INSIDE)[number]["key"], LucideIcon> = { journey: Route, ai: Inbox, checks: ClipboardCheck, exit: LogOut, relocation: MapPin, circle: Users, plan: MapIcon, pack: Mail, past: History, learn: Brain, hrms: Plug, brief: Sunrise };
 const STEP_ICON: Record<(typeof STEPS)[number]["key"], LucideIcon> = { rules: Calculator, ai: Sparkles, person: UserCheck };
 
 /** Hero hotspots: chips that sit NEXT TO their object, a short tail pointing at it. (x, y) is the tail's tip, in % of
@@ -192,7 +193,10 @@ export default function Home() {
 
       <section aria-labelledby="inside-title" data-reveal-target>
         <h2 id="inside-title" className="text-[26px] leading-[32px] font-bold">{INSIDE_TITLE}</h2>
-        <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {/* The 12 items as a 3D bookshelf (a swipeable row of covers on phones). With reduced motion, the card grid
+            below instead — chosen by CSS, so there's no jump and no flash either way. */}
+        <Bookshelf />
+        <ul className="inside-grid mt-4 hidden grid-cols-1 gap-4 motion-reduce:grid sm:grid-cols-2 lg:grid-cols-3" data-inside-grid>
           {INSIDE.map((t) => {
             const Icon = INSIDE_ICON[t.key];
             const art: string | undefined = t.art;

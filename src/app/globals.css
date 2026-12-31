@@ -969,3 +969,90 @@ h1,
 @media (prefers-reduced-motion: reduce) {
   .box-open { animation: none; }
 }
+
+/* ------------------------------------------------------------------ "What's inside" bookshelf (src/components/Bookshelf.tsx)
+   Each book is a box of three faces (spine, side, page tops) in CSS 3D, seen from a little above. Per frame only
+   transforms and opacity change. No gradients: flat colour, ink borders, hard shadows. */
+.bookshelf { --sh: 250px; --sw: clamp(46px, 5.6vw, 70px); --cw: 150px; }
+.shelf-stage { position: relative; padding: 18px 8px 0; }
+.shelf-row {
+  display: flex; align-items: flex-end; justify-content: center; gap: clamp(5px, 0.7vw, 10px);
+  height: calc(var(--sh) + 26px); perspective: 1300px; perspective-origin: 50% -8%;
+}
+.shelf-slot { transform-style: preserve-3d; transform-origin: 50% 100%; animation: shelf-sway 7s ease-in-out infinite; animation-delay: calc(var(--i) * -0.61s); }
+@keyframes shelf-sway { 0%, 100% { transform: rotateZ(-0.35deg); } 50% { transform: rotateZ(0.35deg); } }
+.shelf-book { display: block; width: var(--sw); height: calc(var(--sh) * var(--h)); padding: 0; border: 0; background: none; cursor: pointer; transform-style: preserve-3d; border-radius: 4px; }
+.shelf-body { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1); }
+.shelf-book:hover .shelf-body, .shelf-book:focus-visible .shelf-body { transform: translateY(-12px) translateZ(26px) rotateY(-24deg); }
+.shelf-book[data-open] .shelf-body { opacity: 0; transition: none; }
+.shelf-spine {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 4px 12px;
+  background: var(--spine); color: var(--spine-text); border: 2px solid var(--edge); border-radius: 4px 4px 2px 2px;
+  box-shadow: 3px 3px 0 var(--shadow-ink); backface-visibility: hidden;
+}
+/* two thin bands across the spine, like a cloth binding */
+.shelf-spine::before, .shelf-spine::after { content: ""; position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid currentColor; opacity: 0.35; }
+.shelf-spine::before { top: 42px; }
+.shelf-spine::after { bottom: 9px; }
+.shelf-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 999px; border: 1.5px solid currentColor; }
+.shelf-title { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; font-size: clamp(12px, 1.05vw, 14px); line-height: 1.15; text-align: left; overflow: hidden; max-height: calc(100% - 52px); }
+.shelf-side {
+  position: absolute; top: 0; left: 100%; width: var(--cw); height: 100%; transform-origin: 0 50%; transform: rotateY(90deg);
+  background: var(--spine); border: 2px solid var(--edge); border-radius: 2px; filter: brightness(0.82);
+}
+.shelf-top {
+  position: absolute; top: 0; left: 0; width: 100%; height: var(--cw); transform-origin: 50% 0; transform: rotateX(-90deg);
+  background: var(--raised); border: 2px solid var(--edge);
+}
+.shelf-book:focus-visible { outline: none; }
+.shelf-book:focus-visible .shelf-spine { outline: 3px solid var(--accent); outline-offset: 3px; }
+.shelf-plank { height: 20px; margin: 0 -8px; background: var(--accent); border: 2px solid var(--edge); border-radius: 4px; box-shadow: 0 5px 0 var(--shadow-ink); }
+
+.shelf-carousel { display: none; }
+@media (max-width: 767px) {
+  .shelf-stage { display: none; }
+  .shelf-carousel {
+    display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+    margin: 0 -16px; padding: 6px 16px 16px; scroll-padding-inline: 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .shelf-carousel::-webkit-scrollbar { display: none; }
+}
+.shelf-cover-slot { flex: none; scroll-snap-align: start; }
+.shelf-cover-card {
+  display: flex; flex-direction: column; align-items: flex-start; width: 172px; height: 236px; padding: 14px; text-align: left;
+  background: var(--spine); color: var(--spine-text); border: 2px solid var(--edge); border-radius: 6px 10px 10px 6px;
+  box-shadow: 4px 4px 0 var(--shadow-ink); border-left-width: 8px;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.shelf-cover-card:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--shadow-ink); }
+
+/* The open book */
+.book-dialog { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; }
+.book-backdrop { position: absolute; inset: 0; background: color-mix(in srgb, var(--ink) 45%, transparent); }
+.book-close { position: absolute; top: 16px; right: 16px; z-index: 2; background: var(--raised); }
+.book-stage { position: relative; perspective: 1600px; width: min(780px, 100%); }
+.book-volume { position: relative; display: grid; grid-template-columns: 1fr 1fr; min-height: min(460px, 80vh); transform-style: preserve-3d; }
+.book-page { position: relative; background: var(--raised); border: 2px solid var(--edge); }
+/* (an empty spacer: the cover's back becomes the left page once it has swung over) */
+.book-page-left { visibility: hidden; }
+.book-page-right { display: flex; flex-direction: column; padding: 28px 28px 26px; border-radius: 0 10px 10px 0; border-left-width: 1px; box-shadow: 5px 5px 0 var(--shadow-ink); }
+.book-art-mobile { display: none; }
+.book-cover { position: absolute; top: 0; bottom: 0; left: 50%; width: 50%; transform-origin: 0 50%; transform-style: preserve-3d; }
+.book-cover-front, .book-cover-back { position: absolute; inset: 0; border: 2px solid var(--edge); backface-visibility: hidden; }
+.book-cover-front {
+  display: flex; flex-direction: column; padding: 26px; border-radius: 0 10px 10px 0; border-left-width: 10px;
+  background: var(--spine); color: var(--spine-text); box-shadow: 5px 5px 0 var(--shadow-ink);
+}
+.book-cover-back { display: grid; place-items: center; transform: rotateY(180deg); background: var(--raised); border-radius: 0 10px 10px 0; }
+@media (max-width: 639px) {
+  .book-volume { grid-template-columns: 1fr; }
+  .book-page-left, .book-cover-back { display: none; }
+  .book-page-right { border-radius: 10px; border-left-width: 2px; padding: 22px 20px; }
+  .book-art-mobile { display: block; margin-bottom: 14px; }
+  .book-cover { left: 0; width: 100%; }
+  .book-cover-front { border-radius: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shelf-slot { animation: none; }
+  .shelf-body { transition: none; }
+}
