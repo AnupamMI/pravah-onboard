@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Bookshelf } from "@/components/Bookshelf";
-import { BOOK_DESC, BOOK_DESC_MAX_WORDS, BOOKS, bookLabel, contrast, nextBook, SHELF_CLOSED, shelfReducer, trapFocus, words, type ShelfState } from "./bookshelf";
+import { BOOK_DESC, BOOK_DESC_MAX_WORDS, BOOKS, bookLabel, CORE_COUNT, contrast, nextBook, SHELF_CLOSED, shelfReducer, trapFocus, words, type ShelfState } from "./bookshelf";
 import { INSIDE } from "./landingCopy";
 
 // The landing page's "What's inside" as a 3D bookshelf (src/components/Bookshelf.tsx), with the card grid kept as
@@ -62,7 +62,7 @@ describe("bookshelf: in-book descriptions", () => {
   });
 
   it("are the agreed wording", () => {
-    expect(BOOK_DESC.ai).toBe("Six agents do the legwork. Low-risk steps run on Autopilot; anything consequential waits for a person.");
+    expect(BOOK_DESC.ai).toBe("Six agents: rules decide, AI writes and explains. Low-risk steps run on Autopilot; anything consequential waits for a person.");
     expect(BOOK_DESC.hrms).toBe("A new hire in Keka, Darwinbox, greytHR or BambooHR sets up the plan, the AI pack and the meetings.");
     expect(BOOK_DESC.learn).toBe("Every result is a +1 or −1. Agents favour what works, and people's rejections count too.");
   });
@@ -159,5 +159,17 @@ describe("bookshelf: reduced motion, phones, look and weight", () => {
 
   it("pictures load only when a book opens (none in the closed shelf)", () => {
     expect(html).not.toContain("<img");
+  });
+});
+
+describe("bookshelf: core first, then “More”", () => {
+  it("one “More” divider on the shelf and one on the phone row, right after the core books, with no button", () => {
+    expect(html.match(/data-shelf-more/g)).toHaveLength(1);
+    expect(html.match(/data-cover-more/g)).toHaveLength(1);
+    const shelf = html.slice(html.indexOf('class="shelf-row"'), html.indexOf('class="shelf-plank"'));
+    const before = shelf.slice(0, shelf.indexOf("data-shelf-more"));
+    expect([...before.matchAll(/data-book="([a-z]+)"/g)].map((m) => m[1])).toEqual(BOOKS.slice(0, CORE_COUNT).map((b) => b.key));
+    expect(CORE_COUNT).toBe(5);
+    expect(shelf).toMatch(/data-shelf-more="true"><span>More<\/span><\/li>/);
   });
 });

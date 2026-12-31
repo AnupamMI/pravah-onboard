@@ -15,7 +15,7 @@ How Pravah Onboard is built, every feature in detail, setup and deployment, the 
 | **AI layer** | Groq (gpt-oss-120b / 20b, qwen backup) → optional Gemini → deterministic rules. The LLM only explains, summarises, answers and drafts; it never decides a number. Every call is audited (HR › AI Control Room, optional Langfuse) · [details](AI.md#rules-vs-llm) |
 | **Guardrails** | Every score shows its signals ("Why?"). Agents only propose; messages, escalations and plan changes need a human approval click (HR's optional Autopilot approves only low-risk reminders to joiners, buddy check-ins and welcome emails, and is off by default). Document answers are grounded or "I don't know — ask {owner}". No key or a failed call → the same feature with an "AI offline" badge |
 | **Simulated** | Sending: approved reminders, escalations and letters are marked **"Demo — not really sent"**. Also the date, the HRMS check-in times and the documents' content · [full table](#built-vs-simulated) · [known limitations](../README.md#known-limitations--next-steps) |
-| **Tests** | 954 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
+| **Tests** | 963 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
 
 ## Problem and users
 
@@ -253,7 +253,7 @@ Each item has a one-line "Why" built from the data ("You missed 2 questions on l
 - **Choosing.** `planRun` gets the stats (history + live rewards) and calls `chooseStrategy` per proposal key: Beta-Bernoulli Thompson sampling, seeded by `LEARN_SEED` + decision + key, so a re-run makes the same choice. Each choice is written to `reward_events` (kind `choice`, reward 0) with why. If any strategy at a decision point has fewer than 10 cases, the default is used ("Early signal (small sample)").
 - **Rewards** (kind `reward`, one per choice, the first result wins): task done within 3 working days +1 (later −1, `updateTaskStatus`); pulse up +1 / down −1 (`submitPulse`); the matching meeting held +1 (`markMeetingDone`); dismissed by a person −1 (`dismissNudge`), an Autopilot approval undone −1; still undecided — or approved with its task open — 3 working days on, −1 (swept before each agent run).
 - **Seed.** The history is tuned so today's favourites are what the agents already do: the reset's run makes the same 14 proposals (test against a fixture) and records 23 choices, none exploring.
-- **Views.** AI Control Room › "How the agents learn"; one line on each proposal ("Chose friendly tone: worked 80% across 30 past cases."). HR's AI-did-this card counts learning updates (5 min each, beside the other counts); managers get "AI saved you ≈ X hours this week" for their own joiners.
+- **Views.** AI Control Room › "How the agents learn"; one line on each proposal ("Chose friendly tone: worked 80% across 30 past cases."). HR's AI-did-this card counts learning updates (5 min each, beside the other counts); managers get "AI saved you ≈ X hours this week (estimate)" for their own joiners.
 
 ## HRMS connector, morning briefs, skip-level prep, CEO cohort questions, business overview
 
@@ -395,11 +395,13 @@ Each change below was checked against the current code; the named tests cover it
 - **To make POSH stricter:** lower `ESCALATION_DAYS`, or add `posh` to a rule in `nudgeCandidates`. Tests: `src/lib/agents/agents.test.ts`, `src/lib/health.test.ts`.
 
 ### b) Respond to negative Day-30 feedback
-1. Run locally with `TIME_SLIDER_MODE=shared` (writes at another date need the shared clock; the public demo's slider is a read-only preview). HR › Time slider › follow **Aarav** › Day 31: his survey window opens.
-2. Switch the Joiner pane to Aarav › Feedback & surveys › Day-30 survey, rate 2 and add a comment.
-3. Submitting the survey starts a small agent run for Aarav: the Risk agent reports him, and the Journey agent proposes a buddy check-in with Karan.
-4. Manager pane (Rahul) › Approval queue › **Add to Aarav's plan** (wait 10 s, or the Undo toast cancels it). The task appears in Aarav's journey with "Adapted by Journey agent".
-- **The threshold:** `AGENT_RULES.ADAPT_SURVEY_MAX` (2). Test: `timeline.test.ts › playbook (b)`.
+**On the live demo** (no setup): the Day-30 survey can be answered again once it's submitted. The latest answer counts everywhere (health, the adaptive journey, the expectation check, briefs, go-live readiness); earlier answers stay in the feedback history.
+1. Switch to **Rohan** (Day 84, Day-30 survey rated 5, on track) › Feedback & surveys › 30-Day Survey › **Update my answers**. Rate 2 and add a comment ("Since the team change I don't know who to ask").
+2. Submitting starts a small agent run for Rohan: the Risk agent reports him, and the Journey agent proposes a **Buddy check-in (30 min)** with Pooja.
+3. Manager pane (**Ananya**) › Approval queue › the plan change → **Add to Rohan's plan** (10-second Undo). The task appears in Rohan's journey with "Adapted by Journey agent".
+4. The nightly reset puts Rohan's survey back to the seed (one answer, 5/5).
+- **The threshold:** `AGENT_RULES.ADAPT_SURVEY_MAX` (2). Only the Day-30 survey can be answered again (`rules.ts › surveyResubmittable`); the Day-90 one closes the journey. Tests: `timeline.test.ts › playbook (b) on the live demo date`, `rules.test.ts`.
+- **At another date** (local run, `TIME_SLIDER_MODE=shared`): HR › Time slider › follow Aarav › Day 31, then Aarav answers the survey for the first time. Test: `timeline.test.ts › playbook (b)`.
 
 ### c) Adapt the journey for a Product employee
 1. HR › **Add new joiner**: department `Product` (or any designation containing "Product Manager"), manager Kavya Rao, buddy Arjun Menon, joining date today + 3.
@@ -428,7 +430,7 @@ Status key: ✅ built.
 | Progress + "By Day 90" outcomes | ✅ | "Progress" donut (`charts.tsx`) and "By Day 90": 4 outcome bars from tagged activities (`rules.ts › outcomeProgress`) |
 | Documents, policies, learning | ✅ | "Documents & learning": grouped, searchable, shows which activity links each doc |
 | Manager and buddy | ✅ | "Your people" |
-| Day-30 / Day-90 surveys | ✅ | "Feedback & surveys": cards that are locked, open or done; opens on Day 31 / 91 (`rules.ts › surveyOpen`) |
+| Day-30 / Day-90 surveys | ✅ | "Feedback & surveys": cards that are locked, open or done; opens on Day 31 / 91 (`rules.ts › surveyOpen`); the Day-30 survey can be answered again ("Update my answers": the latest counts, earlier answers kept) |
 | Feedback received | ✅ | "Feedback & surveys" › Feedback you received |
 | Assistant | ✅ | "Ask Pravah": role-aware, tool-calling, grounded answers with sources (`Assistant.tsx`) |
 | Evidence-based completion | ✅ | Knowledge checks, buddy / manager confirmation, HR approval; "Verified" / "Self-reported" on every completed task (`Verification.tsx`) |
@@ -500,7 +502,7 @@ Status key: ✅ built.
 | Integrity-friendly knowledge checks: reading gate, 2-minute timer, shuffled questions, integrity signals, 1:1 prompts | ✅ | `src/lib/verification.ts` (`readingGate`, `integrityLines`), `src/lib/talk.ts`, `Verification.tsx`, `shared.tsx › DocViewer` |
 | AI-generated learning (knowledge checks) | ✅ | `src/lib/quiz.ts`: 4–5 multiple-choice questions written by the LLM only from the linked approved documents, validated with zod and a word-for-word quote check, cached per document version; pre-written bank as the fallback (`src/data/questionBank.ts`) |
 | HR insights (themes and evidence) | ✅ | Analyst agent (`agents/insight.ts`) feeds HR › "AI summary & interventions": labelled "Analyst agent" when the LLM ran, rules fallback otherwise |
-| Agentic onboarding | ✅ | Six agents: Coordinator + Journey, Follow-up, Risk, Analyst, Helpdesk (`src/lib/agents/`, `src/lib/triage.ts`); agent board and approval queue on the HR and manager dashboards (`Agents.tsx`) |
+| Agentic onboarding | ✅ | Six agents: rules decide, AI writes and explains — Coordinator + Journey, Follow-up, Risk, Analyst, Helpdesk (`src/lib/agents/`, `src/lib/triage.ts`); agent board and approval queue on the HR and manager dashboards (`Agents.tsx`) |
 | Deterministic fallback and "AI offline" badge | ✅ | `src/lib/assistant/offline.ts`; badge in the assistant header and on each fallback answer |
 
 ### Innovation
@@ -516,7 +518,7 @@ Status key: ✅ built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 954 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
+| Tests (40+) | ✅ 963 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
 | Vercel deploy | ✅ | Live at https://pravah-onboard.vercel.app (auto-deploys from `main`) |
 
 ## What I'd do with 2 more days

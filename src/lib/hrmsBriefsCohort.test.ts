@@ -1,4 +1,4 @@
-// Prompt 6: the HRMS connector (adapters, auth, validation, the right template, the reset), morning briefs and the
+// The HRMS connector (adapters, auth, validation, the right template, the reset), morning briefs and the
 // polish check, skip-level visibility, anonymous CEO-cohort questions, the business overview check, the pack's
 // welcome-email strategy, the new card counts, fallbacks without an LLM, and the seed unchanged.
 import { readFileSync } from "node:fs";
@@ -410,10 +410,11 @@ describe("docs consistency: the agent count", () => {
   it("six agents (a Coordinator plus Risk, Journey, Follow-up, Analyst, Helpdesk) everywhere", async () => {
     const { AGENT_COPY, TEAM_SUB } = await import("@/lib/landingCopy");
     expect(Object.values(AGENT_COPY).map((a) => a.name)).toEqual(["Journey", "Risk", "Follow-up", "Analyst", "Helpdesk"]);
-    expect(TEAM_SUB).toMatch(/^Six helpers/);
-    expect(readFileSync("README.md", "utf8")).toContain("a team of six AI agents (a Coordinator plus Risk, Journey, Follow-up, Analyst and Helpdesk)");
-    expect(readFileSync("docs/AI.md", "utf8")).toContain("**Six agents: a Coordinator plus five** — Risk, Journey, Follow-up, Analyst and Helpdesk.");
-    expect(readFileSync("docs/ARCHITECTURE.md", "utf8")).toContain("Six agents: Coordinator + Journey, Follow-up, Risk, Analyst, Helpdesk");
+    expect(TEAM_SUB).toMatch(/^Six agents: rules decide, AI writes and explains/);
+    expect(readFileSync("README.md", "utf8")).toContain("a team of six agents: rules decide, AI writes and explains (a Coordinator plus Risk, Journey, Follow-up, Analyst and Helpdesk)");
+    expect(readFileSync("README.md", "utf8")).not.toMatch(/six AI agents/i);
+    expect(readFileSync("docs/AI.md", "utf8")).toContain("**Six agents: rules decide, AI writes and explains** — a Coordinator plus five: Risk, Journey, Follow-up, Analyst and Helpdesk.");
+    expect(readFileSync("docs/ARCHITECTURE.md", "utf8")).toContain("Six agents: rules decide, AI writes and explains — Coordinator + Journey, Follow-up, Risk, Analyst, Helpdesk");
     for (const f of ["README.md", "docs/AI.md", "docs/ARCHITECTURE.md"]) expect(readFileSync(f, "utf8"), f).not.toMatch(/Coordinator plus four|four agents/i);
   });
 });

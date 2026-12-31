@@ -315,7 +315,10 @@ export interface AdaptiveTrigger {
 
 export function adaptiveTrigger(snap: Snapshot, joiner: Employee): AdaptiveTrigger {
   const today = snap.today;
-  const survey = snap.feedback.find((f) => f.employee_id === joiner.id && f.kind === "day30_survey" && f.rating !== null);
+  // The latest Day-30 answer counts (it can be answered again; earlier answers stay in the history).
+  const survey = snap.feedback
+    .filter((f) => f.employee_id === joiner.id && f.kind === "day30_survey" && f.rating !== null)
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
   const worst = snap.tasks
     .filter((t) => t.employee_id === joiner.id && isCritical(t) && isOverdue(t, today))
     .sort((a, b) => daysOverdue(b, today) - daysOverdue(a, today))[0];

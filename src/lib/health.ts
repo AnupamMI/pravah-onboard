@@ -12,7 +12,7 @@ export const HEALTH = {
   BEHIND_GRACE_PCT: 5,
   BEHIND_POINTS_PER_PCT: 0.8,
   BEHIND_MAX: 18,
-  /** Each overdue mandatory / compliance task: base points + 1 point per 7 days late. */
+  /** Each overdue mandatory / compliance task: base points + 1 point per MANDATORY_DAYS_PER_POINT (10) days late. */
   MANDATORY_BASE: 3,
   MANDATORY_DAYS_PER_POINT: 10,
   MANDATORY_MAX: 36,

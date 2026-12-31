@@ -121,7 +121,7 @@ The same pattern everywhere: **rules build the content from the data; the AI onl
 
 ## Agent team
 
-**Six agents: a Coordinator plus five** — Risk, Journey, Follow-up, Analyst and Helpdesk. Each is a small TypeScript module with its own rules (`src/lib/agents/`, `src/lib/agentRules.ts`). They talk **only through `agent_messages`** and their only output is a **proposal** in `nudges`. No agent writes tasks or feedback; plans change only when a person approves.
+**Six agents: rules decide, AI writes and explains** — a Coordinator plus five: Risk, Journey, Follow-up, Analyst and Helpdesk. Each is a small TypeScript module with its own rules; the rules find the facts and choose the proposal, and the LLM only writes and explains it (wording, summaries, triage drafts) (`src/lib/agents/`, `src/lib/agentRules.ts`). They talk **only through `agent_messages`** and their only output is a **proposal** in `nudges`. No agent writes tasks or feedback; plans change only when a person approves.
 
 ```mermaid
 flowchart LR
@@ -229,7 +229,7 @@ Written for managers and HR who don't care how agents work (wording and grouping
   - joiner: "What should I complete this week?"
   - manager: "Who needs attention?"
   - HR: "Where are the onboarding bottlenecks?"
-- **Eval set** (`src/lib/assistant/evalSet.ts`, run by `eval.test.ts` offline, no model calls): 57 real questions (12–16 per role) with the facts a correct answer must contain, its citation, and whether it must say "I don't know" (or the role-worded refusal for someone outside the asker's scope). On 30 Dec 2026: 55 / 57 pass (96%); the two misses are paraphrases keyword retrieval can't bridge ("PF contribution", "IT helpdesk open"). See [TESTING.md](TESTING.md#ask-pravah-eval-set).
+- **Eval set** (`src/lib/assistant/evalSet.ts`, run by `eval.test.ts` offline, no model calls): 57 real questions (12–16 per role) with the facts a correct answer must contain, its citation, and whether it must say "I don't know" (or the role-worded refusal for someone outside the asker's scope). Retrieval eval (offline, no LLM): 96% (55/57), measured on 30 Dec 2026 — it checks retrieval, grounding and tool routing, not the model's wording; no live-model eval is recorded (it doesn't fit the free tier's daily quota — see TESTING.md). The two misses are paraphrases keyword retrieval can't bridge ("PF contribution", "IT helpdesk open"). See [TESTING.md](TESTING.md#ask-pravah-eval-set).
 
 ## Ask HR anything, anonymously
 

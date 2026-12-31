@@ -173,7 +173,7 @@ export function skipLevelBrief(d: BriefData, joiner: Employee): Brief {
   const pulses = d.pulses.filter((p) => p.employee_id === joiner.id).sort((a, b) => a.week_start.localeCompare(b.week_start));
   const blockers = pulses.map((p) => p.blocker).filter((b): b is string => !!b && b.trim().length > 0);
   const notes = d.feedback.filter((f) => f.employee_id === joiner.id && f.kind === "manager_note").sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const survey30 = surveys.find((s) => s.kind === "day30_survey");
+  const survey30 = surveys.filter((s) => s.kind === "day30_survey").sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
   const items = {
     progress: [
       `${progress(tasks)}% of the plan done (expected by now: ${expectedProgress(tasks, d.today)}%), Day ${day} of 90.`,

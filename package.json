@@ -1,7 +1,7 @@
 {
   "name": "pravah-onboard",
   "version": "0.1.0",
-  "description": "AI-native 90-day onboarding for AceVector: three connected dashboards, six agents, people approve.",
+  "description": "AI-native 90-day onboarding for AceVector: three connected dashboards, six agents (rules decide, AI writes and explains), people approve.",
   "private": true,
   "scripts": {
     "dev": "next dev",

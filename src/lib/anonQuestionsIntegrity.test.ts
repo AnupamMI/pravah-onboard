@@ -1,4 +1,4 @@
-// Round 1: anonymous questions, the reading gate, the quiz timer, integrity signals and 1:1 prompts.
+// Anonymous questions, the reading gate, the quiz timer, integrity signals and 1:1 prompts.
 import { beforeEach, describe, expect, it } from "vitest";
 import { rulesReport } from "@/lib/agents/insight";
 import { ANON, AskBody, departmentToStore, isSafetyQuestion, publicFaq, recurringQuestions, type AnonQuestion } from "@/lib/anon";

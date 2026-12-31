@@ -98,6 +98,15 @@ export function surveyOpen(kind: keyof typeof SURVEY_ACTIVITY, tasks: Task[], to
   return !!t && t.start_date <= today && t.status !== "completed";
 }
 
+/** The Day-30 survey can be answered again once it's submitted (a joiner past Day 30 whose month changed): the
+ *  latest answer counts everywhere (health, the adaptive journey, the expectation check); earlier ones stay in the
+ *  feedback history. Only the Day-30 survey — the Day-90 one closes the journey. */
+export function surveyResubmittable(kind: keyof typeof SURVEY_ACTIVITY, tasks: Task[], today: string): boolean {
+  if (kind !== "day30_survey") return false;
+  const t = tasks.find((x) => x.id.endsWith(`__${SURVEY_ACTIVITY[kind]}`));
+  return !!t && t.start_date <= today && t.status === "completed";
+}
+
 /** Open-overdue count on each of the last `days` days (task counts as open until its completed_at). */
 export function overdueTrend(tasks: Task[], today: string, days = 14): { date: string; overdue: number }[] {
   const out = [];

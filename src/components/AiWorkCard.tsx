@@ -31,6 +31,7 @@ export function AiWorkCard({ snap, me }: { snap: Snapshot; me: Employee }) {
         <div className="flex items-center gap-2">
           <Bot className="h-5 w-5 text-accent-text" aria-hidden />
           <h2 className="text-[19px] leading-[26px] font-semibold">AI did this for you</h2>
+          <span className="chip bg-neutral-soft">estimate</span>
           <Tip
             content={
               <TipBody
@@ -46,7 +47,7 @@ export function AiWorkCard({ snap, me }: { snap: Snapshot; me: Employee }) {
               />
             }
           >
-            <button type="button" className="rounded-full p-0.5 text-fg-2 hover:text-fg" aria-label="How the hours saved are worked out">
+            <button type="button" className="rounded-full p-0.5 text-fg-2 hover:text-fg" aria-label="How the estimated hours saved are worked out">
               <Info className="h-4 w-4" aria-hidden />
             </button>
           </Tip>
@@ -133,10 +134,10 @@ export function ManagerAiSaved({ snap, me }: { snap: Snapshot; me: Employee }) {
     .sort((a, b) => w.counts[b] * MINUTES_PER_TASK[b] - w.counts[a] * MINUTES_PER_TASK[a])
     .slice(0, 3);
   return (
-    <section className="card flex flex-wrap items-center gap-x-4 gap-y-2 py-3" aria-label="AI saved you time" data-manager-ai-work>
+    <section className="card flex flex-wrap items-center gap-x-4 gap-y-2 py-3" aria-label="AI saved you time (estimate)" data-manager-ai-work>
       <Bot className="h-5 w-5 text-accent-text" aria-hidden />
       <p className="font-semibold" data-hours>
-        AI saved you ≈ {w.hours} hours this week
+        AI saved you ≈ {w.hours} hours this week (estimate)
       </p>
       <span className="meta">
         {top.length ? top.map((k) => `${w.counts[k]} ${w.counts[k] === 1 ? WORK_LABEL[k].one : WORK_LABEL[k].many}`).join(" · ") : "nothing yet for your joiners"}

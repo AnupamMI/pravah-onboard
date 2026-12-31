@@ -996,6 +996,15 @@ h1,
 .shelf-book:focus-visible .shelf-spine { outline: 3px solid var(--accent); outline-offset: 3px; }
 .shelf-plank { height: 20px; margin: 0 -8px; background: var(--accent); border: 2px solid var(--edge); border-radius: 4px; box-shadow: 0 5px 0 var(--shadow-ink); }
 
+/* "More": a gap on the shelf with the word painted on the plank below the rest of the books. */
+.shelf-divider { position: relative; align-self: stretch; width: clamp(14px, 2vw, 28px); }
+.shelf-divider span {
+  position: absolute; bottom: -22px; left: 50%; transform: translateX(-10%); white-space: nowrap; z-index: 1;
+  font-weight: 700; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg);
+  background: var(--surface); border: 2px solid var(--edge); border-radius: 6px; padding: 0 6px; line-height: 18px;
+}
+.shelf-cover-divider { flex: none; display: flex; align-items: center; scroll-snap-align: start; }
+.shelf-cover-divider span { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-2); }
 .shelf-carousel { display: none; }
 @media (max-width: 767px) {
   .shelf-stage { display: none; }

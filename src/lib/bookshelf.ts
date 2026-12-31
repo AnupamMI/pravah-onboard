@@ -10,7 +10,7 @@ type Key = (typeof INSIDE)[number]["key"];
 /** Inside the open book: no 6-word limit, but at most 25 words (tested). */
 export const BOOK_DESC: Record<Key, string> = {
   journey: "Every step from pre-joining to Day 90, with your status on each.",
-  ai: "Six agents do the legwork. Low-risk steps run on Autopilot; anything consequential waits for a person.",
+  ai: "Six agents: rules decide, AI writes and explains. Low-risk steps run on Autopilot; anything consequential waits for a person.",
   checks: "Short AI-written quizzes with real workplace scenarios, checked by a second model and approved by HR.",
   exit: "Exit checklists, and relieving and experience letters anyone can verify.",
   relocation: "Compare areas near the office by rent and commute, with directions.",
@@ -57,6 +57,8 @@ export const BOOKS = INSIDE.map((t, i) => ({
   height: HEIGHTS[i % HEIGHTS.length],
 }));
 export type Book = (typeof BOOKS)[number];
+/** The core books stand first; the rest follow under "More" (INSIDE's `group`). */
+export const CORE_COUNT = INSIDE.filter((t) => t.group === "core").length;
 
 /** The book's accessible name: its visible title first (voice control), then what it is and what pressing does. */
 export const bookLabel = (b: Pick<Book, "title" | "body">) => `${b.title} — ${b.body} Open the book.`;

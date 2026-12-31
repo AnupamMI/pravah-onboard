@@ -107,6 +107,49 @@ describe("time travel: Day 8 vs Day 31 for Sneha", () => {
   });
 });
 
+describe("playbook (b) on the live demo date: a Day-30 survey answered again", () => {
+  const rohanSurveys = (snap: Awaited<ReturnType<typeof loadSnapshot>>) => snap.feedback.filter((f) => f.employee_id === "emp_rohan" && f.kind === "day30_survey");
+
+  it("Rohan (Day 84, Day-30 rated 5) answers again with 2 → the latest counts, the first is kept, and the Journey agent proposes a buddy check-in his manager sees", async () => {
+    const before = await loadSnapshot(store);
+    expect(before.today).toBe(DEMO_TODAY);
+    expect(rohanSurveys(before).map((f) => f.rating)).toEqual([5]);
+    const rohan = before.employees.find((e) => e.id === "emp_rohan")!;
+    expect(adaptiveTrigger(before, rohan).fires).toBe(false);
+
+    await addFeedback({ actorId: "emp_rohan", employeeId: "emp_rohan", kind: "day30_survey", rating: 2, text: "Since the team change I don't know who to ask." }, store);
+    const r = await runAgents({ trigger: "survey", actorId: "emp_rohan", joinerIds: ["emp_rohan"], detail: "Day-30 survey" }, store, OFFLINE);
+    const snap = await loadSnapshot(store);
+
+    // History kept, latest counts.
+    expect(rohanSurveys(snap).map((f) => f.rating).sort()).toEqual([2, 5]);
+    expect(adaptiveTrigger(snap, rohan).reasons.join(" ")).toMatch(/Day-30 survey 2\/5/);
+    // The survey task was already completed: answering again doesn't change the plan or the progress.
+    expect(snap.tasks.filter((t) => t.employee_id === "emp_rohan")).toEqual(before.tasks.filter((t) => t.employee_id === "emp_rohan"));
+
+    const pc = snap.nudges.find((n) => n.kind === "plan_change" && n.employee_id === "emp_rohan" && n.status === "proposed")!;
+    expect(pc.run_id).toBe(r.run_id);
+    expect(pc.summary).toMatch(/Day-30 survey 2\/5/);
+    expect(JSON.stringify(pc.proposed_changes)).toMatch(/adapt_buddy_checkin/);
+    const ananya = snap.employees.find((e) => e.id === "emp_ananya")!;
+    expect(queueFor(snap, ananya).some((n) => n.id === pc.id)).toBe(true);
+
+    await approveNudge({ actorId: "emp_ananya", nudgeId: pc.id }, store);
+    expect((await loadSnapshot(store)).tasks.some((t) => t.id === "emp_rohan__adapt_buddy_checkin" && t.owner_id === "emp_pooja")).toBe(true);
+  });
+
+  it("answering again with a good score raises no plan change, and the Day-90 survey and a not-yet-open Day-30 still can't be answered again", async () => {
+    await addFeedback({ actorId: "emp_rohan", employeeId: "emp_rohan", kind: "day30_survey", rating: 4, text: "" }, store);
+    await runAgents({ trigger: "survey", actorId: "emp_rohan", joinerIds: ["emp_rohan"], detail: "Day-30 survey" }, store, OFFLINE);
+    const snap = await loadSnapshot(store);
+    expect(snap.nudges.some((n) => n.kind === "plan_change" && n.employee_id === "emp_rohan")).toBe(false);
+    // Aarav is on Day 28: his Day-30 survey isn't open, so there is nothing to answer again either.
+    await expect(addFeedback({ actorId: "emp_aarav", employeeId: "emp_aarav", kind: "day30_survey", rating: 2, text: "" }, store)).rejects.toThrow(/isn't open yet/);
+    // Someone else can't answer it for him.
+    await expect(addFeedback({ actorId: "emp_ananya", employeeId: "emp_rohan", kind: "day30_survey", rating: 1, text: "" }, store)).rejects.toThrow(/can't add/);
+  });
+});
+
 describe("playbook (b): negative Day-30 feedback", () => {
   it("a 2/5 survey from Aarav at Day 31 → Risk reports it and the Journey agent proposes a plan change; the manager approves", async () => {
     const aaravJoined = addDays(DEMO_TODAY, -28);

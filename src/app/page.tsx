@@ -1,24 +1,26 @@
 import { ArrowRight, BellRing, Building2, Calculator, ClipboardCheck, Filter, GitBranch, HeartPulse, Inbox, Lightbulb, PlayCircle, Route, ShieldCheck, Sparkles, UserCheck, UserPlus, UserRound, Users, Workflow, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { Fragment } from "react";
 import { Bookshelf } from "@/components/Bookshelf";
 import { INSIDE_ICON } from "@/components/insideIcons";
 import { RevealOnScroll } from "@/components/Reveal";
 import { ThemeToggle } from "@/components/ThemeToggle";
 // Imported (not a /landing/ URL string) so the URL carries a content hash: a re-cropped picture is never served stale.
 import officeHero from "../../public/landing/office-hero.webp";
-import { AGENT_COPY, COORDINATOR, CREDIT, EYEBROW, HEADLINE, HOTSPOT_COPY, HOW_TITLE, INSIDE, INSIDE_TITLE, ROLES, ROLES_TITLE, SCENARIOS, START_TAG, STEPS, SUBLINE, TEAM_SUB, TEAM_TITLE, TRUST, TRY_TITLE, trustChecks, trustEval } from "@/lib/landingCopy";
+import { AGENT_COPY, COORDINATOR, CREDIT, EYEBROW, HEADLINE, HOTSPOT_COPY, HOW_TITLE, IDEAS, IDEAS_TITLE, INSIDE, INSIDE_TITLE, MORE_LABEL, ROLES, ROLES_TITLE, SCENARIOS, START_TAG, STEPS, SUBLINE, TEAM_SUB, TEAM_TITLE, TRUST, TRY_TITLE, trustChecks, trustEval } from "@/lib/landingCopy";
 import { EVAL_RESULT } from "@/lib/assistant/evalResult";
 
 const REPO = "https://github.com/AnupamMI/pravah-onboard";
 /** Walkthrough video (Google Drive). Empty string shows a disabled "coming soon" button instead. */
 const VIDEO_URL = "https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing";
 /** Automated checks in the repo (keep in step with `npm test`). */
-const TEST_COUNT = 954;
+const TEST_COUNT = 963;
 
 // The words live in src/lib/landingCopy.ts (their length limits are tested); this file maps them to icons and layout.
 const ROLE_ICON: Record<(typeof ROLES)[number]["key"], LucideIcon> = { joiner: UserRound, manager: Users, hr: Building2 };
 const STEP_ICON: Record<(typeof STEPS)[number]["key"], LucideIcon> = { rules: Calculator, ai: Sparkles, person: UserCheck };
+const IDEA_ICON: Record<(typeof IDEAS)[number]["key"], LucideIcon> = { proof: ClipboardCheck, why: HeartPulse, approve: UserCheck };
 
 /** Hero hotspots: chips that sit NEXT TO their object, a short tail pointing at it. (x, y) is the tail's tip, in % of
  *  the 905 × 732 illustration (the office, cropped from the original 1344 × 756 at x 439, y 24), so it stays aligned
@@ -191,19 +193,51 @@ export default function Home() {
         <HeroArt />
       </header>
 
+      {/* The story first: the three ideas everything else serves. */}
+      <section aria-labelledby="ideas-title" data-ideas>
+        <h2 id="ideas-title" className="text-[26px] leading-[32px] font-bold">{IDEAS_TITLE}</h2>
+        <ol className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+          {IDEAS.map((idea, i) => {
+            const Icon = IDEA_ICON[idea.key];
+            return (
+              <li key={idea.key} className="flex">
+                <Link href={idea.href} className="card card-link flex w-full items-start gap-3" data-idea={idea.key}>
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-edge bg-accent-soft text-fg" style={{ boxShadow: "2px 2px 0 var(--shadow-ink)" }} aria-hidden>
+                    <Icon className="h-5 w-5" strokeWidth={2.2} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[18px] leading-[24px] font-bold">
+                      {i + 1}. {idea.title}
+                    </span>
+                    <span className="mt-1 block text-[15px] leading-[1.5] text-fg-2">{idea.body}</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
       <section aria-labelledby="inside-title" data-reveal-target>
         <h2 id="inside-title" className="text-[26px] leading-[32px] font-bold">{INSIDE_TITLE}</h2>
         {/* The 12 items as a 3D bookshelf (a swipeable row of covers on phones). With reduced motion, the card grid
             below instead — chosen by CSS, so there's no jump and no flash either way. */}
         <Bookshelf />
         <ul className="inside-grid mt-4 hidden grid-cols-1 gap-4 motion-reduce:grid sm:grid-cols-2 lg:grid-cols-3" data-inside-grid>
-          {INSIDE.map((t) => {
+          {INSIDE.map((t, i) => {
             const Icon = INSIDE_ICON[t.key];
+            const moreStart = t.group === "more" && INSIDE[i - 1]?.group === "core";
             const art: string | undefined = t.art;
             // The newer tiles describe their illustration; the original six are decorative.
             const alt: string = "alt" in t ? t.alt : "";
             return (
-              <li key={t.title}>
+              <Fragment key={t.title}>
+                {moreStart && (
+                  <li className="col-span-full mt-2" data-inside-more>
+                    <h3 className="label">{MORE_LABEL}</h3>
+                  </li>
+                )}
+              <li>
                 <Link href={t.href} className="card card-link flex h-full items-center gap-4">
                   {!art && (
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border-2 border-edge bg-accent-soft text-fg" style={{ boxShadow: "2px 2px 0 var(--shadow-ink)" }} aria-hidden>
@@ -217,6 +251,7 @@ export default function Home() {
                   {art && <Image src={art} alt={alt} width={400} height={400} sizes="80px" className="tile-art h-20 w-20 shrink-0 rounded-[10px]" />}
                 </Link>
               </li>
+              </Fragment>
             );
           })}
         </ul>

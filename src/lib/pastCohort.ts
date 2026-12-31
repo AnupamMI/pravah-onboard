@@ -212,13 +212,13 @@ function readinessBenchmark(department: string, cohort: PastJoiner[] = PAST_COHO
   return { score: Math.round(scores.reduce((a, b) => a + b, 0) / Math.max(1, scores.length)), n: rows.length, scope: own.length >= 3 ? department : "All departments" };
 }
 
-export function readinessEvidence(joiner: Employee, tasks: Task[], attempts: Pick<QuizAttemptSummary, "employee_id" | "score" | "total" | "submitted_at">[], feedback: Pick<Feedback, "employee_id" | "kind" | "rating">[]): ReadinessEvidence {
+export function readinessEvidence(joiner: Employee, tasks: Task[], attempts: Pick<QuizAttemptSummary, "employee_id" | "score" | "total" | "submitted_at">[], feedback: Pick<Feedback, "employee_id" | "kind" | "rating" | "created_at">[]): ReadinessEvidence {
   const d30 = addDays(joiner.joining_date!, 30);
   const mine = tasks.filter((t) => t.employee_id === joiner.id);
   const mandatory = mine.filter((t) => t.mandatory && t.due_date <= d30 && t.status !== "not_needed" && !t.id.endsWith("__go_live"));
   const done = mandatory.filter((t) => t.status === "completed" && (t.verify === "none" || !!t.verified_by));
   const scored = attempts.filter((a) => a.employee_id === joiner.id && a.submitted_at && a.score !== null && a.total > 0);
-  const survey = feedback.find((f) => f.employee_id === joiner.id && f.kind === "day30_survey");
+  const survey = feedback.filter((f) => f.employee_id === joiner.id && f.kind === "day30_survey").sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
   return {
     mandatoryShare: mandatory.length ? done.length / mandatory.length : 1,
     mandatoryDone: done.length,
