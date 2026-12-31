@@ -82,8 +82,8 @@ export function AdaptedTag({ task, compact = false }: { task: Task; compact?: bo
   );
 }
 
-export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc, compact = false }: { task: Task; snap: Snapshot; me: Employee; showJoiner?: boolean; onOpenDoc?: (id: string) => void; compact?: boolean }) {
-  const [open, setOpen] = useState(false);
+export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc, compact = false, defaultOpen = false }: { task: Task; snap: Snapshot; me: Employee; showJoiner?: boolean; onOpenDoc?: (id: string) => void; compact?: boolean; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   const joiner = snap.employees.find((e) => e.id === task.employee_id)!;
   const activity = snap.activities.find((a) => a.id === task.activity_id);
   const editable = canUpdateTask(me, task, joiner);

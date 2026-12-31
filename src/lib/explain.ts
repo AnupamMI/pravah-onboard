@@ -220,7 +220,7 @@ export const EXPLAIN = {
   verification: {
     title: "Evidence-based completion",
     what: "Some activities need proof, not a tick: a knowledge check, a confirmation from your buddy or manager, or HR's approval. Completed tasks show “Verified” or “Self-reported”.",
-    how: `Reading activities: open the linked documents (the task moves to In progress), then pass a knowledge check written only from those documents — ${VERIFY.QUIZ_PASS_PCT}% to pass, ${VERIFY.QUIZ_ACK_PASS_PCT}% plus an acknowledgement for POSH, PII and other compliance. Retries are unlimited, with fresh questions. Meetings (buddy lunch, KRA, skip-level, manager calls): the joiner marks them done, the buddy or manager confirms. Joining documents: HR approves. Self-reported mandatory items count half in the health score.`,
+    how: `Reading activities: open the linked documents (the task moves to In progress), then pass a knowledge check written only from those documents — ${VERIFY.QUIZ_PASS_PCT}% to pass, ${VERIFY.QUIZ_ACK_PASS_PCT}% plus an acknowledgement for POSH, PII and other compliance. Retries are unlimited, with fresh questions. Meetings (buddy lunch, skip-level, manager calls): the joiner marks them done, the buddy or manager confirms. KRA: the manager marks it done after the goals conversation, the joiner confirms. Joining documents: HR approves. Self-reported mandatory items count half in the health score.`,
     todo: "Managers and buddies: confirm in “Waiting for your confirmation”. HR: check “Evidence & knowledge checks” for anything flagged.",
   },
   agents: {

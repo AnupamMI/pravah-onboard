@@ -7,6 +7,7 @@
 //   quiz_ack    as quiz, ≥ 80 % + an acknowledgement checkbox         same
 //   confirm     joiner marks done → the counterpart (task owner) confirms     → awaiting_verification → completed
 //   hr_verify   joiner marks done → HR approves                       → awaiting_verification → completed
+//   joiner_confirm  the owner (manager) marks done → the joiner confirms   → awaiting_verification → completed (KRA)
 import { isBuddyOf, isManagerOf } from "./permissions";
 import type { Employee, QuizAttemptSummary, Task, TaskStatus, TemplateActivity, VerifyKind } from "./types";
 
@@ -39,7 +40,7 @@ export const VERIFY = {
 } as const;
 
 export const isQuiz = (v: VerifyKind) => v === "quiz" || v === "quiz_ack";
-export const needsCounterpart = (v: VerifyKind) => v === "confirm" || v === "hr_verify";
+export const needsCounterpart = (v: VerifyKind) => v === "confirm" || v === "hr_verify" || v === "joiner_confirm";
 
 export function passMarkPct(v: VerifyKind): number {
   return v === "quiz_ack" ? VERIFY.QUIZ_ACK_PASS_PCT : VERIFY.QUIZ_PASS_PCT;
@@ -67,6 +68,10 @@ export function materialOpened(task: Pick<Task, "opened_docs">, docs: string[]):
 
 /** Who confirms a confirm / hr_verify task: the owner (buddy or manager), or HR. */
 export function verifierOf(task: Task, people: Employee[]): { id: string | null; role: string; name: string } {
+  if (task.verify === "joiner_confirm") {
+    const joiner = people.find((p) => p.id === task.employee_id);
+    return { id: task.employee_id, role: "joiner", name: joiner?.name ?? "the joiner" };
+  }
   if (task.verify === "hr_verify") {
     const hr = people.find((p) => p.role === "hr");
     return { id: hr?.id ?? null, role: "hr", name: hr?.name ?? "HR" };
@@ -78,6 +83,8 @@ export function verifierOf(task: Task, people: Employee[]): { id: string | null;
 export function canVerify(actor: Employee, task: Task): boolean {
   if (task.verify === "hr_verify") return actor.role === "hr";
   if (task.verify === "confirm") return !!task.owner_id && actor.id === task.owner_id && actor.id !== task.employee_id;
+  // The joiner confirms only after the owner has marked it done.
+  if (task.verify === "joiner_confirm") return actor.id === task.employee_id && task.status === "awaiting_verification";
   return false;
 }
 
@@ -139,6 +146,16 @@ export function resolveStatusChange(actor: Employee, task: Task, joiner: Employe
     }
     // Manager / HR override: allowed, but it isn't evidence.
     return plain(requested);
+  }
+
+  if (task.verify === "joiner_confirm") {
+    if (canVerify(actor, task)) {
+      if (requested === "completed") return { status: "completed", verified_by: actor.id, action: "task.verified" };
+      return { ...plain(requested), action: "task.verification_rejected" }; // "not yet": back to the owner
+    }
+    if (isJoiner) throw new VerifyError("Your manager marks this done after your goals conversation; then you confirm it here");
+    if (requested === "completed" && actor.id === task.owner_id) return { status: "awaiting_verification", verified_by: null, action: "task.verification_requested" };
+    return plain(requested); // owner progress, or a manager / HR override (self-reported)
   }
 
   if (needsCounterpart(task.verify)) {

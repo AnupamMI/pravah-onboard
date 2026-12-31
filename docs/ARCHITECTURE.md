@@ -15,7 +15,7 @@ How Pravah Onboard is built, every feature in detail, setup and deployment, the 
 | **AI layer** | Groq (gpt-oss-120b / 20b, qwen backup) → optional Gemini → deterministic rules. The LLM only explains, summarises, answers and drafts; it never decides a number. Every call is audited (HR › AI Control Room, optional Langfuse) · [details](AI.md#rules-vs-llm) |
 | **Guardrails** | Every score shows its signals ("Why?"). Agents only propose; messages, escalations and plan changes need a human approval click (HR's optional Autopilot approves only low-risk reminders to joiners and buddy check-ins, and is off by default). Document answers are grounded or "I don't know — ask {owner}". No key or a failed call → the same feature with an "AI offline" badge |
 | **Simulated** | Sending: approved reminders, escalations and letters are marked **"Demo — not really sent"**. Also the date, the HRMS check-in times and the documents' content · [full table](#built-vs-simulated) · [known limitations](../README.md#known-limitations--next-steps) |
-| **Tests** | 663 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
+| **Tests** | 676 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
 
 ## Problem and users
 
@@ -88,7 +88,7 @@ flowchart LR
 | `ai_cache` | Cached LLM results (document answers 24 h, Helpdesk agent decisions, review summaries, document fixes) keyed by a hash of the normalised input + role + document versions. Kept across `db:reset`. Server only |
 | `ai_calls` | AI audit: one row per LLM call, cache hit, validation reject or fallback — feature, model, prompt version, latency, tokens, outcome, reasons, `run_id`, `actor_role` (a role, **no person id column**), masked input/output previews (≤ 300 chars). Kept across `db:reset`. Server only. See "AI audit & observability" |
 | `app_clock` | The simulated "today" |
-| `meetings` | A joiner's first-90-day meetings: `kind` (hr_session / manager_1on1 / buddy_lunch / buddy_coffee / team_intro / check_in_30 / 60 / 90), `attendee_ids`, `date` + `start_time` / `end_time` (IST), fictional `location` / `link`, `status` (scheduled / postponed / cancelled / done), optional `task_id`. `request` is a pending postpone; `prev_slot`, `reschedule_reason` and `rescheduled_on` record an approved move; `created_on` and `done_on` are used by the time slider. Anon can read it (RLS select); writes go through the service role only (`meeting_write`, `decide_reschedule`, migrations `021`–`022`) |
+| `meetings` | A joiner's first-90-day meetings: `kind` (hr_session / manager_1on1 / buddy_lunch / buddy_coffee / team_intro / check_in_30 / 60 / 90 / cohort — the Week-4 CEO session, migration `025`), `attendee_ids`, `date` + `start_time` / `end_time` (IST), fictional `location` / `link`, `status` (scheduled / postponed / cancelled / done), optional `task_id`. `request` is a pending postpone; `prev_slot`, `reschedule_reason` and `rescheduled_on` record an approved move; `created_on` and `done_on` are used by the time slider. Anon can read it (RLS select); writes go through the service role only (`meeting_write`, `decide_reschedule`, migrations `021`–`022`) |
 
 ## Live sync and time travel
 
@@ -187,6 +187,16 @@ flowchart LR
 
 New joiners are already anxious about measuring up; a leaderboard would turn onboarding into a race and punish the people who most need support (often for reasons outside their control — a late laptop, a travelling manager). So pods have **shared** milestones only: a phase counts when *everyone* in the pod has finished it, and the celebration goes to all of them. There are no leaderboards, rankings or individual comparisons anywhere (tested), HR sees pod-level completion only, pods are listed by joining date (never by completion), the app prescribes no social activities, and opting out is private.
 
+## Your first 90 days — AceVector's reference plan
+
+`src/data/plan.ts` (the 22 activities: titles, phases, timings and "what to expect" lines exactly as AceVector's reference plan, on every department template; department job training keeps its own title), `src/lib/journeyView.ts` (pure: timing labels, timeline columns, status chips, "You are here", By Day 90), `src/lib/planAi.ts` (one AI line per activity and a `live` flag), `src/components/FirstNinetyDays.tsx`.
+
+- **Where:** the top of `/joiner` (before Day 1 too): a welcome ("<First name>, welcome aboard!"), four pillars, the journey table and "By Day 90, you will…". Managers open the same table from **First 90 days** on each joiner card; HR from the selected person in Risks & onboarding health.
+- **The table:** phase bands (Pre-onboarding / Onboarding / Post-onboarding); columns Activity · What to expect · What Pravah's AI does · Before D1, W1, W2, W3, W4 (to Day 30), D31–60, D61–90 (Post-Day-90 surveys sit in the last). Bars span the columns an activity covers and take its status colour. Each row has the joiner's chip: Not started / In progress / Completed, Verified when evidence applies, Overdue in red (the same overdue rule as everywhere). The current column is marked "You are here". A row's title opens its task (with its evidence panel).
+- **What Pravah's AI does:** shown only for rows whose `live` is true — today joining documents (missing-document reminders), success measures (expectations check), readiness, business orientation and POSH & PII (knowledge checks with scenarios; compliance escalation), buddy lunch and KRA (meetings, reschedules, reminders), support directory (Ask Pravah), department job training (knowledge checks), both surveys (health, recommendations, Analyst, review pack) and the 90-day review pack. The other 10 rows show "—" until they ship.
+- **By Day 90:** Know the business · Know your people · Own your role · Be ready to make an impact, four reference activities each; the ring is (completed + ½ in progress) ÷ the joiner's tasks for them.
+- **Data:** the five percentages and the brief's scenarios are unchanged; `npm run check:progress` also prints the scenario checks (`src/lib/seedCheck.ts`). Each joiner has a Week-4 cohort meeting (Sneha missed hers and joins the next session, with Priya's — one session, not a clash).
+
 ## Recommended for you — adaptive learning
 
 `src/lib/recommend.ts` (pure rules), `src/lib/server/recommendations.ts`, `src/app/api/recommendations/route.ts`, `src/components/Recommended.tsx`. Computed at read time from rows that already exist: no new table, no proposal. Up to 3 items, in this order:
@@ -219,7 +229,8 @@ A tick isn't proof. Each activity has an evidence rule (`template_activities.ver
 |---|---|---|
 | `quiz` | Learning and policy reading (support directory, learning paths, HRMS & ATS, product training) | The joiner opens the linked documents (the task moves to In progress on its own), then passes a knowledge check: **70 %** |
 | `quiz_ack` | POSH & PII, business orientation, data-confidentiality sign-off, labour-law basics | As above, **80 %** plus an acknowledgement checkbox |
-| `confirm` | Buddy lunch, KRA, skip-level, manager & buddy calls (and Journey-agent check-ins) | Joiner marks it done → **awaiting verification** → the owner (buddy or manager) confirms or says "Not yet" |
+| `confirm` | Buddy lunch, skip-level, manager & buddy calls (and Journey-agent check-ins) | Joiner marks it done → **awaiting verification** → the owner (buddy or manager) confirms or says "Not yet" |
+| `joiner_confirm` | KRA (Performance & Success Alignment) | The manager (owner) marks it done after the goals conversation → **awaiting verification** → the joiner confirms or says "Not yet" (migration `025`) |
 | `hr_verify` | Joining documents | Joiner marks it done → HR approves |
 | `none` | Everything else | The owner marks it done (self-reported) |
 
@@ -446,7 +457,7 @@ Status key: ✅ built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 663 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
+| Tests (40+) | ✅ 676 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
 | Vercel deploy | ✅ | Live at https://pravah-onboard.vercel.app (auto-deploys from `main`) |
 
 ## What I'd do with 2 more days
