@@ -30,9 +30,11 @@ function useReducedMotion(): boolean {
 }
 
 /** Map | Table. Joiners start on the map, managers and HR on the table; the choice is remembered. */
-export function JourneyViews({ snap, joiner, viewer, onOpenDoc }: { snap: Snapshot; joiner: Employee; viewer: Employee; onOpenDoc?: (id: string) => void }) {
+export function JourneyViews({ snap, joiner, viewer, onOpenDoc, only }: { snap: Snapshot; joiner: Employee; viewer: Employee; onOpenDoc?: (id: string) => void; /** One view, no toggle (the joiner page shows the map on Home and the table under Learn). */ only?: "map" | "table" }) {
   const self = viewer.id === joiner.id;
-  const [view, setView] = useRememberedTab(journeyViewKey(self), journeyViews(self));
+  const [remembered, setView] = useRememberedTab(journeyViewKey(self), journeyViews(self));
+  if (only) return <div data-journey-view={only}>{only === "map" ? <JourneyMap snap={snap} joiner={joiner} viewer={viewer} onOpenDoc={onOpenDoc} /> : <JourneyTable snap={snap} joiner={joiner} viewer={viewer} onOpenDoc={onOpenDoc} />}</div>;
+  const view = remembered;
   const tabs = [
     { id: "map" as const, label: "Map" },
     { id: "table" as const, label: "Table" },

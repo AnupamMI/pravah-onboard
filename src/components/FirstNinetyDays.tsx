@@ -22,7 +22,7 @@ const PILLARS = [
 ];
 
 /** Joiner page: the whole welcome section. */
-export function FirstNinetyDays({ snap, me, onOpenDoc }: { snap: Snapshot; me: Employee; onOpenDoc?: (id: string) => void }) {
+export function FirstNinetyDays({ snap, me, onOpenDoc, only }: { snap: Snapshot; me: Employee; onOpenDoc?: (id: string) => void; /** "map": Home shows the map only (the table is under Learn › 90-day journey). */ only?: "map" | "table" }) {
   return (
     <Section title="Your first 90 days" subtitle="A clear path to get started and make an impact" icon={MapIcon} info="journey">
       <div className="space-y-8" data-first-90>
@@ -48,7 +48,7 @@ export function FirstNinetyDays({ snap, me, onOpenDoc }: { snap: Snapshot; me: E
             </li>
           ))}
         </ul>
-        <JourneyViews snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} />
+        <JourneyViews snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} only={only} />
         <ByDay90 snap={snap} joiner={me} />
       </div>
     </Section>

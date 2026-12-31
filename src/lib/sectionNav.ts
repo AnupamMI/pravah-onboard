@@ -12,6 +12,9 @@ export type NavConfig = {
   groups: NavGroup[];
   /** What the page shows with no section in the URL. */
   defaultSection: string;
+  /** Optional (the joiner page): a nav item that shows several pieces together — item id → the element ids shown with
+   *  it. Each of those ids also works as a link to the item (#this-week → Today), so old anchors keep working. */
+  views?: Record<string, string[]>;
 };
 
 export const sectionIds = (groups: NavGroup[]) => groups.flatMap((g) => g.sections.map((s) => s.id));
@@ -22,6 +25,17 @@ export const sectionLabel = (s: NavSection) => s.label ?? shortLabel(s.title);
 export function parseSection(groups: NavGroup[], v: string | null | undefined): string | null {
   return v && sectionIds(groups).includes(v) ? v : null;
 }
+
+/** The nav item for an id: the item itself, or the item whose view includes it (cfg.views); null if none. */
+export function resolveSection(cfg: Pick<NavConfig, "groups" | "views">, v: string | null | undefined): string | null {
+  const direct = parseSection(cfg.groups, v);
+  if (direct || !v) return direct;
+  const owner = Object.entries(cfg.views ?? {}).find(([, ids]) => ids.includes(v))?.[0];
+  return parseSection(cfg.groups, owner);
+}
+
+/** Every element id an item shows: its own, plus its view's. */
+export const viewIds = (cfg: Pick<NavConfig, "views">, id: string): string[] => [id, ...(cfg.views?.[id] ?? [])];
 
 const hashId = (hash: string) => {
   try {
@@ -34,12 +48,15 @@ const hashId = (hash: string) => {
 /** ?section= wins; then an old #hash section; then an old ?tab= (its first section); otherwise the default. */
 export function pickSection(cfg: NavConfig, section: string | null, tab: string | null, hash: string): string {
   const group = cfg.groups.find((g) => g.id === tab);
-  return parseSection(cfg.groups, section) ?? parseSection(cfg.groups, hashId(hash)) ?? group?.sections[0]?.id ?? cfg.defaultSection;
+  return resolveSection(cfg, section) ?? resolveSection(cfg, hashId(hash)) ?? group?.sections[0]?.id ?? cfg.defaultSection;
 }
 
 /** True when the URL still uses an old form (?tab= or a #section) and should be rewritten to ?section=. */
-export function isLegacyUrl(groups: NavGroup[], params: URLSearchParams, hash: string): boolean {
-  return params.has("tab") || (!params.get("section") && !!parseSection(groups, hashId(hash)));
+export function isLegacyUrl(groups: NavGroup[], params: URLSearchParams, hash: string, views?: NavConfig["views"]): boolean {
+  const section = params.get("section");
+  // ?section=<an id inside a view> (e.g. this-week) is rewritten to its item (today) too.
+  if (section && !parseSection(groups, section) && resolveSection({ groups, views }, section)) return true;
+  return params.has("tab") || (!section && !!resolveSection({ groups, views }, hashId(hash)));
 }
 
 /** The query string for a section, keeping the other parameters (?as=, ?health=, ?type=…) and dropping ?tab=. */
@@ -71,11 +88,18 @@ export function moveFocus(index: number, key: string, count: number): number | n
  *  a section (e.g. the headline numbers with the default section) carry data-with="<section id>"; a loading skeleton
  *  carries data-one-loading. (:has() looks only inside an element, so the section itself, as a direct child, is
  *  excluded by its id.) */
-export function oneSectionCss(id: string): string {
+export function oneSectionCss(id: string, also: string[] = []): string {
   const s = `[data-one="${id}"]`;
-  return [
-    `${s} > :not(#${id}):not(:has(#${id})):not([data-with~="${id}"]):not([data-one-loading]){display:none!important}`,
-    `${s} [data-section]:not(#${id}){display:none!important}`,
-    `${s} :has(#${id}):not([data-section]){display:block!important}`,
-  ].join("\n");
+  const ids = [id, ...also];
+  const keep = ids.map((x) => `:not(#${x}):not(:has(#${x}))`).join("");
+  const css = [
+    `${s} > ${keep}:not([data-with~="${id}"]):not([data-one-loading]){display:none!important}`,
+    `${s} [data-section]${ids.map((x) => `:not(#${x})`).join("")}{display:none!important}`,
+    `${s} ${ids.map((x) => `:has(#${x}):not([data-section])`).join(", " + s + " ")}{display:block!important}`,
+  ];
+  // A calm empty state ([data-fallback="<id>"]) shows only while none of the view's pieces is on the page (a card that
+  // has nothing to show renders nothing).
+  if (also.length) css.push(`${s}:has(${ids.map((x) => `#${x}`).join(", ")}) [data-fallback="${id}"]{display:none!important}`);
+  else css.push(`${s}:has(#${id}) [data-fallback="${id}"]{display:none!important}`);
+  return css.join("\n");
 }

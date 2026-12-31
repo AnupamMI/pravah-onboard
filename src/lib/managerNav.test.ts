@@ -59,7 +59,7 @@ describe("manager page navigation (sidebar groups → one section at a time)", (
     expect(mgr.indexOf("{feedbackFor && (")).toBeGreaterThan(mgr.indexOf("</OneSection>"));
     expect(readFileSync("src/components/BuddyView.tsx", "utf8")).toContain("<OneSection cfg={BUDDY_NAV} section={section}>");
     const shell = readFileSync("src/components/AppShell.tsx", "utf8");
-    expect(shell).toContain('pathname === "/manager" ? "manager" : null');
+    expect(shell).toContain('pathname === "/manager" ? "manager" : pathname === "/joiner" ? "joiner" : null');
     // Until the page knows whether it's a manager or a buddy, the sidebar column and the "Sections" bar hold their place.
     expect(readFileSync("src/components/HrNav.tsx", "utf8")).toContain("if (!me) return <SectionSidebarPlaceholder compact={compact} />;");
   });
@@ -83,7 +83,7 @@ describe("manager page navigation (sidebar groups → one section at a time)", (
     const tour = readFileSync("src/components/PageNav.tsx", "utf8");
     for (const id of ["who-needs-attention", "approvals", "my-responsibilities", "waiting-for-your-confirmation"]) expect(tour).toContain(`{ target: "${id}", nav: true,`);
     expect(tour).toContain('role === "buddy" ? BUDDY_NAV');
-    expect(tour).toContain("sectionIds(nav.groups).includes(s.target)");
+    expect(tour).toContain("!!resolveSection(nav, s.target)");
     // Of the manager tour, a buddy keeps only "Confirm what happened".
     expect(["who-needs-attention", "approvals", "my-responsibilities", "waiting-for-your-confirmation"].filter((id) => sectionIds(BUDDY_NAV.groups).includes(id))).toEqual(["waiting-for-your-confirmation"]);
   });
