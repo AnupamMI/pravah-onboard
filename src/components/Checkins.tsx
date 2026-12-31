@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronRight, ClipboardList, FileText, Lock, Scale, Spark
 import { useEffect, useState } from "react";
 import { useData } from "@/lib/client/data";
 import { CHECKPOINTS, checkpointState, checkpointSummaries, CHOICE_LABEL, DAY60_QUESTIONS, opensIn, WEEK1_QUESTIONS, type CheckpointState, type Choice } from "@/lib/checkins";
-import { diffDays, formatDate } from "@/lib/dates";
+import { formatDate } from "@/lib/dates";
 import { alignment, ALIGNMENT_LABEL, EXPECT, EXPECTATION_QUESTIONS, latestExpectations, ROLE_MATCH_Q, successMeasures, type Alignment, type Difference } from "@/lib/expectations";
 import type { Answers, Employee, Snapshot } from "@/lib/types";
 import { FeedbackForm } from "./shared";
@@ -465,4 +465,3 @@ export function MyExpectations({ snap, me }: { snap: Snapshot; me: Employee }) {
   );
 }
 
-export const daysTo = (snap: Snapshot, date: string) => diffDays(snap.today, date);

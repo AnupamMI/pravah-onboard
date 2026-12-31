@@ -393,13 +393,6 @@ export function getLlm(feature: AiFeature = "assistant", _tier?: "full" | "small
   return chainLlm(feature);
 }
 
-/** The live app's main model (LLM_MODEL or the default). */
-export function liveModel(): string | null {
-  const name = providerName();
-  if (name === "gemini") return process.env.GEMINI_MODEL?.trim() || DEFAULT_MODELS.gemini;
-  return name in CONFIG ? process.env.LLM_MODEL?.trim() || DEFAULT_MODELS.main : null;
-}
-
 // ------------------------------------------------------------------ setup scripts
 export class SetupStopped extends Error {
   status = 429;

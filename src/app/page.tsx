@@ -8,7 +8,7 @@ import officeHero from "../../public/landing/office-hero.webp";
 import { AGENT_COPY, COORDINATOR, CREDIT, EYEBROW, HEADLINE, HOTSPOT_COPY, HOW_TITLE, INSIDE, INSIDE_TITLE, ROLES, ROLES_TITLE, SCENARIOS, START_TAG, STEPS, SUBLINE, TEAM_SUB, TEAM_TITLE, TRUST, TRY_TITLE, trustChecks } from "@/lib/landingCopy";
 
 const REPO = "https://github.com/AnupamMI/pravah-onboard";
-/** Walkthrough video — paste the URL here when it's ready; until then the link shows as "coming soon". */
+/** Walkthrough video (Google Drive). Empty string shows a disabled "coming soon" button instead. */
 const VIDEO_URL = "https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing";
 /** Automated checks in the repo (keep in step with `npm test`). */
 const TEST_COUNT = 629;

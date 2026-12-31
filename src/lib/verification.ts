@@ -38,14 +38,6 @@ export const VERIFY = {
   QUIZ_GRACE_S: 15,
 } as const;
 
-export const VERIFY_LABEL: Record<VerifyKind, string> = {
-  none: "Self-reported",
-  quiz: "Knowledge check",
-  quiz_ack: "Knowledge check + acknowledgement",
-  confirm: "Confirmed by counterpart",
-  hr_verify: "Verified by HR",
-};
-
 export const isQuiz = (v: VerifyKind) => v === "quiz" || v === "quiz_ack";
 export const needsCounterpart = (v: VerifyKind) => v === "confirm" || v === "hr_verify";
 
