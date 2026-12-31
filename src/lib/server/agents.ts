@@ -21,6 +21,7 @@ import { takeCircleQueue } from "./circle";
 import { exitSurveys } from "./exits";
 import type { ArrivalCheckin, RelocationAnswer } from "@/lib/arrival";
 import { learningLine } from "@/lib/agents/exit";
+import { autopilotOn, runAutopilot } from "./autopilot";
 import { getLlm } from "./llm";
 import { getStore, loadSnapshot, StoreConflict, type Store } from "./store";
 import { recordAgentRun, recordAiCall, withAudit } from "./audit";
@@ -42,6 +43,8 @@ export interface RunSummary {
   created: number;
   updated: number;
   closed: number;
+  /** Low-risk proposals Autopilot approved after this run (0 while it's off). */
+  auto_approved: number;
   messages: number;
   limited: boolean;
   duration_ms: number;
@@ -173,6 +176,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
   const llmUsed = { drafts: drafts.llm, insight };
   let result: { created: number; updated: number; closed: number; duration_ms: number; llmDrafts: number } | null = null;
   let current = snap;
+  const autopilot = await autopilotOn(store);
   for (let attempt = 1; attempt <= AGENT_RULES.WRITE_ATTEMPTS && !result; attempt++) {
     seq = seqBase;
     written = writtenBase;
@@ -212,7 +216,7 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
       ...(insightMsg ? [message(insightMsg.from, insightMsg.to, insightMsg.content)] : []),
       message("coordinator", "queue", {
         type: "run_end",
-        text: `Done in ${(duration_ms / 1000).toFixed(1)} s: ${created} new, ${updated} updated, ${closed} closed${needDraft.length ? ` (${llmDrafts ? `${llmDrafts} worded by the LLM` : "template drafts — AI offline"})` : ""}. Nothing is sent until a person approves it.`,
+        text: `Done in ${(duration_ms / 1000).toFixed(1)} s: ${created} new, ${updated} updated, ${closed} closed${needDraft.length ? ` (${llmDrafts ? `${llmDrafts} worded by the LLM` : "template drafts — AI offline"})` : ""}.${autopilot ? " Autopilot is on: it approves low-risk reminders to joiners; everything else waits for a person." : " Nothing is sent until a person approves it."}`,
         trigger: opts.trigger,
         detail: opts.detail ?? null,
         duration_ms,
@@ -247,8 +251,10 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     }
   }
   const r = result!;
+  // Autopilot (HR's switch): approve the low-risk ones now, through the same approval code as a person's click.
+  const auto = autopilot ? await runAutopilot(store, { joinerIds: opts.joinerIds }) : { approved: [], skipped: [] };
   recordAgentRun({ runId: run_id, startedAt: new Date(t0).toISOString(), durationMs: r.duration_ms, summary: `${TRIGGER_LABEL[opts.trigger]}: ${r.created} new, ${r.updated} updated, ${r.closed} closed · drafts: ${DRAFTS_WORDED[llmUsed.drafts]} · Analyst: ${ANALYST_WORDED[llmUsed.insight]}` }, store);
-  return { run_id, created: r.created, updated: r.updated, closed: r.closed, messages: written, limited, duration_ms: r.duration_ms, llm: llmUsed };
+  return { run_id, created: r.created, updated: r.updated, closed: r.closed, auto_approved: auto.approved.length, messages: written, limited, duration_ms: r.duration_ms, llm: llmUsed };
 }
 
 const DRAFTS_WORDED: Record<RunSummary["llm"]["drafts"], string> = { llm: "LLM", template: "templates", "none-needed": "none needed" };

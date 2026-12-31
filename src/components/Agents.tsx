@@ -8,6 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { approveEffect, approveLabel, foundLines, isBulkReminder, isUrgent, needsOtherApprover, parseQueueFilter, PLAIN_BAND, plainSteps, plainTitle, QUEUE_FILTERS, queueGroups, rowAction, type QueueFilter, type QueueGroup } from "@/lib/agents/plain";
 import { decidedFor, runsFor } from "@/lib/agents/view";
+import { AUTOPILOT_NAME, autopilotClass, isAutoApproved } from "@/lib/autopilot";
 import type { Band } from "@/lib/health";
 import { useData } from "@/lib/client/data";
 import { setInFlight } from "@/lib/client/runInFlight";
@@ -413,7 +414,7 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
           <Collapse open={showDecided}>
             <ul className="mt-3 space-y-2">
               {decided.slice(0, 6).map((n) => (
-                <DecidedRow key={n.id} n={n} snap={snap} now={now} />
+                <DecidedRow key={n.id} n={n} snap={snap} me={me} now={now} />
               ))}
             </ul>
           </Collapse>
@@ -487,16 +488,47 @@ export function StatusLabel({ n }: { n: Nudge }) {
   return <span className="chip bg-warn-soft normal-case tracking-normal">Waiting</span>;
 }
 
-function DecidedRow({ n, snap, now }: { n: Nudge; snap: Snapshot; now: number }) {
-  const who = snap.employees.find((e) => e.id === n.decided_by)?.name ?? n.decided_by;
+function DecidedRow({ n, snap, me, now }: { n: Nudge; snap: Snapshot; me: Employee; now: number }) {
+  const { post } = useData();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const auto = isAutoApproved(n);
+  const who = auto ? AUTOPILOT_NAME : (snap.employees.find((e) => e.id === n.decided_by)?.name ?? n.decided_by);
+  // Undo an Autopilot approval: back to "Waiting" for a person (nothing was really sent — demo).
+  const undoAuto = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await post(`/api/nudges/${n.id}`, { action: "undo_auto", actorId: me.id });
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <li className="flex flex-wrap items-center gap-2 text-[14px]">
       <StatusLabel n={n} />
+      {auto && (
+        <span className="chip bg-accent-soft normal-case tracking-normal">
+          <Bot className="h-3.5 w-3.5" aria-hidden /> Auto-approved by Autopilot
+        </span>
+      )}
       <span className="min-w-0 flex-1 truncate text-fg-2" title={n.summary}>{n.summary}</span>
       <span className="meta whitespace-nowrap">
         {who} · {n.decided_at ? ago(n.decided_at, now) : ""}
         {n.dismiss_reason ? ` · “${n.dismiss_reason}”` : ""}
       </span>
+      {auto && (
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void undoAuto()} aria-label={`Undo Autopilot's approval: ${n.summary}`}>
+          <Undo2 className="h-4 w-4" aria-hidden /> Undo
+        </button>
+      )}
+      {err && (
+        <span className="w-full text-[14px] font-semibold text-bad" role="alert">
+          {err}
+        </span>
+      )}
     </li>
   );
 }
@@ -587,6 +619,8 @@ function ProposalRow({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; m
   const action = rowAction(n, snap);
   const title = plainTitle(n, snap, me);
   const needsOther = needsOtherApprover(n, snap, me);
+  // With Autopilot on, the ones it will never take say so (rules: src/lib/autopilot.ts).
+  const personOnly = snap.autopilot?.on ? autopilotClass(n) : null;
   const until = pending[n.id];
   const tick = useNow(until ? 500 : 60_000);
   // Clamped: right after the click `tick` can still be the last minute-tick, which would read as more than 10 s.
@@ -637,6 +671,11 @@ function ProposalRow({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; m
         <span className="ml-auto flex items-center gap-2">
           <span className={`h-2.5 w-2.5 shrink-0 rounded-full border-[1.5px] ${urgent ? "border-bad bg-bad" : "border-line bg-surface"}`} title={urgent ? "Urgent" : "Can wait"} aria-hidden />
           <span className="sr-only">{urgent ? "Urgent" : "Can wait"}</span>
+          {personOnly && !personOnly.auto && (
+            <span className="chip bg-neutral-soft normal-case tracking-normal" title={`Autopilot never approves this: ${personOnly.rule}`}>
+              Needs a person
+            </span>
+          )}
           {n.draft_source === "llm" && (
             <Tip content={<TipBody title="Written by AI — please check" lines={[AI_TIP]} />}>
               <button type="button" className="grid h-8 w-8 place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" aria-label="Written by AI — please check">

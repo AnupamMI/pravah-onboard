@@ -13,7 +13,7 @@ The demo has no login by design: all people and data are fictional, and anyone c
 | What an attacker can do today | Why |
 |---|---|
 | Act as anyone, including HR, in every API call | The server takes the person from `?as=` (pages, GET routes) or `actorId` (request bodies). Permission checks are real, but they check the *claimed* person. |
-| Read every row of the broadly readable tables directly, bypassing the app | The browser's publishable ("anon") key is public by nature, and the tables `employees`, `journey_templates`, `template_activities`, `tasks`, `feedback`, `nudges`, `agent_messages`, `events`, `documents`, `app_clock`, `pulses` and `meetings` have an RLS policy `for select to anon using (true)`. Anyone with the key can call the Supabase REST API and read them all, including other joiners' feedback and pulse answers. |
+| Read every row of the broadly readable tables directly, bypassing the app | The browser's publishable ("anon") key is public by nature, and the tables `employees`, `journey_templates`, `template_activities`, `tasks`, `feedback`, `nudges`, `agent_messages`, `events`, `documents`, `app_clock`, `pulses`, `meetings` and `app_settings` (the Autopilot switch) have an RLS policy `for select to anon using (true)`. Anyone with the key can call the Supabase REST API and read them all, including other joiners' feedback and pulse answers. |
 | See other people's data in the browser | `/api/state` filters the snapshot per viewer for **display** only; since the viewer is chosen by `?as=`, it is not access control. |
 | Write to the database directly | **Not possible**: anon and authenticated have no write grants and no write policies; every write goes through server routes with the server-only key. |
 | Read the sensitive tables | **Not possible**: answer keys (`quiz_cache`, `scenario_bank`, quiz questions), anonymous questions, AI audit and usage, exits, relocation and arrival data, pre-joining documents, policy versions and the peer circle are RLS-on with no grant and no policy. |
@@ -68,6 +68,7 @@ employee data it is not. The design below closes the first three rows.
 | `meetings` | those they attend | their joiners' + those they attend | those they attend + their buddy joiners' buddy lunches | all |
 | `employees` | self, own manager and buddy, staff | + their joiners | + their buddy joiners | all |
 | `documents`, `journey_templates`, `template_activities`, `app_clock` | all (signed in) | all | all | all |
+| `app_settings` (Autopilot switch) | read (signed in) | read | read | read; **changed only through the server**, which checks the session's employee is HR |
 | `agent_messages`, `events` | — (scoped view via the server) | — (scoped view via the server) | — | all |
 | `quiz_cache`, `scenario_bank`, `anon_questions`, `ai_usage`, `ai_cache`, `ai_calls`, `pod_members`, `exits`, `exit_surveys`, `relocations`, `arrival_checkins`, `policy_versions`, `prejoin_documents`, `circle_*` | — | — | — | — (server only) |
 
@@ -105,7 +106,7 @@ Then switch over in the order in [section 4](#4-switching-on-real-login-what-cha
 | **Live sync (Realtime)** | The browser subscribes with the anon key | The browser's Supabase client must carry the session (`@supabase/ssr` cookies). Once the migration is applied, Realtime delivers only changes to rows that person may read, and a signed-out browser gets nothing. Data still always comes from `/api/state`. |
 | **`/demo` split screen** | Joiner, manager and HR side by side, each pane its own `?as=` | Needs a login, and all three panes become the signed-in person (`?as=` is ignored), so the three-role view stops making sense. Take it out of the navigation for a real deployment. |
 | **Nightly reset (cron)** | `/api/cron/demo-reset` re-seeds the demo data every night | **Must be removed before real data exists**: it wipes the database. Delete the `crons` entry in `vercel.json` and the `CRON_SECRET` env var. Without `CRON_SECRET` the route refuses to run (503). |
-| **Anon key** | Reads the 12 demo tables (`*_read` policies) | Reads nothing: the migration drops those policies and revokes every anon grant. The REST API answers "permission denied" without a session. |
+| **Anon key** | Reads the 13 demo tables (`*_read` policies) | Reads nothing: the migration drops those policies and revokes every anon grant. The REST API answers "permission denied" without a session. |
 | **Time slider** | Per-browser preview | Unchanged (preview only, writes off). |
 
 **Linking existing employees to logins.** Nothing is imported. On first sign-in the server matches the session's
@@ -149,7 +150,7 @@ through the REST API). Keep that window short, and do step 1 to 6 in one sitting
     -- employees: every column except auth_user_id (never readable by browsers).
     grant select (id, name, department, designation, manager_id, buddy_id, joining_date, role, email, demo_added) on employees to anon;
     foreach t in array array['employees', 'journey_templates', 'template_activities', 'tasks', 'feedback', 'nudges',
-                             'agent_messages', 'events', 'documents', 'app_clock', 'pulses', 'meetings'] loop
+                             'agent_messages', 'events', 'documents', 'app_clock', 'pulses', 'meetings', 'app_settings'] loop
       if t <> 'employees' then execute format('grant select on %I to anon', t); end if;
       execute format('drop policy if exists %I on %I', t || '_read', t);
       execute format('create policy %I on %I for select to anon, authenticated using (true)', t || '_read', t);
@@ -177,12 +178,12 @@ through the REST API). Keep that window short, and do step 1 to 6 in one sitting
 All run offline: the database tests use PGlite (real Postgres in memory) with a stubbed `auth.uid()`; the Supabase
 session is mocked. Nothing touches the live database.
 
-- `src/lib/rls.test.ts` (40 tests): every role's reads, table by table (meetings included); joiners never see other joiners or the
+- `src/lib/rls.test.ts` (42 tests): every role's reads, table by table (meetings included); joiners never see other joiners or the
   proposals about them addressed to their manager or HR; answer keys and auth ids are not readable; server-only tables
   stay closed even for HR; anon reads nothing; a signed-in user without an employee reads nothing; nobody writes directly; buddies read only
   the buddy notes they wrote and no pulses or knowledge-check attempts; the rollback SQL in section 4 restores the demo's
   reads (without the `auth_user_id` column).
-- `src/lib/auth.test.ts` (17 tests): the `DEMO_MODE` switch; session → employee linking (verified email only, no
+- `src/lib/auth.test.ts` (18 tests): the `DEMO_MODE` switch; session → employee linking (verified email only, no
   takeover of a linked record); `?as=` and `actorId` ignored with real login (`/api/state`, a write route, a GET route);
   401 without a session; the proxy's redirects, 401s, public paths and HR gate; the login callback (code exchange,
   linking, safe `next`, no-employee sign-out, bad code) and sign-out; demo mode unchanged.

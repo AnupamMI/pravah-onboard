@@ -371,6 +371,14 @@ export interface Snapshot {
   circle_screens: { on: string; flagged: boolean }[];
   /** First-90-day meetings, as of the simulated date (scoped per role by /api/state). */
   meetings: Meeting[];
+  /** HR's Autopilot switch (src/lib/autopilot.ts): readable by everyone, changed only by HR through the server. */
+  autopilot?: AutopilotSetting;
+}
+
+export interface AutopilotSetting {
+  on: boolean;
+  updated_by: string | null;
+  updated_at: string | null;
 }
 
 export interface PolicyVersion {

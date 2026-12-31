@@ -103,6 +103,18 @@ describe("?as= and actorId are ignored with real login", () => {
     expect(res.status).toBe(403);
     expect((await store.all("employees")).length).toBe(before);
   });
+  it("the Autopilot switch: a joiner claiming to be HR is refused; the HR session switches it", async () => {
+    const { POST } = await import("@/app/api/autopilot/route");
+    const on = async () => ((await store.all<{ autopilot: boolean }>("app_settings"))[0]?.autopilot ?? false);
+    expect((await POST(post("/api/autopilot", { actorId: "emp_meera", on: true }))).status).toBe(401);
+    signIn(SNEHA_UID, null);
+    expect((await POST(post("/api/autopilot", { actorId: "emp_meera", on: true }))).status).toBe(403);
+    expect(await on()).toBe(false);
+    await employeeForUser({ id: MEERA_UID, email: await emailOf("emp_meera"), emailVerified: true }, store);
+    signIn(MEERA_UID, null);
+    expect((await POST(post("/api/autopilot", { actorId: "emp_sneha", on: true }))).status).toBe(200);
+    expect(await on()).toBe(true);
+  });
   it("a write without a session → 401", async () => {
     const { POST } = await import("@/app/api/joiners/route");
     const res = await POST(post("/api/joiners", { ...ADD, actorId: "emp_meera" }));

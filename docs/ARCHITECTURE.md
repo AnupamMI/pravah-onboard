@@ -13,9 +13,9 @@ How Pravah Onboard is built, every feature in detail, setup and deployment, the 
 | **Progress at the demo date** | Aarav 75 · Priya 45 · Rohan 90 · Sneha 35 · Kabir 60 (as in the brief; `npm run check:progress` verifies it) |
 | **Architecture** | Next.js 16 App Router + React 19 + Tailwind v4 · Postgres on Supabase (RLS: browser read-only) + Realtime · every write through a zod-validated server route · pure, unit-tested rules in `src/lib/` · [details](#architecture) |
 | **AI layer** | Groq (gpt-oss-120b / 20b, qwen backup) → optional Gemini → deterministic rules. The LLM only explains, summarises, answers and drafts; it never decides a number. Every call is audited (HR › AI Control Room, optional Langfuse) · [details](AI.md#rules-vs-llm) |
-| **Guardrails** | Every score shows its signals ("Why?"). Agents only propose; messages, escalations and plan changes need a human approval click. Document answers are grounded or "I don't know — ask {owner}". No key or a failed call → the same feature with an "AI offline" badge |
+| **Guardrails** | Every score shows its signals ("Why?"). Agents only propose; messages, escalations and plan changes need a human approval click (HR's optional Autopilot approves only low-risk reminders to joiners and buddy check-ins, and is off by default). Document answers are grounded or "I don't know — ask {owner}". No key or a failed call → the same feature with an "AI offline" badge |
 | **Simulated** | Sending: approved reminders, escalations and letters are marked **"Demo — not really sent"**. Also the date, the HRMS check-in times and the documents' content · [full table](#built-vs-simulated) · [known limitations](../README.md#known-limitations--next-steps) |
-| **Tests** | 686 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
+| **Tests** | 704 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
 
 ## Problem and users
 
@@ -186,6 +186,15 @@ flowchart LR
 ### Why pods are cooperative, not competitive
 
 New joiners are already anxious about measuring up; a leaderboard would turn onboarding into a race and punish the people who most need support (often for reasons outside their control — a late laptop, a travelling manager). So pods have **shared** milestones only: a phase counts when *everyone* in the pod has finished it, and the celebration goes to all of them. There are no leaderboards, rankings or individual comparisons anywhere (tested), HR sees pod-level completion only, pods are listed by joining date (never by completion), the app prescribes no social activities, and opting out is private.
+
+## Autopilot — low-risk proposals
+
+`src/lib/autopilot.ts` (the rules and the classification table), `src/lib/server/autopilot.ts` (the switch and the step after each agent run), `src/components/AutopilotCard.tsx`, `src/app/api/autopilot/route.ts`, migration `024_autopilot.sql`.
+
+- **The switch.** HR › AI Control Room › **Autopilot: low-risk actions**. One settings row (`app_settings`): the browser can read it, only server code writes it, and the server lets only HR change it (403 for anyone else). It is **off by default**, and the nightly reset (`demo_reset()`) and `db:reset` turn it off again, so reviewers always start from the documented state. Each change is logged as an event.
+- **What it may approve** (rules, never the LLM): a reminder to the joiner about their own tasks (`overdue`, `policy_ack` and `prejoin`, only when they go to the joiner), and the buddy's settling-in check-in (`arrival_help` to the buddy). **Always a person:** escalations to HR (POSH / compliance), every message to or about a manager, HR, IT or another buddy, plan changes (they change someone's plan and can move deadlines), meeting reschedules (other people's calendars), exits and exit learnings. An unknown kind or reason is never auto-approved. On the seeded demo date that is 3 of the 14 proposals.
+- **How it approves.** After each agent run (scoped like the run: a manager's run only touches their joiners), each open low-risk proposal goes through `approveNudge`, the same code as a person's click, as `agent:autopilot`. It runs in the same single transaction and writes the same events (`nudge.sent_simulated`), plus one `nudge.auto_approved` event. Messages stay "Demo — not really sent". **People win:** what a person already decided, edited, or undid is left alone, and a person's decision a moment earlier makes Autopilot's write fail (409 → skipped). **Idempotent:** a second run finds nothing to approve, and the cooldown stops the agents re-proposing what was just decided.
+- **In the queue.** Auto-approved items sit under "Recently decided" with an **Auto-approved by Autopilot** badge and **Undo**. Undo puts the proposal back to "Waiting" (where a person's 10-second Undo leaves it) in one transaction with a `nudge.auto_approval_undone` event, for anyone who may decide that proposal; Autopilot never takes it again. While Autopilot is on, the always-human items show a **Needs a person** tag.
 
 ## Evidence-based completion
 
@@ -422,7 +431,7 @@ Status key: ✅ built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 686 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
+| Tests (40+) | ✅ 704 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
 | Vercel deploy | ✅ | Live at https://pravah-onboard.vercel.app (auto-deploys from `main`) |
 
 ## What I'd do with 2 more days

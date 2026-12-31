@@ -1,7 +1,7 @@
 -- Real login + per-role database security (branch feat/auth-rls; NOT applied to the live database).
 -- Deliberately outside supabase/migrations/: `npm run db:migrate` must never apply it by accident. Apply it by hand
 -- (Supabase SQL Editor) as step 5 of docs/SECURITY.md › "Switching on real login: what changes".
--- Needs supabase/migrations/021_meetings.sql applied first (the meetings table).
+-- Needs supabase/migrations/021_meetings.sql and 024_autopilot.sql applied first (the meetings and app_settings tables).
 -- Apply only after DEMO_MODE=false is deployed and Supabase Auth is configured (same section, steps 1-4): it removes every
 -- anon read, so the public demo's browser reads and Realtime stop working for signed-out visitors.
 --
@@ -60,7 +60,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['employees', 'journey_templates', 'template_activities', 'tasks', 'feedback', 'nudges',
-                           'agent_messages', 'events', 'documents', 'app_clock', 'pulses', 'meetings'] loop
+                           'agent_messages', 'events', 'documents', 'app_clock', 'pulses', 'meetings', 'app_settings'] loop
     execute format('drop policy if exists %I on %I', t || '_read', t);
   end loop;
   for t in select tablename from pg_tables where schemaname = 'public' loop
@@ -83,6 +83,10 @@ create policy journey_templates_signed_in on journey_templates for select to aut
 create policy template_activities_signed_in on template_activities for select to authenticated using (app_employee_id() is not null);
 create policy documents_signed_in on documents for select to authenticated using (app_employee_id() is not null);
 create policy app_clock_signed_in on app_clock for select to authenticated using (app_employee_id() is not null);
+-- HR's Autopilot switch: every signed-in person may read it; nobody writes it directly (not even HR) — the server
+-- writes it with the service role after checking the session's employee is HR (src/lib/server/autopilot.ts).
+grant select on app_settings to authenticated;
+create policy app_settings_signed_in on app_settings for select to authenticated using (app_employee_id() is not null);
 
 -- Rows about a person.
 grant select on tasks, feedback, pulses to authenticated;

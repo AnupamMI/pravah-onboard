@@ -3,6 +3,7 @@
 import { joinerSummary } from "../views";
 import type { AgentMessage, Employee, Nudge, Snapshot } from "../types";
 import type { InsightReport, Trigger } from "./types";
+import { closedByAgents } from "@/lib/autopilot";
 
 export interface MsgContent {
   type: "run_start" | "line" | "insight_report" | "run_end";
@@ -71,7 +72,7 @@ export function runsFor(snap: Snapshot, me: Employee): RunView[] {
       trigger: content(start).trigger ?? "manual",
       detail: content(start).detail ?? null,
       running: !end,
-      proposals: snap.nudges.filter((n) => n.run_id === run_id && ids.has(n.employee_id) && !n.decided_by?.startsWith("agent:")).length,
+      proposals: snap.nudges.filter((n) => n.run_id === run_id && ids.has(n.employee_id) && !closedByAgents(n)).length,
     });
   }
   return runs.sort((a, b) => b.start.created_at.localeCompare(a.start.created_at));
@@ -103,10 +104,10 @@ export function queueFor(snap: Snapshot, me: Employee): Nudge[] {
     .sort((a, b) => bucket(a) - bucket(b) || (health.get(a.employee_id) ?? 100) - (health.get(b.employee_id) ?? 100) || biggest(b) - biggest(a));
 }
 
-/** Proposals a person decided (not ones the Coordinator closed), newest first. */
+/** Proposals a person (or Autopilot) decided — not ones the Coordinator closed — newest first. */
 export function decidedFor(snap: Snapshot, me: Employee): Nudge[] {
   const ids = scopeIds(snap, me);
   return snap.nudges
-    .filter((n) => n.status !== "proposed" && inQueueScope(n, me, ids) && n.decided_by && !n.decided_by.startsWith("agent:"))
+    .filter((n) => n.status !== "proposed" && inQueueScope(n, me, ids) && n.decided_by && !closedByAgents(n))
     .sort((a, b) => (b.decided_at ?? "").localeCompare(a.decided_at ?? ""));
 }

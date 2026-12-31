@@ -1,9 +1,12 @@
-// Human decisions on agent proposals. This is the ONLY path from "proposed" to "sent"/"approved".
+// Decisions on agent proposals. This is the ONLY path from "proposed" to "sent"/"approved" — for a person's click and
+// for Autopilot (src/lib/autopilot.ts), which calls approveNudge with { autopilot: true }: same checks, same single
+// transaction, same events, actor "agent:autopilot", plus one "nudge.auto_approved" event; low-risk kinds only.
 // Approve: reminder/escalation → status "sent" (SIMULATED — nothing leaves the app); plan change → tasks are
 // changed (origin = agent_plan_change) and status "approved". Dismiss → "dismissed" with an optional reason.
 // Each decision is ONE atomic store write (one Postgres transaction): nudge + task changes + every event, and only if
 // the proposal is still "proposed" and each moved task is unchanged since it was read — otherwise nothing (409).
 import "server-only";
+import { AUTOPILOT_ACTOR, AUTOPILOT_NAME, autopilotClass } from "@/lib/autopilot";
 import { canDecideNudge } from "@/lib/permissions";
 import { applyPlanChanges } from "@/lib/planChange";
 import { tasksAsOf } from "@/lib/timeline";
@@ -16,9 +19,12 @@ import { getStore, StoreConflict, type EventRow, type Store } from "./store";
 
 const DECIDED = "This proposal was just decided by someone else — refreshed";
 
-async function context(store: Store, actorId: string, nudgeId: string) {
+/** Autopilot acts as this (never an employee, so no person's permissions); it may approve low-risk kinds only. */
+const AUTOPILOT: Employee = { id: AUTOPILOT_ACTOR, name: AUTOPILOT_NAME, role: "hr" } as Employee;
+
+async function context(store: Store, actorId: string, nudgeId: string, opts: { autopilot?: boolean; expected?: Nudge["status"] } = {}) {
   const [employees, nudges, [clock]] = await Promise.all([store.all<Employee>("employees"), store.all<Nudge>("nudges"), store.all<{ today: string }>("app_clock")]);
-  const actor = employees.find((e) => e.id === actorId);
+  const actor = opts.autopilot ? AUTOPILOT : employees.find((e) => e.id === actorId);
   const nudge = nudges.find((n) => n.id === nudgeId);
   if (!actor) throw new ActionError("Unknown person", 404);
   const today = String(clock.today).slice(0, 10);
@@ -26,13 +32,16 @@ async function context(store: Store, actorId: string, nudgeId: string) {
   if (!nudge || (nudge.created_on && nudge.created_on > today) || (nudge.decided_on && nudge.decided_on > today)) throw new ActionError("Proposal not found", 404);
   const joiner = employees.find((e) => e.id === nudge.employee_id);
   if (!joiner) throw new ActionError("Unknown joiner", 404);
-  if (!canDecideNudge(actor, joiner)) throw new ActionError(`${actor.name} can't decide proposals for ${joiner.name}`, 403);
-  if (nudge.status !== "proposed") throw new ActionError(`This proposal was already ${nudge.status === "sent" ? "sent" : nudge.status} — refreshed`, 409, true);
+  if (opts.autopilot ? !autopilotClass(nudge).auto : !canDecideNudge(actor, joiner)) throw new ActionError(`${actor.name} can't decide proposals for ${joiner.name}`, 403);
+  if (opts.expected && nudge.status !== opts.expected) throw new ActionError("This was already changed — refreshed", 409, true);
+  if (!opts.expected && nudge.status !== "proposed") throw new ActionError(`This proposal was already ${nudge.status === "sent" ? "sent" : nudge.status} — refreshed`, 409, true);
   return { actor, nudge, joiner, today };
 }
 
-export async function approveNudge(input: { actorId: string; nudgeId: string; text?: string; source?: string }, store: Store = getStore()) {
-  const { actor, nudge, joiner, today } = await context(store, input.actorId, input.nudgeId);
+export async function approveNudge(input: { actorId: string; nudgeId: string; text?: string; source?: string }, store: Store = getStore(), opts: { autopilot?: boolean } = {}) {
+  const { actor, nudge, joiner, today } = await context(store, input.actorId, input.nudgeId, { autopilot: opts.autopilot });
+  // Autopilot never edits a draft: it approves the text as the agents wrote it (or as a person last edited it).
+  if (opts.autopilot) input = { ...input, text: undefined };
   if (nudge.kind === "reschedule") {
     // No self-approval: whoever asked for the new time can't also approve it.
     const asked = meetingChange(nudge)?.requested_by;
@@ -138,9 +147,28 @@ export async function approveNudge(input: { actorId: string; nudgeId: string; te
       today,
     ),
   );
+  if (opts.autopilot) events.push(eventRow({ actor: actor.id, action: "nudge.auto_approved", entity: "nudge", entity_id: nudge.id, before: { status: "proposed" }, after: { status, kind: nudge.kind, employee_id: joiner.id, recipient: nudge.recipient_id ?? nudge.recipient_role, rule: autopilotClass(nudge).rule, simulated: status === "sent" }, source: input.source ?? "autopilot" }, today));
   await atomically(() => store.decideNudge({ nudgeId: nudge.id, expected: "proposed", patch, taskInserts, taskUpdates, events, podRelease }), DECIDED);
   if (taskInserts.length || taskUpdates.length) await afterTaskChange(store, today);
   return { id: nudge.id, status, applied, employee_id: joiner.id };
+}
+
+/**
+ * Undo an Autopilot approval: the proposal goes back to "proposed", exactly where a person's Undo leaves it (their
+ * approval is never written). Only for what Autopilot decided, by someone who may decide that proposal; one
+ * transaction, only if it is still as Autopilot left it. Nothing was really sent (demo), so nothing is recalled.
+ * Autopilot never approves it again (src/lib/server/autopilot.ts looks for this event).
+ */
+export async function undoAutoApproval(input: { actorId: string; nudgeId: string; source?: string }, store: Store = getStore()) {
+  const [nudges] = await Promise.all([store.all<Nudge>("nudges")]);
+  const found = nudges.find((n) => n.id === input.nudgeId);
+  if (!found || found.decided_by !== AUTOPILOT_ACTOR || found.status === "proposed" || found.status === "dismissed") throw new ActionError("Only an Autopilot approval can be undone here — refreshed", 409, true);
+  const { actor, nudge, joiner, today } = await context(store, input.actorId, input.nudgeId, { expected: found.status });
+  const now = new Date().toISOString();
+  const event = eventRow({ actor: actor.id, action: "nudge.auto_approval_undone", entity: "nudge", entity_id: nudge.id, before: { status: nudge.status, decided_by: AUTOPILOT_ACTOR }, after: { status: "proposed", kind: nudge.kind, employee_id: joiner.id }, source: input.source }, today);
+  const patch = { status: "proposed", decided_by: null, decided_at: null, decided_on: null, updated_at: now };
+  await atomically(() => store.decideNudge({ nudgeId: nudge.id, expected: nudge.status, patch, events: [event] }), DECIDED);
+  return { id: nudge.id, status: "proposed" };
 }
 
 export async function editNudge(input: { actorId: string; nudgeId: string; text: string; source?: string }, store: Store = getStore()) {

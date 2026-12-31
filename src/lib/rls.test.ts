@@ -194,7 +194,7 @@ describe("everyone", () => {
     await expect(as("meera", `select * from ${t}`)).rejects.toThrow(/permission denied/);
   });
   it("anon reads nothing at all", async () => {
-    for (const t of ["employees", "tasks", "feedback", "nudges", "events", "documents", "app_clock", "pulses", "journey_templates", "meetings"]) {
+    for (const t of ["employees", "tasks", "feedback", "nudges", "events", "documents", "app_clock", "pulses", "journey_templates", "meetings", "app_settings"]) {
       await expect(as("anon", `select * from ${t}`), t).rejects.toThrow(/permission denied/);
     }
   });
@@ -208,6 +208,22 @@ describe("everyone", () => {
     await expect(as("meera", "update tasks set status = 'completed'")).rejects.toThrow(/permission denied/);
     await expect(as("sneha", "insert into feedback (id, employee_id, author_id, kind, rating, text) values ('f', 'emp_sneha', 'emp_sneha', 'manager_note', 5, 'x')")).rejects.toThrow(/permission denied/);
     await expect(as("ananya", "delete from nudges")).rejects.toThrow(/permission denied/);
+  });
+});
+
+// HR's Autopilot switch (migration 024): readable by every signed-in person; written only by the server (service role)
+// after its HR check — never directly, not even by HR.
+describe("app_settings (Autopilot switch)", () => {
+  it("every signed-in role reads the one row; a signed-in user without an employee reads nothing", async () => {
+    for (const who of ["sneha", "ananya", "pooja", "meera"] as const) expect(await as<{ autopilot: boolean }>(who, "select autopilot from app_settings"), who).toEqual([{ autopilot: false }]);
+    expect(await count("stranger", "app_settings")).toBe(0);
+  });
+  it("nobody switches it directly — not even HR (the server does, after checking the session is HR)", async () => {
+    for (const who of ["sneha", "ananya", "pooja", "meera"] as const) {
+      await expect(as(who, "update app_settings set autopilot = true"), who).rejects.toThrow(/permission denied/);
+      await expect(as(who, "insert into app_settings (id, autopilot) values (2, true)"), who).rejects.toThrow(/permission denied/);
+    }
+    expect((await db.query<{ autopilot: boolean }>("select autopilot from app_settings")).rows).toEqual([{ autopilot: false }]);
   });
 });
 
@@ -228,7 +244,7 @@ describe("rollback SQL from docs/SECURITY.md", () => {
     };
     await expect(anon("select id from tasks")).rejects.toThrow(/permission denied/); // the migration closed it
     await fresh.exec(sql);
-    for (const t of ["journey_templates", "template_activities", "tasks", "feedback", "documents", "app_clock", "pulses", "meetings"]) expect((await anon(`select * from ${t}`)).length, t).toBeGreaterThan(0);
+    for (const t of ["journey_templates", "template_activities", "tasks", "feedback", "documents", "app_clock", "pulses", "meetings", "app_settings"]) expect((await anon(`select * from ${t}`)).length, t).toBeGreaterThan(0);
     for (const t of ["nudges", "agent_messages", "events"]) await expect(anon(`select * from ${t}`), t).resolves.toBeDefined(); // readable (empty in the seed)
     expect((await anon("select id, name, role from employees")).length).toBeGreaterThan(5);
     await expect(anon("select auth_user_id from employees")).rejects.toThrow(/permission denied/);
