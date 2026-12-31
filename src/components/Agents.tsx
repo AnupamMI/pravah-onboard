@@ -1,6 +1,7 @@
 "use client";
 // "What your AI team found" (the agent board, in plain words) and the approval queue (people decide on suggestions).
 // Wording and grouping: src/lib/agents/plain.ts. Approve waits 10 s for Undo: src/lib/client/deferred.ts.
+import { StrategyLine } from "./OutcomeLearning";
 import { slotLabel } from "@/lib/meetings";
 import { ArrowRight, ArrowUpRight, BellRing, Bot, CalendarClock, CalendarPlus, Check, CheckCheck, Filter, HeartPulse, HelpCircle, Inbox, Info, Lightbulb, Loader2, LogOut, Pencil, Play, Route, Sparkles, Undo2, Workflow, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
@@ -709,6 +710,7 @@ function ProposalRow({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; m
           <p className="text-[14px] leading-5">
             <b className="font-semibold">If you approve:</b> {noDemo(approveEffect(n, snap))}
           </p>
+          <StrategyLine nudgeId={n.id} snap={snap} me={me} />
           <div>
             <p className="label mb-1.5">
               {n.kind === "learning" ? "Suggestion for HR" : n.kind === "exit_action" ? "What changes" : `Message to ${toName}`}

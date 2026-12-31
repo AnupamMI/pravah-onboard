@@ -43,6 +43,11 @@ export const WORK_LABEL: Record<WorkKind, { one: string; many: string; assumptio
   readiness: { one: "go-live readiness assessed", many: "go-live readiness assessments", assumption: "pulling together a joiner's Day-30 go-live evidence" },
 };
 export const WORK_ORDER: WorkKind[] = ["reminder", "plan_change", "knowledge_check", "scenario", "question", "reschedule", "risk_flag", "auto_approved", "welcome_email", "manager_brief", "success_measures", "kra", "mentor_suggestion", "learning_plan", "readiness"];
+/** Outcome learning (src/lib/learning.ts): each reward event (+1 / −1) is a learning update. Kept beside `counts`
+ *  (not in it), with its own minutes and tooltip line; it's added to the card's total. */
+export const LEARNING_UPDATE_MINUTES = 5;
+export const LEARNING_LABEL = { one: "learning update (a result scored)", many: "learning updates (results scored)", assumption: "checking whether a reminder or intervention worked, and adjusting the approach" };
+export const learningAssumption = () => `${LEARNING_LABEL.assumption}: ${LEARNING_UPDATE_MINUTES} min`;
 /** Pre-joining pack drafts counted on the card (src/lib/prejoinPack.ts). */
 export const PACK_WORK = ["welcome_email", "manager_brief", "success_measures", "kra"] as const;
 
@@ -74,12 +79,16 @@ export interface WorkInput {
   /** Past-cohort learning: mentor suggestions and open readiness assessments now (src/lib/pastCohort.ts learningWork),
    *  and saved learning plans (real time). Optional for older callers. */
   learning?: { mentorSuggestions: number; readinessAssessments: number; plans: { created_at: string }[] };
+  /** Outcome-learning reward events (demo days). Optional for older callers. */
+  rewards?: { kind: string; reward: number; on_date: string }[];
 }
 
 export interface WorkSummary {
   from: string;
   to: string;
   counts: Record<WorkKind, number>;
+  /** Outcome-learning updates in the window (beside `counts`; their minutes are in `minutes`). */
+  learningUpdates: number;
   minutes: number;
   /** minutes ÷ 60, one decimal. */
   hours: number;
@@ -117,10 +126,11 @@ export function summariseWork(input: WorkInput): WorkSummary {
     learning_plan: (input.learning?.plans ?? []).filter((p) => inReal(day(p.created_at))).length,
     readiness: input.learning?.readinessAssessments ?? 0,
   };
-  const minutes = WORK_ORDER.reduce((m, k) => m + counts[k] * MINUTES_PER_TASK[k], 0);
+  const learningUpdates = (input.rewards ?? []).filter((r) => r.kind === "reward" && r.reward !== 0 && inDemo(day(r.on_date))).length;
+  const minutes = WORK_ORDER.reduce((m, k) => m + counts[k] * MINUTES_PER_TASK[k], 0) + learningUpdates * LEARNING_UPDATE_MINUTES;
   const approvals = input.events.filter((e) => APPROVAL_ENTITIES.has(e.entity) && APPROVAL_ACTIONS.has(e.action) && isPersonActor(e.actor) && inDemo(evDay(e)));
   const byYou = approvals.filter((e) => e.actor === input.viewerId).length;
-  return { from, to: input.today, counts, minutes, hours: hoursOf(minutes), approvedByYou: byYou, approvedByOthers: approvals.length - byYou };
+  return { from, to: input.today, counts, learningUpdates, minutes, hours: hoursOf(minutes), approvedByYou: byYou, approvedByOthers: approvals.length - byYou };
 }
 
 /** Distinct Ask Pravah questions answered for a person (not setup scripts), once per question text per day. */

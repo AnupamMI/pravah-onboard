@@ -99,14 +99,14 @@ export async function learningView(input: LearningViewOpts, store: Store = getSt
       readiness: readiness ? { ...readiness, note: READINESS_NOTE, decision: goLiveDecision(snap, j) } : null,
     };
   });
-  let patterns: { id: string; scope: string; label: string; n: number; nWith: number; nWithout: number; pWith: number; pWithout: number; lift: number; sentence: string; source: "rules" | "llm" }[] = [];
+  let patterns: { id: string; scope: string; label: string; n: number; nWith: number; nWithout: number; pWith: number; pWithout: number; lift: number; early: boolean; sentence: string; source: "rules" | "llm" }[] = [];
   if (actor.role === "hr") {
     const ps = successPatterns(cohort);
     patterns = await Promise.all(
       ps.map(async (p) => {
         const ai = await cacheGet<{ text: string }>(patternKey(p), "insights", store);
         const ok = ai?.text && validPatternSentence(ai.text, p);
-        return { id: p.id, scope: p.scope, label: p.label, n: p.n, nWith: p.nWith, nWithout: p.nWithout, pWith: p.pWith, pWithout: p.pWithout, lift: p.lift, sentence: ok ? ai!.text : patternSentence(p), source: ok ? ("llm" as const) : ("rules" as const) };
+        return { id: p.id, scope: p.scope, label: p.label, n: p.n, nWith: p.nWith, nWithout: p.nWithout, pWith: p.pWith, pWithout: p.pWithout, lift: p.lift, early: p.early, sentence: ok ? ai!.text : patternSentence(p), source: ok ? ("llm" as const) : ("rules" as const) };
       }),
     );
   }

@@ -30,7 +30,7 @@ export type Table =
   | "nudges" | "agent_messages" | "events" | "documents" | "app_clock" | "quiz_attempts" | "quiz_cache" | "scenario_bank" | "anon_questions"
   | "pulses" | "ai_usage" | "ai_cache" | "ai_calls" | "pod_members" | "exits" | "exit_surveys" | "relocations" | "arrival_checkins"
   | "issued_documents" | "policy_versions" | "prejoin_documents"
-  | "circle_profiles" | "circle_intros" | "circle_posts" | "circle_reports" | "meetings" | "app_settings" | "ai_drafts" | "past_cohort" | "learning_plans";
+  | "circle_profiles" | "circle_intros" | "circle_posts" | "circle_reports" | "meetings" | "app_settings" | "ai_drafts" | "past_cohort" | "learning_plans" | "reward_events";
 
 type Row = Record<string, unknown> & { id?: string | number };
 /** Where a meeting must still be for a write to go ahead (its slot, and optionally its status). */
@@ -280,6 +280,8 @@ export function freshMemory(): Mem {
     past_cohort: clone(PAST_COHORT) as unknown as Row[],
     // Saved AI learning plans (made on demand; none in the seed).
     learning_plans: [],
+    // Outcome learning: strategy choices and their rewards (written by the agents and the reward hooks).
+    reward_events: [],
     issued_documents: [],
     policy_versions: [],
     prejoin_documents: [],
@@ -338,6 +340,7 @@ export function memoryStore(mem: Mem): Store {
         mem.meetings = mem.meetings.filter((r) => r.joiner_id !== id);
         mem.ai_drafts = mem.ai_drafts.filter((r) => r.joiner_id !== id);
         mem.learning_plans = mem.learning_plans.filter((r) => r.joiner_id !== id);
+        mem.reward_events = mem.reward_events.filter((r) => r.joiner_id !== id);
         mem.circle_intros = mem.circle_intros.filter((r) => r.from_id !== id && r.to_id !== id);
         const gone = new Set(mem.circle_posts.filter((r) => r.author_id === id).map((r) => r.id));
         mem.circle_posts = mem.circle_posts.filter((r) => !gone.has(r.id as string) && !gone.has(r.parent_id as string));

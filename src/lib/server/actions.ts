@@ -115,6 +115,8 @@ export async function updateTaskStatus(
   const event = eventRow({ actor: actor.id, action: r.action, entity: "task", entity_id: task.id, before: { status: task.status }, after: { status: r.status, title: task.title, employee_id: task.employee_id, verified_by: patch.verified_by }, source: input.source }, today);
   await atomically(() => store.updateTaskStatus(task.id, stored.get(task.id)!.status, patch, event), TASK_CONFLICT);
   await afterTaskChange(store, today);
+  // Outcome learning: a task a proposal asked for, done within 3 working days (+1) or later (−1).
+  if (r.status === "completed") await (await import("./learning")).rewardTask(store, task, today);
   return { ...task, ...patch };
 }
 

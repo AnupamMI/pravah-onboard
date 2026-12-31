@@ -97,6 +97,17 @@ Pravah learns what worked from a **fictional earlier cohort (demo data)**: 60 pa
 - **Privacy.** A joiner sees only their mentor's name, role and "mentor". Managers see the reason, never scores. Reviews and scores are HR-only.
 - **People decide.** The manager books shadowing and approves or extends go-live (readiness is "an estimate, not a fact"); nothing is automatic and nothing is added to the approval queue. The AI learning plan is made on demand, validated against the approved learning path and checked by a second model; otherwise the rules plan. No LLM call on the nightly reset.
 
+## Outcome learning (rewards, Thompson sampling, small samples)
+
+The agents learn which approach works from **results**, not from whether a box got ticked.
+
+- **Decisions they learn.** How to help an at-risk joiner (a buddy check-in, a manager 1:1, or a refresher / mentor-shadowing session), when to send a reminder (morning or afternoon) and in what tone (friendly or firm), and whether a welcome email should be short or detailed.
+- **Rewards.** +1 when it worked: the task was done within 3 working days, the next pulse went up, or the meeting happened. −1 when it didn't: ignored past 3 working days, the pulse dropped, or a person rejected or undid the proposal. 0 while we're still waiting. Rules score every result (`src/lib/learning.ts`); no AI is involved.
+- **Why people's rejections count.** When HR or a manager rejects a proposal, that's the clearest signal there is that the approach was wrong for that situation. Counting it as −1 means the agents learn from the people who know the joiners, not only from task data.
+- **Thompson sampling, in plain words.** For each strategy we keep its wins and losses. To choose, we draw a random "guess" of its success rate from a Beta distribution shaped by those counts — wide when there's little evidence, narrow when there's a lot — and pick the highest guess. A clear favourite wins almost every time; a strategy that might be better still gets tried now and then ("exploring"). The random numbers come from a fixed seed, so the same situation gets the same choice and the demo is stable. Every choice is recorded with why, and each proposal shows it: "Chose friendly tone: worked 80% across 30 past cases."
+- **Starting history.** The counts start from the *fictional earlier cohort (demo data)* (`src/data/pastStrategies.ts`), tuned so today's favourites are what the agents already do: the seeded proposals are unchanged.
+- **The small-sample rule.** A strategy, or a "what worked" pattern, with fewer than 10 cases in either group is shown as **Early signal (small sample)** but never acted on: the agents use the default, and recommendations, map tips and checklists use only patterns with 10+ people in both groups.
+
 ## Agent team
 
 A Coordinator plus four agents. Each is a small TypeScript module with its own rules (`src/lib/agents/`, `src/lib/agentRules.ts`). They talk **only through `agent_messages`** and their only output is a **proposal** in `nudges`. No agent writes tasks or feedback; plans change only when a person approves.

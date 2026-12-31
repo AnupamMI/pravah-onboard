@@ -23,6 +23,7 @@ import type { ArrivalCheckin, RelocationAnswer } from "@/lib/arrival";
 import { learningLine } from "@/lib/agents/exit";
 import { autopilotOn, runAutopilot } from "./autopilot";
 import { fillPacks } from "./prejoinPack";
+import { recordChoices, strategyStats, sweepIgnored } from "./learning";
 import { getLlm } from "./llm";
 import { getStore, loadSnapshot, StoreConflict, type Store } from "./store";
 import { recordAgentRun, recordAiCall, withAudit } from "./audit";
@@ -89,7 +90,10 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
   // Anonymous exit surveys never reach the snapshot; full runs hand them to the Analyst (no person id in them).
   const surveys = full ? await exitSurveys(store, snap.today) : [];
   const arrival = { relocations: await store.all<RelocationAnswer>("relocations"), checkins: await store.all<ArrivalCheckin>("arrival_checkins") };
-  let plan = planRun(snap, { joinerIds: opts.joinerIds, previousBands, exitSurveys: surveys, arrival });
+  // Outcome learning: proposals left past 3 working days count as ignored (−1), then the stats the agents choose by.
+  await sweepIgnored(store, snap.today);
+  const strategies = await strategyStats(store);
+  let plan = planRun(snap, { joinerIds: opts.joinerIds, previousBands, exitSurveys: surveys, arrival, strategies });
   const scopeLabel = full ? `${plan.joiners.length} joiners` : plan.joiners.map((j) => j.name.split(" ")[0]).join(", ");
 
   // ---- messages, written one by one so the board fills live
@@ -183,11 +187,12 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     written = writtenBase;
     if (attempt > 1) {
       current = await loadSnapshot(store);
-      plan = planRun(current, { joinerIds: opts.joinerIds, previousBands, exitSurveys: surveys, arrival });
+      plan = planRun(current, { joinerIds: opts.joinerIds, previousBands, exitSurveys: surveys, arrival, strategies });
     }
     const now = new Date().toISOString();
     const closes = [...(await futureCloses(current.today)), ...plan.stale.map((n) => ({ id: n.id, patch: { status: "dismissed", dismiss_reason: "No longer applies — closed by the Coordinator", decided_by: "agent:coordinator", decided_at: now, run_id, updated_at: now } }))];
     const inserts: Record<string, unknown>[] = [];
+    const chosen: { nudge_id: string; joiner_id: string; strategy: NonNullable<Planned["strategy"]> }[] = [];
     const updates: { id: string; patch: Record<string, unknown> }[] = [];
     let llmDrafts = 0;
     const draftFor = (p: Planned) => {
@@ -198,7 +203,9 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     for (const p of plan.planned) {
       if (p.state === "new") {
         const d = draftFor(p);
-        inserts.push(toRow(p, d.draft_text, d.draft_source as "llm" | "template", run_id, now, current.today));
+        const row = toRow(p, d.draft_text, d.draft_source as "llm" | "template", run_id, now, current.today);
+        inserts.push(row);
+        if (p.strategy?.length) chosen.push({ nudge_id: String(row.id), joiner_id: p.employee_id, strategy: p.strategy });
       } else if (p.state === "changed") {
         const keepEdited = editedNow(current, p);
         updates.push({
@@ -247,6 +254,8 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     try {
       await store.writeAgentRun({ closes, updates, inserts, messages, events: [event] });
       result = { created, updated, closed, duration_ms, llmDrafts };
+      // Record each strategy chosen and why (reward 0 until the result is known).
+      await recordChoices(store, chosen, current.today);
     } catch (e) {
       if (!(e instanceof StoreConflict) || attempt === AGENT_RULES.WRITE_ATTEMPTS) throw e;
     }

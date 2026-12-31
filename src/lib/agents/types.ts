@@ -34,6 +34,8 @@ export interface Planned extends Candidate {
   state: ProposalState;
   /** Existing open proposal with the same key, if any. */
   existing_id?: string;
+  /** Outcome learning: the strategies chosen for this proposal (src/lib/learning.ts), recorded when it's written. */
+  strategy?: import("../learning").Choice[];
 }
 
 export interface Theme {

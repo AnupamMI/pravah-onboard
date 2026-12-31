@@ -49,7 +49,7 @@ type JoinerLearning = {
   readiness: Readiness | null;
   shadowing: { date: string; start: string; end: string; title: string } | null;
 };
-type PatternRow = { id: string; scope: string; label: string; n: number; nWith: number; nWithout: number; pWith: number; pWithout: number; lift: number; sentence: string; source: "rules" | "llm" };
+type PatternRow = { id: string; scope: string; label: string; n: number; nWith: number; nWithout: number; pWith: number; pWithout: number; lift: number; early: boolean; sentence: string; source: "rules" | "llm" };
 type View = { label: string; note?: string; role: string; cohortSize?: number; patterns?: PatternRow[]; joiners: JoinerLearning[] };
 
 function useLearning(viewerId: string, stamp: string) {
@@ -125,6 +125,11 @@ export function WhatWorkedPanel({ snap, me }: { snap: Snapshot; me: Employee }) 
                 <div className="flex flex-wrap items-center gap-2">
                   <b className="font-semibold">{p.label}</b>
                   <span className="chip bg-neutral-soft">{p.scope}</span>
+                  {p.early && (
+                    <span className="chip bg-warn-soft" title="Fewer than 10 people in a group: shown, but never used for recommendations, map tips or checklists" data-early>
+                      Early signal (small sample)
+                    </span>
+                  )}
                   <span className="ml-auto flex flex-wrap gap-1.5 text-[13px]">
                     <span className="chip bg-accent-soft">lift {p.lift}×</span>
                     <span className="chip bg-neutral-soft">
@@ -141,6 +146,7 @@ export function WhatWorkedPanel({ snap, me }: { snap: Snapshot; me: Employee }) 
               </li>
             ))}
           </ul>
+          <p className="meta mt-2">Early signals (fewer than 10 people in either group) are shown here only: recommendations, map tips and checklists use the patterns with 10+ in both groups.</p>
           {patterns.length > 6 && (
             <button type="button" className="btn btn-sm mt-3" onClick={() => setAll(!all)}>
               {all ? "Show fewer" : `Show all ${patterns.length}`}

@@ -190,7 +190,8 @@ describe("adaptive learning: the new 'behind a pattern' rule", () => {
     expect(withRule.map((x) => x.id).slice(0, without.length)).toEqual(without.map((x) => x.id)); // existing order kept
     const r = withRule.find((x) => x.title === "Role Shadowing & Guided Practice")!;
     expect(r.title).toBe("Role Shadowing & Guided Practice");
-    expect(r.why).toMatch(/^Past Customer Success joiners who finished shadowing by Day 25 onboarded well \d+% vs \d+% \(\d+ vs \d+ joiners\); you're on Day 21\.$/);
+    // The Customer Success pattern (5 vs 7 people) is an early signal: the company-wide one (30 vs 30) drives it.
+    expect(r.why).toBe("Past joiners who finished shadowing by Day 25 onboarded well 67% vs 33% (30 vs 30 joiners); you're on Day 21.");
     expect(r.why_manager).toMatch(/Kabir is on Day 21/);
     expect(withRule.length).toBeLessThanOrEqual(RECOMMEND.MAX_ITEMS);
   });

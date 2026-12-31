@@ -1,7 +1,8 @@
 // Coordinator (pure part): decides which agents run for which joiners, collects their proposals, classifies them
 // against what's already in the queue (idempotency), and writes the board lines. The server part
 // (src/lib/server/agents.ts) persists the result, calls the LLM for wording and enforces the message cap.
-import { AGENT_RULES, daysLate, proposalKey, type Candidate } from "../agentRules";
+import { AGENT_RULES, daysLate, proposalKey, type AtRiskArm, type Candidate } from "../agentRules";
+import { chooseStrategy, decisionsFor, FIRM_LINE, type Choice, type DecisionId, type DecisionStats } from "../learning";
 import { diffDays } from "../dates";
 import { exitOf, type ExitSurveyRow } from "../exits";
 import type { Employee, Nudge, Snapshot } from "../types";
@@ -20,7 +21,13 @@ export interface PlanInput {
   exitSurveys?: ExitSurveyRow[];
   /** Pre-joining relocation answers and SIMULATED check-ins (server only — times never reach a browser). */
   arrival?: ArrivalInput;
+  /** Outcome learning stats (history + live rewards). Given → the agents choose strategies by Thompson sampling and
+   *  record why; not given → today's defaults, nothing recorded. */
+  strategies?: Record<DecisionId, DecisionStats>;
 }
+
+/** The situation a strategy is chosen for: one per proposal key (so a re-run makes the same choice). */
+export const choiceKey = (c: Pick<Candidate, "kind" | "employee_id" | "reason" | "recipient_id">) => `${c.kind}|${c.employee_id}|${c.reason}|${c.recipient_id}`;
 
 export interface RunPlan {
   joiners: Employee[];
@@ -97,7 +104,18 @@ export function planRun(snap: Snapshot, input: PlanInput = {}): RunPlan {
   const exitProps = exited.flatMap((j) => exitCandidates(snap, j, exitOf(snap, j.id)!));
   const learning = !input.joinerIds && input.exitSurveys ? learningCandidates(snap, input.exitSurveys) : [];
   const arrival = arrivalCandidates(snap, joiners, input.arrival);
-  const planned = classify(snap, [...journeyProposals(snap, joiners), ...nudgeProposals(snap, joiners), ...arrival, ...exitProps, ...learning]);
+  // Outcome learning: the at-risk intervention is chosen before the plan change is built; reminders get a send time
+  // and a tone (the firm tone adds one line). Each choice is kept on the proposal, to be recorded when it's written.
+  const stats = input.strategies;
+  const atRisk = (j: Employee): AtRiskArm => (stats ? (chooseStrategy("at_risk", choiceKey({ kind: "plan_change", employee_id: j.id, reason: "adaptive_journey", recipient_id: j.id }), stats).arm as AtRiskArm) : "buddy_checkin");
+  const candidates = [...journeyProposals(snap, joiners, atRisk), ...nudgeProposals(snap, joiners), ...arrival, ...exitProps, ...learning].map((c) => {
+    if (!stats) return c;
+    const strategy: Choice[] = decisionsFor(c).map((d) => chooseStrategy(d, choiceKey(c), stats));
+    if (!strategy.length) return c;
+    const firm = strategy.some((x) => x.decision === "reminder_tone" && x.arm === "firm");
+    return { ...c, template: firm ? c.template + FIRM_LINE : c.template, strategy };
+  });
+  const planned = classify(snap, candidates);
   const keys = new Set(planned.map((p) => p.key));
   const stale = snap.nudges.filter((n) => n.status === "proposed" && scope.has(n.employee_id) && !keys.has(proposalKey(n)));
 

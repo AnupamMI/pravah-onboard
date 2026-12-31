@@ -9,6 +9,10 @@ import type { Employee, Feedback, QuizAttemptSummary, Task } from "./types";
 
 export { PAST_COHORT_LABEL };
 export const CORRELATION_NOTE = "Correlation, not proof";
+/** Small-sample guard: a pattern with fewer than this many people in either group is an early signal — shown, but it
+ *  never drives a recommendation, a map tip or the practice checklist (the default / rules choice is used instead). */
+export const MIN_GROUP = 10;
+export const EARLY_SIGNAL = "Early signal (small sample)";
 
 /** A strong outcome: a 90-day review of 4 or 5 and still at AceVector after 12 months. */
 export const goodOutcome = (p: PastJoiner) => p.review_rating >= 4 && p.retained_12m;
@@ -37,6 +41,8 @@ export interface Pattern {
   pWithout: number;
   /** pWith ÷ pWithout, one decimal. */
   lift: number;
+  /** Fewer than MIN_GROUP people in either group: shown as an early signal, never acted on. */
+  early: boolean;
 }
 
 export const PATTERN_RULES = { MIN_WITH: 4, MIN_WITHOUT: 3, MIN_LIFT: 1.3 } as const;
@@ -57,15 +63,16 @@ export function successPatterns(cohort: PastJoiner[] = PAST_COHORT): Pattern[] {
       if (!pWithout) continue; // no comparison possible: never shown as a pattern
       const lift = Math.round((pWith / pWithout) * 10) / 10;
       if (lift < PATTERN_RULES.MIN_LIFT) continue;
-      out.push({ id: `${scope === "All departments" ? "all" : scope.toLowerCase().replace(/\s+/g, "_")}:${b.id}`, behaviour: b.id, label: b.label, scope, n: rows.length, nWith: yes.length, nWithout: no.length, pWith, pWithout, lift });
+      out.push({ id: `${scope === "All departments" ? "all" : scope.toLowerCase().replace(/\s+/g, "_")}:${b.id}`, behaviour: b.id, label: b.label, scope, n: rows.length, nWith: yes.length, nWithout: no.length, pWith, pWithout, lift, early: yes.length < MIN_GROUP || no.length < MIN_GROUP });
     }
   }
   return out.sort((a, b) => b.lift - a.lift || b.n - a.n || a.id.localeCompare(b.id));
 }
 
-/** The patterns for a department (its own first, then company-wide ones for other behaviours). */
+/** The patterns that may be ACTED ON for a department (its own first, then company-wide ones for other behaviours).
+ *  Early signals (small samples) are left out: they're shown in the HR panel only. */
 export function patternsFor(department: string, cohort: PastJoiner[] = PAST_COHORT): Pattern[] {
-  const all = successPatterns(cohort);
+  const all = successPatterns(cohort).filter((p) => !p.early);
   const own = all.filter((p) => p.scope === department);
   return [...own, ...all.filter((p) => p.scope === "All departments" && !own.some((o) => o.behaviour === p.behaviour))];
 }
