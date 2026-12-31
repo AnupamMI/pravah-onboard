@@ -74,14 +74,8 @@ export function nextBook(index: number, key: string, count: number): number | nu
   return null;
 }
 
-/** Tab inside the open book: from the last focusable back to the first (Shift+Tab the other way); null = let it be. */
-export function trapFocus(index: number, count: number, shift: boolean): number | null {
-  if (count <= 0) return null;
-  if (!shift && index >= count - 1) return 0;
-  if (shift && index <= 0) return count - 1;
-  if (index < 0) return 0;
-  return null;
-}
+/** Tab inside the open book (shared with the journey map). */
+export { trapFocus } from "./focusTrap";
 
 // ------------------------------------------------------------------ open / close
 export type ShelfState = { open: Key | null; phase: "closed" | "opening" | "open" | "closing"; returnTo: Key | null };

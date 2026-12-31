@@ -8,6 +8,7 @@ import { Fragment, useState } from "react";
 import { byDay90, journeyRows, PHASE_BAND, TIMELINE, youAreHere, type JourneyRow, type StatusChip } from "@/lib/journeyView";
 import type { Employee, Phase, Snapshot } from "@/lib/types";
 import { JourneyViews } from "./JourneyMap";
+import { MiniMap } from "./WorldMap";
 import { TaskRow } from "./TaskList";
 import { Tip, TipBody } from "./Tip";
 import { Modal, Section } from "./ui";
@@ -48,7 +49,8 @@ export function FirstNinetyDays({ snap, me, onOpenDoc, only }: { snap: Snapshot;
             </li>
           ))}
         </ul>
-        <JourneyViews snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} only={only} />
+        {/* Home: the mini-map (M or a click opens the full map, with a Table tab); elsewhere the map / table views. */}
+        {only === "map" ? <MiniMap snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} /> : <JourneyViews snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} only={only} />}
         <ByDay90 snap={snap} joiner={me} />
       </div>
     </Section>

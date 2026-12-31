@@ -17,7 +17,7 @@ import { Pop } from "./Tip";
 import { Modal, useRememberedTab } from "./ui";
 
 /** prefers-reduced-motion, live. */
-function useReducedMotion(): boolean {
+export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -72,7 +72,7 @@ export function JourneyViews({ snap, joiner, viewer, onOpenDoc, only }: { snap: 
   );
 }
 
-const STOP_STYLE: Record<StopState, { cls: string; icon: typeof Check }> = {
+export const STOP_STYLE: Record<StopState, { cls: string; icon: typeof Check }> = {
   verified: { cls: "bg-ok text-accent-fg", icon: Check },
   completed: { cls: "bg-ok text-accent-fg", icon: Check },
   in_progress: { cls: "bg-accent text-accent-fg", icon: Loader },
@@ -271,29 +271,39 @@ function StopButton({ row, i, snap, self, onOpenTask, onKey }: NodeProps & { row
         </button>
       }
     >
-      <div className="space-y-2 text-[14px]">
-        <div className="font-semibold">{row.title}</div>
-        <div className="meta">{row.timing}{due ? ` · due ${due}` : ""}</div>
-        <p className="text-fg-2">{row.what}</p>
-        {row.ai && (
-          <p className="flex items-start gap-1.5">
-            <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden />
-            <span>
-              <span className="font-semibold">What Pravah&apos;s AI does: </span>
-              {row.ai}
-            </span>
-          </p>
-        )}
-        <p>
-          <span className={`chip ${state === "overdue" ? "bg-bad-soft text-bad" : state === "completed" || state === "verified" ? "bg-ok-soft" : state === "in_progress" ? "bg-accent-soft" : "bg-neutral-soft"}`}>{STOP_LABEL[state]}</span>
-        </p>
-        {row.task_id && (
-          <button type="button" className="btn btn-sm" onClick={() => onOpenTask(row.task_id!)}>
-            Open {self ? "your" : "the"} task
-          </button>
-        )}
-      </div>
+      <StopDetails row={row} state={state} self={self} onOpenTask={onOpenTask} />
     </Pop>
+  );
+}
+
+/** A stop's popover: what to expect, the AI line (only when live), status, due date and the task. Shared with the
+ *  world map (src/components/WorldMap.tsx). */
+export function StopDetails({ row, state, self, onOpenTask, extra }: { row: JourneyRow; state: StopState; self: boolean; onOpenTask: (id: string) => void; extra?: React.ReactNode }) {
+  const due = row.due_date ? formatDate(row.due_date) : null;
+  return (
+    <div className="space-y-2 text-[14px]">
+      <div className="font-semibold">{row.title}</div>
+      <div className="meta">{row.timing}{due ? ` · due ${due}` : ""}</div>
+      {extra}
+      <p className="text-fg-2">{row.what}</p>
+      {row.ai && (
+        <p className="flex items-start gap-1.5">
+          <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden />
+          <span>
+            <span className="font-semibold">What Pravah&apos;s AI does: </span>
+            {row.ai}
+          </span>
+        </p>
+      )}
+      <p>
+        <span className={`chip ${state === "overdue" ? "bg-bad-soft text-bad" : state === "completed" || state === "verified" ? "bg-ok-soft" : state === "in_progress" ? "bg-accent-soft" : "bg-neutral-soft"}`}>{STOP_LABEL[state]}</span>
+      </p>
+      {row.task_id && (
+        <button type="button" className="btn btn-sm" onClick={() => onOpenTask(row.task_id!)}>
+          Open {self ? "your" : "the"} task
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -317,23 +327,30 @@ function BoxButton({ box, i, rows, snap, joiner, onKey, animate }: NodeProps & {
         </button>
       }
     >
-      <div className="space-y-2 text-[14px]">
-        <div className="font-semibold">Mystery box · {box.label}</div>
-        {open ? (
-          <Reward box={box} snap={snap} joiner={joiner} />
-        ) : (
-          <>
-            <p className="text-fg-2">It opens when these are done:</p>
-            <ul className="list-disc space-y-0.5 pl-5">
-              {missing.slice(0, 6).map((m) => (
-                <li key={m}>{m}</li>
-              ))}
-              {missing.length > 6 && <li>…and {missing.length - 6} more</li>}
-            </ul>
-          </>
-        )}
-      </div>
+      <BoxDetails box={box} open={open} missing={missing} snap={snap} joiner={joiner} />
     </Pop>
+  );
+}
+
+/** A mystery box's popover: the reward when open, else what's still to do. Shared with the world map. */
+export function BoxDetails({ box, open, missing, snap, joiner }: { box: MapBox; open: boolean; missing: string[]; snap: Snapshot; joiner: Employee }) {
+  return (
+    <div className="space-y-2 text-[14px]">
+      <div className="font-semibold">Mystery box · {box.label}</div>
+      {open ? (
+        <Reward box={box} snap={snap} joiner={joiner} />
+      ) : (
+        <>
+          <p className="text-fg-2">It opens when these are done:</p>
+          <ul className="list-disc space-y-0.5 pl-5">
+            {missing.slice(0, 6).map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+            {missing.length > 6 && <li>…and {missing.length - 6} more</li>}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 
