@@ -279,7 +279,7 @@ describe("world map: pan, zoom and the mini-map", () => {
     expect(comp).toContain("<ProgressRing pct={data.progress} />");
     expect(comp).toContain('aria-keyshortcuts="M"');
     // Its accessible name starts with its visible words (voice control).
-    expect(comp).toContain("aria-label={`Press M or click to open map — your journey map.");
+    expect(comp).toContain("aria-label={`Press M or click to open map — ${self ? \"your\" : `${first}'s`} journey map.");
     expect(comp).toContain("{target && <MiniTarget target={target} from={pin} />}");
   });
 });
@@ -330,7 +330,8 @@ describe("world map: open, close, keyboard, reduced motion", () => {
   it("the table stays one click away (Map | Table), and Home opens the mini-map", () => {
     expect(comp).toContain("<JourneyTable snap={snap} joiner={joiner} viewer={viewer} onOpenDoc={onOpenDoc} />");
     expect(comp).toContain('onClick={() => show("table")}');
-    expect(read("src", "components", "FirstNinetyDays.tsx")).toContain('{only === "map" ? <MiniMap snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} /> : <JourneyViews');
+    expect(read("src", "components", "FirstNinetyDays.tsx")).toContain("<JourneyViews snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} only={only} />");
+    expect(read("src", "components", "JoinerDashboard.tsx")).toContain('<FirstNinetyDays snap={snap} me={me} onOpenDoc={openDoc} only="map" />');
   });
 
   it("no points, scores or leaderboards", () => {

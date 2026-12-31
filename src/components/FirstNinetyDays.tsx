@@ -8,7 +8,6 @@ import { Fragment, useState } from "react";
 import { byDay90, journeyRows, PHASE_BAND, TIMELINE, youAreHere, type JourneyRow, type StatusChip } from "@/lib/journeyView";
 import type { Employee, Phase, Snapshot } from "@/lib/types";
 import { JourneyViews } from "./JourneyMap";
-import { MiniMap } from "./WorldMap";
 import { TaskRow } from "./TaskList";
 import { Tip, TipBody } from "./Tip";
 import { Modal, Section } from "./ui";
@@ -49,15 +48,16 @@ export function FirstNinetyDays({ snap, me, onOpenDoc, only }: { snap: Snapshot;
             </li>
           ))}
         </ul>
-        {/* Home: the mini-map (M or a click opens the full map, with a Table tab); elsewhere the map / table views. */}
-        {only === "map" ? <MiniMap snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} /> : <JourneyViews snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} only={only} />}
+        {/* Home: the mini-map (M or a click opens the full map, with a Table tab). */}
+        <JourneyViews snap={snap} joiner={me} viewer={me} onOpenDoc={onOpenDoc} only={only} />
         <ByDay90 snap={snap} joiner={me} />
       </div>
     </Section>
   );
 }
 
-/** Manager's joiner card / HR's person panel: the table and the outcomes in a modal. */
+/** Manager's joiner card / HR's person panel: Map | Table (table first) and the outcomes in a modal. The Map tab is
+ *  the joiner's mini-map, opening the same full-screen map they see — view-only for the manager and HR. */
 export function FirstNinetyDaysButton({ snap, viewer, joiner, className = "" }: { snap: Snapshot; viewer: Employee; joiner: Employee; className?: string }) {
   const [open, setOpen] = useState(false);
   if (!joiner.joining_date) return null;

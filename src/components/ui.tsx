@@ -415,7 +415,10 @@ export function HealthBadge({ health, name }: { health: Health; name: string }) 
   );
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+/** Open modals, oldest first: Esc goes to the last one. */
+const MODAL_STACK: symbol[] = [];
+
+export function Modal({ title, onClose, children, layer = "z-50" }: { title: string; onClose: () => void; children: React.ReactNode; /** Stacking class (the journey map opens its task above itself). */ layer?: string }) {
   // Origin-aware: the panel grows out of the button that opened it (the focused element at mount).
   const panel = useRef<HTMLDivElement>(null);
   const [origin] = useState(() => {
@@ -430,14 +433,24 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     // offsetLeft/Top: the panel's untransformed spot inside the fixed overlay (= the viewport).
     if (el && origin) el.style.transformOrigin = `${origin.x - el.offsetLeft}px ${origin.y - el.offsetTop}px`;
   }, [origin]);
+  // Esc closes only the topmost window (a task opened from the journey map over "First 90 days" closes alone).
+  const id = useRef(Symbol("modal"));
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const me = id.current;
+    MODAL_STACK.push(me);
+    return () => {
+      const i = MODAL_STACK.lastIndexOf(me);
+      if (i >= 0) MODAL_STACK.splice(i, 1);
+    };
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && MODAL_STACK[MODAL_STACK.length - 1] === id.current && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
+    <div className={`fixed inset-0 ${layer} flex items-end justify-center bg-ink/40 sm:items-center sm:p-4`} onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
       <m.div
         ref={panel}
         initial={{ opacity: 0, scale: 0.92 }}

@@ -27,7 +27,6 @@ import {
   isMapKey,
   isTypingTarget,
   mapObjective,
-  MINI,
   miniCrop,
   NODE_POINTS,
   NODES,
@@ -119,6 +118,9 @@ export function MiniMap({ snap, joiner, viewer, onOpenDoc }: Props) {
   const pin = crop.at(data.player);
   const target = data.objective.index >= 0 ? crop.at(NODE_POINTS[data.objective.index]) : null;
   const pick = data.objective.pick;
+  // The joiner sees "you"; their manager and HR see the joiner's name (view-only).
+  const self = viewer.id === joiner.id;
+  const first = joiner.name.split(" ")[0];
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center" data-minimap>
       {/* The picture, the waypoint and the ring are decoration behind the button; the button's only text is its hint,
@@ -135,7 +137,7 @@ export function MiniMap({ snap, joiner, viewer, onOpenDoc }: Props) {
           type="button"
           onClick={() => show("map")}
           className="absolute inset-0 flex items-end p-2 text-left focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-accent"
-          aria-label={`Press M or click to open map — your journey map. You're in ${data.region.label}${data.here ? `, ${data.here.label}` : ""}, ${data.progress}% done.`}
+          aria-label={`Press M or click to open map — ${self ? "your" : `${first}'s`} journey map. ${self ? "You're" : `${first} is`} in ${data.region.label}${data.here ? `, ${data.here.label}` : ""}, ${data.progress}% done.`}
           aria-keyshortcuts="M"
           aria-haspopup="dialog"
           data-minimap-card
@@ -146,9 +148,9 @@ export function MiniMap({ snap, joiner, viewer, onOpenDoc }: Props) {
         </button>
       </div>
       <div className="min-w-0 space-y-2">
-        <p className="label">Your journey map</p>
+        <p className="label">{self ? "Your" : `${first}'s`} journey map{self ? "" : " · view only"}</p>
         <p className="text-[16px]">
-          You&apos;re in <span className="font-semibold">{data.region.label}</span>
+          {self ? "You're" : `${first} is`} in <span className="font-semibold">{data.region.label}</span>
           {data.here ? ` · ${data.here.label}` : ""}
         </p>
         {pick && (
@@ -208,6 +210,7 @@ const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayout
 
 function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClose }: { data: MapData } & Props & { initial: "map" | "table"; onClose: () => void }) {
   const self = viewer.id === joiner.id;
+  const hereLabel = self ? "You are here" : `${joiner.name.split(" ")[0]} is here`;
   const reduced = useReducedMotion();
   const [view, setView] = useState<"map" | "table">(initial);
   const [logOpen, setLogOpen] = useState(() => typeof window === "undefined" || window.matchMedia("(min-width: 768px)").matches);
@@ -251,6 +254,8 @@ function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClo
       if (e.key === "Escape") {
         if (inLayer) return;
         e.preventDefault();
+        // Only the map closes (not the manager's or HR's "First 90 days" window it was opened from).
+        e.stopPropagation();
         onClose();
         return;
       }
@@ -355,12 +360,13 @@ function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClo
   const inv = 1 / v.s;
   const overdue = data.quests.overdue.length;
   return createPortal(
-    <div ref={root} className="world-map fixed inset-0 z-[45] flex flex-col bg-bg" role="dialog" aria-modal="true" aria-labelledby={titleId} data-world-map data-view={view}>
+    <div ref={root} className="world-map fixed inset-0 z-[55] flex flex-col bg-bg" role="dialog" aria-modal="true" aria-labelledby={titleId} data-world-map data-view={view}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-edge bg-surface px-3 py-2 sm:px-4">
         <h2 id={titleId} className="font-display text-[19px] leading-[26px] font-bold">
           {self ? "Your" : `${joiner.name.split(" ")[0]}'s`} journey map
         </h2>
-        {data.here && <span className="chip hidden bg-accent text-accent-fg sm:inline-flex">You are here · {data.here.label}</span>}
+        {!self && <span className="chip bg-neutral-soft" data-view-only>View only</span>}
+        {data.here && <span className="chip hidden bg-accent text-accent-fg sm:inline-flex">{hereLabel} · {data.here.label}</span>}
         <div role="tablist" aria-label="Show the journey as" className="ml-auto inline-flex rounded-[12px] border-2 border-edge bg-surface-2 p-1">
           {(["map", "table"] as const).map((t) => (
             <button
@@ -467,7 +473,7 @@ function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClo
 
               <div className="world-marker world-pin pointer-events-none absolute z-10" style={{ left: data.player.x, top: data.player.y }} data-player>
                 <span className="flex flex-col items-center">
-                  <span className="chip mb-1 bg-accent whitespace-nowrap text-accent-fg">You are here{data.here ? ` · ${data.here.label}` : ""}</span>
+                  <span className="chip mb-1 bg-accent whitespace-nowrap text-accent-fg">{hereLabel}{data.here ? ` · ${data.here.label}` : ""}</span>
                   <Image src={PIN_IMG} alt="" width={119} height={128} unoptimized className="h-auto w-[64px]" draggable={false} />
                 </span>
               </div>
@@ -493,9 +499,9 @@ function WorldMapOverlay({ data, snap, joiner, viewer, onOpenDoc, initial, onClo
       )}
 
       {task && (
-        <Modal title={task.title} onClose={() => setTaskId(null)}>
+        <Modal title={task.title} onClose={() => setTaskId(null)} layer="z-[58]">
           <ul className="rounded-[12px] border-2 border-edge">
-            <TaskRow task={task} snap={snap} me={viewer} onOpenDoc={onOpenDoc} defaultOpen />
+            <TaskRow task={task} snap={snap} me={viewer} onOpenDoc={onOpenDoc} defaultOpen readOnly={!self} />
           </ul>
         </Modal>
       )}

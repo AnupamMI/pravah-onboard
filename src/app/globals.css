@@ -280,9 +280,9 @@ h1,
   overflow: hidden;
 }
 
-/* Tooltips / popovers (Radix, portalled). */
+/* Tooltips / popovers (Radix, portalled): above modals and the full-screen journey map (z 55). */
 .tip-content {
-  z-index: 50;
+  z-index: 57;
   max-width: 280px;
   border-radius: 10px;
   border: 2px solid var(--edge);
@@ -297,7 +297,7 @@ h1,
   animation: pop-in 130ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 .pop-content {
-  z-index: 50;
+  z-index: 57;
   max-height: min(70vh, 560px);
   overflow-y: auto;
   width: min(340px, calc(100vw - 24px));
@@ -957,18 +957,6 @@ h1,
   }
 }
 
-/* Journey map: a mystery box opening (once, on mount). None with reduced motion. */
-.box-open {
-  animation: box-open 600ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
-}
-@keyframes box-open {
-  0% { transform: scale(0.6) rotate(-12deg); }
-  60% { transform: scale(1.12) rotate(4deg); }
-  100% { transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .box-open { animation: none; }
-}
 
 /* ------------------------------------------------------------------ "What's inside" bookshelf (src/components/Bookshelf.tsx)
    Each book is a box of three faces (spine, side, page tops) in CSS 3D, seen from a little above. Per frame only

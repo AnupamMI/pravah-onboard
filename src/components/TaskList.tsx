@@ -83,7 +83,7 @@ export function AdaptedTag({ task, compact = false }: { task: Task; compact?: bo
   );
 }
 
-export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc, compact = false, defaultOpen = false }: { task: Task; snap: Snapshot; me: Employee; showJoiner?: boolean; onOpenDoc?: (id: string) => void; compact?: boolean; defaultOpen?: boolean }) {
+export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc, compact = false, defaultOpen = false, readOnly = false }: { task: Task; snap: Snapshot; me: Employee; showJoiner?: boolean; onOpenDoc?: (id: string) => void; compact?: boolean; defaultOpen?: boolean; /** Details only, no controls (a manager or HR looking at a joiner's map). */ readOnly?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   const joiner = snap.employees.find((e) => e.id === task.employee_id)!;
   const activity = snap.activities.find((a) => a.id === task.activity_id);
@@ -161,14 +161,18 @@ export function TaskRow({ task, snap, me, showJoiner = false, onOpenDoc, compact
               )}
             </div>
           )}
-          {ackOf(task) ? (
+          {readOnly ? (
+            <p className="meta" data-read-only>
+              View only here. To update it, use {joiner.name.split(" ")[0]}&apos;s tasks on your dashboard.
+            </p>
+          ) : ackOf(task) ? (
             <AckControl task={task} snap={snap} me={me} onOpenDoc={onOpenDoc} />
           ) : editable || task.verify !== "none" ? (
             <TaskEvidence task={task} snap={snap} me={me} onOpenDoc={onOpenDoc} />
           ) : (
             <p className="meta">Only {owner === "IT Helpdesk" ? "IT" : owner}, the manager or HR can update this.</p>
           )}
-          {task.phase === "pre" || task.id.endsWith("__kra") ? <DraftWithAiButton snap={snap} viewer={me} task={task} /> : null}
+          {!readOnly && (task.phase === "pre" || task.id.endsWith("__kra")) ? <DraftWithAiButton snap={snap} viewer={me} task={task} /> : null}
         </div>
       </Collapse>
     </li>
