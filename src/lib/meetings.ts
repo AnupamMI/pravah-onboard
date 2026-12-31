@@ -14,6 +14,8 @@ export const MEETING_KIND_LABEL: Record<MeetingKind, string> = {
   check_in_30: "Day-30 check-in",
   check_in_60: "Day-60 check-in",
   check_in_90: "Day-90 check-in",
+  cohort: "Joining cohort",
+  shadowing: "Role shadowing",
 };
 export const MEETING_STATUS_LABEL: Record<MeetingStatus, string> = { scheduled: "Scheduled", postponed: "Moved", cancelled: "Cancelled", done: "Done" };
 
@@ -77,6 +79,8 @@ const SPECS: Spec[] = [
   { kind: "buddy_lunch", day: 0, start: "13:00", end: "14:00", title: (_, p) => `Buddy lunch${p.buddy ? ` with ${first(p.buddy.name)}` : ""}`, who: (p) => [p.buddy], where: "lunch", task: "buddy_lunch" },
   { kind: "team_intro", day: 1, start: "10:30", end: "11:15", title: (j) => `${j.department} team introduction`, who: (p) => [p.manager, p.buddy], where: "video" },
   { kind: "manager_1on1", day: 3, start: "16:00", end: "16:45", key: "kra", title: (_, p) => `KRA conversation${p.manager ? ` with ${first(p.manager.name)}` : ""}`, who: (p) => [p.manager], where: "office", task: "kra" },
+  // Week 4: the joining cohort meets the CEO (HR runs it). Linked to the plan's cohort activity.
+  { kind: "cohort", day: 23, start: "14:00", end: "15:00", title: () => "Week-4 cohort: CEO & Unscripted", who: (p) => [p.hr], where: "office", task: "cohort_ceo" },
   ...[14, 21, 35, 49, 63, 77].map((d): Spec => ({ kind: "manager_1on1", day: d, start: "15:00", end: "15:30", key: `d${d}`, title: (_, p) => `1:1${p.manager ? ` with ${first(p.manager.name)}` : ""}`, who: (p) => [p.manager], where: "video" })),
   { kind: "check_in_30", day: 30, start: "11:30", end: "12:00", title: () => "Day-30 check-in", who: (p) => [p.manager, p.hr], where: "office" },
   { kind: "check_in_60", day: 60, start: "11:30", end: "12:00", title: () => "Day-60 check-in", who: (p) => [p.manager, p.hr], where: "video" },
@@ -88,7 +92,8 @@ const SPECS: Spec[] = [
  *  check-in was missed (the Follow-up agent proposes a new time); her Day-35 1:1 is booked on top of Rohan's Day-90
  *  check (Ananya double-booked — HR's calendar shows the conflict). */
 const SEED_STATUS: Record<string, MeetingStatus> = { mt_sneha_manager_1on1_kra: "cancelled", mt_sneha_check_in_30: "scheduled" };
-const SEED_MOVE: Record<string, { like: string }> = { mt_sneha_manager_1on1_d35: { like: "mt_rohan_check_in_90" } };
+// Sneha missed her Week-4 cohort (Day 23): she joins the next cohort session, with Priya's cohort.
+const SEED_MOVE: Record<string, { like: string }> = { mt_sneha_manager_1on1_d35: { like: "mt_rohan_check_in_90" }, mt_sneha_cohort: { like: "mt_priya_cohort" } };
 
 const meetingId = (joiner: Employee, s: Spec) => `mt_${joiner.id.replace(/^emp_/, "")}_${s.kind}${s.key ? `_${s.key}` : ""}`;
 /** A fictional video-room name (never a URL — nothing to click). */
@@ -227,6 +232,9 @@ export interface Conflict {
 }
 
 /** Every pair of active meetings that double-books someone. */
+/** Two joiners' rows for one cohort session (same kind, same slot) are the same meeting, not a double-booking. */
+const sameSession = (a: Meeting, b: Meeting) => a.kind === "cohort" && b.kind === "cohort" && a.date === b.date && a.start_time === b.start_time && a.end_time === b.end_time;
+
 export function findConflicts(meetings: Meeting[]): Conflict[] {
   const active = meetings.filter(isActive);
   const out: Conflict[] = [];
@@ -234,7 +242,7 @@ export function findConflicts(meetings: Meeting[]): Conflict[] {
     for (let j = i + 1; j < active.length; j++) {
       const a = active[i];
       const b = active[j];
-      if (!overlaps(slotOf(a), slotOf(b))) continue;
+      if (!overlaps(slotOf(a), slotOf(b)) || sameSession(a, b)) continue;
       for (const person of a.attendee_ids.filter((p) => b.attendee_ids.includes(p))) out.push({ person, slot: slotOf(a), meeting_ids: [a.id, b.id] });
     }
   return out;

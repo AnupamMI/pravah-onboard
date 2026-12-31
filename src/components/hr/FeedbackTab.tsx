@@ -4,6 +4,7 @@ import { MessageSquareText } from "lucide-react";
 import { HrAnonQuestions } from "../AnonQuestions";
 import { CheckpointInsights } from "../Checkins";
 import { CircleModeration } from "../Circle";
+import { CohortThemes } from "../CohortQuestions";
 import { ContentGaps } from "../HrInsights";
 import { FeedbackList } from "../shared";
 import { Section } from "../ui";
@@ -22,6 +23,7 @@ export default function FeedbackTab({ snap, me, all }: HrTabProps) {
       </div>
       <ContentGaps snap={snap} me={me} />
       <CircleModeration snap={snap} me={me} />
+      <CohortThemes snap={snap} me={me} />
     </>
   );
 }

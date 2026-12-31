@@ -8,6 +8,7 @@ import type { Employee, Meeting, Nudge } from "@/lib/types";
 import { rescheduleReason } from "@/lib/agents/meetings";
 import { ActionError, atomically, eventRow } from "./actions";
 import { runAgents } from "./agents";
+import { rewardMeeting } from "./learning";
 import { getStore, type Store } from "./store";
 
 const CHANGED = "This meeting was just changed by someone else — refreshed";
@@ -68,5 +69,6 @@ export async function markMeetingDone(input: { actorId: string; meetingId: strin
   const from = slotOf(meeting);
   const event = eventRow({ actor: actor.id, action: "meeting.done", entity: "meeting", entity_id: meeting.id, before: { status: meeting.status }, after: { employee_id: joiner.id, title: meeting.title, status: "done" }, source: input.source }, today);
   await atomically(() => store.writeMeeting({ id: meeting.id, expected: { ...from, status: meeting.status }, patch: { status: "done", done_on: today, request: null }, event }), CHANGED);
+  await rewardMeeting(store, meeting, today);
   return { meeting_id: meeting.id, status: "done" as const };
 }

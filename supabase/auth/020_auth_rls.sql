@@ -1,7 +1,8 @@
 -- Real login + per-role database security (branch feat/auth-rls; NOT applied to the live database).
 -- Deliberately outside supabase/migrations/: `npm run db:migrate` must never apply it by accident. Apply it by hand
 -- (Supabase SQL Editor) as step 5 of docs/SECURITY.md › "Switching on real login: what changes".
--- Needs supabase/migrations/021_meetings.sql and 024_autopilot.sql applied first (the meetings and app_settings tables).
+-- Needs supabase/migrations/021–029 applied first (meetings, app_settings, ai_drafts, past_cohort, learning_plans,
+-- reward_events, hrms_events, ai_briefs, cohort_questions, doc_summaries).
 -- Apply only after DEMO_MODE=false is deployed and Supabase Auth is configured (same section, steps 1-4): it removes every
 -- anon read, so the public demo's browser reads and Realtime stop working for signed-out visitors.
 --
@@ -22,6 +23,10 @@
 -- 4. Sensitive tables stay server-only (RLS on, no grant, no policy): quiz_cache, scenario_bank, anon_questions,
 --    ai_usage, ai_cache, ai_calls, pod_members, exits, exit_surveys, relocations, arrival_checkins, policy_versions,
 --    prejoin_documents, circle_*. Correct answers in quiz_attempts stay hidden (column grant without them).
+-- 5. Tables from migrations 025–029 (section at the end): pre-joining drafts and learning plans by role; the past
+--    cohort, outcome-learning rewards, HRMS events and the CEO cohort's anonymous questions HR-only; morning briefs
+--    their own person; skip-level talking points the skip-level manager and HR only; document summaries every
+--    signed-in person. Writes stay in the server routes, as everywhere.
 
 alter table employees add column if not exists auth_user_id uuid unique;
 
@@ -60,7 +65,8 @@ do $$
 declare t text;
 begin
   foreach t in array array['employees', 'journey_templates', 'template_activities', 'tasks', 'feedback', 'nudges',
-                           'agent_messages', 'events', 'documents', 'app_clock', 'pulses', 'meetings', 'app_settings'] loop
+                           'agent_messages', 'events', 'documents', 'app_clock', 'pulses', 'meetings', 'app_settings',
+                           'ai_drafts', 'past_cohort', 'learning_plans', 'reward_events'] loop
     execute format('drop policy if exists %I on %I', t || '_read', t);
   end loop;
   for t in select tablename from pg_tables where schemaname = 'public' loop
@@ -133,3 +139,63 @@ create policy meetings_by_role on meetings for select to authenticated using (
   or (app_role() in ('manager', 'hr') and app_can_see(joiner_id))
   or (app_role() = 'buddy' and kind = 'buddy_lunch' and app_can_see(joiner_id))
 );
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- Tables from migrations 025–029. Same model: SELECT only, keyed to the session's employee; no write policy, no
+-- write grant — the server routes write with the service role after their own checks.
+
+-- Pre-joining drafts (026): HR and the joiner's manager all of them (they edit and approve); the joiner only what has
+-- reached them — the welcome email once sent, the KRAs once their manager approved them (same rule as listPack in
+-- src/lib/server/prejoinPack.ts). A buddy none.
+grant select on ai_drafts to authenticated;
+create policy ai_drafts_by_role on ai_drafts for select to authenticated using (
+  case app_role()
+    when 'hr' then true
+    when 'manager' then app_can_see(joiner_id)
+    when 'joiner' then joiner_id = app_employee_id() and ((kind = 'welcome_email' and status = 'sent') or (kind = 'kra' and status = 'approved'))
+    else false
+  end
+);
+
+-- AI learning plans (027): the joiner, their manager and HR; not the buddy. The check's questions (with the answer
+-- key) and the reviewer's verdict stay server-side (column grant without them).
+grant select (id, joiner_id, doc_id, topics, practice, generated_by, model, saved, created_by, created_at) on learning_plans to authenticated;
+create policy learning_plans_by_role on learning_plans for select to authenticated using (app_can_see(joiner_id) and app_role() <> 'buddy');
+
+-- The past cohort's onboarding records and scores (027), outcome-learning choices and rewards (028) and HRMS
+-- new-hire events (029): HR only. A manager or joiner gets the mentor's name and role through the server, never scores.
+grant select on past_cohort, reward_events, hrms_events to authenticated;
+create policy past_cohort_hr on past_cohort for select to authenticated using (app_role() = 'hr');
+create policy reward_events_hr on reward_events for select to authenticated using (app_role() = 'hr');
+create policy hrms_events_hr on hrms_events for select to authenticated using (app_role() = 'hr');
+
+-- CEO cohort questions (029): anonymous by design — the table has no person column, and the server stores no event
+-- for a question. Only HR (who runs the session for the CEO) reads them; joiners never read each other's.
+grant select on cohort_questions to authenticated;
+create policy cohort_questions_hr on cohort_questions for select to authenticated using (app_role() = 'hr');
+
+-- Skip-level manager of a joiner: their manager's manager in the fictional org chart (src/data/skipLevel.ts — keep
+-- the two in step; src/lib/rls.test.ts checks they match).
+create or replace function app_skip_level_of(joiner text) returns text language sql stable security definer set search_path = public as $$
+  select m.skip from employees e
+  join (values ('emp_neha', 'emp_rahul'), ('emp_rahul', 'emp_kavya'), ('emp_ananya', 'emp_kavya'), ('emp_vikram', 'emp_kavya')) as m(manager, skip)
+    on m.manager = e.manager_id
+  where e.id = joiner
+$$;
+revoke all on function app_skip_level_of(text) from public, anon;
+grant execute on function app_skip_level_of(text) to authenticated, service_role;
+
+-- Briefs (029): a morning brief only its own person; skip-level talking points only the joiner's skip-level manager
+-- and HR — never the joiner or their direct manager; the CEO cohort's themes HR only.
+grant select on ai_briefs to authenticated;
+create policy ai_briefs_by_role on ai_briefs for select to authenticated using (
+  case kind
+    when 'morning' then subject_id = app_employee_id()
+    when 'skip_level' then app_role() = 'hr' or (app_employee_id() is not null and app_skip_level_of(subject_id) = app_employee_id())
+    else app_role() = 'hr'
+  end
+);
+
+-- Document summaries (029): shared reference data, like documents.
+grant select on doc_summaries to authenticated;
+create policy doc_summaries_signed_in on doc_summaries for select to authenticated using (app_employee_id() is not null);

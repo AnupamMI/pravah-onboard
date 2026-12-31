@@ -37,122 +37,122 @@ insert into journey_templates (id, name, match_rules, is_default) values
   ('tpl_product', 'Product 90-day plan', '{"any":[{"department":"Product"},{"designation_contains":"Product Manager"}]}'::jsonb, false);
 
 insert into template_activities (id, template_id, seq, phase, title, what_to_expect, owner_role, start_day, end_day, resources, mandatory, tags, verify) values
-  ('tpl_default__joining_docs', 'tpl_default', 1, 'pre', 'Joining Documentation', 'Upload your ID, address proof, education and previous-employment documents on HRMS.', 'joiner', -14, -7, '[]'::jsonb, true, array['compliance']::text[], 'hr_verify'),
-  ('tpl_default__welcome_email', 'tpl_default', 2, 'pre', 'Welcome Email', 'HR sends your Day-1 plan: timing, venue, who to ask for, documents to bring.', 'hr', -7, -5, '[]'::jsonb, false, array['people']::text[], 'none'),
-  ('tpl_default__manager_brief', 'tpl_default', 3, 'pre', 'Manager Brief', 'Your manager prepares your first projects so Week 1 has real work in it.', 'manager', -10, -3, '[]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_default__success_measures', 'tpl_default', 4, 'pre', 'Success Measures Defined', 'Your manager writes down what success looks like at Day 30, 60 and 90.', 'manager', -10, -3, '[]'::jsonb, false, array['role', 'impact']::text[], 'none'),
-  ('tpl_default__mgr_buddy_calls', 'tpl_default', 5, 'pre', 'Manager & Buddy Calls', 'A short call with your manager and your buddy before you join.', 'manager', -5, -2, '[]'::jsonb, false, array['people']::text[], 'confirm'),
-  ('tpl_default__readiness', 'tpl_default', 6, 'pre', 'Pre-Joining Readiness', 'Laptop, access, seat and joining kit are ready before you arrive.', 'it', -5, -1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, true, array['readiness']::text[], 'none'),
-  ('tpl_default__welcome_essentials', 'tpl_default', 7, 'onboarding', 'Welcome & Joining Essentials', 'Welcome session, ID card, payroll and benefits enrolment.', 'hr', 1, 1, '[]'::jsonb, false, array['people']::text[], 'none'),
-  ('tpl_default__business_orientation', 'tpl_default', 8, 'onboarding', 'Business Orientation', 'Company overview, policies and code of conduct.', 'hr', 1, 1, '[{"title":"Code of conduct","doc_id":"doc_conduct"},{"title":"Leave policy summary","doc_id":"doc_leave"}]'::jsonb, true, array['business', 'compliance']::text[], 'quiz_ack'),
-  ('tpl_default__workspace_setup', 'tpl_default', 9, 'onboarding', 'Workspace & Systems Setup', 'Log in to email, Slack, HRMS and your team tools.', 'it', 1, 1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_default__buddy_lunch', 'tpl_default', 10, 'onboarding', 'Meet Your Buddy & Team Lunch', 'Lunch with your team; your buddy walks you through how things really work.', 'buddy', 1, 1, '[]'::jsonb, false, array['people']::text[], 'confirm'),
-  ('tpl_default__support_directory', 'tpl_default', 11, 'onboarding', 'Employee Support Directory', 'Know who to ask for IT, payroll, facilities and HR.', 'joiner', 1, 1, '[{"title":"Employee support directory","doc_id":"doc_support"}]'::jsonb, false, array['people']::text[], 'quiz'),
-  ('tpl_default__posh_pii', 'tpl_default', 12, 'onboarding', 'POSH & PII Training', 'Mandatory e-learning on prevention of sexual harassment and handling personal data. ~90 minutes.', 'joiner', 1, 7, '[{"title":"POSH overview","doc_id":"doc_posh"},{"title":"PII & data handling","doc_id":"doc_pii"}]'::jsonb, true, array['compliance', 'posh', 'pii']::text[], 'quiz_ack'),
-  ('tpl_default__job_training', 'tpl_default', 13, 'onboarding', 'Job-Specific Training', 'Hands-on training on the tools and processes of your role.', 'joiner', 2, 5, '[]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_default__kra', 'tpl_default', 14, 'onboarding', 'Performance & Success Alignment (KRA)', 'Agree your KRAs and goals for the first 90 days with your manager.', 'manager', 13, 16, '[]'::jsonb, true, array['role', 'impact']::text[], 'confirm'),
-  ('tpl_default__role_shadowing', 'tpl_default', 15, 'onboarding', 'Role Shadowing & Guided Practice', 'Shadow a teammate, then do the work with them watching.', 'buddy', 17, 28, '[]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_default__functional_overview', 'tpl_default', 16, 'onboarding', 'Functional Business Overview', 'How each function works and how yours connects to them.', 'manager', 15, 28, '[]'::jsonb, false, array['business']::text[], 'none'),
-  ('tpl_default__cohort_ceo', 'tpl_default', 17, 'onboarding', 'Week-4 Cohort: CEO & Unscripted', 'Meet the CEO and your joining cohort. Ask anything.', 'hr', 22, 28, '[]'::jsonb, false, array['business', 'people']::text[], 'none'),
-  ('tpl_default__go_live', 'tpl_default', 18, 'onboarding', 'Go-Live, Certification & Welcome Kit', 'You take full ownership of your first piece of work and get your welcome kit.', 'manager', 30, 30, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
-  ('tpl_default__survey30', 'tpl_default', 19, 'post', '30-Day Experience Survey', 'Five minutes: how did your first month go?', 'joiner', 31, 35, '[]'::jsonb, false, array['survey']::text[], 'none'),
-  ('tpl_default__skip_level', 'tpl_default', 20, 'post', 'Skip-Level & Role Alignment Dialogues', 'Conversation with your manager''s manager about your role and growth.', 'manager', 45, 45, '[]'::jsonb, false, array['people', 'role']::text[], 'confirm'),
-  ('tpl_default__milestone90', 'tpl_default', 21, 'post', '90-Day Milestone Check with People Partner', 'Review your 90 days with your People Partner: what worked, what''s next.', 'hr', 90, 90, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
-  ('tpl_default__survey90', 'tpl_default', 22, 'post', '90-Day Experience Survey', 'Tell us about your full onboarding experience.', 'joiner', 91, 95, '[]'::jsonb, false, array['survey']::text[], 'none'),
-  ('tpl_tech__joining_docs', 'tpl_tech', 1, 'pre', 'Joining Documentation', 'Upload your ID, address proof, education and previous-employment documents on HRMS.', 'joiner', -14, -7, '[]'::jsonb, true, array['compliance']::text[], 'hr_verify'),
-  ('tpl_tech__welcome_email', 'tpl_tech', 2, 'pre', 'Welcome Email', 'HR sends your Day-1 plan: timing, venue, who to ask for, documents to bring.', 'hr', -7, -5, '[]'::jsonb, false, array['people']::text[], 'none'),
-  ('tpl_tech__manager_brief', 'tpl_tech', 3, 'pre', 'Manager Brief', 'Your manager prepares your first projects so Week 1 has real work in it.', 'manager', -10, -3, '[]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_tech__success_measures', 'tpl_tech', 4, 'pre', 'Success Measures Defined', 'Your manager writes down what success looks like at Day 30, 60 and 90.', 'manager', -10, -3, '[]'::jsonb, false, array['role', 'impact']::text[], 'none'),
-  ('tpl_tech__mgr_buddy_calls', 'tpl_tech', 5, 'pre', 'Manager & Buddy Calls', 'A short call with your manager and your buddy before you join.', 'manager', -5, -2, '[]'::jsonb, false, array['people']::text[], 'confirm'),
-  ('tpl_tech__readiness', 'tpl_tech', 6, 'pre', 'Pre-Joining Readiness', 'Laptop, access, seat and joining kit are ready before you arrive.', 'it', -5, -1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, true, array['readiness']::text[], 'none'),
-  ('tpl_tech__welcome_essentials', 'tpl_tech', 7, 'onboarding', 'Welcome & Joining Essentials', 'Welcome session, ID card, payroll and benefits enrolment.', 'hr', 1, 1, '[]'::jsonb, false, array['people']::text[], 'none'),
-  ('tpl_tech__business_orientation', 'tpl_tech', 8, 'onboarding', 'Business Orientation', 'Company overview, policies and code of conduct.', 'hr', 1, 1, '[{"title":"Code of conduct","doc_id":"doc_conduct"},{"title":"Leave policy summary","doc_id":"doc_leave"}]'::jsonb, true, array['business', 'compliance']::text[], 'quiz_ack'),
-  ('tpl_tech__workspace_setup', 'tpl_tech', 9, 'onboarding', 'Workspace & Systems Setup', 'Log in to email, Slack, HRMS and your team tools.', 'it', 1, 1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_tech__buddy_lunch', 'tpl_tech', 10, 'onboarding', 'Meet Your Buddy & Team Lunch', 'Lunch with your team; your buddy walks you through how things really work.', 'buddy', 1, 1, '[]'::jsonb, false, array['people']::text[], 'confirm'),
-  ('tpl_tech__support_directory', 'tpl_tech', 11, 'onboarding', 'Employee Support Directory', 'Know who to ask for IT, payroll, facilities and HR.', 'joiner', 1, 1, '[{"title":"Employee support directory","doc_id":"doc_support"}]'::jsonb, false, array['people']::text[], 'quiz'),
-  ('tpl_tech__posh_pii', 'tpl_tech', 12, 'onboarding', 'POSH & PII Training', 'Mandatory e-learning on prevention of sexual harassment and handling personal data. ~90 minutes.', 'joiner', 1, 7, '[{"title":"POSH overview","doc_id":"doc_posh"},{"title":"PII & data handling","doc_id":"doc_pii"}]'::jsonb, true, array['compliance', 'posh', 'pii']::text[], 'quiz_ack'),
+  ('tpl_default__joining_docs', 'tpl_default', 1, 'pre', 'Joining Documentation', 'Complete your pre-joining formalities by uploading the required documents on the HRMS portal', 'joiner', -14, -7, '[]'::jsonb, true, array['compliance']::text[], 'hr_verify'),
+  ('tpl_default__welcome_email', 'tpl_default', 2, 'pre', 'Welcome Email', 'Your Day-1 plan, timing, venue and documents', 'hr', -7, -5, '[]'::jsonb, false, array['people']::text[], 'none'),
+  ('tpl_default__manager_brief', 'tpl_default', 3, 'pre', 'Manager Brief', 'Your manager gets ready with your first projects', 'manager', -10, -3, '[]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_default__success_measures', 'tpl_default', 4, 'pre', 'Success Measures Defined', 'Your manager defines what success looks like', 'manager', -10, -3, '[]'::jsonb, false, array['role', 'impact']::text[], 'none'),
+  ('tpl_default__mgr_buddy_calls', 'tpl_default', 5, 'pre', 'Manager & Buddy Calls', 'A hello from your manager and buddy', 'manager', -5, -2, '[]'::jsonb, false, array['people']::text[], 'confirm'),
+  ('tpl_default__readiness', 'tpl_default', 6, 'pre', 'Pre-Joining Readiness', 'Laptop, access, seat and joining kit ready', 'it', -5, -1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, true, array['readiness']::text[], 'none'),
+  ('tpl_default__welcome_essentials', 'tpl_default', 7, 'onboarding', 'Welcome & Joining Essentials', 'Paperwork and joining formalities', 'hr', 1, 1, '[]'::jsonb, false, array['people']::text[], 'none'),
+  ('tpl_default__business_orientation', 'tpl_default', 8, 'onboarding', 'Business Orientation', 'Company overview, policies and code of conduct', 'hr', 1, 1, '[{"title":"Code of conduct","doc_id":"doc_conduct"},{"title":"Leave policy summary","doc_id":"doc_leave"}]'::jsonb, true, array['business', 'compliance']::text[], 'quiz_ack'),
+  ('tpl_default__workspace_setup', 'tpl_default', 9, 'onboarding', 'Workspace & Systems Setup', 'Laptop, tools and system access', 'it', 1, 1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_default__buddy_lunch', 'tpl_default', 10, 'onboarding', 'Meet Your Buddy & Team Lunch', 'Your first friends at AceVector', 'buddy', 1, 1, '[]'::jsonb, false, array['people']::text[], 'confirm'),
+  ('tpl_default__support_directory', 'tpl_default', 11, 'onboarding', 'Employee Support Directory', 'Who to reach for HR, Admin, IT and more', 'joiner', 1, 1, '[{"title":"Employee support directory","doc_id":"doc_support"}]'::jsonb, false, array['people']::text[], 'quiz'),
+  ('tpl_default__posh_pii', 'tpl_default', 12, 'onboarding', 'POSH & PII Training', 'A safe workplace and careful data handling', 'joiner', 1, 7, '[{"title":"POSH overview","doc_id":"doc_posh"},{"title":"PII & data handling","doc_id":"doc_pii"}]'::jsonb, true, array['compliance', 'posh', 'pii']::text[], 'quiz_ack'),
+  ('tpl_default__job_training', 'tpl_default', 13, 'onboarding', 'Job-Specific Training', 'Learn your role, step by step', 'joiner', 2, 5, '[]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_default__kra', 'tpl_default', 14, 'onboarding', 'Performance & Success Alignment (KRA)', 'Agree your goals with your manager', 'manager', 13, 16, '[]'::jsonb, true, array['role', 'impact']::text[], 'joiner_confirm'),
+  ('tpl_default__role_shadowing', 'tpl_default', 15, 'onboarding', 'Role Shadowing & Guided Practice', 'Watch, try, then get feedback', 'buddy', 17, 28, '[]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_default__functional_overview', 'tpl_default', 16, 'onboarding', 'Functional Business Overview', 'How our business and products fit together', 'manager', 15, 28, '[]'::jsonb, false, array['business']::text[], 'none'),
+  ('tpl_default__cohort_ceo', 'tpl_default', 17, 'onboarding', 'Week-4 Cohort: CEO & Unscripted', 'See the business and leadership up close', 'hr', 22, 28, '[]'::jsonb, false, array['business', 'people']::text[], 'none'),
+  ('tpl_default__go_live', 'tpl_default', 18, 'onboarding', 'Go-Live, Certification & Welcome Kit', 'You are ready to work independently', 'manager', 30, 30, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
+  ('tpl_default__survey30', 'tpl_default', 19, 'post', '30-Day Experience Survey', 'Tell us how your first 30 days went', 'joiner', 31, 35, '[]'::jsonb, false, array['survey']::text[], 'none'),
+  ('tpl_default__skip_level', 'tpl_default', 20, 'post', 'Skip-Level & Role Alignment Dialogues', 'Two-way talks on your role and growth with manager & skip level', 'manager', 45, 45, '[]'::jsonb, false, array['people', 'role']::text[], 'confirm'),
+  ('tpl_default__milestone90', 'tpl_default', 21, 'post', '90-Day Milestone Check (People Partner)', 'Review progress, role clarity and next steps', 'hr', 90, 90, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
+  ('tpl_default__survey90', 'tpl_default', 22, 'post', '90-Day Experience Survey', 'Tell us how your first 90 days went', 'joiner', 91, 95, '[]'::jsonb, false, array['survey']::text[], 'none'),
+  ('tpl_tech__joining_docs', 'tpl_tech', 1, 'pre', 'Joining Documentation', 'Complete your pre-joining formalities by uploading the required documents on the HRMS portal', 'joiner', -14, -7, '[]'::jsonb, true, array['compliance']::text[], 'hr_verify'),
+  ('tpl_tech__welcome_email', 'tpl_tech', 2, 'pre', 'Welcome Email', 'Your Day-1 plan, timing, venue and documents', 'hr', -7, -5, '[]'::jsonb, false, array['people']::text[], 'none'),
+  ('tpl_tech__manager_brief', 'tpl_tech', 3, 'pre', 'Manager Brief', 'Your manager gets ready with your first projects', 'manager', -10, -3, '[]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_tech__success_measures', 'tpl_tech', 4, 'pre', 'Success Measures Defined', 'Your manager defines what success looks like', 'manager', -10, -3, '[]'::jsonb, false, array['role', 'impact']::text[], 'none'),
+  ('tpl_tech__mgr_buddy_calls', 'tpl_tech', 5, 'pre', 'Manager & Buddy Calls', 'A hello from your manager and buddy', 'manager', -5, -2, '[]'::jsonb, false, array['people']::text[], 'confirm'),
+  ('tpl_tech__readiness', 'tpl_tech', 6, 'pre', 'Pre-Joining Readiness', 'Laptop, access, seat and joining kit ready', 'it', -5, -1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, true, array['readiness']::text[], 'none'),
+  ('tpl_tech__welcome_essentials', 'tpl_tech', 7, 'onboarding', 'Welcome & Joining Essentials', 'Paperwork and joining formalities', 'hr', 1, 1, '[]'::jsonb, false, array['people']::text[], 'none'),
+  ('tpl_tech__business_orientation', 'tpl_tech', 8, 'onboarding', 'Business Orientation', 'Company overview, policies and code of conduct', 'hr', 1, 1, '[{"title":"Code of conduct","doc_id":"doc_conduct"},{"title":"Leave policy summary","doc_id":"doc_leave"}]'::jsonb, true, array['business', 'compliance']::text[], 'quiz_ack'),
+  ('tpl_tech__workspace_setup', 'tpl_tech', 9, 'onboarding', 'Workspace & Systems Setup', 'Laptop, tools and system access', 'it', 1, 1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_tech__buddy_lunch', 'tpl_tech', 10, 'onboarding', 'Meet Your Buddy & Team Lunch', 'Your first friends at AceVector', 'buddy', 1, 1, '[]'::jsonb, false, array['people']::text[], 'confirm'),
+  ('tpl_tech__support_directory', 'tpl_tech', 11, 'onboarding', 'Employee Support Directory', 'Who to reach for HR, Admin, IT and more', 'joiner', 1, 1, '[{"title":"Employee support directory","doc_id":"doc_support"}]'::jsonb, false, array['people']::text[], 'quiz'),
+  ('tpl_tech__posh_pii', 'tpl_tech', 12, 'onboarding', 'POSH & PII Training', 'A safe workplace and careful data handling', 'joiner', 1, 7, '[{"title":"POSH overview","doc_id":"doc_posh"},{"title":"PII & data handling","doc_id":"doc_pii"}]'::jsonb, true, array['compliance', 'posh', 'pii']::text[], 'quiz_ack'),
   ('tpl_tech__job_training', 'tpl_tech', 13, 'onboarding', 'Technical Training: dev setup, codebase & code review', 'Set up your dev environment, ship a starter PR and learn our code-review norms.', 'joiner', 2, 5, '[{"title":"Technology learning path","doc_id":"doc_learn_tech"}]'::jsonb, false, array['role']::text[], 'quiz'),
-  ('tpl_tech__kra', 'tpl_tech', 14, 'onboarding', 'Performance & Success Alignment (KRA)', 'Agree your KRAs and goals for the first 90 days with your manager.', 'manager', 13, 16, '[]'::jsonb, true, array['role', 'impact']::text[], 'confirm'),
-  ('tpl_tech__role_shadowing', 'tpl_tech', 15, 'onboarding', 'Role Shadowing & Guided Practice', 'Shadow a teammate, then do the work with them watching.', 'buddy', 17, 28, '[]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_tech__functional_overview', 'tpl_tech', 16, 'onboarding', 'Functional Business Overview', 'How each function works and how yours connects to them.', 'manager', 15, 28, '[]'::jsonb, false, array['business']::text[], 'none'),
-  ('tpl_tech__cohort_ceo', 'tpl_tech', 17, 'onboarding', 'Week-4 Cohort: CEO & Unscripted', 'Meet the CEO and your joining cohort. Ask anything.', 'hr', 22, 28, '[]'::jsonb, false, array['business', 'people']::text[], 'none'),
-  ('tpl_tech__go_live', 'tpl_tech', 18, 'onboarding', 'Go-Live, Certification & Welcome Kit', 'You take full ownership of your first piece of work and get your welcome kit.', 'manager', 30, 30, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
-  ('tpl_tech__survey30', 'tpl_tech', 19, 'post', '30-Day Experience Survey', 'Five minutes: how did your first month go?', 'joiner', 31, 35, '[]'::jsonb, false, array['survey']::text[], 'none'),
-  ('tpl_tech__skip_level', 'tpl_tech', 20, 'post', 'Skip-Level & Role Alignment Dialogues', 'Conversation with your manager''s manager about your role and growth.', 'manager', 45, 45, '[]'::jsonb, false, array['people', 'role']::text[], 'confirm'),
-  ('tpl_tech__milestone90', 'tpl_tech', 21, 'post', '90-Day Milestone Check with People Partner', 'Review your 90 days with your People Partner: what worked, what''s next.', 'hr', 90, 90, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
-  ('tpl_tech__survey90', 'tpl_tech', 22, 'post', '90-Day Experience Survey', 'Tell us about your full onboarding experience.', 'joiner', 91, 95, '[]'::jsonb, false, array['survey']::text[], 'none'),
-  ('tpl_hr__joining_docs', 'tpl_hr', 1, 'pre', 'Joining Documentation', 'Upload your ID, address proof, education and previous-employment documents on HRMS.', 'joiner', -14, -7, '[]'::jsonb, true, array['compliance']::text[], 'hr_verify'),
-  ('tpl_hr__welcome_email', 'tpl_hr', 2, 'pre', 'Welcome Email', 'HR sends your Day-1 plan: timing, venue, who to ask for, documents to bring.', 'hr', -7, -5, '[]'::jsonb, false, array['people']::text[], 'none'),
-  ('tpl_hr__manager_brief', 'tpl_hr', 3, 'pre', 'Manager Brief', 'Your manager prepares your first projects so Week 1 has real work in it.', 'manager', -10, -3, '[]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_hr__success_measures', 'tpl_hr', 4, 'pre', 'Success Measures Defined', 'Your manager writes down what success looks like at Day 30, 60 and 90.', 'manager', -10, -3, '[]'::jsonb, false, array['role', 'impact']::text[], 'none'),
-  ('tpl_hr__mgr_buddy_calls', 'tpl_hr', 5, 'pre', 'Manager & Buddy Calls', 'A short call with your manager and your buddy before you join.', 'manager', -5, -2, '[]'::jsonb, false, array['people']::text[], 'confirm'),
-  ('tpl_hr__readiness', 'tpl_hr', 6, 'pre', 'Pre-Joining Readiness', 'Laptop, access, seat and joining kit are ready before you arrive.', 'it', -5, -1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, true, array['readiness']::text[], 'none'),
-  ('tpl_hr__welcome_essentials', 'tpl_hr', 7, 'onboarding', 'Welcome & Joining Essentials', 'Welcome session, ID card, payroll and benefits enrolment.', 'hr', 1, 1, '[]'::jsonb, false, array['people']::text[], 'none'),
-  ('tpl_hr__business_orientation', 'tpl_hr', 8, 'onboarding', 'Business Orientation', 'Company overview, policies and code of conduct.', 'hr', 1, 1, '[{"title":"Code of conduct","doc_id":"doc_conduct"},{"title":"Leave policy summary","doc_id":"doc_leave"}]'::jsonb, true, array['business', 'compliance']::text[], 'quiz_ack'),
-  ('tpl_hr__workspace_setup', 'tpl_hr', 9, 'onboarding', 'Workspace & Systems Setup', 'Log in to email, Slack, HRMS and your team tools.', 'it', 1, 1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_hr__buddy_lunch', 'tpl_hr', 10, 'onboarding', 'Meet Your Buddy & Team Lunch', 'Lunch with your team; your buddy walks you through how things really work.', 'buddy', 1, 1, '[]'::jsonb, false, array['people']::text[], 'confirm'),
-  ('tpl_hr__support_directory', 'tpl_hr', 11, 'onboarding', 'Employee Support Directory', 'Know who to ask for IT, payroll, facilities and HR.', 'joiner', 1, 1, '[{"title":"Employee support directory","doc_id":"doc_support"}]'::jsonb, false, array['people']::text[], 'quiz'),
-  ('tpl_hr__posh_pii', 'tpl_hr', 12, 'onboarding', 'POSH & PII Training', 'Mandatory e-learning on prevention of sexual harassment and handling personal data. ~90 minutes.', 'joiner', 1, 7, '[{"title":"POSH overview","doc_id":"doc_posh"},{"title":"PII & data handling","doc_id":"doc_pii"}]'::jsonb, true, array['compliance', 'posh', 'pii']::text[], 'quiz_ack'),
-  ('tpl_hr__job_training', 'tpl_hr', 13, 'onboarding', 'Job-Specific Training', 'Hands-on training on the tools and processes of your role.', 'joiner', 2, 5, '[{"title":"HR learning path","doc_id":"doc_learn_hr"}]'::jsonb, false, array['role']::text[], 'quiz'),
-  ('tpl_hr__kra', 'tpl_hr', 14, 'onboarding', 'Performance & Success Alignment (KRA)', 'Agree your KRAs and goals for the first 90 days with your manager.', 'manager', 13, 16, '[]'::jsonb, true, array['role', 'impact']::text[], 'confirm'),
-  ('tpl_hr__role_shadowing', 'tpl_hr', 15, 'onboarding', 'Role Shadowing & Guided Practice', 'Shadow a teammate, then do the work with them watching.', 'buddy', 17, 28, '[]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_hr__functional_overview', 'tpl_hr', 16, 'onboarding', 'Functional Business Overview', 'How each function works and how yours connects to them.', 'manager', 15, 28, '[]'::jsonb, false, array['business']::text[], 'none'),
-  ('tpl_hr__cohort_ceo', 'tpl_hr', 17, 'onboarding', 'Week-4 Cohort: CEO & Unscripted', 'Meet the CEO and your joining cohort. Ask anything.', 'hr', 22, 28, '[]'::jsonb, false, array['business', 'people']::text[], 'none'),
-  ('tpl_hr__go_live', 'tpl_hr', 18, 'onboarding', 'Go-Live, Certification & Welcome Kit', 'You take full ownership of your first piece of work and get your welcome kit.', 'manager', 30, 30, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
-  ('tpl_hr__survey30', 'tpl_hr', 19, 'post', '30-Day Experience Survey', 'Five minutes: how did your first month go?', 'joiner', 31, 35, '[]'::jsonb, false, array['survey']::text[], 'none'),
-  ('tpl_hr__skip_level', 'tpl_hr', 20, 'post', 'Skip-Level & Role Alignment Dialogues', 'Conversation with your manager''s manager about your role and growth.', 'manager', 45, 45, '[]'::jsonb, false, array['people', 'role']::text[], 'confirm'),
-  ('tpl_hr__milestone90', 'tpl_hr', 21, 'post', '90-Day Milestone Check with People Partner', 'Review your 90 days with your People Partner: what worked, what''s next.', 'hr', 90, 90, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
-  ('tpl_hr__survey90', 'tpl_hr', 22, 'post', '90-Day Experience Survey', 'Tell us about your full onboarding experience.', 'joiner', 91, 95, '[]'::jsonb, false, array['survey']::text[], 'none'),
+  ('tpl_tech__kra', 'tpl_tech', 14, 'onboarding', 'Performance & Success Alignment (KRA)', 'Agree your goals with your manager', 'manager', 13, 16, '[]'::jsonb, true, array['role', 'impact']::text[], 'joiner_confirm'),
+  ('tpl_tech__role_shadowing', 'tpl_tech', 15, 'onboarding', 'Role Shadowing & Guided Practice', 'Watch, try, then get feedback', 'buddy', 17, 28, '[]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_tech__functional_overview', 'tpl_tech', 16, 'onboarding', 'Functional Business Overview', 'How our business and products fit together', 'manager', 15, 28, '[]'::jsonb, false, array['business']::text[], 'none'),
+  ('tpl_tech__cohort_ceo', 'tpl_tech', 17, 'onboarding', 'Week-4 Cohort: CEO & Unscripted', 'See the business and leadership up close', 'hr', 22, 28, '[]'::jsonb, false, array['business', 'people']::text[], 'none'),
+  ('tpl_tech__go_live', 'tpl_tech', 18, 'onboarding', 'Go-Live, Certification & Welcome Kit', 'You are ready to work independently', 'manager', 30, 30, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
+  ('tpl_tech__survey30', 'tpl_tech', 19, 'post', '30-Day Experience Survey', 'Tell us how your first 30 days went', 'joiner', 31, 35, '[]'::jsonb, false, array['survey']::text[], 'none'),
+  ('tpl_tech__skip_level', 'tpl_tech', 20, 'post', 'Skip-Level & Role Alignment Dialogues', 'Two-way talks on your role and growth with manager & skip level', 'manager', 45, 45, '[]'::jsonb, false, array['people', 'role']::text[], 'confirm'),
+  ('tpl_tech__milestone90', 'tpl_tech', 21, 'post', '90-Day Milestone Check (People Partner)', 'Review progress, role clarity and next steps', 'hr', 90, 90, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
+  ('tpl_tech__survey90', 'tpl_tech', 22, 'post', '90-Day Experience Survey', 'Tell us how your first 90 days went', 'joiner', 91, 95, '[]'::jsonb, false, array['survey']::text[], 'none'),
+  ('tpl_hr__joining_docs', 'tpl_hr', 1, 'pre', 'Joining Documentation', 'Complete your pre-joining formalities by uploading the required documents on the HRMS portal', 'joiner', -14, -7, '[]'::jsonb, true, array['compliance']::text[], 'hr_verify'),
+  ('tpl_hr__welcome_email', 'tpl_hr', 2, 'pre', 'Welcome Email', 'Your Day-1 plan, timing, venue and documents', 'hr', -7, -5, '[]'::jsonb, false, array['people']::text[], 'none'),
+  ('tpl_hr__manager_brief', 'tpl_hr', 3, 'pre', 'Manager Brief', 'Your manager gets ready with your first projects', 'manager', -10, -3, '[]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_hr__success_measures', 'tpl_hr', 4, 'pre', 'Success Measures Defined', 'Your manager defines what success looks like', 'manager', -10, -3, '[]'::jsonb, false, array['role', 'impact']::text[], 'none'),
+  ('tpl_hr__mgr_buddy_calls', 'tpl_hr', 5, 'pre', 'Manager & Buddy Calls', 'A hello from your manager and buddy', 'manager', -5, -2, '[]'::jsonb, false, array['people']::text[], 'confirm'),
+  ('tpl_hr__readiness', 'tpl_hr', 6, 'pre', 'Pre-Joining Readiness', 'Laptop, access, seat and joining kit ready', 'it', -5, -1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, true, array['readiness']::text[], 'none'),
+  ('tpl_hr__welcome_essentials', 'tpl_hr', 7, 'onboarding', 'Welcome & Joining Essentials', 'Paperwork and joining formalities', 'hr', 1, 1, '[]'::jsonb, false, array['people']::text[], 'none'),
+  ('tpl_hr__business_orientation', 'tpl_hr', 8, 'onboarding', 'Business Orientation', 'Company overview, policies and code of conduct', 'hr', 1, 1, '[{"title":"Code of conduct","doc_id":"doc_conduct"},{"title":"Leave policy summary","doc_id":"doc_leave"}]'::jsonb, true, array['business', 'compliance']::text[], 'quiz_ack'),
+  ('tpl_hr__workspace_setup', 'tpl_hr', 9, 'onboarding', 'Workspace & Systems Setup', 'Laptop, tools and system access', 'it', 1, 1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_hr__buddy_lunch', 'tpl_hr', 10, 'onboarding', 'Meet Your Buddy & Team Lunch', 'Your first friends at AceVector', 'buddy', 1, 1, '[]'::jsonb, false, array['people']::text[], 'confirm'),
+  ('tpl_hr__support_directory', 'tpl_hr', 11, 'onboarding', 'Employee Support Directory', 'Who to reach for HR, Admin, IT and more', 'joiner', 1, 1, '[{"title":"Employee support directory","doc_id":"doc_support"}]'::jsonb, false, array['people']::text[], 'quiz'),
+  ('tpl_hr__posh_pii', 'tpl_hr', 12, 'onboarding', 'POSH & PII Training', 'A safe workplace and careful data handling', 'joiner', 1, 7, '[{"title":"POSH overview","doc_id":"doc_posh"},{"title":"PII & data handling","doc_id":"doc_pii"}]'::jsonb, true, array['compliance', 'posh', 'pii']::text[], 'quiz_ack'),
+  ('tpl_hr__job_training', 'tpl_hr', 13, 'onboarding', 'Job-Specific Training', 'Learn your role, step by step', 'joiner', 2, 5, '[{"title":"HR learning path","doc_id":"doc_learn_hr"}]'::jsonb, false, array['role']::text[], 'quiz'),
+  ('tpl_hr__kra', 'tpl_hr', 14, 'onboarding', 'Performance & Success Alignment (KRA)', 'Agree your goals with your manager', 'manager', 13, 16, '[]'::jsonb, true, array['role', 'impact']::text[], 'joiner_confirm'),
+  ('tpl_hr__role_shadowing', 'tpl_hr', 15, 'onboarding', 'Role Shadowing & Guided Practice', 'Watch, try, then get feedback', 'buddy', 17, 28, '[]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_hr__functional_overview', 'tpl_hr', 16, 'onboarding', 'Functional Business Overview', 'How our business and products fit together', 'manager', 15, 28, '[]'::jsonb, false, array['business']::text[], 'none'),
+  ('tpl_hr__cohort_ceo', 'tpl_hr', 17, 'onboarding', 'Week-4 Cohort: CEO & Unscripted', 'See the business and leadership up close', 'hr', 22, 28, '[]'::jsonb, false, array['business', 'people']::text[], 'none'),
+  ('tpl_hr__go_live', 'tpl_hr', 18, 'onboarding', 'Go-Live, Certification & Welcome Kit', 'You are ready to work independently', 'manager', 30, 30, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
+  ('tpl_hr__survey30', 'tpl_hr', 19, 'post', '30-Day Experience Survey', 'Tell us how your first 30 days went', 'joiner', 31, 35, '[]'::jsonb, false, array['survey']::text[], 'none'),
+  ('tpl_hr__skip_level', 'tpl_hr', 20, 'post', 'Skip-Level & Role Alignment Dialogues', 'Two-way talks on your role and growth with manager & skip level', 'manager', 45, 45, '[]'::jsonb, false, array['people', 'role']::text[], 'confirm'),
+  ('tpl_hr__milestone90', 'tpl_hr', 21, 'post', '90-Day Milestone Check (People Partner)', 'Review progress, role clarity and next steps', 'hr', 90, 90, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
+  ('tpl_hr__survey90', 'tpl_hr', 22, 'post', '90-Day Experience Survey', 'Tell us how your first 90 days went', 'joiner', 91, 95, '[]'::jsonb, false, array['survey']::text[], 'none'),
   ('tpl_hr__hr_tools', 'tpl_hr', 23, 'onboarding', 'HRMS & ATS Tools Training', 'Hands-on with our HRMS and applicant-tracking system.', 'joiner', 2, 5, '[{"title":"HR learning path","doc_id":"doc_learn_hr"}]'::jsonb, false, array['role']::text[], 'quiz'),
   ('tpl_hr__hr_data_signoff', 'tpl_hr', 24, 'onboarding', 'Employee Data Access & Confidentiality Sign-off', 'HR sees personal data: read and sign the confidentiality undertaking.', 'joiner', 1, 5, '[{"title":"PII & data handling","doc_id":"doc_pii"}]'::jsonb, true, array['compliance', 'pii']::text[], 'quiz_ack'),
   ('tpl_hr__hr_labour_law', 'tpl_hr', 25, 'onboarding', 'Labour Law & Statutory Compliance Basics', 'PF, ESI, gratuity, Shops & Establishments — the basics every HR person needs.', 'joiner', 3, 10, '[{"title":"Labour law & statutory basics","doc_id":"doc_labour"}]'::jsonb, true, array['compliance', 'business']::text[], 'quiz_ack'),
   ('tpl_hr__hr_project', 'tpl_hr', 26, 'post', 'People-Ops Improvement Project', 'Own one small improvement end-to-end and present it at your 90-day check.', 'joiner', 50, 88, '[]'::jsonb, false, array['impact']::text[], 'none'),
-  ('tpl_cs__joining_docs', 'tpl_cs', 1, 'pre', 'Joining Documentation', 'Upload your ID, address proof, education and previous-employment documents on HRMS.', 'joiner', -14, -7, '[]'::jsonb, true, array['compliance']::text[], 'hr_verify'),
-  ('tpl_cs__welcome_email', 'tpl_cs', 2, 'pre', 'Welcome Email', 'HR sends your Day-1 plan: timing, venue, who to ask for, documents to bring.', 'hr', -7, -5, '[]'::jsonb, false, array['people']::text[], 'none'),
-  ('tpl_cs__manager_brief', 'tpl_cs', 3, 'pre', 'Manager Brief', 'Your manager prepares your first projects so Week 1 has real work in it.', 'manager', -10, -3, '[]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_cs__success_measures', 'tpl_cs', 4, 'pre', 'Success Measures Defined', 'Your manager writes down what success looks like at Day 30, 60 and 90.', 'manager', -10, -3, '[]'::jsonb, false, array['role', 'impact']::text[], 'none'),
-  ('tpl_cs__mgr_buddy_calls', 'tpl_cs', 5, 'pre', 'Manager & Buddy Calls', 'A short call with your manager and your buddy before you join.', 'manager', -5, -2, '[]'::jsonb, false, array['people']::text[], 'confirm'),
-  ('tpl_cs__readiness', 'tpl_cs', 6, 'pre', 'Pre-Joining Readiness', 'Laptop, access, seat and joining kit are ready before you arrive.', 'it', -5, -1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, true, array['readiness']::text[], 'none'),
-  ('tpl_cs__welcome_essentials', 'tpl_cs', 7, 'onboarding', 'Welcome & Joining Essentials', 'Welcome session, ID card, payroll and benefits enrolment.', 'hr', 1, 1, '[]'::jsonb, false, array['people']::text[], 'none'),
-  ('tpl_cs__business_orientation', 'tpl_cs', 8, 'onboarding', 'Business Orientation', 'Company overview, policies and code of conduct.', 'hr', 1, 1, '[{"title":"Code of conduct","doc_id":"doc_conduct"},{"title":"Leave policy summary","doc_id":"doc_leave"}]'::jsonb, true, array['business', 'compliance']::text[], 'quiz_ack'),
-  ('tpl_cs__workspace_setup', 'tpl_cs', 9, 'onboarding', 'Workspace & Systems Setup', 'Log in to email, Slack, HRMS and your team tools.', 'it', 1, 1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_cs__buddy_lunch', 'tpl_cs', 10, 'onboarding', 'Meet Your Buddy & Team Lunch', 'Lunch with your team; your buddy walks you through how things really work.', 'buddy', 1, 1, '[]'::jsonb, false, array['people']::text[], 'confirm'),
-  ('tpl_cs__support_directory', 'tpl_cs', 11, 'onboarding', 'Employee Support Directory', 'Know who to ask for IT, payroll, facilities and HR.', 'joiner', 1, 1, '[{"title":"Employee support directory","doc_id":"doc_support"}]'::jsonb, false, array['people']::text[], 'quiz'),
-  ('tpl_cs__posh_pii', 'tpl_cs', 12, 'onboarding', 'POSH & PII Training', 'Mandatory e-learning on prevention of sexual harassment and handling personal data. ~90 minutes.', 'joiner', 1, 7, '[{"title":"POSH overview","doc_id":"doc_posh"},{"title":"PII & data handling","doc_id":"doc_pii"}]'::jsonb, true, array['compliance', 'posh', 'pii']::text[], 'quiz_ack'),
+  ('tpl_cs__joining_docs', 'tpl_cs', 1, 'pre', 'Joining Documentation', 'Complete your pre-joining formalities by uploading the required documents on the HRMS portal', 'joiner', -14, -7, '[]'::jsonb, true, array['compliance']::text[], 'hr_verify'),
+  ('tpl_cs__welcome_email', 'tpl_cs', 2, 'pre', 'Welcome Email', 'Your Day-1 plan, timing, venue and documents', 'hr', -7, -5, '[]'::jsonb, false, array['people']::text[], 'none'),
+  ('tpl_cs__manager_brief', 'tpl_cs', 3, 'pre', 'Manager Brief', 'Your manager gets ready with your first projects', 'manager', -10, -3, '[]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_cs__success_measures', 'tpl_cs', 4, 'pre', 'Success Measures Defined', 'Your manager defines what success looks like', 'manager', -10, -3, '[]'::jsonb, false, array['role', 'impact']::text[], 'none'),
+  ('tpl_cs__mgr_buddy_calls', 'tpl_cs', 5, 'pre', 'Manager & Buddy Calls', 'A hello from your manager and buddy', 'manager', -5, -2, '[]'::jsonb, false, array['people']::text[], 'confirm'),
+  ('tpl_cs__readiness', 'tpl_cs', 6, 'pre', 'Pre-Joining Readiness', 'Laptop, access, seat and joining kit ready', 'it', -5, -1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, true, array['readiness']::text[], 'none'),
+  ('tpl_cs__welcome_essentials', 'tpl_cs', 7, 'onboarding', 'Welcome & Joining Essentials', 'Paperwork and joining formalities', 'hr', 1, 1, '[]'::jsonb, false, array['people']::text[], 'none'),
+  ('tpl_cs__business_orientation', 'tpl_cs', 8, 'onboarding', 'Business Orientation', 'Company overview, policies and code of conduct', 'hr', 1, 1, '[{"title":"Code of conduct","doc_id":"doc_conduct"},{"title":"Leave policy summary","doc_id":"doc_leave"}]'::jsonb, true, array['business', 'compliance']::text[], 'quiz_ack'),
+  ('tpl_cs__workspace_setup', 'tpl_cs', 9, 'onboarding', 'Workspace & Systems Setup', 'Laptop, tools and system access', 'it', 1, 1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_cs__buddy_lunch', 'tpl_cs', 10, 'onboarding', 'Meet Your Buddy & Team Lunch', 'Your first friends at AceVector', 'buddy', 1, 1, '[]'::jsonb, false, array['people']::text[], 'confirm'),
+  ('tpl_cs__support_directory', 'tpl_cs', 11, 'onboarding', 'Employee Support Directory', 'Who to reach for HR, Admin, IT and more', 'joiner', 1, 1, '[{"title":"Employee support directory","doc_id":"doc_support"}]'::jsonb, false, array['people']::text[], 'quiz'),
+  ('tpl_cs__posh_pii', 'tpl_cs', 12, 'onboarding', 'POSH & PII Training', 'A safe workplace and careful data handling', 'joiner', 1, 7, '[{"title":"POSH overview","doc_id":"doc_posh"},{"title":"PII & data handling","doc_id":"doc_pii"}]'::jsonb, true, array['compliance', 'posh', 'pii']::text[], 'quiz_ack'),
   ('tpl_cs__job_training', 'tpl_cs', 13, 'onboarding', 'Customer Success Playbook Training', 'Customer lifecycle, CRM hygiene, escalation paths.', 'joiner', 2, 5, '[{"title":"Customer Success learning path","doc_id":"doc_learn_cs"}]'::jsonb, false, array['role']::text[], 'quiz'),
-  ('tpl_cs__kra', 'tpl_cs', 14, 'onboarding', 'Performance & Success Alignment (KRA)', 'Agree your KRAs and goals for the first 90 days with your manager.', 'manager', 13, 16, '[]'::jsonb, true, array['role', 'impact']::text[], 'confirm'),
-  ('tpl_cs__role_shadowing', 'tpl_cs', 15, 'onboarding', 'Role Shadowing & Guided Practice', 'Shadow a teammate, then do the work with them watching.', 'buddy', 17, 28, '[]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_cs__functional_overview', 'tpl_cs', 16, 'onboarding', 'Functional Business Overview', 'How each function works and how yours connects to them.', 'manager', 15, 28, '[]'::jsonb, false, array['business']::text[], 'none'),
-  ('tpl_cs__cohort_ceo', 'tpl_cs', 17, 'onboarding', 'Week-4 Cohort: CEO & Unscripted', 'Meet the CEO and your joining cohort. Ask anything.', 'hr', 22, 28, '[]'::jsonb, false, array['business', 'people']::text[], 'none'),
-  ('tpl_cs__go_live', 'tpl_cs', 18, 'onboarding', 'Go-Live, Certification & Welcome Kit', 'You take full ownership of your first piece of work and get your welcome kit.', 'manager', 30, 30, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
-  ('tpl_cs__survey30', 'tpl_cs', 19, 'post', '30-Day Experience Survey', 'Five minutes: how did your first month go?', 'joiner', 31, 35, '[]'::jsonb, false, array['survey']::text[], 'none'),
-  ('tpl_cs__skip_level', 'tpl_cs', 20, 'post', 'Skip-Level & Role Alignment Dialogues', 'Conversation with your manager''s manager about your role and growth.', 'manager', 45, 45, '[]'::jsonb, false, array['people', 'role']::text[], 'confirm'),
-  ('tpl_cs__milestone90', 'tpl_cs', 21, 'post', '90-Day Milestone Check with People Partner', 'Review your 90 days with your People Partner: what worked, what''s next.', 'hr', 90, 90, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
-  ('tpl_cs__survey90', 'tpl_cs', 22, 'post', '90-Day Experience Survey', 'Tell us about your full onboarding experience.', 'joiner', 91, 95, '[]'::jsonb, false, array['survey']::text[], 'none'),
+  ('tpl_cs__kra', 'tpl_cs', 14, 'onboarding', 'Performance & Success Alignment (KRA)', 'Agree your goals with your manager', 'manager', 13, 16, '[]'::jsonb, true, array['role', 'impact']::text[], 'joiner_confirm'),
+  ('tpl_cs__role_shadowing', 'tpl_cs', 15, 'onboarding', 'Role Shadowing & Guided Practice', 'Watch, try, then get feedback', 'buddy', 17, 28, '[]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_cs__functional_overview', 'tpl_cs', 16, 'onboarding', 'Functional Business Overview', 'How our business and products fit together', 'manager', 15, 28, '[]'::jsonb, false, array['business']::text[], 'none'),
+  ('tpl_cs__cohort_ceo', 'tpl_cs', 17, 'onboarding', 'Week-4 Cohort: CEO & Unscripted', 'See the business and leadership up close', 'hr', 22, 28, '[]'::jsonb, false, array['business', 'people']::text[], 'none'),
+  ('tpl_cs__go_live', 'tpl_cs', 18, 'onboarding', 'Go-Live, Certification & Welcome Kit', 'You are ready to work independently', 'manager', 30, 30, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
+  ('tpl_cs__survey30', 'tpl_cs', 19, 'post', '30-Day Experience Survey', 'Tell us how your first 30 days went', 'joiner', 31, 35, '[]'::jsonb, false, array['survey']::text[], 'none'),
+  ('tpl_cs__skip_level', 'tpl_cs', 20, 'post', 'Skip-Level & Role Alignment Dialogues', 'Two-way talks on your role and growth with manager & skip level', 'manager', 45, 45, '[]'::jsonb, false, array['people', 'role']::text[], 'confirm'),
+  ('tpl_cs__milestone90', 'tpl_cs', 21, 'post', '90-Day Milestone Check (People Partner)', 'Review progress, role clarity and next steps', 'hr', 90, 90, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
+  ('tpl_cs__survey90', 'tpl_cs', 22, 'post', '90-Day Experience Survey', 'Tell us how your first 90 days went', 'joiner', 91, 95, '[]'::jsonb, false, array['survey']::text[], 'none'),
   ('tpl_cs__cs_product', 'tpl_cs', 23, 'onboarding', 'Product Training', 'Demo-level knowledge of the product you support.', 'joiner', 2, 8, '[{"title":"Customer Success learning path","doc_id":"doc_learn_cs"}]'::jsonb, false, array['role', 'business']::text[], 'quiz'),
   ('tpl_cs__cs_accounts', 'tpl_cs', 24, 'post', 'Own Your First Customer Accounts', 'Take over a small book of accounts with your buddy as backup.', 'joiner', 35, 60, '[]'::jsonb, false, array['impact', 'role']::text[], 'none'),
-  ('tpl_product__joining_docs', 'tpl_product', 1, 'pre', 'Joining Documentation', 'Upload your ID, address proof, education and previous-employment documents on HRMS.', 'joiner', -14, -7, '[]'::jsonb, true, array['compliance']::text[], 'hr_verify'),
-  ('tpl_product__welcome_email', 'tpl_product', 2, 'pre', 'Welcome Email', 'HR sends your Day-1 plan: timing, venue, who to ask for, documents to bring.', 'hr', -7, -5, '[]'::jsonb, false, array['people']::text[], 'none'),
-  ('tpl_product__manager_brief', 'tpl_product', 3, 'pre', 'Manager Brief', 'Your manager prepares your first projects so Week 1 has real work in it.', 'manager', -10, -3, '[]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_product__success_measures', 'tpl_product', 4, 'pre', 'Success Measures Defined', 'Your manager writes down what success looks like at Day 30, 60 and 90.', 'manager', -10, -3, '[]'::jsonb, false, array['role', 'impact']::text[], 'none'),
-  ('tpl_product__mgr_buddy_calls', 'tpl_product', 5, 'pre', 'Manager & Buddy Calls', 'A short call with your manager and your buddy before you join.', 'manager', -5, -2, '[]'::jsonb, false, array['people']::text[], 'confirm'),
-  ('tpl_product__readiness', 'tpl_product', 6, 'pre', 'Pre-Joining Readiness', 'Laptop, access, seat and joining kit are ready before you arrive.', 'it', -5, -1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, true, array['readiness']::text[], 'none'),
-  ('tpl_product__welcome_essentials', 'tpl_product', 7, 'onboarding', 'Welcome & Joining Essentials', 'Welcome session, ID card, payroll and benefits enrolment.', 'hr', 1, 1, '[]'::jsonb, false, array['people']::text[], 'none'),
-  ('tpl_product__business_orientation', 'tpl_product', 8, 'onboarding', 'Business Orientation', 'Company overview, policies and code of conduct.', 'hr', 1, 1, '[{"title":"Code of conduct","doc_id":"doc_conduct"},{"title":"Leave policy summary","doc_id":"doc_leave"}]'::jsonb, true, array['business', 'compliance']::text[], 'quiz_ack'),
-  ('tpl_product__workspace_setup', 'tpl_product', 9, 'onboarding', 'Workspace & Systems Setup', 'Log in to email, Slack, HRMS and your team tools.', 'it', 1, 1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_product__buddy_lunch', 'tpl_product', 10, 'onboarding', 'Meet Your Buddy & Team Lunch', 'Lunch with your team; your buddy walks you through how things really work.', 'buddy', 1, 1, '[]'::jsonb, false, array['people']::text[], 'confirm'),
-  ('tpl_product__support_directory', 'tpl_product', 11, 'onboarding', 'Employee Support Directory', 'Know who to ask for IT, payroll, facilities and HR.', 'joiner', 1, 1, '[{"title":"Employee support directory","doc_id":"doc_support"}]'::jsonb, false, array['people']::text[], 'quiz'),
-  ('tpl_product__posh_pii', 'tpl_product', 12, 'onboarding', 'POSH & PII Training', 'Mandatory e-learning on prevention of sexual harassment and handling personal data. ~90 minutes.', 'joiner', 1, 7, '[{"title":"POSH overview","doc_id":"doc_posh"},{"title":"PII & data handling","doc_id":"doc_pii"}]'::jsonb, true, array['compliance', 'posh', 'pii']::text[], 'quiz_ack'),
+  ('tpl_product__joining_docs', 'tpl_product', 1, 'pre', 'Joining Documentation', 'Complete your pre-joining formalities by uploading the required documents on the HRMS portal', 'joiner', -14, -7, '[]'::jsonb, true, array['compliance']::text[], 'hr_verify'),
+  ('tpl_product__welcome_email', 'tpl_product', 2, 'pre', 'Welcome Email', 'Your Day-1 plan, timing, venue and documents', 'hr', -7, -5, '[]'::jsonb, false, array['people']::text[], 'none'),
+  ('tpl_product__manager_brief', 'tpl_product', 3, 'pre', 'Manager Brief', 'Your manager gets ready with your first projects', 'manager', -10, -3, '[]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_product__success_measures', 'tpl_product', 4, 'pre', 'Success Measures Defined', 'Your manager defines what success looks like', 'manager', -10, -3, '[]'::jsonb, false, array['role', 'impact']::text[], 'none'),
+  ('tpl_product__mgr_buddy_calls', 'tpl_product', 5, 'pre', 'Manager & Buddy Calls', 'A hello from your manager and buddy', 'manager', -5, -2, '[]'::jsonb, false, array['people']::text[], 'confirm'),
+  ('tpl_product__readiness', 'tpl_product', 6, 'pre', 'Pre-Joining Readiness', 'Laptop, access, seat and joining kit ready', 'it', -5, -1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, true, array['readiness']::text[], 'none'),
+  ('tpl_product__welcome_essentials', 'tpl_product', 7, 'onboarding', 'Welcome & Joining Essentials', 'Paperwork and joining formalities', 'hr', 1, 1, '[]'::jsonb, false, array['people']::text[], 'none'),
+  ('tpl_product__business_orientation', 'tpl_product', 8, 'onboarding', 'Business Orientation', 'Company overview, policies and code of conduct', 'hr', 1, 1, '[{"title":"Code of conduct","doc_id":"doc_conduct"},{"title":"Leave policy summary","doc_id":"doc_leave"}]'::jsonb, true, array['business', 'compliance']::text[], 'quiz_ack'),
+  ('tpl_product__workspace_setup', 'tpl_product', 9, 'onboarding', 'Workspace & Systems Setup', 'Laptop, tools and system access', 'it', 1, 1, '[{"title":"IT access guide","doc_id":"doc_it"}]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_product__buddy_lunch', 'tpl_product', 10, 'onboarding', 'Meet Your Buddy & Team Lunch', 'Your first friends at AceVector', 'buddy', 1, 1, '[]'::jsonb, false, array['people']::text[], 'confirm'),
+  ('tpl_product__support_directory', 'tpl_product', 11, 'onboarding', 'Employee Support Directory', 'Who to reach for HR, Admin, IT and more', 'joiner', 1, 1, '[{"title":"Employee support directory","doc_id":"doc_support"}]'::jsonb, false, array['people']::text[], 'quiz'),
+  ('tpl_product__posh_pii', 'tpl_product', 12, 'onboarding', 'POSH & PII Training', 'A safe workplace and careful data handling', 'joiner', 1, 7, '[{"title":"POSH overview","doc_id":"doc_posh"},{"title":"PII & data handling","doc_id":"doc_pii"}]'::jsonb, true, array['compliance', 'posh', 'pii']::text[], 'quiz_ack'),
   ('tpl_product__job_training', 'tpl_product', 13, 'onboarding', 'Product Tools Training: analytics, Jira & design reviews', 'Get access to the analytics stack, learn the Jira workflow and sit in on a design review.', 'joiner', 2, 5, '[{"title":"Product learning path","doc_id":"doc_learn_product"}]'::jsonb, false, array['role']::text[], 'quiz'),
-  ('tpl_product__kra', 'tpl_product', 14, 'onboarding', 'Performance & Success Alignment (KRA)', 'Agree your KRAs and goals for the first 90 days with your manager.', 'manager', 13, 16, '[]'::jsonb, true, array['role', 'impact']::text[], 'confirm'),
-  ('tpl_product__role_shadowing', 'tpl_product', 15, 'onboarding', 'Role Shadowing & Guided Practice', 'Shadow a teammate, then do the work with them watching.', 'buddy', 17, 28, '[]'::jsonb, false, array['role']::text[], 'none'),
-  ('tpl_product__functional_overview', 'tpl_product', 16, 'onboarding', 'Functional Business Overview', 'How each function works and how yours connects to them.', 'manager', 15, 28, '[]'::jsonb, false, array['business']::text[], 'none'),
-  ('tpl_product__cohort_ceo', 'tpl_product', 17, 'onboarding', 'Week-4 Cohort: CEO & Unscripted', 'Meet the CEO and your joining cohort. Ask anything.', 'hr', 22, 28, '[]'::jsonb, false, array['business', 'people']::text[], 'none'),
-  ('tpl_product__go_live', 'tpl_product', 18, 'onboarding', 'Go-Live, Certification & Welcome Kit', 'You take full ownership of your first piece of work and get your welcome kit.', 'manager', 30, 30, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
-  ('tpl_product__survey30', 'tpl_product', 19, 'post', '30-Day Experience Survey', 'Five minutes: how did your first month go?', 'joiner', 31, 35, '[]'::jsonb, false, array['survey']::text[], 'none'),
-  ('tpl_product__skip_level', 'tpl_product', 20, 'post', 'Skip-Level & Role Alignment Dialogues', 'Conversation with your manager''s manager about your role and growth.', 'manager', 45, 45, '[]'::jsonb, false, array['people', 'role']::text[], 'confirm'),
-  ('tpl_product__milestone90', 'tpl_product', 21, 'post', '90-Day Milestone Check with People Partner', 'Review your 90 days with your People Partner: what worked, what''s next.', 'hr', 90, 90, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
-  ('tpl_product__survey90', 'tpl_product', 22, 'post', '90-Day Experience Survey', 'Tell us about your full onboarding experience.', 'joiner', 91, 95, '[]'::jsonb, false, array['survey']::text[], 'none'),
+  ('tpl_product__kra', 'tpl_product', 14, 'onboarding', 'Performance & Success Alignment (KRA)', 'Agree your goals with your manager', 'manager', 13, 16, '[]'::jsonb, true, array['role', 'impact']::text[], 'joiner_confirm'),
+  ('tpl_product__role_shadowing', 'tpl_product', 15, 'onboarding', 'Role Shadowing & Guided Practice', 'Watch, try, then get feedback', 'buddy', 17, 28, '[]'::jsonb, false, array['role']::text[], 'none'),
+  ('tpl_product__functional_overview', 'tpl_product', 16, 'onboarding', 'Functional Business Overview', 'How our business and products fit together', 'manager', 15, 28, '[]'::jsonb, false, array['business']::text[], 'none'),
+  ('tpl_product__cohort_ceo', 'tpl_product', 17, 'onboarding', 'Week-4 Cohort: CEO & Unscripted', 'See the business and leadership up close', 'hr', 22, 28, '[]'::jsonb, false, array['business', 'people']::text[], 'none'),
+  ('tpl_product__go_live', 'tpl_product', 18, 'onboarding', 'Go-Live, Certification & Welcome Kit', 'You are ready to work independently', 'manager', 30, 30, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
+  ('tpl_product__survey30', 'tpl_product', 19, 'post', '30-Day Experience Survey', 'Tell us how your first 30 days went', 'joiner', 31, 35, '[]'::jsonb, false, array['survey']::text[], 'none'),
+  ('tpl_product__skip_level', 'tpl_product', 20, 'post', 'Skip-Level & Role Alignment Dialogues', 'Two-way talks on your role and growth with manager & skip level', 'manager', 45, 45, '[]'::jsonb, false, array['people', 'role']::text[], 'confirm'),
+  ('tpl_product__milestone90', 'tpl_product', 21, 'post', '90-Day Milestone Check (People Partner)', 'Review progress, role clarity and next steps', 'hr', 90, 90, '[]'::jsonb, true, array['milestone', 'impact']::text[], 'none'),
+  ('tpl_product__survey90', 'tpl_product', 22, 'post', '90-Day Experience Survey', 'Tell us how your first 90 days went', 'joiner', 91, 95, '[]'::jsonb, false, array['survey']::text[], 'none'),
   ('tpl_product__pm_roadmap', 'tpl_product', 23, 'onboarding', 'Roadmap & Metrics Walkthrough', 'Your manager walks you through the product roadmap, north-star metric and the dashboards behind it.', 'manager', 3, 6, '[{"title":"Product learning path","doc_id":"doc_learn_product"}]'::jsonb, false, array['business', 'impact']::text[], 'confirm'),
   ('tpl_product__pm_discovery', 'tpl_product', 24, 'onboarding', 'Product Discovery Shadowing', 'Shadow your buddy through one discovery cycle: problem framing, opportunity sizing, solution review.', 'buddy', 5, 12, '[]'::jsonb, false, array['role']::text[], 'confirm'),
   ('tpl_product__pm_interviews', 'tpl_product', 25, 'onboarding', 'Customer Interview Sit-in', 'Sit in on at least three customer interviews and write up the top insights.', 'joiner', 10, 20, '[]'::jsonb, false, array['role', 'business']::text[], 'none'),
@@ -172,14 +172,14 @@ insert into tasks (id, employee_id, activity_id, title, phase, owner_role, owner
   ('emp_aarav__support_directory', 'emp_aarav', 'tpl_tech__support_directory', 'Employee Support Directory', 'onboarding', 'joiner', 'emp_aarav', false, array['people']::text[], '2026-11-26', '2026-11-26', 'completed', '2026-11-26T12:00:00.000Z', 'emp_aarav', 'template', 'quiz', 'seed', '2026-11-26T12:00:00.000Z', array['doc_support']::text[], '2026-11-26T10:00:00.000Z', 900, '{"doc_support":{"s":900,"end":true}}'::jsonb, null, null, null, null),
   ('emp_aarav__posh_pii', 'emp_aarav', 'tpl_tech__posh_pii', 'POSH & PII Training', 'onboarding', 'joiner', 'emp_aarav', true, array['compliance', 'posh', 'pii']::text[], '2026-11-26', '2026-12-02', 'completed', '2026-12-02T12:00:00.000Z', 'emp_aarav', 'template', 'quiz_ack', 'seed', '2026-12-02T12:00:00.000Z', array['doc_posh', 'doc_pii']::text[], '2026-11-26T10:00:00.000Z', 900, '{"doc_posh":{"s":450,"end":true},"doc_pii":{"s":450,"end":true}}'::jsonb, null, null, null, null),
   ('emp_aarav__job_training', 'emp_aarav', 'tpl_tech__job_training', 'Technical Training: dev setup, codebase & code review', 'onboarding', 'joiner', 'emp_aarav', false, array['role']::text[], '2026-11-27', '2026-11-30', 'completed', '2026-11-30T12:00:00.000Z', 'emp_aarav', 'template', 'quiz', 'seed', '2026-11-30T12:00:00.000Z', array['doc_learn_tech']::text[], '2026-11-27T10:00:00.000Z', 900, '{"doc_learn_tech":{"s":900,"end":true}}'::jsonb, null, null, null, null),
-  ('emp_aarav__kra', 'emp_aarav', 'tpl_tech__kra', 'Performance & Success Alignment (KRA)', 'onboarding', 'manager', 'emp_rahul', true, array['role', 'impact']::text[], '2026-12-08', '2026-12-11', 'completed', '2026-12-11T12:00:00.000Z', 'emp_rahul', 'template', 'confirm', 'seed', '2026-12-11T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
+  ('emp_aarav__kra', 'emp_aarav', 'tpl_tech__kra', 'Performance & Success Alignment (KRA)', 'onboarding', 'manager', 'emp_rahul', true, array['role', 'impact']::text[], '2026-12-08', '2026-12-11', 'completed', '2026-12-11T12:00:00.000Z', 'emp_rahul', 'template', 'joiner_confirm', 'seed', '2026-12-11T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_aarav__role_shadowing', 'emp_aarav', 'tpl_tech__role_shadowing', 'Role Shadowing & Guided Practice', 'onboarding', 'buddy', 'emp_karan', false, array['role']::text[], '2026-12-12', '2026-12-23', 'completed', '2026-12-23T12:00:00.000Z', 'emp_karan', 'template', 'none', 'seed', '2026-12-23T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_aarav__functional_overview', 'emp_aarav', 'tpl_tech__functional_overview', 'Functional Business Overview', 'onboarding', 'manager', 'emp_rahul', false, array['business']::text[], '2026-12-10', '2026-12-23', 'completed', '2026-12-23T12:00:00.000Z', 'emp_rahul', 'template', 'none', 'seed', '2026-12-23T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_aarav__cohort_ceo', 'emp_aarav', 'tpl_tech__cohort_ceo', 'Week-4 Cohort: CEO & Unscripted', 'onboarding', 'hr', 'emp_meera', false, array['business', 'people']::text[], '2026-12-17', '2026-12-23', 'in_progress', null, 'emp_meera', 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_aarav__go_live', 'emp_aarav', 'tpl_tech__go_live', 'Go-Live, Certification & Welcome Kit', 'onboarding', 'manager', 'emp_rahul', true, array['milestone', 'impact']::text[], '2026-12-25', '2026-12-25', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_aarav__survey30', 'emp_aarav', 'tpl_tech__survey30', '30-Day Experience Survey', 'post', 'joiner', 'emp_aarav', false, array['survey']::text[], '2026-12-26', '2026-12-30', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_aarav__skip_level', 'emp_aarav', 'tpl_tech__skip_level', 'Skip-Level & Role Alignment Dialogues', 'post', 'manager', 'emp_rahul', false, array['people', 'role']::text[], '2027-01-09', '2027-01-09', 'not_started', null, null, 'template', 'confirm', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
-  ('emp_aarav__milestone90', 'emp_aarav', 'tpl_tech__milestone90', '90-Day Milestone Check with People Partner', 'post', 'hr', 'emp_meera', true, array['milestone', 'impact']::text[], '2027-02-23', '2027-02-23', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
+  ('emp_aarav__milestone90', 'emp_aarav', 'tpl_tech__milestone90', '90-Day Milestone Check (People Partner)', 'post', 'hr', 'emp_meera', true, array['milestone', 'impact']::text[], '2027-02-23', '2027-02-23', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_aarav__survey90', 'emp_aarav', 'tpl_tech__survey90', '90-Day Experience Survey', 'post', 'joiner', 'emp_aarav', false, array['survey']::text[], '2027-02-24', '2027-02-28', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_priya__joining_docs', 'emp_priya', 'tpl_tech__joining_docs', 'Joining Documentation', 'pre', 'joiner', 'emp_priya', true, array['compliance']::text[], '2026-11-22', '2026-11-29', 'completed', '2026-11-29T12:00:00.000Z', 'emp_priya', 'template', 'hr_verify', 'seed', '2026-11-29T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_priya__welcome_email', 'emp_priya', 'tpl_tech__welcome_email', 'Welcome Email', 'pre', 'hr', 'emp_meera', false, array['people']::text[], '2026-11-29', '2026-12-01', 'completed', '2026-12-01T12:00:00.000Z', 'emp_meera', 'template', 'none', 'seed', '2026-12-01T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
@@ -194,14 +194,14 @@ insert into tasks (id, employee_id, activity_id, title, phase, owner_role, owner
   ('emp_priya__support_directory', 'emp_priya', 'tpl_tech__support_directory', 'Employee Support Directory', 'onboarding', 'joiner', 'emp_priya', false, array['people']::text[], '2026-12-07', '2026-12-07', 'not_started', null, null, 'template', 'quiz', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_priya__posh_pii', 'emp_priya', 'tpl_tech__posh_pii', 'POSH & PII Training', 'onboarding', 'joiner', 'emp_priya', true, array['compliance', 'posh', 'pii']::text[], '2026-12-07', '2026-12-13', 'completed', '2026-12-13T12:00:00.000Z', 'emp_priya', 'template', 'quiz_ack', 'seed', '2026-12-13T12:00:00.000Z', array['doc_posh', 'doc_pii']::text[], '2026-12-07T10:00:00.000Z', 900, '{"doc_posh":{"s":450,"end":true},"doc_pii":{"s":450,"end":true}}'::jsonb, array['In your own words, what does “Internal Committee (IC)” mean for your day-to-day work?', 'What''s the one thing from the PII & data handling you''d explain to a new teammate?', 'If something covered by the POSH overview came up this week, what would you do and who would you contact?']::text[], 'template', null, null),
   ('emp_priya__job_training', 'emp_priya', 'tpl_tech__job_training', 'Technical Training: dev setup, codebase & code review', 'onboarding', 'joiner', 'emp_priya', false, array['role']::text[], '2026-12-08', '2026-12-11', 'in_progress', null, 'emp_priya', 'template', 'quiz', null, null, array['doc_learn_tech']::text[], '2026-12-08T10:00:00.000Z', 40, '{"doc_learn_tech":{"s":40,"end":false}}'::jsonb, null, null, null, null),
-  ('emp_priya__kra', 'emp_priya', 'tpl_tech__kra', 'Performance & Success Alignment (KRA)', 'onboarding', 'manager', 'emp_neha', true, array['role', 'impact']::text[], '2026-12-19', '2026-12-22', 'not_started', null, null, 'template', 'confirm', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
+  ('emp_priya__kra', 'emp_priya', 'tpl_tech__kra', 'Performance & Success Alignment (KRA)', 'onboarding', 'manager', 'emp_neha', true, array['role', 'impact']::text[], '2026-12-19', '2026-12-22', 'not_started', null, null, 'template', 'joiner_confirm', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_priya__role_shadowing', 'emp_priya', 'tpl_tech__role_shadowing', 'Role Shadowing & Guided Practice', 'onboarding', 'buddy', 'emp_isha', false, array['role']::text[], '2026-12-23', '2027-01-03', 'in_progress', null, 'emp_isha', 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_priya__functional_overview', 'emp_priya', 'tpl_tech__functional_overview', 'Functional Business Overview', 'onboarding', 'manager', 'emp_neha', false, array['business']::text[], '2026-12-21', '2027-01-03', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_priya__cohort_ceo', 'emp_priya', 'tpl_tech__cohort_ceo', 'Week-4 Cohort: CEO & Unscripted', 'onboarding', 'hr', 'emp_meera', false, array['business', 'people']::text[], '2026-12-28', '2027-01-03', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_priya__go_live', 'emp_priya', 'tpl_tech__go_live', 'Go-Live, Certification & Welcome Kit', 'onboarding', 'manager', 'emp_neha', true, array['milestone', 'impact']::text[], '2027-01-05', '2027-01-05', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_priya__survey30', 'emp_priya', 'tpl_tech__survey30', '30-Day Experience Survey', 'post', 'joiner', 'emp_priya', false, array['survey']::text[], '2027-01-06', '2027-01-10', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_priya__skip_level', 'emp_priya', 'tpl_tech__skip_level', 'Skip-Level & Role Alignment Dialogues', 'post', 'manager', 'emp_neha', false, array['people', 'role']::text[], '2027-01-20', '2027-01-20', 'not_started', null, null, 'template', 'confirm', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
-  ('emp_priya__milestone90', 'emp_priya', 'tpl_tech__milestone90', '90-Day Milestone Check with People Partner', 'post', 'hr', 'emp_meera', true, array['milestone', 'impact']::text[], '2027-03-06', '2027-03-06', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
+  ('emp_priya__milestone90', 'emp_priya', 'tpl_tech__milestone90', '90-Day Milestone Check (People Partner)', 'post', 'hr', 'emp_meera', true, array['milestone', 'impact']::text[], '2027-03-06', '2027-03-06', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_priya__survey90', 'emp_priya', 'tpl_tech__survey90', '90-Day Experience Survey', 'post', 'joiner', 'emp_priya', false, array['survey']::text[], '2027-03-07', '2027-03-11', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_rohan__joining_docs', 'emp_rohan', 'tpl_hr__joining_docs', 'Joining Documentation', 'pre', 'joiner', 'emp_rohan', true, array['compliance']::text[], '2026-09-16', '2026-09-23', 'completed', '2026-09-23T12:00:00.000Z', 'emp_rohan', 'template', 'hr_verify', 'seed', '2026-09-23T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_rohan__welcome_email', 'emp_rohan', 'tpl_hr__welcome_email', 'Welcome Email', 'pre', 'hr', 'emp_meera', false, array['people']::text[], '2026-09-23', '2026-09-25', 'completed', '2026-09-25T12:00:00.000Z', 'emp_meera', 'template', 'none', 'seed', '2026-09-25T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
@@ -216,14 +216,14 @@ insert into tasks (id, employee_id, activity_id, title, phase, owner_role, owner
   ('emp_rohan__support_directory', 'emp_rohan', 'tpl_hr__support_directory', 'Employee Support Directory', 'onboarding', 'joiner', 'emp_rohan', false, array['people']::text[], '2026-10-01', '2026-10-01', 'completed', '2026-10-01T12:00:00.000Z', 'emp_rohan', 'template', 'quiz', 'seed', '2026-10-01T12:00:00.000Z', array['doc_support']::text[], '2026-10-01T10:00:00.000Z', 900, '{"doc_support":{"s":900,"end":true}}'::jsonb, null, null, null, null),
   ('emp_rohan__posh_pii', 'emp_rohan', 'tpl_hr__posh_pii', 'POSH & PII Training', 'onboarding', 'joiner', 'emp_rohan', true, array['compliance', 'posh', 'pii']::text[], '2026-10-01', '2026-10-07', 'completed', '2026-10-07T12:00:00.000Z', 'emp_rohan', 'template', 'quiz_ack', 'seed', '2026-10-07T12:00:00.000Z', array['doc_posh', 'doc_pii']::text[], '2026-10-01T10:00:00.000Z', 900, '{"doc_posh":{"s":450,"end":true},"doc_pii":{"s":450,"end":true}}'::jsonb, null, null, null, null),
   ('emp_rohan__job_training', 'emp_rohan', 'tpl_hr__job_training', 'Job-Specific Training', 'onboarding', 'joiner', 'emp_rohan', false, array['role']::text[], '2026-10-02', '2026-10-05', 'completed', '2026-10-05T12:00:00.000Z', 'emp_rohan', 'template', 'quiz', 'seed', '2026-10-05T12:00:00.000Z', array['doc_learn_hr']::text[], '2026-10-02T10:00:00.000Z', 900, '{"doc_learn_hr":{"s":900,"end":true}}'::jsonb, null, null, null, null),
-  ('emp_rohan__kra', 'emp_rohan', 'tpl_hr__kra', 'Performance & Success Alignment (KRA)', 'onboarding', 'manager', 'emp_ananya', true, array['role', 'impact']::text[], '2026-10-13', '2026-10-16', 'completed', '2026-10-16T12:00:00.000Z', 'emp_ananya', 'template', 'confirm', 'seed', '2026-10-16T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
+  ('emp_rohan__kra', 'emp_rohan', 'tpl_hr__kra', 'Performance & Success Alignment (KRA)', 'onboarding', 'manager', 'emp_ananya', true, array['role', 'impact']::text[], '2026-10-13', '2026-10-16', 'completed', '2026-10-16T12:00:00.000Z', 'emp_ananya', 'template', 'joiner_confirm', 'seed', '2026-10-16T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_rohan__role_shadowing', 'emp_rohan', 'tpl_hr__role_shadowing', 'Role Shadowing & Guided Practice', 'onboarding', 'buddy', 'emp_pooja', false, array['role']::text[], '2026-10-17', '2026-10-28', 'completed', '2026-10-28T12:00:00.000Z', 'emp_pooja', 'template', 'none', 'seed', '2026-10-28T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_rohan__functional_overview', 'emp_rohan', 'tpl_hr__functional_overview', 'Functional Business Overview', 'onboarding', 'manager', 'emp_ananya', false, array['business']::text[], '2026-10-15', '2026-10-28', 'completed', '2026-10-28T12:00:00.000Z', 'emp_ananya', 'template', 'none', 'seed', '2026-10-28T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_rohan__cohort_ceo', 'emp_rohan', 'tpl_hr__cohort_ceo', 'Week-4 Cohort: CEO & Unscripted', 'onboarding', 'hr', 'emp_meera', false, array['business', 'people']::text[], '2026-10-22', '2026-10-28', 'completed', '2026-10-28T12:00:00.000Z', 'emp_meera', 'template', 'none', 'seed', '2026-10-28T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_rohan__go_live', 'emp_rohan', 'tpl_hr__go_live', 'Go-Live, Certification & Welcome Kit', 'onboarding', 'manager', 'emp_ananya', true, array['milestone', 'impact']::text[], '2026-10-30', '2026-10-30', 'completed', '2026-10-30T12:00:00.000Z', 'emp_ananya', 'template', 'none', 'seed', '2026-10-30T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_rohan__survey30', 'emp_rohan', 'tpl_hr__survey30', '30-Day Experience Survey', 'post', 'joiner', 'emp_rohan', false, array['survey']::text[], '2026-10-31', '2026-11-04', 'completed', '2026-11-04T12:00:00.000Z', 'emp_rohan', 'template', 'none', 'seed', '2026-11-04T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_rohan__skip_level', 'emp_rohan', 'tpl_hr__skip_level', 'Skip-Level & Role Alignment Dialogues', 'post', 'manager', 'emp_ananya', false, array['people', 'role']::text[], '2026-11-14', '2026-11-14', 'completed', '2026-11-14T12:00:00.000Z', 'emp_ananya', 'template', 'confirm', 'seed', '2026-11-14T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
-  ('emp_rohan__milestone90', 'emp_rohan', 'tpl_hr__milestone90', '90-Day Milestone Check with People Partner', 'post', 'hr', 'emp_meera', true, array['milestone', 'impact']::text[], '2026-12-29', '2026-12-29', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
+  ('emp_rohan__milestone90', 'emp_rohan', 'tpl_hr__milestone90', '90-Day Milestone Check (People Partner)', 'post', 'hr', 'emp_meera', true, array['milestone', 'impact']::text[], '2026-12-29', '2026-12-29', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_rohan__survey90', 'emp_rohan', 'tpl_hr__survey90', '90-Day Experience Survey', 'post', 'joiner', 'emp_rohan', false, array['survey']::text[], '2026-12-30', '2027-01-03', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_rohan__hr_tools', 'emp_rohan', 'tpl_hr__hr_tools', 'HRMS & ATS Tools Training', 'onboarding', 'joiner', 'emp_rohan', false, array['role']::text[], '2026-10-02', '2026-10-05', 'completed', '2026-10-05T12:00:00.000Z', 'emp_rohan', 'template', 'quiz', 'seed', '2026-10-05T12:00:00.000Z', array['doc_learn_hr']::text[], '2026-10-02T10:00:00.000Z', 900, '{"doc_learn_hr":{"s":900,"end":true}}'::jsonb, null, null, null, null),
   ('emp_rohan__hr_data_signoff', 'emp_rohan', 'tpl_hr__hr_data_signoff', 'Employee Data Access & Confidentiality Sign-off', 'onboarding', 'joiner', 'emp_rohan', true, array['compliance', 'pii']::text[], '2026-10-01', '2026-10-05', 'completed', '2026-10-05T12:00:00.000Z', 'emp_rohan', 'template', 'quiz_ack', 'seed', '2026-10-05T12:00:00.000Z', array['doc_pii']::text[], '2026-10-01T10:00:00.000Z', 900, '{"doc_pii":{"s":900,"end":true}}'::jsonb, null, null, null, null),
@@ -242,14 +242,14 @@ insert into tasks (id, employee_id, activity_id, title, phase, owner_role, owner
   ('emp_sneha__support_directory', 'emp_sneha', 'tpl_hr__support_directory', 'Employee Support Directory', 'onboarding', 'joiner', 'emp_sneha', false, array['people']::text[], '2026-11-23', '2026-11-23', 'not_started', null, null, 'template', 'quiz', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_sneha__posh_pii', 'emp_sneha', 'tpl_hr__posh_pii', 'POSH & PII Training', 'onboarding', 'joiner', 'emp_sneha', true, array['compliance', 'posh', 'pii']::text[], '2026-11-23', '2026-11-29', 'not_started', null, null, 'template', 'quiz_ack', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_sneha__job_training', 'emp_sneha', 'tpl_hr__job_training', 'Job-Specific Training', 'onboarding', 'joiner', 'emp_sneha', false, array['role']::text[], '2026-11-24', '2026-11-27', 'in_progress', null, 'emp_sneha', 'template', 'quiz', null, null, array['doc_learn_hr']::text[], '2026-11-24T10:00:00.000Z', 40, '{"doc_learn_hr":{"s":40,"end":false}}'::jsonb, null, null, null, null),
-  ('emp_sneha__kra', 'emp_sneha', 'tpl_hr__kra', 'Performance & Success Alignment (KRA)', 'onboarding', 'manager', 'emp_ananya', true, array['role', 'impact']::text[], '2026-12-05', '2026-12-08', 'not_started', null, null, 'template', 'confirm', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
+  ('emp_sneha__kra', 'emp_sneha', 'tpl_hr__kra', 'Performance & Success Alignment (KRA)', 'onboarding', 'manager', 'emp_ananya', true, array['role', 'impact']::text[], '2026-12-05', '2026-12-08', 'not_started', null, null, 'template', 'joiner_confirm', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_sneha__role_shadowing', 'emp_sneha', 'tpl_hr__role_shadowing', 'Role Shadowing & Guided Practice', 'onboarding', 'buddy', 'emp_pooja', false, array['role']::text[], '2026-12-09', '2026-12-20', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_sneha__functional_overview', 'emp_sneha', 'tpl_hr__functional_overview', 'Functional Business Overview', 'onboarding', 'manager', 'emp_ananya', false, array['business']::text[], '2026-12-07', '2026-12-20', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_sneha__cohort_ceo', 'emp_sneha', 'tpl_hr__cohort_ceo', 'Week-4 Cohort: CEO & Unscripted', 'onboarding', 'hr', 'emp_meera', false, array['business', 'people']::text[], '2026-12-14', '2026-12-20', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_sneha__go_live', 'emp_sneha', 'tpl_hr__go_live', 'Go-Live, Certification & Welcome Kit', 'onboarding', 'manager', 'emp_ananya', true, array['milestone', 'impact']::text[], '2026-12-22', '2026-12-22', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_sneha__survey30', 'emp_sneha', 'tpl_hr__survey30', '30-Day Experience Survey', 'post', 'joiner', 'emp_sneha', false, array['survey']::text[], '2026-12-23', '2026-12-27', 'completed', '2026-12-23T12:00:00.000Z', 'emp_sneha', 'template', 'none', 'seed', '2026-12-23T12:00:00.000Z', '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_sneha__skip_level', 'emp_sneha', 'tpl_hr__skip_level', 'Skip-Level & Role Alignment Dialogues', 'post', 'manager', 'emp_ananya', false, array['people', 'role']::text[], '2027-01-06', '2027-01-06', 'not_started', null, null, 'template', 'confirm', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
-  ('emp_sneha__milestone90', 'emp_sneha', 'tpl_hr__milestone90', '90-Day Milestone Check with People Partner', 'post', 'hr', 'emp_meera', true, array['milestone', 'impact']::text[], '2027-02-20', '2027-02-20', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
+  ('emp_sneha__milestone90', 'emp_sneha', 'tpl_hr__milestone90', '90-Day Milestone Check (People Partner)', 'post', 'hr', 'emp_meera', true, array['milestone', 'impact']::text[], '2027-02-20', '2027-02-20', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_sneha__survey90', 'emp_sneha', 'tpl_hr__survey90', '90-Day Experience Survey', 'post', 'joiner', 'emp_sneha', false, array['survey']::text[], '2027-02-21', '2027-02-25', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_sneha__hr_tools', 'emp_sneha', 'tpl_hr__hr_tools', 'HRMS & ATS Tools Training', 'onboarding', 'joiner', 'emp_sneha', false, array['role']::text[], '2026-11-24', '2026-11-27', 'in_progress', null, 'emp_sneha', 'template', 'quiz', null, null, array['doc_learn_hr']::text[], '2026-11-24T10:00:00.000Z', 40, '{"doc_learn_hr":{"s":40,"end":false}}'::jsonb, null, null, null, null),
   ('emp_sneha__hr_data_signoff', 'emp_sneha', 'tpl_hr__hr_data_signoff', 'Employee Data Access & Confidentiality Sign-off', 'onboarding', 'joiner', 'emp_sneha', true, array['compliance', 'pii']::text[], '2026-11-23', '2026-11-27', 'not_started', null, null, 'template', 'quiz_ack', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
@@ -268,14 +268,14 @@ insert into tasks (id, employee_id, activity_id, title, phase, owner_role, owner
   ('emp_kabir__support_directory', 'emp_kabir', 'tpl_cs__support_directory', 'Employee Support Directory', 'onboarding', 'joiner', 'emp_kabir', false, array['people']::text[], '2026-12-12', '2026-12-12', 'completed', '2026-12-12T12:00:00.000Z', 'emp_kabir', 'template', 'quiz', 'seed', '2026-12-12T12:00:00.000Z', array['doc_support']::text[], '2026-12-12T10:00:00.000Z', 900, '{"doc_support":{"s":900,"end":true}}'::jsonb, array['What''s the one thing from the Employee support directory you''d explain to a new teammate?', 'If something covered by the Employee support directory came up this week, what would you do and who would you contact?', 'Is anything in the Employee support directory unclear, or different from what you''ve seen so far?']::text[], 'template', null, null),
   ('emp_kabir__posh_pii', 'emp_kabir', 'tpl_cs__posh_pii', 'POSH & PII Training', 'onboarding', 'joiner', 'emp_kabir', true, array['compliance', 'posh', 'pii']::text[], '2026-12-12', '2026-12-18', 'completed', '2026-12-18T12:00:00.000Z', 'emp_kabir', 'template', 'quiz_ack', 'seed', '2026-12-18T12:00:00.000Z', array['doc_posh', 'doc_pii']::text[], '2026-12-12T10:00:00.000Z', 900, '{"doc_posh":{"s":450,"end":true},"doc_pii":{"s":450,"end":true}}'::jsonb, array['In your own words, what does “Internal Committee (IC)” mean for your day-to-day work?', 'What''s the one thing from the PII & data handling you''d explain to a new teammate?', 'If something covered by the POSH overview came up this week, what would you do and who would you contact?']::text[], 'template', null, null),
   ('emp_kabir__job_training', 'emp_kabir', 'tpl_cs__job_training', 'Customer Success Playbook Training', 'onboarding', 'joiner', 'emp_kabir', false, array['role']::text[], '2026-12-13', '2026-12-16', 'completed', '2026-12-16T12:00:00.000Z', 'emp_kabir', 'template', 'quiz', 'seed', '2026-12-16T12:00:00.000Z', array['doc_learn_cs']::text[], '2026-12-13T10:00:00.000Z', 900, '{"doc_learn_cs":{"s":900,"end":true}}'::jsonb, array['What''s the one thing from the Customer Success learning path you''d explain to a new teammate?', 'Which step of the Customer Success learning path are you on, and what would help with the next one?', 'Is anything in the Customer Success learning path unclear, or different from what you''ve seen so far?']::text[], 'template', null, null),
-  ('emp_kabir__kra', 'emp_kabir', 'tpl_cs__kra', 'Performance & Success Alignment (KRA)', 'onboarding', 'manager', 'emp_vikram', true, array['role', 'impact']::text[], '2026-12-24', '2026-12-27', 'in_progress', null, 'emp_vikram', 'template', 'confirm', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
+  ('emp_kabir__kra', 'emp_kabir', 'tpl_cs__kra', 'Performance & Success Alignment (KRA)', 'onboarding', 'manager', 'emp_vikram', true, array['role', 'impact']::text[], '2026-12-24', '2026-12-27', 'in_progress', null, 'emp_vikram', 'template', 'joiner_confirm', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_kabir__role_shadowing', 'emp_kabir', 'tpl_cs__role_shadowing', 'Role Shadowing & Guided Practice', 'onboarding', 'buddy', 'emp_dev', false, array['role']::text[], '2026-12-28', '2027-01-08', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_kabir__functional_overview', 'emp_kabir', 'tpl_cs__functional_overview', 'Functional Business Overview', 'onboarding', 'manager', 'emp_vikram', false, array['business']::text[], '2026-12-26', '2027-01-08', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_kabir__cohort_ceo', 'emp_kabir', 'tpl_cs__cohort_ceo', 'Week-4 Cohort: CEO & Unscripted', 'onboarding', 'hr', 'emp_meera', false, array['business', 'people']::text[], '2027-01-02', '2027-01-08', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_kabir__go_live', 'emp_kabir', 'tpl_cs__go_live', 'Go-Live, Certification & Welcome Kit', 'onboarding', 'manager', 'emp_vikram', true, array['milestone', 'impact']::text[], '2027-01-10', '2027-01-10', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_kabir__survey30', 'emp_kabir', 'tpl_cs__survey30', '30-Day Experience Survey', 'post', 'joiner', 'emp_kabir', false, array['survey']::text[], '2027-01-11', '2027-01-15', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_kabir__skip_level', 'emp_kabir', 'tpl_cs__skip_level', 'Skip-Level & Role Alignment Dialogues', 'post', 'manager', 'emp_vikram', false, array['people', 'role']::text[], '2027-01-25', '2027-01-25', 'not_started', null, null, 'template', 'confirm', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
-  ('emp_kabir__milestone90', 'emp_kabir', 'tpl_cs__milestone90', '90-Day Milestone Check with People Partner', 'post', 'hr', 'emp_meera', true, array['milestone', 'impact']::text[], '2027-03-11', '2027-03-11', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
+  ('emp_kabir__milestone90', 'emp_kabir', 'tpl_cs__milestone90', '90-Day Milestone Check (People Partner)', 'post', 'hr', 'emp_meera', true, array['milestone', 'impact']::text[], '2027-03-11', '2027-03-11', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_kabir__survey90', 'emp_kabir', 'tpl_cs__survey90', '90-Day Experience Survey', 'post', 'joiner', 'emp_kabir', false, array['survey']::text[], '2027-03-12', '2027-03-16', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null),
   ('emp_kabir__cs_product', 'emp_kabir', 'tpl_cs__cs_product', 'Product Training', 'onboarding', 'joiner', 'emp_kabir', false, array['role', 'business']::text[], '2026-12-13', '2026-12-19', 'completed', '2026-12-19T12:00:00.000Z', 'emp_kabir', 'template', 'quiz', 'seed', '2026-12-19T12:00:00.000Z', array['doc_learn_cs']::text[], '2026-12-13T10:00:00.000Z', 900, '{"doc_learn_cs":{"s":900,"end":true}}'::jsonb, array['What''s the one thing from the Customer Success learning path you''d explain to a new teammate?', 'Which step of the Customer Success learning path are you on, and what would help with the next one?', 'Is anything in the Customer Success learning path unclear, or different from what you''ve seen so far?']::text[], 'template', null, null),
   ('emp_kabir__cs_accounts', 'emp_kabir', 'tpl_cs__cs_accounts', 'Own Your First Customer Accounts', 'post', 'joiner', 'emp_kabir', false, array['impact', 'role']::text[], '2027-01-15', '2027-02-09', 'not_started', null, null, 'template', 'none', null, null, '{}'::text[], null, 0, '{}'::jsonb, null, null, null, null);
@@ -382,6 +382,16 @@ insert into documents (id, title, kind, department, owner, body, version, approv
 3. **Week 3–4:** sit in on renewals and QBR calls with your buddy.
 4. **Day 35–60:** own your first small book of accounts.
 5. **By Day 90:** run a QBR on your own.', 1, true),
+  ('doc_business', 'How AceVector''s business and products fit together', 'learning', null, 'Kavya Rao (Head of Product)', '# How AceVector''s business and products fit together
+
+- **What we do:** AceVector builds software that helps mid-size companies run their people operations: hiring, onboarding and employee support.
+- **Three products:** Hire for applicant tracking, Onboard for 90-day plans and check-ins, and Assist for an employee help desk. Customers usually start with one product and add the others within a year.
+- **How the functions fit:** Product decides what we build and why; Technology builds and runs it; Customer Success keeps customers healthy and renews them; HR hires and grows our own people; Operations handles finance, legal and facilities.
+- **How we make money:** annual subscriptions priced per employee; renewals are about 70% of revenue.
+- **Our customers:** around 400 companies, mostly with 200 to 2,000 employees, across India and South-East Asia.
+- **North-star metric:** weekly active managers, the managers who use AceVector at least once a week.
+- **How work flows:** a customer request goes to Customer Success, which logs it; Product reviews requests every two weeks and adds the top ones to the roadmap; Technology ships in two-week sprints.
+- **Questions:** your manager, or Kavya Rao (Head of Product) for the roadmap.', 1, true),
   ('doc_learn_product', 'Product learning path', 'learning', 'Product', 'Kavya Rao (Head of Product)', '# Product learning path
 
 1. **Week 1:** roadmap & metrics walkthrough with your manager; analytics and Jira access.
@@ -506,6 +516,7 @@ insert into meetings (id, title, kind, joiner_id, attendee_ids, date, start_time
   ('mt_aarav_buddy_lunch', 'Buddy lunch with Karan', 'buddy_lunch', 'emp_aarav', array['emp_aarav', 'emp_karan']::text[], '2026-11-25', '13:00', '14:00', 'AceVector Bengaluru — cafeteria, 2nd floor', null, 'done', 'emp_aarav__buddy_lunch', 'null'::jsonb, null, null, 'null'::jsonb, '2026-11-25', null),
   ('mt_aarav_team_intro', 'Technology team introduction', 'team_intro', 'emp_aarav', array['emp_aarav', 'emp_rahul', 'emp_karan']::text[], '2026-11-26', '10:30', '11:15', 'Video call', 'Video room aarav-team-intro', 'done', null, 'null'::jsonb, null, null, 'null'::jsonb, '2026-11-26', null),
   ('mt_aarav_manager_1on1_kra', 'KRA conversation with Rahul', 'manager_1on1', 'emp_aarav', array['emp_aarav', 'emp_rahul']::text[], '2026-11-30', '16:00', '16:45', 'AceVector Bengaluru — meeting room 4B', null, 'done', 'emp_aarav__kra', 'null'::jsonb, null, null, 'null'::jsonb, '2026-11-30', null),
+  ('mt_aarav_cohort', 'Week-4 cohort: CEO & Unscripted', 'cohort', 'emp_aarav', array['emp_aarav', 'emp_meera']::text[], '2026-12-18', '14:00', '15:00', 'AceVector Bengaluru — meeting room 4B', null, 'done', 'emp_aarav__cohort_ceo', 'null'::jsonb, null, null, 'null'::jsonb, '2026-12-18', null),
   ('mt_aarav_manager_1on1_d14', '1:1 with Rahul', 'manager_1on1', 'emp_aarav', array['emp_aarav', 'emp_rahul']::text[], '2026-12-09', '15:00', '15:30', 'Video call', 'Video room aarav-manager-1on1-d14', 'done', null, 'null'::jsonb, null, null, 'null'::jsonb, '2026-12-09', null),
   ('mt_aarav_manager_1on1_d21', '1:1 with Rahul', 'manager_1on1', 'emp_aarav', array['emp_aarav', 'emp_rahul']::text[], '2026-12-16', '15:00', '15:30', 'Video call', 'Video room aarav-manager-1on1-d21', 'done', null, 'null'::jsonb, null, null, 'null'::jsonb, '2026-12-16', null),
   ('mt_aarav_manager_1on1_d35', '1:1 with Rahul', 'manager_1on1', 'emp_aarav', array['emp_aarav', 'emp_rahul']::text[], '2026-12-30', '15:00', '15:30', 'Video call', 'Video room aarav-manager-1on1-d35', 'scheduled', null, 'null'::jsonb, null, null, 'null'::jsonb, null, null),
@@ -519,6 +530,7 @@ insert into meetings (id, title, kind, joiner_id, attendee_ids, date, start_time
   ('mt_priya_buddy_lunch', 'Buddy lunch with Isha', 'buddy_lunch', 'emp_priya', array['emp_priya', 'emp_isha']::text[], '2026-12-07', '13:00', '14:00', 'AceVector Bengaluru — cafeteria, 2nd floor', null, 'done', 'emp_priya__buddy_lunch', 'null'::jsonb, null, null, 'null'::jsonb, '2026-12-07', null),
   ('mt_priya_team_intro', 'Technology team introduction', 'team_intro', 'emp_priya', array['emp_priya', 'emp_neha', 'emp_isha']::text[], '2026-12-07', '10:30', '11:15', 'Video call', 'Video room priya-team-intro', 'done', null, 'null'::jsonb, null, null, 'null'::jsonb, '2026-12-07', null),
   ('mt_priya_manager_1on1_kra', 'KRA conversation with Neha', 'manager_1on1', 'emp_priya', array['emp_priya', 'emp_neha']::text[], '2026-12-09', '16:00', '16:45', 'AceVector Bengaluru — meeting room 4B', null, 'done', 'emp_priya__kra', 'null'::jsonb, null, null, 'null'::jsonb, '2026-12-09', null),
+  ('mt_priya_cohort', 'Week-4 cohort: CEO & Unscripted', 'cohort', 'emp_priya', array['emp_priya', 'emp_meera']::text[], '2026-12-29', '14:00', '15:00', 'AceVector Bengaluru — meeting room 4B', null, 'scheduled', 'emp_priya__cohort_ceo', 'null'::jsonb, null, null, 'null'::jsonb, null, null),
   ('mt_priya_manager_1on1_d14', '1:1 with Neha', 'manager_1on1', 'emp_priya', array['emp_priya', 'emp_neha']::text[], '2026-12-21', '15:00', '15:30', 'Video call', 'Video room priya-manager-1on1-d14', 'done', null, 'null'::jsonb, null, null, 'null'::jsonb, '2026-12-21', null),
   ('mt_priya_manager_1on1_d21', '1:1 with Neha', 'manager_1on1', 'emp_priya', array['emp_priya', 'emp_neha']::text[], '2026-12-28', '15:00', '15:30', 'Video call', 'Video room priya-manager-1on1-d21', 'scheduled', null, 'null'::jsonb, null, null, 'null'::jsonb, null, null),
   ('mt_priya_manager_1on1_d35', '1:1 with Neha', 'manager_1on1', 'emp_priya', array['emp_priya', 'emp_neha']::text[], '2027-01-11', '15:00', '15:30', 'Video call', 'Video room priya-manager-1on1-d35', 'scheduled', null, 'null'::jsonb, null, null, 'null'::jsonb, null, null),
@@ -532,6 +544,7 @@ insert into meetings (id, title, kind, joiner_id, attendee_ids, date, start_time
   ('mt_rohan_buddy_lunch', 'Buddy lunch with Pooja', 'buddy_lunch', 'emp_rohan', array['emp_rohan', 'emp_pooja']::text[], '2026-09-30', '13:00', '14:00', 'AceVector Bengaluru — cafeteria, 2nd floor', null, 'done', 'emp_rohan__buddy_lunch', 'null'::jsonb, null, null, 'null'::jsonb, '2026-09-30', null),
   ('mt_rohan_team_intro', 'HR team introduction', 'team_intro', 'emp_rohan', array['emp_rohan', 'emp_ananya', 'emp_pooja']::text[], '2026-10-01', '10:30', '11:15', 'Video call', 'Video room rohan-team-intro', 'done', null, 'null'::jsonb, null, null, 'null'::jsonb, '2026-10-01', null),
   ('mt_rohan_manager_1on1_kra', 'KRA conversation with Ananya', 'manager_1on1', 'emp_rohan', array['emp_rohan', 'emp_ananya']::text[], '2026-10-05', '16:00', '16:45', 'AceVector Bengaluru — meeting room 4B', null, 'done', 'emp_rohan__kra', 'null'::jsonb, null, null, 'null'::jsonb, '2026-10-05', null),
+  ('mt_rohan_cohort', 'Week-4 cohort: CEO & Unscripted', 'cohort', 'emp_rohan', array['emp_rohan', 'emp_meera']::text[], '2026-10-23', '14:00', '15:00', 'AceVector Bengaluru — meeting room 4B', null, 'done', 'emp_rohan__cohort_ceo', 'null'::jsonb, null, null, 'null'::jsonb, '2026-10-23', null),
   ('mt_rohan_manager_1on1_d14', '1:1 with Ananya', 'manager_1on1', 'emp_rohan', array['emp_rohan', 'emp_ananya']::text[], '2026-10-14', '15:00', '15:30', 'Video call', 'Video room rohan-manager-1on1-d14', 'done', null, 'null'::jsonb, null, null, 'null'::jsonb, '2026-10-14', null),
   ('mt_rohan_manager_1on1_d21', '1:1 with Ananya', 'manager_1on1', 'emp_rohan', array['emp_rohan', 'emp_ananya']::text[], '2026-10-21', '15:00', '15:30', 'Video call', 'Video room rohan-manager-1on1-d21', 'done', null, 'null'::jsonb, null, null, 'null'::jsonb, '2026-10-21', null),
   ('mt_rohan_manager_1on1_d35', '1:1 with Ananya', 'manager_1on1', 'emp_rohan', array['emp_rohan', 'emp_ananya']::text[], '2026-11-04', '15:00', '15:30', 'Video call', 'Video room rohan-manager-1on1-d35', 'done', null, 'null'::jsonb, null, null, 'null'::jsonb, '2026-11-04', null),
@@ -545,6 +558,7 @@ insert into meetings (id, title, kind, joiner_id, attendee_ids, date, start_time
   ('mt_sneha_buddy_lunch', 'Buddy lunch with Pooja', 'buddy_lunch', 'emp_sneha', array['emp_sneha', 'emp_pooja']::text[], '2026-11-23', '13:00', '14:00', 'AceVector Bengaluru — cafeteria, 2nd floor', null, 'done', 'emp_sneha__buddy_lunch', 'null'::jsonb, null, null, 'null'::jsonb, '2026-11-23', null),
   ('mt_sneha_team_intro', 'HR team introduction', 'team_intro', 'emp_sneha', array['emp_sneha', 'emp_ananya', 'emp_pooja']::text[], '2026-11-23', '10:30', '11:15', 'Video call', 'Video room sneha-team-intro', 'done', null, 'null'::jsonb, null, null, 'null'::jsonb, '2026-11-23', null),
   ('mt_sneha_manager_1on1_kra', 'KRA conversation with Ananya', 'manager_1on1', 'emp_sneha', array['emp_sneha', 'emp_ananya']::text[], '2026-11-25', '16:00', '16:45', 'AceVector Bengaluru — meeting room 4B', null, 'cancelled', 'emp_sneha__kra', 'null'::jsonb, null, null, 'null'::jsonb, null, null),
+  ('mt_sneha_cohort', 'Week-4 cohort: CEO & Unscripted', 'cohort', 'emp_sneha', array['emp_sneha', 'emp_meera']::text[], '2026-12-29', '14:00', '15:00', 'AceVector Bengaluru — meeting room 4B', null, 'scheduled', 'emp_sneha__cohort_ceo', 'null'::jsonb, null, null, 'null'::jsonb, null, null),
   ('mt_sneha_manager_1on1_d14', '1:1 with Ananya', 'manager_1on1', 'emp_sneha', array['emp_sneha', 'emp_ananya']::text[], '2026-12-07', '15:00', '15:30', 'Video call', 'Video room sneha-manager-1on1-d14', 'done', null, 'null'::jsonb, null, null, 'null'::jsonb, '2026-12-07', null),
   ('mt_sneha_manager_1on1_d21', '1:1 with Ananya', 'manager_1on1', 'emp_sneha', array['emp_sneha', 'emp_ananya']::text[], '2026-12-14', '15:00', '15:30', 'Video call', 'Video room sneha-manager-1on1-d21', 'done', null, 'null'::jsonb, null, null, 'null'::jsonb, '2026-12-14', null),
   ('mt_sneha_manager_1on1_d35', '1:1 with Ananya', 'manager_1on1', 'emp_sneha', array['emp_sneha', 'emp_ananya']::text[], '2026-12-29', '11:30', '12:15', 'Video call', 'Video room sneha-manager-1on1-d35', 'scheduled', null, 'null'::jsonb, null, null, 'null'::jsonb, null, null),
@@ -558,6 +572,7 @@ insert into meetings (id, title, kind, joiner_id, attendee_ids, date, start_time
   ('mt_kabir_buddy_lunch', 'Buddy lunch with Dev', 'buddy_lunch', 'emp_kabir', array['emp_kabir', 'emp_dev']::text[], '2026-12-11', '13:00', '14:00', 'AceVector Bengaluru — cafeteria, 2nd floor', null, 'done', 'emp_kabir__buddy_lunch', 'null'::jsonb, null, null, 'null'::jsonb, '2026-12-11', null),
   ('mt_kabir_team_intro', 'Customer Success team introduction', 'team_intro', 'emp_kabir', array['emp_kabir', 'emp_vikram', 'emp_dev']::text[], '2026-12-14', '10:30', '11:15', 'Video call', 'Video room kabir-team-intro', 'done', null, 'null'::jsonb, null, null, 'null'::jsonb, '2026-12-14', null),
   ('mt_kabir_manager_1on1_kra', 'KRA conversation with Vikram', 'manager_1on1', 'emp_kabir', array['emp_kabir', 'emp_vikram']::text[], '2026-12-14', '16:00', '16:45', 'AceVector Bengaluru — meeting room 4B', null, 'done', 'emp_kabir__kra', 'null'::jsonb, null, null, 'null'::jsonb, '2026-12-14', null),
+  ('mt_kabir_cohort', 'Week-4 cohort: CEO & Unscripted', 'cohort', 'emp_kabir', array['emp_kabir', 'emp_meera']::text[], '2027-01-04', '14:00', '15:00', 'AceVector Bengaluru — meeting room 4B', null, 'scheduled', 'emp_kabir__cohort_ceo', 'null'::jsonb, null, null, 'null'::jsonb, null, null),
   ('mt_kabir_manager_1on1_d14', '1:1 with Vikram', 'manager_1on1', 'emp_kabir', array['emp_kabir', 'emp_vikram']::text[], '2026-12-25', '15:00', '15:30', 'Video call', 'Video room kabir-manager-1on1-d14', 'scheduled', null, 'null'::jsonb, null, null, 'null'::jsonb, null, null),
   ('mt_kabir_manager_1on1_d21', '1:1 with Vikram', 'manager_1on1', 'emp_kabir', array['emp_kabir', 'emp_vikram']::text[], '2027-01-01', '15:00', '15:30', 'Video call', 'Video room kabir-manager-1on1-d21', 'scheduled', null, 'null'::jsonb, null, null, 'null'::jsonb, null, null),
   ('mt_kabir_manager_1on1_d35', '1:1 with Vikram', 'manager_1on1', 'emp_kabir', array['emp_kabir', 'emp_vikram']::text[], '2027-01-15', '15:00', '15:30', 'Video call', 'Video room kabir-manager-1on1-d35', 'scheduled', null, 'null'::jsonb, null, null, 'null'::jsonb, null, null),
@@ -572,6 +587,424 @@ insert into meetings (id, title, kind, joiner_id, attendee_ids, date, start_time
   ('mt_rohan_buddy_coffee', 'Coffee with Pooja', 'buddy_coffee', 'emp_rohan', array['emp_rohan', 'emp_pooja']::text[], '2026-12-29', '16:30', '17:00', 'AceVector Bengaluru — café, ground floor', null, 'scheduled', null, 'null'::jsonb, null, null, 'null'::jsonb, null, null),
   ('mt_sneha_buddy_coffee', 'Coffee with Pooja', 'buddy_coffee', 'emp_sneha', array['emp_sneha', 'emp_pooja']::text[], '2026-12-30', '16:30', '17:00', 'AceVector Bengaluru — café, ground floor', null, 'scheduled', null, 'null'::jsonb, null, null, 'null'::jsonb, null, null),
   ('mt_kabir_buddy_coffee', 'Coffee with Dev', 'buddy_coffee', 'emp_kabir', array['emp_kabir', 'emp_dev']::text[], '2026-12-31', '16:30', '17:00', 'AceVector Bengaluru — café, ground floor', null, 'scheduled', null, 'null'::jsonb, null, null, 'null'::jsonb, null, null);
+
+insert into ai_drafts (id, joiner_id, kind, content, status, generated_by, model, seeded, data, approved_by, approved_at, confirmed_by, confirmed_at, created_at, updated_at) values
+  ('drf_emp_aarav__welcome_email', 'emp_aarav', 'welcome_email', 'Subject: Welcome to AceVector, Aarav — your Day-1 plan
+
+Hi Aarav,
+
+We''re glad you''re joining Technology as Software Engineer. Here is your Day 1 on 25 Nov.
+
+Arrive at 09:30 at AceVector Bengaluru — reception, ground floor.
+- 11:00–12:00: Welcome & business orientation (AceVector Bengaluru — meeting room 4B)
+- 13:00–14:00: Buddy lunch with Karan (AceVector Bengaluru — cafeteria, 2nd floor)
+
+Please bring:
+- Original government photo ID
+- PAN card
+- Two passport-size photos
+- A cancelled cheque for salary details
+
+Your manager is Rahul Verma.
+Your buddy is Karan Desai: ask them anything, big or small.
+
+Your first week:
+- 25 Nov: Welcome & business orientation, 11:00–12:00
+- 25 Nov: Buddy lunch with Karan, 13:00–14:00
+- 26 Nov: Technology team introduction, 10:30–11:15
+- 26 Nov: Welcome & Joining Essentials
+- 26 Nov: Business Orientation
+- 26 Nov: Workspace & Systems Setup
+- 26 Nov: Meet Your Buddy & Team Lunch
+- 26 Nov: Employee Support Directory
+- 26 Nov: POSH & PII Training
+- 27 Nov: Technical Training: dev setup, codebase & code review
+- 30 Nov: KRA conversation with Rahul, 16:00–16:45
+
+See you soon,
+Meera Joshi, People team', 'sent', 'rules', null, true, null, 'emp_meera', '2026-11-19T05:00:00.000Z', null, null, '2026-11-17T05:00:00.000Z', '2026-11-19T05:00:00.000Z'),
+  ('drf_emp_aarav__manager_brief', 'emp_aarav', 'manager_brief', 'Manager brief: Aarav Mehta joins on 25 Nov
+
+Who: Aarav Mehta, Software Engineer, Technology. Buddy: Karan Desai.
+
+First week:
+- 25 Nov: Welcome & business orientation, 11:00–12:00
+- 25 Nov: Buddy lunch with Karan, 13:00–14:00
+- 26 Nov: Technology team introduction, 10:30–11:15
+- 26 Nov: Welcome & Joining Essentials
+- 26 Nov: Business Orientation
+- 26 Nov: Workspace & Systems Setup
+- 26 Nov: Meet Your Buddy & Team Lunch
+- 26 Nov: Employee Support Directory
+- 26 Nov: POSH & PII Training
+- 27 Nov: Technical Training: dev setup, codebase & code review
+- 30 Nov: KRA conversation with Rahul, 16:00–16:45
+
+First projects to prepare:
+- A starter bug from the team backlog
+- A small feature behind a flag with a code review
+- Reading the on-call runbook
+
+What to watch for:
+- Getting stuck on access or setup for more than a day
+- Too few reviews requested in the first weeks', 'approved', 'rules', null, true, null, 'emp_rahul', '2026-11-19T05:00:00.000Z', null, null, '2026-11-17T05:00:00.000Z', '2026-11-19T05:00:00.000Z'),
+  ('drf_emp_aarav__success_measures', 'emp_aarav', 'success_measures', 'Success measures for Aarav Mehta (Software Engineer)
+
+By Day 30:
+- Development environment running and first pull request merged
+- 3 code reviews given with comments
+
+By Day 60:
+- 2 small features shipped to production
+- Takes part in one on-call shadow week
+
+By Day 90:
+- Owns one service area with no open review comments older than 2 days
+- Fixes 5 production bugs end to end', 'approved', 'rules', null, true, null, 'emp_rahul', '2026-11-19T05:00:00.000Z', null, null, '2026-11-17T05:00:00.000Z', '2026-11-19T05:00:00.000Z'),
+  ('drf_emp_aarav__kra', 'emp_aarav', 'kra', 'KRAs for Aarav Mehta (Software Engineer)
+Built from the approved success measures.
+
+1. Code delivery: Fixes 5 production bugs end to end
+2. Code quality: Owns one service area with no open review comments older than 2 days
+3. Production ownership: Takes part in one on-call shadow week
+4. Team collaboration: 2 small features shipped to production', 'approved', 'rules', null, true, null, 'emp_rahul', '2026-12-08T05:00:00.000Z', 'emp_aarav', '2026-12-11T05:00:00.000Z', '2026-11-17T05:00:00.000Z', '2026-12-08T05:00:00.000Z'),
+  ('drf_emp_priya__welcome_email', 'emp_priya', 'welcome_email', 'Subject: Welcome to AceVector, Priya — your Day-1 plan
+
+Hi Priya,
+
+We''re glad you''re joining Technology as Product Engineer. Here is your Day 1 on 6 Dec.
+
+Arrive at 09:30 at AceVector Bengaluru — reception, ground floor.
+- Your manager will walk you through the day
+
+Please bring:
+- Original government photo ID
+- PAN card
+- Two passport-size photos
+- A cancelled cheque for salary details
+
+Your manager is Neha Kapoor.
+Your buddy is Isha Reddy: ask them anything, big or small.
+
+Your first week:
+- 7 Dec: Technology team introduction, 10:30–11:15
+- 7 Dec: Welcome & business orientation, 11:00–12:00
+- 7 Dec: Buddy lunch with Isha, 13:00–14:00
+- 7 Dec: Welcome & Joining Essentials
+- 7 Dec: Business Orientation
+- 7 Dec: Workspace & Systems Setup
+- 7 Dec: Meet Your Buddy & Team Lunch
+- 7 Dec: Employee Support Directory
+- 7 Dec: POSH & PII Training
+- 8 Dec: Technical Training: dev setup, codebase & code review
+- 9 Dec: KRA conversation with Neha, 16:00–16:45
+
+See you soon,
+Meera Joshi, People team', 'sent', 'rules', null, true, null, 'emp_meera', '2026-11-30T05:00:00.000Z', null, null, '2026-11-28T05:00:00.000Z', '2026-11-30T05:00:00.000Z'),
+  ('drf_emp_priya__manager_brief', 'emp_priya', 'manager_brief', 'Manager brief: Priya Nair joins on 6 Dec
+
+Who: Priya Nair, Product Engineer, Technology. Buddy: Isha Reddy.
+
+First week:
+- 7 Dec: Technology team introduction, 10:30–11:15
+- 7 Dec: Welcome & business orientation, 11:00–12:00
+- 7 Dec: Buddy lunch with Isha, 13:00–14:00
+- 7 Dec: Welcome & Joining Essentials
+- 7 Dec: Business Orientation
+- 7 Dec: Workspace & Systems Setup
+- 7 Dec: Meet Your Buddy & Team Lunch
+- 7 Dec: Employee Support Directory
+- 7 Dec: POSH & PII Training
+- 8 Dec: Technical Training: dev setup, codebase & code review
+- 9 Dec: KRA conversation with Neha, 16:00–16:45
+
+First projects to prepare:
+- A UI fix from the product backlog
+- Sitting in on one customer call
+- A small A/B test set-up
+
+What to watch for:
+- No customer exposure by Week 3
+- Unclear priorities between Product and Engineering', 'approved', 'rules', null, true, null, 'emp_neha', '2026-11-30T05:00:00.000Z', null, null, '2026-11-28T05:00:00.000Z', '2026-11-30T05:00:00.000Z'),
+  ('drf_emp_priya__success_measures', 'emp_priya', 'success_measures', 'Success measures for Priya Nair (Product Engineer)
+
+By Day 30:
+- First pull request merged
+- Has heard 2 customer calls
+
+By Day 60:
+- Ships one user-facing improvement
+- Writes one short product note from customer feedback
+
+By Day 90:
+- Owns one product area''s bug queue
+- Ships 3 improvements tied to a product metric', 'approved', 'rules', null, true, null, 'emp_neha', '2026-11-30T05:00:00.000Z', null, null, '2026-11-28T05:00:00.000Z', '2026-11-30T05:00:00.000Z'),
+  ('drf_emp_priya__kra', 'emp_priya', 'kra', 'KRAs for Priya Nair (Product Engineer)
+Built from the approved success measures.
+
+1. Feature delivery: Ships 3 improvements tied to a product metric
+2. Customer understanding: Owns one product area''s bug queue
+3. Product quality: Writes one short product note from customer feedback
+4. Collaboration with Product: Ships one user-facing improvement', 'approved', 'rules', null, true, null, 'emp_neha', '2026-12-19T05:00:00.000Z', null, null, '2026-11-28T05:00:00.000Z', '2026-12-19T05:00:00.000Z'),
+  ('drf_emp_rohan__welcome_email', 'emp_rohan', 'welcome_email', 'Subject: Welcome to AceVector, Rohan — your Day-1 plan
+
+Hi Rohan,
+
+We''re glad you''re joining HR as Talent Acquisition Associate. Here is your Day 1 on 30 Sept.
+
+Arrive at 09:30 at AceVector Bengaluru — reception, ground floor.
+- 11:00–12:00: Welcome & business orientation (AceVector Bengaluru — meeting room 4B)
+- 13:00–14:00: Buddy lunch with Pooja (AceVector Bengaluru — cafeteria, 2nd floor)
+
+Please bring:
+- Original government photo ID
+- PAN card
+- Two passport-size photos
+- A cancelled cheque for salary details
+
+Your manager is Ananya Sharma.
+Your buddy is Pooja Bansal: ask them anything, big or small.
+
+Your first week:
+- 30 Sept: Welcome & business orientation, 11:00–12:00
+- 30 Sept: Buddy lunch with Pooja, 13:00–14:00
+- 1 Oct: HR team introduction, 10:30–11:15
+- 1 Oct: Welcome & Joining Essentials
+- 1 Oct: Business Orientation
+- 1 Oct: Workspace & Systems Setup
+- 1 Oct: Meet Your Buddy & Team Lunch
+- 1 Oct: Employee Support Directory
+- 1 Oct: POSH & PII Training
+- 1 Oct: Employee Data Access & Confidentiality Sign-off
+- 2 Oct: Job-Specific Training
+- 2 Oct: HRMS & ATS Tools Training
+- 3 Oct: Labour Law & Statutory Compliance Basics
+- 5 Oct: KRA conversation with Ananya, 16:00–16:45
+
+See you soon,
+Meera Joshi, People team', 'sent', 'rules', null, true, null, 'emp_meera', '2026-09-24T05:00:00.000Z', null, null, '2026-09-22T05:00:00.000Z', '2026-09-24T05:00:00.000Z'),
+  ('drf_emp_rohan__manager_brief', 'emp_rohan', 'manager_brief', 'Manager brief: Rohan Gupta joins on 30 Sept
+
+Who: Rohan Gupta, Talent Acquisition Associate, HR. Buddy: Pooja Bansal.
+
+First week:
+- 30 Sept: Welcome & business orientation, 11:00–12:00
+- 30 Sept: Buddy lunch with Pooja, 13:00–14:00
+- 1 Oct: HR team introduction, 10:30–11:15
+- 1 Oct: Welcome & Joining Essentials
+- 1 Oct: Business Orientation
+- 1 Oct: Workspace & Systems Setup
+- 1 Oct: Meet Your Buddy & Team Lunch
+- 1 Oct: Employee Support Directory
+- 1 Oct: POSH & PII Training
+- 1 Oct: Employee Data Access & Confidentiality Sign-off
+- 2 Oct: Job-Specific Training
+- 2 Oct: HRMS & ATS Tools Training
+- 3 Oct: Labour Law & Statutory Compliance Basics
+- 5 Oct: KRA conversation with Ananya, 16:00–16:45
+
+First projects to prepare:
+- Shadowing three interview loops
+- Taking over one open role''s pipeline
+- Cleaning up candidate records in the ATS
+
+What to watch for:
+- Candidates waiting too long for replies
+- Not yet confident with the ATS by Week 2', 'approved', 'rules', null, true, null, 'emp_ananya', '2026-09-24T05:00:00.000Z', null, null, '2026-09-22T05:00:00.000Z', '2026-09-24T05:00:00.000Z'),
+  ('drf_emp_rohan__success_measures', 'emp_rohan', 'success_measures', 'Success measures for Rohan Gupta (Talent Acquisition Associate)
+
+By Day 30:
+- Shadowed 3 interview loops
+- ATS records for one role are complete
+
+By Day 60:
+- Runs 5 screening calls a week on their own
+- Keeps time-to-first-response under 2 working days
+
+By Day 90:
+- Owns 2 open roles end to end
+- Candidate feedback score at or above the team average', 'approved', 'rules', null, true, null, 'emp_ananya', '2026-09-24T05:00:00.000Z', null, null, '2026-09-22T05:00:00.000Z', '2026-09-24T05:00:00.000Z'),
+  ('drf_emp_rohan__kra', 'emp_rohan', 'kra', 'KRAs for Rohan Gupta (Talent Acquisition Associate)
+Built from the approved success measures.
+
+1. Pipeline ownership: Candidate feedback score at or above the team average
+2. Candidate experience: Owns 2 open roles end to end
+3. Hiring-manager partnership: Keeps time-to-first-response under 2 working days
+4. Data accuracy: Runs 5 screening calls a week on their own', 'approved', 'rules', null, true, null, 'emp_ananya', '2026-10-13T05:00:00.000Z', 'emp_rohan', '2026-10-16T05:00:00.000Z', '2026-09-22T05:00:00.000Z', '2026-10-13T05:00:00.000Z'),
+  ('drf_emp_sneha__welcome_email', 'emp_sneha', 'welcome_email', 'Subject: Welcome to AceVector, Sneha — your Day-1 plan
+
+Hi Sneha,
+
+We''re glad you''re joining HR as People Operations Associate. Here is your Day 1 on 22 Nov.
+
+Arrive at 09:30 at AceVector Bengaluru — reception, ground floor.
+- Your manager will walk you through the day
+
+Please bring:
+- Original government photo ID
+- PAN card
+- Two passport-size photos
+- A cancelled cheque for salary details
+
+Your manager is Ananya Sharma.
+Your buddy is Pooja Bansal: ask them anything, big or small.
+
+Your first week:
+- 23 Nov: HR team introduction, 10:30–11:15
+- 23 Nov: Welcome & business orientation, 11:00–12:00
+- 23 Nov: Buddy lunch with Pooja, 13:00–14:00
+- 23 Nov: Welcome & Joining Essentials
+- 23 Nov: Business Orientation
+- 23 Nov: Workspace & Systems Setup
+- 23 Nov: Meet Your Buddy & Team Lunch
+- 23 Nov: Employee Support Directory
+- 23 Nov: POSH & PII Training
+- 23 Nov: Employee Data Access & Confidentiality Sign-off
+- 24 Nov: Job-Specific Training
+- 24 Nov: HRMS & ATS Tools Training
+- 25 Nov: Labour Law & Statutory Compliance Basics
+
+See you soon,
+Meera Joshi, People team', 'sent', 'rules', null, true, null, 'emp_meera', '2026-11-16T05:00:00.000Z', null, null, '2026-11-14T05:00:00.000Z', '2026-11-16T05:00:00.000Z'),
+  ('drf_emp_sneha__manager_brief', 'emp_sneha', 'manager_brief', 'Manager brief: Sneha Iyer joins on 22 Nov
+
+Who: Sneha Iyer, People Operations Associate, HR. Buddy: Pooja Bansal.
+
+First week:
+- 23 Nov: HR team introduction, 10:30–11:15
+- 23 Nov: Welcome & business orientation, 11:00–12:00
+- 23 Nov: Buddy lunch with Pooja, 13:00–14:00
+- 23 Nov: Welcome & Joining Essentials
+- 23 Nov: Business Orientation
+- 23 Nov: Workspace & Systems Setup
+- 23 Nov: Meet Your Buddy & Team Lunch
+- 23 Nov: Employee Support Directory
+- 23 Nov: POSH & PII Training
+- 23 Nov: Employee Data Access & Confidentiality Sign-off
+- 24 Nov: Job-Specific Training
+- 24 Nov: HRMS & ATS Tools Training
+- 25 Nov: Labour Law & Statutory Compliance Basics
+
+First projects to prepare:
+- Updating one batch of employee records in the HRMS
+- Preparing the next joining cohort''s paperwork
+- Answering HR helpdesk tickets with the buddy
+
+What to watch for:
+- Not knowing who to ask for help
+- Policy training (POSH) left late', 'approved', 'rules', null, true, null, 'emp_ananya', '2026-11-16T05:00:00.000Z', null, null, '2026-11-14T05:00:00.000Z', '2026-11-16T05:00:00.000Z'),
+  ('drf_emp_sneha__success_measures', 'emp_sneha', 'success_measures', 'Success measures for Sneha Iyer (People Operations Associate)
+
+By Day 30:
+- Closes 10 HR helpdesk tickets with the buddy
+- Knows where every joining document lives
+
+By Day 60:
+- Runs one joining cohort''s paperwork
+- Tickets answered within 2 working days
+
+By Day 90:
+- Owns the joining paperwork process
+- No open record errors in the monthly HRMS audit', 'approved', 'rules', null, true, null, 'emp_ananya', '2026-11-16T05:00:00.000Z', null, null, '2026-11-14T05:00:00.000Z', '2026-11-16T05:00:00.000Z'),
+  ('drf_emp_sneha__kra', 'emp_sneha', 'kra', 'KRAs for Sneha Iyer (People Operations Associate)
+Built from the approved success measures.
+
+1. Accurate HR operations: No open record errors in the monthly HRMS audit
+2. Employee support: Owns the joining paperwork process
+3. Process ownership: Tickets answered within 2 working days
+4. Compliance: Runs one joining cohort''s paperwork', 'approved', 'rules', null, true, null, 'emp_ananya', '2026-12-05T05:00:00.000Z', null, null, '2026-11-14T05:00:00.000Z', '2026-12-05T05:00:00.000Z'),
+  ('drf_emp_kabir__welcome_email', 'emp_kabir', 'welcome_email', 'Subject: Welcome to AceVector, Kabir — your Day-1 plan
+
+Hi Kabir,
+
+We''re glad you''re joining Customer Success as CS Associate. Here is your Day 1 on 11 Dec.
+
+Arrive at 09:30 at AceVector Bengaluru — reception, ground floor.
+- 11:00–12:00: Welcome & business orientation (AceVector Bengaluru — meeting room 4B)
+- 13:00–14:00: Buddy lunch with Dev (AceVector Bengaluru — cafeteria, 2nd floor)
+
+Please bring:
+- Original government photo ID
+- PAN card
+- Two passport-size photos
+- A cancelled cheque for salary details
+
+Your manager is Vikram Singh.
+Your buddy is Dev Khanna: ask them anything, big or small.
+
+Your first week:
+- 11 Dec: Welcome & business orientation, 11:00–12:00
+- 11 Dec: Buddy lunch with Dev, 13:00–14:00
+- 12 Dec: Welcome & Joining Essentials
+- 12 Dec: Business Orientation
+- 12 Dec: Workspace & Systems Setup
+- 12 Dec: Meet Your Buddy & Team Lunch
+- 12 Dec: Employee Support Directory
+- 12 Dec: POSH & PII Training
+- 13 Dec: Customer Success Playbook Training
+- 13 Dec: Product Training
+- 14 Dec: Customer Success team introduction, 10:30–11:15
+- 14 Dec: KRA conversation with Vikram, 16:00–16:45
+
+See you soon,
+Meera Joshi, People team', 'sent', 'rules', null, true, null, 'emp_meera', '2026-12-05T05:00:00.000Z', null, null, '2026-12-03T05:00:00.000Z', '2026-12-05T05:00:00.000Z'),
+  ('drf_emp_kabir__manager_brief', 'emp_kabir', 'manager_brief', 'Manager brief: Kabir Malhotra joins on 11 Dec
+
+Who: Kabir Malhotra, CS Associate, Customer Success. Buddy: Dev Khanna.
+
+First week:
+- 11 Dec: Welcome & business orientation, 11:00–12:00
+- 11 Dec: Buddy lunch with Dev, 13:00–14:00
+- 12 Dec: Welcome & Joining Essentials
+- 12 Dec: Business Orientation
+- 12 Dec: Workspace & Systems Setup
+- 12 Dec: Meet Your Buddy & Team Lunch
+- 12 Dec: Employee Support Directory
+- 12 Dec: POSH & PII Training
+- 13 Dec: Customer Success Playbook Training
+- 13 Dec: Product Training
+- 14 Dec: Customer Success team introduction, 10:30–11:15
+- 14 Dec: KRA conversation with Vikram, 16:00–16:45
+
+First projects to prepare:
+- Reading the last month of escalations
+- Shadowing 5 customer calls
+- Taking over 3 low-risk accounts
+
+What to watch for:
+- Product training not finished before taking accounts
+- Escalations handled alone too early', 'approved', 'rules', null, true, null, 'emp_vikram', '2026-12-05T05:00:00.000Z', null, null, '2026-12-03T05:00:00.000Z', '2026-12-05T05:00:00.000Z'),
+  ('drf_emp_kabir__success_measures', 'emp_kabir', 'success_measures', 'Success measures for Kabir Malhotra (CS Associate)
+
+By Day 30:
+- Shadowed 5 customer calls
+- Knows the top 10 product questions
+
+By Day 60:
+- Manages 5 accounts with the manager reviewing
+- First replies within 1 working day
+
+By Day 90:
+- Owns 10 accounts
+- Renewal-risk notes up to date for every account', 'approved', 'rules', null, true, null, 'emp_vikram', '2026-12-05T05:00:00.000Z', null, null, '2026-12-03T05:00:00.000Z', '2026-12-05T05:00:00.000Z'),
+  ('drf_emp_kabir__kra', 'emp_kabir', 'kra', 'KRAs for Kabir Malhotra (CS Associate)
+Built from the approved success measures.
+
+1. Account ownership: Renewal-risk notes up to date for every account
+2. Response quality: Owns 10 accounts
+3. Product knowledge: First replies within 1 working day
+4. Renewal health: Manages 5 accounts with the manager reviewing', 'approved', 'rules', null, true, null, 'emp_vikram', '2026-12-24T05:00:00.000Z', null, null, '2026-12-03T05:00:00.000Z', '2026-12-24T05:00:00.000Z');
+
+insert into cohort_questions (id, session_id, question, on_date, created_at) values
+  ('cq_seed_1', 'ceo_2027_01_07', 'What does a typical career path look like for someone in my role over the next two years?', '2026-12-18', '2026-12-18T10:00:00.000Z'),
+  ('cq_seed_2', 'ceo_2027_01_07', 'How do promotions work here, and how often are they reviewed?', '2026-12-19', '2026-12-19T10:00:00.000Z'),
+  ('cq_seed_3', 'ceo_2027_01_07', 'Are there budgets for courses or certifications to grow my skills?', '2026-12-20', '2026-12-20T10:00:00.000Z'),
+  ('cq_seed_4', 'ceo_2027_01_07', 'Can we move between teams after a year if our interests change?', '2026-12-21', '2026-12-21T10:00:00.000Z'),
+  ('cq_seed_5', 'ceo_2027_01_07', 'What is the biggest bet on the product roadmap for 2027?', '2026-12-22', '2026-12-22T10:00:00.000Z'),
+  ('cq_seed_6', 'ceo_2027_01_07', 'Which new features are customers asking for the most right now?', '2026-12-18', '2026-12-18T10:00:00.000Z'),
+  ('cq_seed_7', 'ceo_2027_01_07', 'How do you decide what goes on the roadmap versus what waits?', '2026-12-19', '2026-12-19T10:00:00.000Z'),
+  ('cq_seed_8', 'ceo_2027_01_07', 'How will the hybrid work policy evolve as the company grows?', '2026-12-20', '2026-12-20T10:00:00.000Z'),
+  ('cq_seed_9', 'ceo_2027_01_07', 'What do you want the culture to feel like when we are twice the size?', '2026-12-21', '2026-12-21T10:00:00.000Z');
 
 insert into app_clock (id, today) values (1, '2026-12-23');
 

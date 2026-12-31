@@ -20,7 +20,7 @@ What the LLM does and doesn't do, the agent team, Ask Pravah, the anonymous ques
 **Guardrails**
 - The LLM never decides a number. It only explains, summarises, answers and drafts.
 - Every score shows its signals ("Why?"), and the signals add up to 100 − score (tested).
-- Agents only propose. Messages, escalations and plan changes need a human approval click. The one opt-in exception is HR's **Autopilot** (off by default, turned off by the nightly reset): it approves only low-risk reminders to joiners and buddy check-ins, through the same approval code, and can be undone ([Architecture › Autopilot](ARCHITECTURE.md#autopilot--low-risk-proposals)). Anything simulated says so in the UI: **“Demo — not really sent”** (or “demo” on a step).
+- Agents only propose. Messages, escalations and plan changes need a human approval click. The one opt-in exception is HR's **Autopilot** (off by default, turned off by the nightly reset): it approves only low-risk reminders to joiners, buddy check-ins and new joiners' welcome emails, through the same approval code, and can be undone ([Architecture › Autopilot](ARCHITECTURE.md#autopilot--low-risk-proposals)). Anything simulated says so in the UI: **“Demo — not really sent”** (or “demo” on a step).
 - Document, survey and feedback text is fenced as data, never instructions.
 - The assistant answers policy questions only from documents, or says "I don't know — ask {owner}".
 - **AI capacity on free tiers (`src/lib/modelChain.ts`, `src/lib/server/llm.ts`).** Every call runs down a fallback chain. Ask Pravah, the anonymous helpdesk and the review pack use `gpt-oss-120b → gpt-oss-20b → qwen/qwen3.8-27b → Gemini → rules`; agent drafts and Analyst wording, content gaps, summaries, triage, attention insights, expectations and knowledge-check questions use `gpt-oss-20b → qwen3.8-27b → Gemini → rules`. Gemini (free tier) joins only when `GEMINI_API_KEY` is set. Each model has its own free-plan limits (100 requests and 200K tokens a day, 10 requests and 8K tokens a minute). The app counts each model's requests and tokens per day (`ai_usage` rows `model:…` / `setup:…`) and remembers what the provider said (`x-ratelimit-*` headers, 429 resets) in `ai_cache`. A model that is used up today or waiting on a 429 reset is **skipped, never retried**; calls to one model are queued (no parallel bursts) and paced under its per-minute limits, and a live call that would wait more than 3 s moves on to the next model. Timeouts and the app's own daily budget go straight to the rules. The answer looks the same whichever model wrote it; the AI log and Langfuse record each attempt's model, and a backup's row says why, e.g. "backup model — gpt-oss-120b: today's requests used up". Validation and masking are the same code for every model (qwen's hidden reasoning is stripped). Ask Pravah keeps prompts small: the last 4 turns, 800 characters each; tool results cut at 3,500 characters; 600 reply tokens.
@@ -42,6 +42,8 @@ Health is an **early-warning indicator, not a performance judgement**. Every sco
 | Batching | One call per agent run for all drafts; Helpdesk agent board lines are batched into agent runs |
 | Global budget | `AI_DAILY_CALL_LIMIT` (default 600) per real UTC day. When reached, every feature falls back to rules with an **"AI offline — daily limit"** badge |
 | Visibility | HR › AI Control Room (`/hr/ai`) › "AI usage": calls today vs limit, cache hit rate, tokens in / out, fallbacks, and a per-feature table (assistant, anonymous answers, Helpdesk agent, agents, knowledge checks, review pack, document fixes, 2-minute summaries, expectation check, attention insights) |
+
+"Recommended for you" (`src/lib/server/recommendations.ts`) shares the attention insights' small-model chain, usage line and audit feature (`attention`): one batched call may reword the joiner's "Why" lines, used only if every number stays the same, cached per line; otherwise the rules text.
 
 `npm run quiz:warm` is a setup script (knowledge-check questions, 2-minute summaries and attention insights) and isn't counted against the budget. `npm run scenario:warm` is counted (and audited), so its calls show in the AI Control Room.
 
@@ -85,9 +87,41 @@ HR › **AI Control Room** (`/hr/ai`) shows the AI layer's internals. It's a top
 - **HR only.** Anyone else opening `/hr/ai?as=<id>` gets HTTP 403 and a "Not allowed — HR only" page with a link back to their own dashboard (`src/proxy.ts` checks the role and rewrites to `/hr/ai/not-allowed` with status 403; no experimental flags). The page itself checks too, and `GET /api/ai-audit` checks the role again. As everywhere in the demo, identity comes from the `?as=` switcher, not a login.
 - **Langfuse (optional, OpenTelemetry).** Set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (server env, e.g. in Vercel) to also send every AI call to Langfuse. It uses the current OpenTelemetry-based Langfuse JS SDK (v6: `@langfuse/tracing` + `@langfuse/otel`, `src/lib/server/tracing.ts`); the legacy `langfuse` package — whose `/api/public/ingestion` endpoint Langfuse Cloud removed for traces on 16 Nov 2026 (it answered 410) — is gone. Spans go to `<host>/api/public/otel/v1/traces` through a private tracer provider (nothing else in the app is traced). `LANGFUSE_HOST` picks the region (`LANGFUSE_BASE_URL` or the old `LANGFUSE_BASEURL` also work); default `https://cloud.langfuse.com`. Traces use the AI Control Room's names (`src/lib/langfuseTrace.ts`): each agent run is one **Coordinator** trace (root observation) with an agent observation per agent (Risk, Journey, Follow-up, Analyst, Helpdesk), and each agent's AI call is a generation inside its agent; Helpdesk and Ask Pravah answers (and other features) are their own traces. Input and output sit on the observations (trace-level input/output is deprecated in Langfuse v4+); trace name, tags (`setup` for setup calls) and metadata are set on the root. Every call carries model, latency, tokens, cache hit, fallback and the validation result as metadata. What is sent is built only from the stored `ai_calls` rows and board lines, so it has exactly the same masking — emails, phone numbers and ID numbers masked, helpdesk questions anonymised, a role and never a person id — and the span processor masks once more (tested in `src/lib/langfuse.test.ts`). Sending happens in the audit flush inside Next's `after()` (kept alive with `waitUntil` on Vercel) and ends with the span processor's `forceFlush()`. **Status is honest:** "Tracing: Langfuse on" only when the last export succeeded; "Tracing: error" with the masked reason when it failed (no keys, no auth header); the result is stored (`ai_cache`, `status:langfuse`) so every serverless instance shows the same. HR has a **Send test trace** button in the Control Room that sends one fixed span (no person, no data) and reports ok or the error. Without the keys nothing is sent; the keys are never logged.
 
+## Past-cohort learning (fairness, "correlation, not proof")
+
+Pravah learns what worked from a **fictional earlier cohort (demo data)**: 60 past joiners (`src/data/pastCohort.ts`, table `past_cohort`), not the five current joiners.
+
+- **Code decides every number.** Which habits went with good outcomes (a 90-day review of 4+ and still here at 12 months), the lift, the sample sizes, the mentor ranking and the go-live readiness score all come from `src/lib/pastCohort.ts`. The AI only rewords a pattern for HR, and a sentence is used only if every number in it matches the computed stats, it keeps the sample size and says it's a correlation; otherwise the rules sentence stays.
+- **Correlation, not proof.** Every pattern is shown with its lift and both group sizes and the words "correlation, not proof". Joiners who finished shadowing early may differ in other ways; the patterns suggest a step, they never judge a person.
+- **Fairness.** Only onboarding behaviour and outcomes are stored and used. No age, gender, college, location or any other personal attribute exists in the data; mentor names are there only to introduce someone.
+- **Privacy.** A joiner sees only their mentor's name, role and "mentor". Managers see the reason, never scores. Reviews and scores are HR-only.
+- **People decide.** The manager books shadowing and approves or extends go-live (readiness is "an estimate, not a fact"); nothing is automatic and nothing is added to the approval queue. The AI learning plan is made on demand, validated against the approved learning path and checked by a second model; otherwise the rules plan. No LLM call on the nightly reset.
+
+## Outcome learning (rewards, Thompson sampling, small samples)
+
+The agents learn which approach works from **results**, not from whether a box got ticked.
+
+- **Decisions they learn.** How to help an at-risk joiner (a buddy check-in, a manager 1:1, or a refresher / mentor-shadowing session), when to send a reminder (morning or afternoon) and in what tone (friendly or firm), and whether a welcome email should be short or detailed.
+- **Rewards.** +1 when it worked: the task was done within 3 working days, the next pulse went up, or the meeting happened. −1 when it didn't: ignored past 3 working days, the pulse dropped, or a person rejected or undid the proposal. 0 while we're still waiting. Rules score every result (`src/lib/learning.ts`); no AI is involved.
+- **Why people's rejections count.** When HR or a manager rejects a proposal, that's the clearest signal there is that the approach was wrong for that situation. Counting it as −1 means the agents learn from the people who know the joiners, not only from task data.
+- **Thompson sampling, in plain words.** For each strategy we keep its wins and losses. To choose, we draw a random "guess" of its success rate from a Beta distribution shaped by those counts — wide when there's little evidence, narrow when there's a lot — and pick the highest guess. A clear favourite wins almost every time; a strategy that might be better still gets tried now and then ("exploring"). The random numbers come from a fixed seed, so the same situation gets the same choice and the demo is stable. Every choice is recorded with why, and each proposal shows it: "Chose friendly tone: worked 80% across 30 past cases."
+- **The welcome email.** The pre-joining pack asks the learning which style to write (short or detailed; today's favourite is detailed), records the choice on the draft and scores it like the others: sent within 3 working days +1, later or still unsent −1, rewritten by a person −1.
+- **Starting history.** The counts start from the *fictional earlier cohort (demo data)* (`src/data/pastStrategies.ts`), tuned so today's favourites are what the agents already do: the seeded proposals are unchanged.
+- **The small-sample rule.** A strategy, or a "what worked" pattern, with fewer than 10 cases in either group is shown as **Early signal (small sample)** but never acted on: the agents use the default, and recommendations, map tips and checklists use only patterns with 10+ people in both groups.
+
+## Briefs, skip-level prep, CEO cohort questions and the business overview
+
+The same pattern everywhere: **rules build the content from the data; the AI only polishes or groups; code checks the AI's output; if the AI is off or fails a check, the rules version is shown** ("AI offline" or "Rules wording", with the reason). None of these run on the nightly reset.
+
+- **Morning brief** (`src/lib/briefs.ts`, `server/briefs.ts`): joiners get "your 2 things today" (overdue first, then the soonest due); managers "decisions waiting" and "joiners who need you"; HR "the week in onboarding" (risks, bottlenecks, wins). The AI may reword each item; `checkPolish` keeps the polish only if it has the same items and every number and name in an item is from the rules item. One brief per person per day is saved; "Send to me (demo)" is logged as "Demo — not really sent".
+- **Skip-level talking points** (Day 45): a one-page brief from the joiner's data (progress, KRAs, check results, survey themes, manager notes) and 4–5 questions on role and growth, polished under the same check. Only the skip-level manager (the manager's manager in a fictional org chart, `src/data/skipLevel.ts`) and HR can open it; the direct manager can't, and the joiner sees only "Your skip-level conversation is being prepared".
+- **CEO cohort questions** (Week 4): joiners in the cohort ask anonymously; only the text (directory names replaced by "[name]"), the session and the day are stored, with no person and no activity-log row. HR, for the CEO, sees themes with counts. The AI may group them; `checkThemes` requires every question in exactly one theme and no person's name in a label, and the counts are always computed in code. Fallback: keyword grouping (seeded: Career growth 4, Product roadmap 3, Culture & ways of working 2).
+- **Functional Business Overview**: the source document "How AceVector's business and products fit together" (fictional, in the documents store). The 2-minute summary is written by the AI on demand, kept only if its numbers are the document's and a second model passes it, else the document's own points; it's saved (`doc_summaries`, kept across resets). The knowledge check uses the existing pipeline (grounded questions, then a second-model review that drops unsupported ones, else the pre-written bank). Passing it verifies the joiner's activity.
+- **HRMS connector**: no AI decides anything; it runs the add-joiner path, then the AI pre-joining pack (rules if offline) and a Coordinator run, whose proposals wait for a person.
+
 ## Agent team
 
-A Coordinator plus four agents. Each is a small TypeScript module with its own rules (`src/lib/agents/`, `src/lib/agentRules.ts`). They talk **only through `agent_messages`** and their only output is a **proposal** in `nudges`. No agent writes tasks or feedback; plans change only when a person approves.
+**Six agents: a Coordinator plus five** — Risk, Journey, Follow-up, Analyst and Helpdesk. Each is a small TypeScript module with its own rules (`src/lib/agents/`, `src/lib/agentRules.ts`). They talk **only through `agent_messages`** and their only output is a **proposal** in `nudges`. No agent writes tasks or feedback; plans change only when a person approves.
 
 ```mermaid
 flowchart LR
@@ -97,6 +131,7 @@ flowchart LR
   J["Journey agent"]
   N["Follow-up agent"]
   I["Analyst agent"]
+  D["Helpdesk agent"]
   Q[("nudges table: approval queue")]
   H{"Person: manager or HR"}
   S["Sent · demo, not really sent"]
@@ -106,10 +141,12 @@ flowchart LR
   C -->|"adaptive journey check"| J
   C -->|"late work, owners, tone"| N
   C -->|"themes and evidence"| I
+  C -->|"anonymous questions to sort"| D
   R -->|"agent_messages"| C
   J -->|"agent_messages"| C
   N -->|"agent_messages"| C
   I -->|"agent_messages"| C
+  D -->|"agent_messages"| C
   C -->|"proposed"| Q
   Q -->|"approve, edit or dismiss"| H
   H -->|"reminder or escalation"| S
@@ -124,6 +161,7 @@ flowchart LR
 | Journey (`agents/journey.ts`) | templates, tasks, surveys | Template match; plan changes for the adaptive journey |
 | Follow-up (`agents/nudge.ts`) | tasks, people, feedback | Reminders to the right owner and tone; escalations to HR |
 | Analyst (`agents/insight.ts`) | feedback, surveys | Themes with evidence quotes (who, which survey); LLM summary and interventions for HR |
+| Helpdesk (`triage.ts`, `server/anon.ts`) | anonymous questions | Sorts each one (answer from the documents, send to HR, or hide); its decisions reach the board on the next run |
 
 The Helpdesk agent (`src/lib/triage.ts`, `server/anon.ts`) sorts anonymous questions; its decisions reach the board on the next run. Display names only: internal ids, file names and database values keep the original names (`nudge`, `insight`, `triage`).
 

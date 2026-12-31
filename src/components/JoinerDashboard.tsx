@@ -27,6 +27,13 @@ import { TodaysLearning } from "./Paced";
 import { PodCard } from "./Pods";
 import { ActivityPanel, DocViewer, FeedbackList, type ReadStats } from "./shared";
 import { TaskList } from "./TaskList";
+import { RecommendedCard } from "./Recommended";
+import { MyRoleLearning } from "./PastCohort";
+import { BusinessOverview } from "./BusinessOverview";
+import { MorningBrief, SkipLevelNote } from "./Briefs";
+import { CohortAsk } from "./CohortQuestions";
+import { MyPrejoinPack } from "./PrejoinPack";
+import { FirstNinetyDays } from "./FirstNinetyDays";
 import { InfoButton, Tip, TipBody } from "./Tip";
 import { Bar, Metric, MetricStrip, PageHeader, PersonRow, Section } from "./ui";
 
@@ -63,6 +70,11 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         highlight={me.name.split(" ")[0]}
         subtitle={`${me.designation} · joined ${formatDate(me.joining_date!)} · ${s.phase === "done" ? "journey complete" : PHASE_LABEL[s.phase].toLowerCase()}`}
       />
+      <div className="-mt-4 flex justify-end">
+        <MorningBrief me={me} />
+      </div>
+      <FirstNinetyDays snap={snap} me={me} onOpenDoc={openDoc} />
+      <MyPrejoinPack snap={snap} me={me} />
       <SinceLastVisit snap={snap} me={me} joinerIds={[me.id]} />
       {s.day <= 0 && <Day1Readiness snap={snap} me={me} />}
       <ExpectationsCard snap={snap} me={me} />
@@ -81,6 +93,12 @@ function JoinerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         </div>
         <PodCard snap={snap} me={me} />
       </div>
+
+      {s.day > 0 && <RecommendedCard snap={snap} me={me} onOpen={openDoc} />}
+      {s.day > 0 && <MyRoleLearning snap={snap} me={me} onOpenDoc={openDoc} />}
+      {s.day > 0 && <BusinessOverview snap={snap} me={me} joinerCard />}
+      <CohortAsk snap={snap} me={me} />
+      <SkipLevelNote me={me} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
         <Section title="This week" subtitle="What to do next — the most urgent first" icon={ClipboardList} info="this_week" className="lg:col-span-2">

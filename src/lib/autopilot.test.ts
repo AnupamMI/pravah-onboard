@@ -5,7 +5,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { demoSeed } from "@/data/seedPayload";
-import { AUTOPILOT_ACTOR, AUTOPILOT_TABLE, autopilotClass, closedByAgents, isAutoApproved } from "@/lib/autopilot";
+import { AUTOPILOT_ACTOR, AUTOPILOT_COVERS, AUTOPILOT_DRAFTS, AUTOPILOT_NEVER, AUTOPILOT_TABLE, autopilotClass, closedByAgents, draftAutopilotClass, isAutoApproved } from "@/lib/autopilot";
+import { DRAFT_KINDS } from "@/lib/prejoinPack";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { decidedFor } from "@/lib/agents/view";
 import { describeEvent } from "@/lib/client/data";
@@ -201,5 +202,17 @@ describe("Autopilot: approving", () => {
     const auto = (await nudges()).filter(isAutoApproved);
     expect(auto.length).toBeGreaterThan(0);
     expect(auto.every((x) => mine.includes(x.employee_id))).toBe(true);
+  });
+});
+
+describe("Autopilot and the pre-joining pack", () => {
+  it("lists every draft kind; only the untouched welcome email is low risk, and the switch's wording says so", () => {
+    expect(AUTOPILOT_DRAFTS.map((r) => r.kind)).toEqual([...DRAFT_KINDS]);
+    expect(AUTOPILOT_DRAFTS.filter((r) => r.auto === "low risk").map((r) => r.kind)).toEqual(["welcome_email"]);
+    expect(DRAFT_KINDS.filter((k) => draftAutopilotClass({ kind: k, status: "draft" }).auto)).toEqual(["welcome_email"]);
+    for (const status of ["edited", "approved", "sent"]) expect(draftAutopilotClass({ kind: "welcome_email", status }).auto, status).toBe(false);
+    expect(draftAutopilotClass({ kind: "something_new", status: "draft" }).auto).toBe(false);
+    expect(AUTOPILOT_COVERS).toMatch(/welcome emails to new joiners/);
+    expect(AUTOPILOT_NEVER).toMatch(/manager briefs, success measures, KRAs and IT reminders always wait for a person/);
   });
 });

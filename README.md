@@ -2,7 +2,7 @@
 
 ## Read this first
 
-AI-native 90-day onboarding, built for the AceVector challenge: three connected dashboards (New Joiner, Hiring Manager, HR) on one live database, plus a small agent team that spots trouble early and **proposes** what to do. **Rules decide the numbers, agents propose, people approve.** (HR can switch on **Autopilot** for low-risk reminders only; it's off by default.) All people and data are fictional.
+AI-native 90-day onboarding, built for the AceVector challenge: three connected dashboards (New Joiner, Hiring Manager, HR) on one live database, plus a team of six AI agents (a Coordinator plus Risk, Journey, Follow-up, Analyst and Helpdesk) that spots trouble early and **proposes** what to do. **Rules decide the numbers, agents propose, people approve.** (HR can switch on **Autopilot** for low-risk reminders and welcome emails only; it's off by default.) All people and data are fictional.
 
 **Live:** https://pravah-onboard.vercel.app · three panes side by side: [/demo](https://pravah-onboard.vercel.app/demo) · no login, pick a person in the header · **Video:** [4 min walkthrough](https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing)
 
@@ -12,7 +12,26 @@ AI-native 90-day onboarding, built for the AceVector challenge: three connected 
 3. On `/hr`, the left sidebar opens one section at a time (Overview, People, Feedback, AI, Tools; `/manager` works the same way): the agents' findings, the approval queue (approve → 10-second undo), and every score's "Why?".
 4. HR › Tools › **Time slider**: jump Sneha to Day 8 or Day 89 and watch every number recompute.
 5. **Meetings** (on every dashboard): Sneha's Day-30 check-in was missed and Ananya is double-booked on 29 Dec. Postpone a meeting, or approve the Follow-up agent's reschedule, and the notices appear as "Demo — not really sent". "Add to calendar" downloads a real .ics file.
-6. HR › **AI Control Room** › **Autopilot: low-risk actions** (off by default; the nightly reset turns it off): switch it on and run the agents. Reminders to joiners about their own tasks and buddy check-in suggestions are approved by Autopilot ("Auto-approved by Autopilot", with Undo); escalations, POSH / compliance, messages to managers or HR, plan changes, meeting moves and exits show "Needs a person".
+6. HR › **AI Control Room** › **Autopilot: low-risk actions** (off by default; the nightly reset turns it off): switch it on and run the agents. Reminders to joiners about their own tasks, buddy check-in suggestions and new joiners' welcome emails are approved by Autopilot ("Auto-approved by Autopilot", with Undo); escalations, POSH / compliance, messages to managers or HR, plan changes, meeting moves, exits, manager briefs, success measures, KRAs and IT reminders show "Needs a person".
+7. Sneha's page › **Recommended for you**: up to 3 items, each with a "Why:" built from her data (a low Day-30 survey and pulses, "Not really" to having someone to ask). Ananya sees the same reasons on Sneha's card. On `/hr`, **AI did this for you** counts the last 7 days' AI work, with "≈ hours saved" at fixed, listed minutes per task (hover the ⓘ).
+8. The top of Sneha's page, **Your first 90 days**: AceVector's 22-activity plan as her table — what to expect, what Pravah's AI does (only what works today), a timeline with "You are here" on Day 31, her status per row (13 overdue), and "By Day 90, you will…". Managers and HR open it from **First 90 days**. Joiners see it first as a **Map** (Map | Table): a winding path through four stages, "You are here", and four mystery boxes — Rohan has three open (a past joiner's tip, the welcome kit, his cohort invite); Sneha's are all locked.
+9. HR › **Add new joiner** → the agent drafts the **pre-joining pack** at once: welcome email, manager brief, 30/60/90 success measures, KRAs, manager & buddy call slots and the IT readiness reminder (AI-written, or the rules if the AI is offline or a draft fails the checks). Open it from **Pre-joining pack** on the joiner's card or **Draft with AI** on a pre-joining task: edit, approve, regenerate. The seeded joiners show theirs "written by rules (demo seed)"; Aarav sees his welcome email and confirmed KRAs on his page.
+10. HR › AI › **What worked for past joiners**: onboarding habits that went with good outcomes in a *fictional earlier cohort (demo data)*, each with its lift and sample size, and "correlation, not proof". Neha's card for Priya suggests a mentor in her role (who opted in) with the reason and **Book shadowing session**; Aarav's and Sneha's cards show **go-live readiness** against successful past joiners — Rahul or Ananya approves go-live or extends it. Joiners get **Learn your role**: a learning plan from the approved learning path ("Make my plan with AI"), a practice checklist with its sources and their mentor's name. Patterns with fewer than 10 people in a group are marked **Early signal (small sample)** and never acted on.
+11. HR › **AI Control Room** › **How the agents learn**: each decision the agents make (at-risk intervention, reminder send time and tone, welcome email), its strategies' +/− results, success rate and cases, the current favourite and whether it's exploring. Every proposal says which strategy it chose and how often it worked. Reject a proposal and watch the −1 land; managers see **AI saved you ≈ X hours this week**.
+
+12. HR › Tools › **Integrations** › **Simulate new hire**: a sample Keka event arrives and you see each step — joiner created, the plan for their department and role, the AI pre-joining pack, meeting proposals, the agents' run. Every dashboard has a **Morning brief** button ("Send to me (demo)"). Kavya Rao (a manager) holds skip-level conversations: **Skip-level** in her sidebar prepares Day-45 talking points. HR › Feedback › **CEO cohort questions** shows anonymous questions by theme. Kabir's page has the **Functional Business Overview**: a 2-minute summary and a check that verifies the activity.
+
+**What's new (built 27–31 Dec 2026)**
+- **Plan + journey:** AceVector's 22-activity plan as each joiner's "Your first 90 days" table, with what the AI does per row (20 of 22 live).
+- **Journey map:** the 90 days as a map with month milestones and tips.
+- **Pre-joining pack:** welcome email, manager brief, success measures, KRAs, call slots and the IT reminder, drafted at once; a person approves.
+- **Past-cohort learning:** what worked for a fictional earlier cohort, mentors in the same role, go-live readiness, AI learning plans.
+- **Outcome learning:** the agents score their strategies by results (Thompson sampling); small samples are shown but never acted on.
+- **HRMS connector:** Keka, Darwinbox, greytHR and BambooHR new hires become a joiner with a plan, a pack and meetings.
+- **Morning briefs:** by role, every name and number from the data.
+- **Skip-level prep:** Day-45 talking points for the skip-level manager only.
+- **CEO cohort questions:** anonymous, grouped into themes with counts.
+- **Business overview:** a 2-minute summary and a check whose pass verifies the activity.
 
 The demo is shared — the time slider is per browser, so use it freely; please try write actions on Aarav or Kabir.
 
@@ -26,7 +45,7 @@ The demo is shared — the time slider is per browser, so use it freely; please 
 npm install
 cp .env.example .env.local   # optional: leave it empty → in-memory store, AI offline, every feature still works
 npm run dev                  # http://localhost:3000 · /demo for three panes
-npm test                     # 704 tests · npm run lint · npm run typecheck
+npm test                     # 883 tests · npm run lint · npm run typecheck
 ```
 
 With Supabase: fill in the Supabase variables, then `npm run db:reset` (schema + seed). More in [Setup](docs/ARCHITECTURE.md#setup).

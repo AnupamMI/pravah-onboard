@@ -11,6 +11,8 @@ const UID = {
   ananya: "00000000-0000-4000-8000-000000000003", // manager of Sneha + Rohan
   pooja: "00000000-0000-4000-8000-000000000004", // buddy of Sneha + Rohan
   meera: "00000000-0000-4000-8000-000000000005", // HR
+  rahul: "00000000-0000-4000-8000-000000000006", // manager of Aarav and Priya
+  kavya: "00000000-0000-4000-8000-000000000007", // skip-level manager of Ananya's, Rahul's and Vikram's joiners (src/data/skipLevel.ts)
   stranger: "00000000-0000-4000-8000-000000000009", // signed in, but no employee record
 };
 let db: PGlite;
@@ -23,6 +25,8 @@ beforeAll(async () => {
     update employees set auth_user_id = '${UID.ananya}' where id = 'emp_ananya';
     update employees set auth_user_id = '${UID.pooja}' where id = 'emp_pooja';
     update employees set auth_user_id = '${UID.meera}' where id = 'emp_meera';
+    update employees set auth_user_id = '${UID.rahul}' where id = 'emp_rahul';
+    update employees set auth_user_id = '${UID.kavya}' where id = 'emp_kavya';
     insert into nudges (id, employee_id, agent, kind, recipient_role, recipient_id, reason, draft_text) values
       ('n_to_sneha', 'emp_sneha', 'followup', 'reminder', 'joiner', 'emp_sneha', 'overdue:a', 'x'),
       ('n_to_manager_about_sneha', 'emp_sneha', 'followup', 'escalation', 'manager', 'emp_ananya', 'overdue:b', 'x'),
@@ -244,10 +248,108 @@ describe("rollback SQL from docs/SECURITY.md", () => {
     };
     await expect(anon("select id from tasks")).rejects.toThrow(/permission denied/); // the migration closed it
     await fresh.exec(sql);
-    for (const t of ["journey_templates", "template_activities", "tasks", "feedback", "documents", "app_clock", "pulses", "meetings", "app_settings"]) expect((await anon(`select * from ${t}`)).length, t).toBeGreaterThan(0);
+    for (const t of ["journey_templates", "template_activities", "tasks", "feedback", "documents", "app_clock", "pulses", "meetings", "app_settings", "ai_drafts", "past_cohort"]) expect((await anon(`select * from ${t}`)).length, t).toBeGreaterThan(0);
+    for (const t of ["learning_plans", "reward_events"]) await expect(anon(`select * from ${t}`), t).resolves.toBeDefined(); // readable (empty in the seed)
+    // Migration 029's tables were never browser-readable in the demo, and stay closed after the rollback.
+    for (const t of ["hrms_events", "ai_briefs", "cohort_questions", "doc_summaries"]) await expect(anon(`select * from ${t}`), t).rejects.toThrow(/permission denied/);
     for (const t of ["nudges", "agent_messages", "events"]) await expect(anon(`select * from ${t}`), t).resolves.toBeDefined(); // readable (empty in the seed)
     expect((await anon("select id, name, role from employees")).length).toBeGreaterThan(5);
     await expect(anon("select auth_user_id from employees")).rejects.toThrow(/permission denied/);
     await expect(anon("insert into app_clock (today) values ('2027-01-01')")).rejects.toThrow(/permission denied/);
+  });
+});
+
+// Tables from migrations 025–029 (section 5 of supabase/auth/020_auth_rls.sql).
+describe("tables from migrations 025–029", () => {
+  beforeAll(async () => {
+    await db.exec(`
+      update ai_drafts set status = 'draft' where joiner_id in ('emp_sneha', 'emp_rohan', 'emp_aarav');
+      update ai_drafts set status = 'sent' where id in ('drf_emp_sneha__welcome_email', 'drf_emp_rohan__welcome_email');
+      update ai_drafts set status = 'approved' where id = 'drf_emp_sneha__kra';
+      insert into learning_plans (id, joiner_id, doc_id, topics, questions, generated_by) values
+        ('lp_emp_sneha', 'emp_sneha', 'doc_x', '[]', '[{"q":"?","answer":2}]', 'rules'),
+        ('lp_emp_rohan', 'emp_rohan', 'doc_x', '[]', '[{"q":"?","answer":2}]', 'rules'),
+        ('lp_emp_aarav', 'emp_aarav', 'doc_x', '[]', '[{"q":"?","answer":2}]', 'rules');
+      insert into reward_events (id, kind, decision, arm, joiner_id, reward, reason, on_date) values
+        ('rw_x', 'reward', 'at_risk', 'buddy', 'emp_sneha', 1, 'done in time', '2026-12-20');
+      insert into hrms_events (id, platform, payload, status, joiner_id, simulated) values ('hrms_x', 'keka', '{}', 'done', null, true);
+      insert into ai_briefs (id, kind, subject_id, content, source, on_date) values
+        ('mb_emp_sneha_2026-12-23', 'morning', 'emp_sneha', '{}', 'rules', '2026-12-23'),
+        ('mb_emp_ananya_2026-12-23', 'morning', 'emp_ananya', '{}', 'rules', '2026-12-23'),
+        ('mb_emp_meera_2026-12-23', 'morning', 'emp_meera', '{}', 'rules', '2026-12-23'),
+        ('skl_emp_sneha', 'skip_level', 'emp_sneha', '{}', 'rules', '2026-12-23'),
+        ('skl_emp_aarav', 'skip_level', 'emp_aarav', '{}', 'rules', '2026-12-23'),
+        ('cq_ceo_2027_01_07', 'cohort_themes', 'ceo_2027_01_07', '{}', 'rules', '2026-12-23');
+      insert into doc_summaries (id, doc_id, version, summary, source) values ('doc_business@v1', 'doc_business', 1, 'What we do.', 'rules');
+    `);
+  });
+  const rowIds = async (who: keyof typeof UID, table: string) => (await as<{ id: string }>(who, `select id from ${table} order by id`)).map((r) => r.id);
+  const NEW = ["ai_drafts", "learning_plans", "past_cohort", "reward_events", "hrms_events", "ai_briefs", "cohort_questions", "doc_summaries"];
+
+  it("pre-joining drafts: the joiner only what has reached her (welcome sent, KRAs approved); the manager and HR all; the buddy none", async () => {
+    expect(await rowIds("sneha", "ai_drafts")).toEqual(["drf_emp_sneha__kra", "drf_emp_sneha__welcome_email"]);
+    expect(await rowIds("rohan", "ai_drafts")).toEqual(["drf_emp_rohan__welcome_email"]);
+    expect(await ids("ananya", "ai_drafts", "joiner_id")).toEqual(["emp_rohan", "emp_sneha"]);
+    expect(await count("ananya", "ai_drafts")).toBe(await (async () => (await db.query<{ n: number }>("select count(*)::int n from ai_drafts where joiner_id in ('emp_sneha','emp_rohan')")).rows[0].n)());
+    expect(await count("pooja", "ai_drafts")).toBe(0);
+    expect(await count("meera", "ai_drafts")).toBe(await total("ai_drafts"));
+  });
+  it("learning plans: the joiner, her manager and HR — never the check's answers, never the buddy", async () => {
+    expect(await ids("sneha", "learning_plans", "joiner_id")).toEqual(["emp_sneha"]);
+    expect(await ids("ananya", "learning_plans", "joiner_id")).toEqual(["emp_rohan", "emp_sneha"]);
+    expect(await count("pooja", "learning_plans")).toBe(0);
+    expect(await count("meera", "learning_plans")).toBe(3);
+    await expect(as("sneha", "select questions from learning_plans")).rejects.toThrow(/permission denied/);
+    await expect(as("meera", "select review from learning_plans")).rejects.toThrow(/permission denied/);
+  });
+  it("past-cohort scores, outcome-learning rewards and HRMS events: HR only", async () => {
+    expect(await total("past_cohort")).toBeGreaterThan(10);
+    for (const t of ["past_cohort", "reward_events", "hrms_events"]) {
+      for (const who of ["sneha", "ananya", "pooja", "kavya", "stranger"] as const) expect(await count(who, t), `${who} ${t}`).toBe(0);
+      expect(await count("meera", t), t).toBe(await total(t));
+    }
+  });
+  it("CEO cohort questions stay anonymous: no person column at all, and only HR reads them", async () => {
+    const cols = (await db.query<{ c: string }>("select column_name c from information_schema.columns where table_name = 'cohort_questions' order by 1")).rows.map((r) => r.c);
+    expect(cols).toEqual(["created_at", "id", "on_date", "question", "session_id"]);
+    expect(await total("cohort_questions")).toBe(9);
+    for (const who of ["sneha", "rohan", "ananya", "pooja", "kavya"] as const) expect(await count(who, "cohort_questions"), who).toBe(0);
+    expect(await count("meera", "cohort_questions")).toBe(9);
+  });
+  it("skip-level talking points: only the joiner's skip-level manager and HR — not the joiner, not her direct manager", async () => {
+    expect(await rowIds("kavya", "ai_briefs")).toEqual(["skl_emp_aarav", "skl_emp_sneha"]); // Rahul → Kavya, Ananya → Kavya
+    expect((await rowIds("sneha", "ai_briefs")).filter((id) => id.startsWith("skl_"))).toEqual([]);
+    expect((await rowIds("ananya", "ai_briefs")).filter((id) => id.startsWith("skl_"))).toEqual([]);
+    expect((await rowIds("rahul", "ai_briefs")).filter((id) => id.startsWith("skl_"))).toEqual([]); // Aarav's direct manager
+    expect((await rowIds("pooja", "ai_briefs")).filter((id) => id.startsWith("skl_"))).toEqual([]);
+    expect((await rowIds("meera", "ai_briefs")).filter((id) => id.startsWith("skl_"))).toEqual(["skl_emp_aarav", "skl_emp_sneha"]);
+  });
+  it("the SQL skip-level helper matches the app's org chart (src/data/skipLevel.ts) for every employee", async () => {
+    const { skipLevelOf } = await import("@/data/skipLevel");
+    const rows = (await db.query<{ id: string; manager_id: string | null; skip: string | null }>("select id, manager_id, app_skip_level_of(id) skip from employees")).rows;
+    expect(rows.length).toBeGreaterThan(10);
+    for (const r of rows) expect(r.skip, r.id).toBe(skipLevelOf(r));
+  });
+  it("morning briefs: each person only their own; the cohort's themes HR only", async () => {
+    expect(await rowIds("sneha", "ai_briefs")).toEqual(["mb_emp_sneha_2026-12-23"]);
+    expect(await rowIds("ananya", "ai_briefs")).toEqual(["mb_emp_ananya_2026-12-23"]);
+    expect(await rowIds("meera", "ai_briefs")).toEqual(["cq_ceo_2027_01_07", "mb_emp_meera_2026-12-23", "skl_emp_aarav", "skl_emp_sneha"]);
+    expect(await count("stranger", "ai_briefs")).toBe(0);
+  });
+  it("document summaries: every signed-in person, like documents", async () => {
+    for (const who of ["sneha", "ananya", "pooja", "meera"] as const) expect(await count(who, "doc_summaries"), who).toBe(1);
+    expect(await count("stranger", "doc_summaries")).toBe(0);
+  });
+  it.each(NEW)("%s: anon reads nothing", async (t) => {
+    await expect(as("anon", `select * from ${t}`)).rejects.toThrow(/permission denied/);
+  });
+  it.each(NEW)("%s: nobody writes directly, not even HR", async (t) => {
+    for (const who of ["sneha", "ananya", "meera"] as const) {
+      await expect(as(who, `delete from ${t}`), `${who} delete`).rejects.toThrow(/permission denied/);
+      await expect(as(who, `update ${t} set id = id`), `${who} update`).rejects.toThrow(/permission denied/);
+    }
+  });
+  it("a joiner can't post an anonymous question straight into the table (only the server, which stores no name)", async () => {
+    await expect(as("sneha", "insert into cohort_questions (id, session_id, question, on_date) values ('cq_x', 'ceo_2027_01_07', 'A question here?', '2026-12-23')")).rejects.toThrow(/permission denied/);
   });
 });

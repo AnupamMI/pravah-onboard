@@ -30,6 +30,13 @@ import { OneOnOnePrompts, VerifyQueue } from "./Verification";
 import { OverdueTrend } from "./charts";
 import { ActivityPanel, FeedbackForm, FeedbackList } from "./shared";
 import { GroupedPending, shortDue } from "./TaskList";
+import { RecommendationLine, useRecommendations } from "./Recommended";
+import { FirstNinetyDaysButton } from "./FirstNinetyDays";
+import { ManagerAiSaved } from "./AiWorkCard";
+import { MorningBrief, SkipLevelSection } from "./Briefs";
+import { JoinerLearningLine } from "./PastCohort";
+import { PrejoinPackButton } from "./PrejoinPack";
+import type { Recommendation } from "@/lib/recommend";
 import { InfoButton, Tip, TipBody } from "./Tip";
 import { Avatar, Bar, Chevron, Collapse, Empty, HealthBadge, mainReason, Metric, MetricStrip, Modal, PageHeader, Section, Skeleton, Tag } from "./ui";
 
@@ -43,6 +50,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
   // Exit flow: people leaving or not joining are listed under "Leaving or not joining", not in the numbers below.
   const team = joinersOf(snap, (j) => j.manager_id === me.id);
   const mine = team.filter((s) => !s.exit);
+  const recs = useRecommendations(snap, me.id);
   const heads = headcount(team.map((s) => s.joiner.id), snap.exits ?? [], snap.today);
   const [feedbackFor, setFeedbackFor] = useState<Employee | null>(null);
   const section = useManagerSection(me);
@@ -68,7 +76,14 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         <Metric label="Overdue" value={overdue.length} unit={overdue.length === 1 ? "task" : "tasks"} sub={`${overdue.filter((t) => t.owner_id === me.id).length} owned by you`} info="overdue" tone={overdue.length ? "bad" : undefined} />
         <Metric label="Need attention" value={attention.length} unit={attention.length === 1 ? "person" : "people"} sub="based on health signals" info="health" />
       </MetricStrip>
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <ManagerAiSaved snap={snap} me={me} />
+        </div>
+        <MorningBrief me={me} />
       </div>
+      </div>
+      <SkipLevelSection snap={snap} me={me} />
 
       {/* The AI card, then the queue full width below it (no empty column next to a long queue). */}
       <div className="space-y-6 lg:space-y-8">
@@ -117,7 +132,7 @@ function ManagerView({ snap, me }: { snap: Snapshot; me: Employee }) {
         ) : (
           <div className={`grid grid-cols-1 gap-6 md:grid-cols-2 ${mine.length >= 3 ? "xl:grid-cols-3" : ""}`}>
             {mine.map((s) => (
-              <JoinerCard key={s.joiner.id} s={s} snap={snap} me={me} onFeedback={() => setFeedbackFor(s.joiner)} />
+              <JoinerCard key={s.joiner.id} s={s} snap={snap} me={me} recs={recs?.byJoiner[s.joiner.id] ?? (recs ? [] : undefined)} onFeedback={() => setFeedbackFor(s.joiner)} />
             ))}
           </div>
         )}
@@ -206,7 +221,7 @@ function InsightLine({ insight }: { insight: InsightState | undefined }) {
   );
 }
 
-function JoinerCard({ s, snap, me, onFeedback }: { s: JoinerSummary; snap: Snapshot; me: Employee; onFeedback: () => void }) {
+function JoinerCard({ s, snap, me, recs, onFeedback }: { s: JoinerSummary; snap: Snapshot; me: Employee; recs: Recommendation[] | undefined; onFeedback: () => void }) {
   const today = snap.today;
   const m = s.nextMilestone;
   const behind = s.progress < s.expected - 15;
@@ -275,8 +290,12 @@ function JoinerCard({ s, snap, me, onFeedback }: { s: JoinerSummary; snap: Snaps
           {diffDays(today, m.due_date) >= 0 ? `in ${diffDays(today, m.due_date)} days` : <b className="font-semibold text-bad">{-diffDays(today, m.due_date)} days late</b>}
         </p>
       )}
+      <RecommendationLine items={recs} />
+      <JoinerLearningLine snap={snap} me={me} joiner={s.joiner} />
       <div className="mt-auto space-y-2">
         <PrepareReviewButton snap={snap} viewer={me} joiner={s.joiner} className="w-full" />
+        <FirstNinetyDaysButton snap={snap} viewer={me} joiner={s.joiner} className="w-full" />
+        <PrejoinPackButton snap={snap} viewer={me} joiner={s.joiner} className="w-full" />
         <button type="button" className="btn w-full" onClick={onFeedback}>
           <MessageSquarePlus className="h-4 w-4" aria-hidden /> Add feedback
         </button>

@@ -4,7 +4,8 @@
 // page shows the default HR person.
 // Real login (DEMO_MODE=false): the Supabase session is verified (and its cookies refreshed) here, on the server.
 // Without a session, pages redirect to /login and APIs answer 401; the HR-only pages check the signed-in person's role
-// from the employees record. Public: the landing page, /login, the OAuth callback, letter verification, the cron job.
+// from the employees record. Public: the landing page, /login, the OAuth callback, letter verification, the cron job
+// and the HRMS new-hire webhook (secret-checked by its route).
 import { NextResponse, type NextRequest } from "next/server";
 import { isDemoMode } from "@/lib/authMode";
 import { employeeForUser, SIGN_IN } from "@/lib/server/auth/identity";
@@ -14,7 +15,8 @@ import { getStore } from "@/lib/server/store";
 
 export const config = { matcher: ["/((?!_next/|icon\\.svg|favicon\\.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|txt|xml|woff2?)$).*)"] };
 
-const PUBLIC = [/^\/$/, /^\/login(\/|$)/, /^\/auth\//, /^\/verify(\/|$)/, /^\/api\/verify$/, /^\/api\/cron\//];
+// The HRMS webhook is machine-to-machine: no session; its route accepts only the shared secret (x-hrms-secret).
+const PUBLIC = [/^\/$/, /^\/login(\/|$)/, /^\/auth\//, /^\/verify(\/|$)/, /^\/api\/verify$/, /^\/api\/cron\//, /^\/api\/integrations\/hrms\/new-hire$/];
 const HR_ONLY = /^\/hr\/ai(\/|$)/;
 
 function notAllowed(req: NextRequest) {

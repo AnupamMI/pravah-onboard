@@ -332,14 +332,27 @@ export function adaptiveTrigger(snap: Snapshot, joiner: Employee): AdaptiveTrigg
   return { fires: reasons.length > 0, reasons, signals };
 }
 
-/** For a struggling joiner: (a) a buddy check-in this week, (b) Functional Business Overview after POSH & PII. */
-export function planChangeCandidate(snap: Snapshot, joiner: Employee): Candidate | null {
+/** The at-risk intervention (outcome learning, src/lib/learning.ts): who the 30-minute session is with. */
+export type AtRiskArm = "buddy_checkin" | "manager_1on1" | "refresher_shadowing";
+
+/** For a struggling joiner: (a) a check-in this week — with the buddy by default, or the strategy outcome learning
+ *  chose (a manager 1:1, or a refresher / mentor-shadowing session) — (b) Functional Business Overview after POSH & PII. */
+export function planChangeCandidate(snap: Snapshot, joiner: Employee, arm: AtRiskArm = "buddy_checkin"): Candidate | null {
   const trig = adaptiveTrigger(snap, joiner);
   if (!trig.fires) return null;
   const today = snap.today;
   const tasks = snap.tasks.filter((t) => t.employee_id === joiner.id);
-  if (tasks.some((t) => taskKey(t) === "adapt_buddy_checkin")) return null; // already adapted
-  const buddy = snap.employees.find((e) => e.id === joiner.buddy_id);
+  if (tasks.some((t) => ["adapt_buddy_checkin", "adapt_manager_checkin", "adapt_refresher"].includes(taskKey(t)))) return null; // already adapted
+  const buddyRow = snap.employees.find((e) => e.id === joiner.buddy_id);
+  const manager = snap.employees.find((e) => e.id === joiner.manager_id);
+  // The session's owner: the buddy (default), the manager (1:1) or the buddy again for refresher / shadowing.
+  const buddy = arm === "manager_1on1" ? manager : buddyRow;
+  const session =
+    arm === "manager_1on1"
+      ? { key: "adapt_manager_checkin", title: "Manager 1:1 check-in (30 min)", owner_role: "manager" as const, line: "a 30-minute 1:1 with", purpose: "to unblock open items and reset priorities" }
+      : arm === "refresher_shadowing"
+        ? { key: "adapt_refresher", title: "Refresher & shadowing session (30 min)", owner_role: "buddy" as const, line: "a 30-minute refresher and shadowing session with", purpose: "to go over the basics again and watch how the work is done" }
+        : { key: "adapt_buddy_checkin", title: "Buddy check-in (30 min)", owner_role: "buddy" as const, line: "a 30-minute check-in with", purpose: `to unblock open items and answer "who do I ask?"` };
   const why = `${first(joiner.name)} ${listOf(trig.reasons)}`;
   const changes: Extract<PlanChange, { op: "add" | "reschedule" }>[] = [];
   const day = joiner.joining_date ? journeyDay(joiner.joining_date, today) : 1;
@@ -349,17 +362,17 @@ export function planChangeCandidate(snap: Snapshot, joiner: Employee): Candidate
     changes.push({
       op: "add",
       task: {
-        id: `${joiner.id}__adapt_buddy_checkin`,
-        title: "Buddy check-in (30 min)",
+        id: `${joiner.id}__${session.key}`,
+        title: session.title,
         phase: phase === "done" || phase === "pre" ? "post" : phase,
-        owner_role: "buddy",
+        owner_role: session.owner_role,
         owner_id: buddy.id,
         mandatory: false,
         tags: ["people", "adapted"],
         start_date: today,
         due_date: addDays(today, AGENT_RULES.BUDDY_CHECKIN_DUE_DAYS),
       },
-      why: `${why}: a short check-in with ${first(buddy.name)} this week to unblock open items and answer "who do I ask?"`,
+      why: `${why}: a short ${arm === "manager_1on1" ? "1:1" : arm === "refresher_shadowing" ? "refresher session" : "check-in"} with ${first(buddy.name)} this week ${session.purpose}`,
     });
   }
 
@@ -397,7 +410,7 @@ export function planChangeCandidate(snap: Snapshot, joiner: Employee): Candidate
     facts: [`${joiner.name}, Day ${day}`, ...trig.reasons.map((r) => `${first(joiner.name)} ${r}`), ...changes.map((c) => (c.op === "add" ? `Add: ${c.task.title}, due ${formatDate(c.task.due_date)}` : `Move: ${c.title} from ${formatDate(c.from.due_date)} to ${formatDate(c.to.due_date)}`))],
     tone: "friendly",
     template: `Hi ${first(joiner.name)}, we've adjusted your plan to make the next weeks easier: ${listOf(
-      changes.map((c) => (c.op === "add" ? `a 30-minute check-in with ${buddy ? first(buddy.name) : "your buddy"} by ${formatDate(c.task.due_date)}` : `${c.title} now starts ${formatDate(c.to.start_date)}, after your POSH & PII training`)),
+      changes.map((c) => (c.op === "add" ? `${session.line} ${buddy ? first(buddy.name) : "your buddy"} by ${formatDate(c.task.due_date)}` : `${c.title} now starts ${formatDate(c.to.start_date)}, after your POSH & PII training`)),
     )}.${fboChange ? " Please finish POSH & PII first." : ""} Nothing else changes.`,
     proposed_changes: changes,
   };

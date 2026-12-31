@@ -15,6 +15,7 @@ import { noticeFor, rescheduleApprover } from "@/lib/agents/meetings";
 import { meetingsAsOf, nextFreeSlot, slotLabel, slotProblem, withPending } from "@/lib/meetings";
 import type { Employee, Meeting, Nudge, Task } from "@/lib/types";
 import { ActionError, afterTaskChange, atomically, eventRow } from "./actions";
+import { rewardDecision } from "./learning";
 import { getStore, StoreConflict, type EventRow, type Store } from "./store";
 
 const DECIDED = "This proposal was just decided by someone else — refreshed";
@@ -168,6 +169,7 @@ export async function undoAutoApproval(input: { actorId: string; nudgeId: string
   const event = eventRow({ actor: actor.id, action: "nudge.auto_approval_undone", entity: "nudge", entity_id: nudge.id, before: { status: nudge.status, decided_by: AUTOPILOT_ACTOR }, after: { status: "proposed", kind: nudge.kind, employee_id: joiner.id }, source: input.source }, today);
   const patch = { status: "proposed", decided_by: null, decided_at: null, decided_on: null, updated_at: now };
   await atomically(() => store.decideNudge({ nudgeId: nudge.id, expected: nudge.status, patch, events: [event] }), DECIDED);
+  await rewardDecision(store, nudge, "undone", actor, today);
   return { id: nudge.id, status: "proposed" };
 }
 
@@ -189,8 +191,11 @@ export async function dismissNudge(input: { actorId: string; nudgeId: string; re
   const meeting = change ? (await store.all<Meeting>("meetings")).find((m) => m.id === change.meeting_id) : undefined;
   if (change && meeting?.request) {
     await atomically(() => store.decideReschedule({ nudgeId: nudge.id, expected: "proposed", patch, events: [event], meeting: { id: meeting.id, expected: change.from, patch: { request: null } } }), DECIDED);
+    await rewardDecision(store, nudge, "rejected", actor, today);
     return { id: nudge.id, status: "dismissed" };
   }
   await atomically(() => store.decideNudge({ nudgeId: nudge.id, expected: "proposed", patch: { status: "dismissed", dismiss_reason: reason, decided_by: actor.id, decided_at: now, decided_on: today, updated_at: now }, events: [event] }), DECIDED);
+  // Outcome learning: a person's rejection is negative feedback (−1) for the strategies this proposal chose.
+  await rewardDecision(store, nudge, "rejected", actor, today);
   return { id: nudge.id, status: "dismissed" };
 }

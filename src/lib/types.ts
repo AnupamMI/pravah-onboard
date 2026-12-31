@@ -8,7 +8,7 @@ export type Phase = "pre" | "onboarding" | "post";
  *  never counted in progress. The status before is kept in `exit_prev`, so a withdrawal restores it exactly. */
 export type TaskStatus = "not_started" | "in_progress" | "awaiting_verification" | "completed" | "not_needed";
 /** How a completion is evidenced (template_activities.verify, copied onto each task). See src/lib/verification.ts. */
-export type VerifyKind = "none" | "quiz" | "quiz_ack" | "confirm" | "hr_verify";
+export type VerifyKind = "none" | "quiz" | "quiz_ack" | "confirm" | "hr_verify" | "joiner_confirm";
 export type FeedbackKind =
   | "manager_note" | "buddy_note" | "day30_survey" | "day90_survey"
   // Round 3: expectation check (joiner, pre-joining), the manager's success measures, Week-1 check-in, Day-60 survey.
@@ -173,7 +173,7 @@ export interface MeetingSlot {
   end: string; // HH:MM
 }
 
-export type MeetingKind = "hr_session" | "manager_1on1" | "buddy_lunch" | "buddy_coffee" | "team_intro" | "check_in_30" | "check_in_60" | "check_in_90";
+export type MeetingKind = "hr_session" | "manager_1on1" | "buddy_lunch" | "buddy_coffee" | "team_intro" | "check_in_30" | "check_in_60" | "check_in_90" | "cohort" | "shadowing";
 export type MeetingStatus = "scheduled" | "postponed" | "cancelled" | "done";
 
 /** A first-90-day meeting (fictional places and links). Times are India time (IST). */

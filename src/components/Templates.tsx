@@ -6,7 +6,7 @@ import { describeMatch } from "@/lib/journey";
 import type { Phase, Snapshot, VerifyKind } from "@/lib/types";
 import { Chevron, Collapse, Section, Tag } from "./ui";
 
-const EVIDENCE: Record<VerifyKind, string> = { none: "—", quiz: "Quiz", quiz_ack: "Quiz + ack", confirm: "Confirm", hr_verify: "HR verifies" };
+const EVIDENCE: Record<VerifyKind, string> = { none: "—", quiz: "Quiz", quiz_ack: "Quiz + ack", confirm: "Confirm", hr_verify: "HR verifies", joiner_confirm: "Joiner confirms" };
 
 const PHASE: Record<Phase, string> = { pre: "Pre-joining", onboarding: "Day 1–30", post: "Day 30–90" };
 const OWNER: Record<string, string> = { joiner: "Joiner", manager: "Manager", buddy: "Buddy", hr: "HR", it: "IT" };

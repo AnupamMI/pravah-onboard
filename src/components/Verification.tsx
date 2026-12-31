@@ -168,6 +168,48 @@ export function TaskEvidence({ task, snap, me, onOpenDoc }: { task: Task; snap: 
     );
   }
 
+  // KRA: the manager (owner) marks it done after the goals conversation; the joiner confirms.
+  if (task.verify === "joiner_confirm") {
+    const owner = snap.employees.find((e) => e.id === task.owner_id);
+    const isOwner = me.id === task.owner_id;
+    const ownerName = owner ? first(owner.name) : "Your manager";
+    return (
+      <div className="space-y-2.5 rounded-[10px] border-[1.5px] border-line bg-surface p-3">
+        {header(`marked done by ${owner?.name ?? "the manager"}, confirmed by ${isJoiner ? "you" : first(joiner.name)}`)}
+        {task.status === "awaiting_verification" &&
+          (isJoiner ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[14px]">{ownerName} marked this done. Did you agree your goals?</span>
+              <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => send("completed")}>
+                <BadgeCheck className="h-4 w-4" aria-hidden /> Confirm
+              </button>
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => send("in_progress")}>
+                Not yet
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[14px]">Waiting for {first(joiner.name)} to confirm.</span>
+              {isOwner && (
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => send("in_progress")}>
+                  <RotateCcw className="h-4 w-4" aria-hidden /> Withdraw
+                </button>
+              )}
+            </div>
+          ))}
+        {!done && task.status !== "awaiting_verification" && isJoiner && <p className="meta">{ownerName} marks this done after your goals conversation; then you confirm it here.</p>}
+        {!done && task.status !== "awaiting_verification" && isOwner && (
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => send("completed")}>
+            <CheckCircle2 className="h-4 w-4" aria-hidden /> Mark done — {first(joiner.name)} confirms
+          </button>
+        )}
+        {!done && task.status !== "awaiting_verification" && !isJoiner && !isOwner && override(`Marking it done here is self-reported — ${ownerName} marks it done and ${first(joiner.name)} confirms.`)}
+        {done && editable && !isJoiner && override("Reopen if it didn't happen.")}
+        {error}
+      </div>
+    );
+  }
+
   if (needsCounterpart(task.verify)) {
     const v = verifierOf(task, snap.employees);
     const mine = canVerify(me, task);

@@ -206,3 +206,96 @@ describe("login flow (mocked Supabase session)", () => {
     expect(session.signedOut).toBe(before + 1);
   });
 });
+
+// Routes added on main by migrations 025–029: each takes the person from the session (handle() swaps the body's
+// actorId), so a claim to be HR does nothing. The HRMS webhook is the exception: no session at all, the secret only.
+describe("routes from 025–029 with real login", () => {
+  const UIDS: Record<string, string> = { emp_ananya: "22222222-2222-4222-8222-222222222222" /* linked by the login-flow test */, emp_kavya: "77777777-7777-4777-8777-777777777777", emp_meera: MEERA_UID, emp_sneha: SNEHA_UID };
+  const as = async (emp: string) => {
+    await employeeForUser({ id: UIDS[emp], email: await emailOf(emp), emailVerified: true }, store);
+    signIn(UIDS[emp], null);
+  };
+  const call = async (route: string, body: Record<string, unknown>) => {
+    const { POST } = (await import(`@/app/api/${route}/route`)) as { POST: (r: Request) => Promise<Response> };
+    return POST(post(`/api/${route}`, body));
+  };
+  const WRITES: [string, Record<string, unknown>][] = [
+    ["briefs", { action: "morning" }],
+    ["business-overview", { action: "view" }],
+    ["cohort", { action: "view" }],
+    ["integrations/hrms", { action: "simulate" }],
+    ["learning", { action: "view" }],
+    ["outcome-learning", {}],
+    ["pack", { action: "list", joinerId: "emp_sneha" }],
+    ["recommendations", {}],
+    ["work-saved", {}],
+  ];
+  it.each(WRITES)("/api/%s: no session → 401, even claiming to be HR", async (route, body) => {
+    expect((await call(route, { ...body, actorId: "emp_meera" })).status).toBe(401);
+  });
+  it("a joiner claiming to be HR can't simulate a new hire, group the CEO's questions, see the AI work summary or the learning panel", async () => {
+    await as("emp_sneha");
+    const people = (await store.all("employees")).length;
+    expect((await call("integrations/hrms", { actorId: "emp_meera", action: "simulate" })).status).toBe(403);
+    expect((await store.all("employees")).length).toBe(people);
+    expect((await store.all("hrms_events")).length).toBe(0);
+    expect((await call("cohort", { actorId: "emp_meera", action: "group" })).status).toBe(403);
+    expect((await call("work-saved", { actorId: "emp_meera" })).status).toBe(403);
+    expect((await call("outcome-learning", { actorId: "emp_meera" })).status).toBe(403);
+  });
+  it("skip-level talking points: the session's person decides — the joiner and her direct manager are refused, the skip-level manager gets them", async () => {
+    await as("emp_sneha");
+    expect((await call("briefs", { actorId: "emp_kavya", action: "skip_points", joinerId: "emp_sneha" })).status).toBe(403);
+    await as("emp_ananya");
+    expect((await call("briefs", { actorId: "emp_kavya", action: "skip_points", joinerId: "emp_sneha" })).status).toBe(403);
+    await as("emp_kavya");
+    const brief = (await (await call("briefs", { actorId: "emp_sneha", action: "skip_points", joinerId: "emp_sneha" })).json()) as { result: { subject_id: string; kind: string } };
+    expect(brief.result).toMatchObject({ kind: "skip_level", subject_id: "emp_sneha" });
+    // Once prepared, the joiner sees only the line — never the talking points.
+    await as("emp_sneha");
+    const status = (await (await call("briefs", { actorId: "emp_kavya", action: "skip_status" })).json()) as { result: unknown };
+    expect(JSON.stringify(status.result)).toContain("Your skip-level conversation is being prepared");
+    expect(JSON.stringify(status.result)).not.toMatch(/Suggested questions|Check results/);
+  });
+  it("the morning brief is the session's person's, whatever actorId says", async () => {
+    await as("emp_sneha");
+    const res = (await (await call("briefs", { actorId: "emp_meera", action: "morning" })).json()) as { result: { subject_id: string; kind: string } };
+    expect(res.result).toMatchObject({ kind: "morning", subject_id: "emp_sneha" });
+  });
+  it("an anonymous CEO question from a session stores no person, no auth id and no event", async () => {
+    await as("emp_sneha");
+    const ev = (await store.all("events")).length;
+    const before = new Set((await store.all<{ id: string }>("cohort_questions")).map((q) => q.id));
+    // Open her Week-4 Cohort activity (the question box shows only while it is open).
+    const task = (mem.tasks as unknown as { id: string; status: string }[]).find((t) => t.id === "emp_sneha__cohort_ceo")!;
+    task.status = "pending";
+    const res = await call("cohort", { actorId: "emp_meera", action: "ask", question: "How do we pick what goes on the roadmap?" });
+    expect(res.status).toBe(200);
+    const added = (await store.all<Record<string, unknown>>("cohort_questions")).filter((q) => !before.has(q.id as string));
+    expect(added).toHaveLength(1);
+    expect(JSON.stringify(added[0])).not.toMatch(/emp_sneha|Sneha|1111/);
+    expect((await store.all("events")).length).toBe(ev);
+  });
+  it("HRMS webhook: the proxy lets it through without a session; the route wants the secret only (actorId and sessions play no part)", async () => {
+    const { proxy } = await import("@/proxy");
+    expect((await proxy(new NextRequest("http://x/api/integrations/hrms/new-hire?platform=keka", { method: "POST" }))).status).toBe(200);
+    expect((await proxy(new NextRequest("http://x/api/integrations/hrms", { method: "POST" }))).status).toBe(401); // the HR card's route still needs a session
+    const { SAMPLE_EVENTS } = await import("@/lib/hrms");
+    const { POST } = await import("@/app/api/integrations/hrms/new-hire/route");
+    const hook = (secret: string | null, body: unknown = { ...SAMPLE_EVENTS.keka, actorId: "emp_meera" }) =>
+      POST(new Request("http://x/api/integrations/hrms/new-hire?platform=keka", { method: "POST", headers: { "content-type": "application/json", ...(secret ? { "x-hrms-secret": secret } : {}) }, body: JSON.stringify(body) }));
+    const SECRET = "test-secret-0123456789abcdef0123456789";
+    vi.stubEnv("HRMS_WEBHOOK_SECRET", "");
+    expect((await hook(SECRET)).status).toBe(503);
+    vi.stubEnv("HRMS_WEBHOOK_SECRET", SECRET);
+    await as("emp_meera"); // even an HR session doesn't stand in for the secret
+    expect((await hook(null)).status).toBe(401);
+    expect((await hook("wrong-secret-0123456789abcdef012345")).status).toBe(401);
+    session.user = null; // no session at all
+    const ok = await hook(SECRET);
+    expect(ok.status).toBe(200);
+    const out = (await ok.json()) as { result: { joiner_id: string } };
+    expect((await store.get<Employee>("employees", out.result.joiner_id))?.name).toBe("Tara Fernandes");
+    vi.stubEnv("HRMS_WEBHOOK_SECRET", "");
+  }, 60_000);
+});

@@ -1,5 +1,6 @@
 // Weekly pulse (server). One per joiner per simulated week; giving it again that week replaces it.
 import "server-only";
+import { rewardPulse } from "./learning";
 import { PULSE, weekStart } from "@/lib/pulse";
 import type { Employee, Pulse } from "@/lib/types";
 import { ActionError, logEvent } from "./actions";
@@ -21,5 +22,8 @@ export async function submitPulse(input: { actorId: string; score: number; block
   else await store.insert("pulses", [{ ...row }]);
   // The event carries the score only; the blocker text stays on the pulse (manager and HR see it there).
   await logEvent(store, { actor: me.id, action: "pulse.given", entity: "pulse", entity_id: row.id, after: { score: row.score, week, blocker: !!blocker }, source: input.source });
+  // Outcome learning: the pulse vs the previous week's settles a pending at-risk intervention (up +1, down −1).
+  const prev = pulses.filter((p) => p.employee_id === me.id && String(p.week_start).slice(0, 10) < week).sort((a, b) => String(b.week_start).localeCompare(String(a.week_start)))[0];
+  await rewardPulse(store, me.id, prev?.score ?? null, row.score, today);
   return { ok: true, week };
 }

@@ -1,5 +1,9 @@
 "use client";
 import { ExpectationPanel } from "./Checkins";
+import { AiWorkCard } from "./AiWorkCard";
+import { MorningBrief } from "./Briefs";
+import { FirstNinetyDaysButton } from "./FirstNinetyDays";
+import { PrejoinPackButton } from "./PrejoinPack";
 import { AlertTriangle, BarChart3, Grid3x3, ListChecks } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -170,6 +174,11 @@ function OverviewTab({ snap, me, all, everyone, heads, anyExit, section }: HrTab
         <Metric label="Overdue" value={overdue.length} unit={overdue.length === 1 ? "task" : "tasks"} sub={`${overdue.filter((t) => t.mandatory).length} mandatory`} info="overdue" tone={overdue.length ? "bad" : undefined} />
         <Metric label="Survey score" value={avgSurvey} unit="/ 5" sub={`from ${surveys.length} survey${surveys.length === 1 ? "" : "s"}`} info="survey_score" />
       </MetricStrip>
+
+      <AiWorkCard snap={snap} me={me} />
+      <div className="flex justify-end">
+        <MorningBrief me={me} />
+      </div>
       </div>
 
       <Section title="Organisation overview" subtitle="How many joiners are healthy, and whether late work is growing" icon={BarChart3} info="bands">
@@ -453,8 +462,10 @@ function Risks({ all, snap, me }: { all: JoinerSummary[]; snap: Snapshot; me: Em
           <div className="mt-4 border-t-[1.5px] border-line pt-4">
             <WhyList health={current.health} limit={3} onSeeAll={seeAll} header={false} disclaimer={false} />
           </div>
-          <div className="mt-auto pt-4 empty:hidden">
+          <div className="mt-auto space-y-2 pt-4">
             <PrepareReviewButton snap={snap} viewer={me} joiner={current.joiner} className="w-full" />
+            <FirstNinetyDaysButton snap={snap} viewer={me} joiner={current.joiner} className="w-full" />
+            <PrejoinPackButton snap={snap} viewer={me} joiner={current.joiner} className="w-full" />
           </div>
         </div>
       </div>

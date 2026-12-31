@@ -6,6 +6,7 @@ import { ArrivalPatterns } from "../Arrival";
 import { ExitDesk } from "../ExitFlow";
 import { ExitLetters } from "../Letters";
 import { HrPods } from "../Pods";
+import { SkipLevelSection } from "../Briefs";
 import { MissingAcks } from "../Policies";
 import { PrejoinDocsDesk } from "../Prejoin";
 import { JourneyTemplates } from "../Templates";
@@ -30,6 +31,7 @@ export default function PeopleTab({ snap, me, all }: HrTabProps) {
       <PrejoinDocsDesk snap={snap} me={me} />
       <MissingAcks snap={snap} me={me} />
       <HrPods snap={snap} me={me} />
+      <SkipLevelSection snap={snap} me={me} />
     </>
   );
 }

@@ -20,37 +20,46 @@ type ActivityDef = {
 
 const doc = (title: string, doc_id: string): Resource => ({ title, doc_id });
 
+/** The 22 activities of AceVector's reference plan, in order (BASE_ACTIVITIES below has exactly these keys). */
+export const ACTIVITY_KEYS = [
+  "joining_docs", "welcome_email", "manager_brief", "success_measures", "mgr_buddy_calls", "readiness",
+  "welcome_essentials", "business_orientation", "workspace_setup", "buddy_lunch", "support_directory", "posh_pii", "job_training", "kra", "role_shadowing", "functional_overview", "cohort_ceo", "go_live",
+  "survey30", "skip_level", "milestone90", "survey90",
+] as const;
+export type ActivityKey = (typeof ACTIVITY_KEYS)[number];
+
 /**
  * The 22 activities of the default AceVector plan. Day 0 = joining date.
  * verify: learning / policy reading → quiz; POSH & PII and other compliance → quiz_ack; meetings with the buddy or
- * manager → confirm (the owner confirms); joining documents → hr_verify; everything else → none (self-reported).
+ * manager → confirm (the owner confirms); KRA → joiner_confirm (the manager marks it done, the joiner confirms);
+ * joining documents → hr_verify; everything else → none (self-reported). Texts and timings: AceVector's reference plan.
  */
 export const BASE_ACTIVITIES: ActivityDef[] = [
   // ---- PRE-JOINING (before Day 1)
-  { key: "joining_docs", phase: "pre", title: "Joining Documentation", what_to_expect: "Upload your ID, address proof, education and previous-employment documents on HRMS.", owner_role: "joiner", start_day: -14, end_day: -7, mandatory: true, verify: "hr_verify", tags: ["compliance"] },
-  { key: "welcome_email", phase: "pre", title: "Welcome Email", what_to_expect: "HR sends your Day-1 plan: timing, venue, who to ask for, documents to bring.", owner_role: "hr", start_day: -7, end_day: -5, tags: ["people"] },
-  { key: "manager_brief", phase: "pre", title: "Manager Brief", what_to_expect: "Your manager prepares your first projects so Week 1 has real work in it.", owner_role: "manager", start_day: -10, end_day: -3, tags: ["role"] },
-  { key: "success_measures", phase: "pre", title: "Success Measures Defined", what_to_expect: "Your manager writes down what success looks like at Day 30, 60 and 90.", owner_role: "manager", start_day: -10, end_day: -3, tags: ["role", "impact"] },
-  { key: "mgr_buddy_calls", phase: "pre", title: "Manager & Buddy Calls", what_to_expect: "A short call with your manager and your buddy before you join.", owner_role: "manager", start_day: -5, end_day: -2, verify: "confirm", tags: ["people"] },
-  { key: "readiness", phase: "pre", title: "Pre-Joining Readiness", what_to_expect: "Laptop, access, seat and joining kit are ready before you arrive.", owner_role: "it", start_day: -5, end_day: -1, mandatory: true, tags: ["readiness"], resources: [doc("IT access guide", "doc_it")] },
+  { key: "joining_docs", phase: "pre", title: "Joining Documentation", what_to_expect: "Complete your pre-joining formalities by uploading the required documents on the HRMS portal", owner_role: "joiner", start_day: -14, end_day: -7, mandatory: true, verify: "hr_verify", tags: ["compliance"] },
+  { key: "welcome_email", phase: "pre", title: "Welcome Email", what_to_expect: "Your Day-1 plan, timing, venue and documents", owner_role: "hr", start_day: -7, end_day: -5, tags: ["people"] },
+  { key: "manager_brief", phase: "pre", title: "Manager Brief", what_to_expect: "Your manager gets ready with your first projects", owner_role: "manager", start_day: -10, end_day: -3, tags: ["role"] },
+  { key: "success_measures", phase: "pre", title: "Success Measures Defined", what_to_expect: "Your manager defines what success looks like", owner_role: "manager", start_day: -10, end_day: -3, tags: ["role", "impact"] },
+  { key: "mgr_buddy_calls", phase: "pre", title: "Manager & Buddy Calls", what_to_expect: "A hello from your manager and buddy", owner_role: "manager", start_day: -5, end_day: -2, verify: "confirm", tags: ["people"] },
+  { key: "readiness", phase: "pre", title: "Pre-Joining Readiness", what_to_expect: "Laptop, access, seat and joining kit ready", owner_role: "it", start_day: -5, end_day: -1, mandatory: true, tags: ["readiness"], resources: [doc("IT access guide", "doc_it")] },
   // ---- ONBOARDING (Day 1–30)
-  { key: "welcome_essentials", phase: "onboarding", title: "Welcome & Joining Essentials", what_to_expect: "Welcome session, ID card, payroll and benefits enrolment.", owner_role: "hr", start_day: 1, end_day: 1, tags: ["people"] },
-  { key: "business_orientation", phase: "onboarding", title: "Business Orientation", what_to_expect: "Company overview, policies and code of conduct.", owner_role: "hr", start_day: 1, end_day: 1, mandatory: true, verify: "quiz_ack", tags: ["business", "compliance"], resources: [doc("Code of conduct", "doc_conduct"), doc("Leave policy summary", "doc_leave")] },
-  { key: "workspace_setup", phase: "onboarding", title: "Workspace & Systems Setup", what_to_expect: "Log in to email, Slack, HRMS and your team tools.", owner_role: "it", start_day: 1, end_day: 1, tags: ["role"], resources: [doc("IT access guide", "doc_it")] },
-  { key: "buddy_lunch", phase: "onboarding", title: "Meet Your Buddy & Team Lunch", what_to_expect: "Lunch with your team; your buddy walks you through how things really work.", owner_role: "buddy", start_day: 1, end_day: 1, verify: "confirm", tags: ["people"] },
-  { key: "support_directory", phase: "onboarding", title: "Employee Support Directory", what_to_expect: "Know who to ask for IT, payroll, facilities and HR.", owner_role: "joiner", start_day: 1, end_day: 1, verify: "quiz", tags: ["people"], resources: [doc("Employee support directory", "doc_support")] },
-  { key: "posh_pii", phase: "onboarding", title: "POSH & PII Training", what_to_expect: "Mandatory e-learning on prevention of sexual harassment and handling personal data. ~90 minutes.", owner_role: "joiner", start_day: 1, end_day: 7, mandatory: true, verify: "quiz_ack", tags: ["compliance", "posh", "pii"], resources: [doc("POSH overview", "doc_posh"), doc("PII & data handling", "doc_pii")] },
-  { key: "job_training", phase: "onboarding", title: "Job-Specific Training", what_to_expect: "Hands-on training on the tools and processes of your role.", owner_role: "joiner", start_day: 2, end_day: 5, tags: ["role"] },
-  { key: "kra", phase: "onboarding", title: "Performance & Success Alignment (KRA)", what_to_expect: "Agree your KRAs and goals for the first 90 days with your manager.", owner_role: "manager", start_day: 13, end_day: 16, mandatory: true, verify: "confirm", tags: ["role", "impact"] },
-  { key: "role_shadowing", phase: "onboarding", title: "Role Shadowing & Guided Practice", what_to_expect: "Shadow a teammate, then do the work with them watching.", owner_role: "buddy", start_day: 17, end_day: 28, tags: ["role"] },
-  { key: "functional_overview", phase: "onboarding", title: "Functional Business Overview", what_to_expect: "How each function works and how yours connects to them.", owner_role: "manager", start_day: 15, end_day: 28, tags: ["business"] },
-  { key: "cohort_ceo", phase: "onboarding", title: "Week-4 Cohort: CEO & Unscripted", what_to_expect: "Meet the CEO and your joining cohort. Ask anything.", owner_role: "hr", start_day: 22, end_day: 28, tags: ["business", "people"] },
-  { key: "go_live", phase: "onboarding", title: "Go-Live, Certification & Welcome Kit", what_to_expect: "You take full ownership of your first piece of work and get your welcome kit.", owner_role: "manager", start_day: 30, end_day: 30, mandatory: true, tags: ["milestone", "impact"] },
+  { key: "welcome_essentials", phase: "onboarding", title: "Welcome & Joining Essentials", what_to_expect: "Paperwork and joining formalities", owner_role: "hr", start_day: 1, end_day: 1, tags: ["people"] },
+  { key: "business_orientation", phase: "onboarding", title: "Business Orientation", what_to_expect: "Company overview, policies and code of conduct", owner_role: "hr", start_day: 1, end_day: 1, mandatory: true, verify: "quiz_ack", tags: ["business", "compliance"], resources: [doc("Code of conduct", "doc_conduct"), doc("Leave policy summary", "doc_leave")] },
+  { key: "workspace_setup", phase: "onboarding", title: "Workspace & Systems Setup", what_to_expect: "Laptop, tools and system access", owner_role: "it", start_day: 1, end_day: 1, tags: ["role"], resources: [doc("IT access guide", "doc_it")] },
+  { key: "buddy_lunch", phase: "onboarding", title: "Meet Your Buddy & Team Lunch", what_to_expect: "Your first friends at AceVector", owner_role: "buddy", start_day: 1, end_day: 1, verify: "confirm", tags: ["people"] },
+  { key: "support_directory", phase: "onboarding", title: "Employee Support Directory", what_to_expect: "Who to reach for HR, Admin, IT and more", owner_role: "joiner", start_day: 1, end_day: 1, verify: "quiz", tags: ["people"], resources: [doc("Employee support directory", "doc_support")] },
+  { key: "posh_pii", phase: "onboarding", title: "POSH & PII Training", what_to_expect: "A safe workplace and careful data handling", owner_role: "joiner", start_day: 1, end_day: 7, mandatory: true, verify: "quiz_ack", tags: ["compliance", "posh", "pii"], resources: [doc("POSH overview", "doc_posh"), doc("PII & data handling", "doc_pii")] },
+  { key: "job_training", phase: "onboarding", title: "Job-Specific Training", what_to_expect: "Learn your role, step by step", owner_role: "joiner", start_day: 2, end_day: 5, tags: ["role"] },
+  { key: "kra", phase: "onboarding", title: "Performance & Success Alignment (KRA)", what_to_expect: "Agree your goals with your manager", owner_role: "manager", start_day: 13, end_day: 16, mandatory: true, verify: "joiner_confirm", tags: ["role", "impact"] },
+  { key: "role_shadowing", phase: "onboarding", title: "Role Shadowing & Guided Practice", what_to_expect: "Watch, try, then get feedback", owner_role: "buddy", start_day: 17, end_day: 28, tags: ["role"] },
+  { key: "functional_overview", phase: "onboarding", title: "Functional Business Overview", what_to_expect: "How our business and products fit together", owner_role: "manager", start_day: 15, end_day: 28, tags: ["business"] },
+  { key: "cohort_ceo", phase: "onboarding", title: "Week-4 Cohort: CEO & Unscripted", what_to_expect: "See the business and leadership up close", owner_role: "hr", start_day: 22, end_day: 28, tags: ["business", "people"] },
+  { key: "go_live", phase: "onboarding", title: "Go-Live, Certification & Welcome Kit", what_to_expect: "You are ready to work independently", owner_role: "manager", start_day: 30, end_day: 30, mandatory: true, tags: ["milestone", "impact"] },
   // ---- POST-ONBOARDING (Day 30–90)
-  { key: "survey30", phase: "post", title: "30-Day Experience Survey", what_to_expect: "Five minutes: how did your first month go?", owner_role: "joiner", start_day: 31, end_day: 35, tags: ["survey"] },
-  { key: "skip_level", phase: "post", title: "Skip-Level & Role Alignment Dialogues", what_to_expect: "Conversation with your manager's manager about your role and growth.", owner_role: "manager", start_day: 45, end_day: 45, verify: "confirm", tags: ["people", "role"] },
-  { key: "milestone90", phase: "post", title: "90-Day Milestone Check with People Partner", what_to_expect: "Review your 90 days with your People Partner: what worked, what's next.", owner_role: "hr", start_day: 90, end_day: 90, mandatory: true, tags: ["milestone", "impact"] },
-  { key: "survey90", phase: "post", title: "90-Day Experience Survey", what_to_expect: "Tell us about your full onboarding experience.", owner_role: "joiner", start_day: 91, end_day: 95, tags: ["survey"] },
+  { key: "survey30", phase: "post", title: "30-Day Experience Survey", what_to_expect: "Tell us how your first 30 days went", owner_role: "joiner", start_day: 31, end_day: 35, tags: ["survey"] },
+  { key: "skip_level", phase: "post", title: "Skip-Level & Role Alignment Dialogues", what_to_expect: "Two-way talks on your role and growth with manager & skip level", owner_role: "manager", start_day: 45, end_day: 45, verify: "confirm", tags: ["people", "role"] },
+  { key: "milestone90", phase: "post", title: "90-Day Milestone Check (People Partner)", what_to_expect: "Review progress, role clarity and next steps", owner_role: "hr", start_day: 90, end_day: 90, mandatory: true, tags: ["milestone", "impact"] },
+  { key: "survey90", phase: "post", title: "90-Day Experience Survey", what_to_expect: "Tell us how your first 90 days went", owner_role: "joiner", start_day: 91, end_day: 95, tags: ["survey"] },
 ];
 
 type Variant = {

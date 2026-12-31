@@ -1,0 +1,476 @@
+[
+ {
+  "kind": "reminder",
+  "agent": "nudge",
+  "employee_id": "emp_aarav",
+  "task_id": null,
+  "recipient_role": "manager",
+  "recipient_id": "emp_rahul",
+  "reason": "manager_feedback",
+  "summary": "No manager note for Aarav yet (due Day 21, now Day 28) — reminder to Rahul Verma",
+  "draft_text": "Rahul, Aarav is on Day 28 and there's no manager note yet (expected by Day 21). Two minutes on your dashboard → \"Add feedback\".",
+  "signals": {
+   "items": [
+    {
+     "label": "Days past the Day-21 note",
+     "value": 7,
+     "unit": "days"
+    }
+   ],
+   "trigger": "Manager feedback missing"
+  },
+  "proposed_changes": null
+ },
+ {
+  "kind": "reminder",
+  "agent": "nudge",
+  "employee_id": "emp_aarav",
+  "task_id": "emp_aarav__go_live",
+  "recipient_role": "manager",
+  "recipient_id": "emp_rahul",
+  "reason": "milestone_prep",
+  "summary": "Go-Live, Certification & Welcome Kit for Aarav is in 2 days and isn't prepared — reminder to Rahul Verma",
+  "draft_text": "Rahul, Aarav's Go-Live, Certification & Welcome Kit is on 25 Dec (in 2 days) and isn't prepared yet — 1 prep task still open. Please book the slot and share a short agenda.",
+  "signals": {
+   "items": [
+    {
+     "label": "Days until the milestone",
+     "value": 2,
+     "unit": "days"
+    },
+    {
+     "label": "Prep tasks still open",
+     "value": 1,
+     "unit": "tasks"
+    }
+   ],
+   "trigger": "Milestone within 7 days"
+  },
+  "proposed_changes": null
+ },
+ {
+  "kind": "reminder",
+  "agent": "nudge",
+  "employee_id": "emp_kabir",
+  "task_id": null,
+  "recipient_role": "buddy",
+  "recipient_id": "emp_dev",
+  "reason": "arrival_help",
+  "summary": "Arrival help suggested for Kabir — a friendly check-in from Dev about settling in",
+  "draft_text": "Hi Dev, Kabir moved recently and the first weeks can be a lot. Could you check in this week — how the commute and the new place are going, and whether anything would help (a different route, the office shuttle, a later start while they settle)? This is about support, not timings. (Demo: nothing is really sent.)",
+  "signals": {
+   "items": [
+    {
+     "label": "Workdays in the last 5 that started after core hours (simulated HRMS)",
+     "value": 3,
+     "unit": "of 5"
+    },
+    {
+     "label": "Relocated for this job",
+     "value": 1,
+     "unit": "yes"
+    }
+   ],
+   "trigger": "Arrival support"
+  },
+  "proposed_changes": null
+ },
+ {
+  "kind": "reminder",
+  "agent": "nudge",
+  "employee_id": "emp_priya",
+  "task_id": null,
+  "recipient_role": "manager",
+  "recipient_id": "emp_neha",
+  "reason": "overdue:emp_neha",
+  "summary": "Success Measures Defined for Priya is 20 days late (+2 more) — reminder to Neha Kapoor",
+  "draft_text": "Neha, 3 onboarding items for Priya are overdue: “Success Measures Defined” (20 days late), “Manager & Buddy Calls” (19 days late) and “Performance & Success Alignment (KRA)” (1 day late). Please complete or re-plan them by 25 Dec.",
+  "signals": {
+   "items": [
+    {
+     "label": "Success Measures Defined",
+     "value": 20,
+     "unit": "days late"
+    },
+    {
+     "label": "Manager & Buddy Calls",
+     "value": 19,
+     "unit": "days late"
+    },
+    {
+     "label": "Performance & Success Alignment (KRA)",
+     "value": 1,
+     "unit": "days late"
+    }
+   ],
+   "trigger": "Overdue tasks"
+  },
+  "proposed_changes": null
+ },
+ {
+  "kind": "reminder",
+  "agent": "nudge",
+  "employee_id": "emp_priya",
+  "task_id": null,
+  "recipient_role": "joiner",
+  "recipient_id": "emp_priya",
+  "reason": "overdue:emp_priya",
+  "summary": "Employee Support Directory for Priya is 16 days late (+1 more) — reminder to Priya",
+  "draft_text": "Hi Priya, a friendly reminder from your onboarding plan: “Employee Support Directory” (16 days late) and “Technical Training: dev setup, codebase & code review” (12 days late) are still open. Could you take care of them this week? If anything is blocking you, reply and we'll sort it out together.",
+  "signals": {
+   "items": [
+    {
+     "label": "Employee Support Directory",
+     "value": 16,
+     "unit": "days late"
+    },
+    {
+     "label": "Technical Training: dev setup, codebase & code review",
+     "value": 12,
+     "unit": "days late"
+    }
+   ],
+   "trigger": "Overdue tasks"
+  },
+  "proposed_changes": null
+ },
+ {
+  "kind": "reminder",
+  "agent": "nudge",
+  "employee_id": "emp_rohan",
+  "task_id": "emp_rohan__milestone90",
+  "recipient_role": "manager",
+  "recipient_id": "emp_ananya",
+  "reason": "milestone_prep",
+  "summary": "90-Day Milestone Check (People Partner) for Rohan is in 6 days and isn't prepared — reminder to Ananya Sharma",
+  "draft_text": "Ananya, Rohan's 90-Day Milestone Check (People Partner) is on 29 Dec (in 6 days) and isn't prepared yet — 1 prep task still open. Please book the slot and share a short agenda.",
+  "signals": {
+   "items": [
+    {
+     "label": "Days until the milestone",
+     "value": 6,
+     "unit": "days"
+    },
+    {
+     "label": "Prep tasks still open",
+     "value": 1,
+     "unit": "tasks"
+    }
+   ],
+   "trigger": "Milestone within 7 days"
+  },
+  "proposed_changes": null
+ },
+ {
+  "kind": "plan_change",
+  "agent": "journey",
+  "employee_id": "emp_sneha",
+  "task_id": null,
+  "recipient_role": "joiner",
+  "recipient_id": "emp_sneha",
+  "reason": "adaptive_journey",
+  "summary": "Sneha rated the Day-30 survey 2/5 and has Business Orientation 30 days late — proposing a buddy check-in (30 min) with Pooja and moving Functional Business Overview to 27 Dec",
+  "draft_text": "Hi Sneha, we've adjusted your plan to make the next weeks easier: a 30-minute check-in with Pooja by 26 Dec and Functional Business Overview now starts 27 Dec, after your POSH & PII training. Please finish POSH & PII first. Nothing else changes.",
+  "signals": {
+   "items": [
+    {
+     "label": "Day-30 survey rating",
+     "value": 2,
+     "unit": "/ 5"
+    },
+    {
+     "label": "Business Orientation",
+     "value": 30,
+     "unit": "days late"
+    }
+   ],
+   "trigger": "Adaptive journey"
+  },
+  "proposed_changes": [
+   {
+    "op": "add",
+    "task": {
+     "id": "emp_sneha__adapt_buddy_checkin",
+     "title": "Buddy check-in (30 min)",
+     "phase": "post",
+     "owner_role": "buddy",
+     "owner_id": "emp_pooja",
+     "mandatory": false,
+     "tags": [
+      "people",
+      "adapted"
+     ],
+     "start_date": "2026-12-23",
+     "due_date": "2026-12-26"
+    },
+    "why": "Sneha rated the Day-30 survey 2/5 and has Business Orientation 30 days late: a short check-in with Pooja this week to unblock open items and answer \"who do I ask?\""
+   },
+   {
+    "op": "reschedule",
+    "task_id": "emp_sneha__functional_overview",
+    "title": "Functional Business Overview",
+    "from": {
+     "start_date": "2026-12-07",
+     "due_date": "2026-12-20"
+    },
+    "to": {
+     "start_date": "2026-12-27",
+     "due_date": "2027-01-09"
+    },
+    "why": "POSH & PII Training is mandatory and still open; Functional Business Overview moves to after it, so Sneha has one priority at a time"
+   }
+  ]
+ },
+ {
+  "kind": "escalation",
+  "agent": "nudge",
+  "employee_id": "emp_sneha",
+  "task_id": null,
+  "recipient_role": "hr",
+  "recipient_id": "emp_meera",
+  "reason": "compliance_escalation",
+  "summary": "5 mandatory/compliance items for Sneha more than 3 days late — escalation to Meera Joshi",
+  "draft_text": "Dear Meera Joshi, escalating for Sneha Iyer (Day 31): 5 mandatory/compliance items are more than 3 days overdue — “Business Orientation” (30 days late), “Employee Data Access & Confidentiality Sign-off” (26 days late), “POSH & PII Training” (24 days late), “Labour Law & Statutory Compliance Basics” (21 days late) and “Performance & Success Alignment (KRA)” (15 days late). Suggested next step: a 15-minute call with Sneha and Ananya to agree dates this week.",
+  "signals": {
+   "items": [
+    {
+     "label": "Business Orientation",
+     "value": 30,
+     "unit": "days late"
+    },
+    {
+     "label": "Employee Data Access & Confidentiality Sign-off",
+     "value": 26,
+     "unit": "days late"
+    },
+    {
+     "label": "POSH & PII Training",
+     "value": 24,
+     "unit": "days late"
+    },
+    {
+     "label": "Labour Law & Statutory Compliance Basics",
+     "value": 21,
+     "unit": "days late"
+    },
+    {
+     "label": "Performance & Success Alignment (KRA)",
+     "value": 15,
+     "unit": "days late"
+    }
+   ],
+   "trigger": "Compliance overdue > 3 days"
+  },
+  "proposed_changes": null
+ },
+ {
+  "kind": "reminder",
+  "agent": "journey",
+  "employee_id": "emp_sneha",
+  "task_id": null,
+  "recipient_role": "manager",
+  "recipient_id": "emp_ananya",
+  "reason": "expectations_gap",
+  "summary": "Clarify role expectations with Sneha in your next 1:1 — Sneha expected “not the onboarding work I expected”, success measures say “Handle statutory filings (PF and ESI) on time”",
+  "draft_text": "Ananya, in your next 1:1 with Sneha, please clarify role expectations. Sneha expected “not the onboarding work I expected”; the success measures say “Handle statutory filings (PF and ESI) on time”. Sneha is most unsure about “What I'm actually measured on.”. Agree what the first 90 days are really about and update the success measures if needed.",
+  "signals": {
+   "items": [
+    {
+     "label": "Success-measure terms mentioned",
+     "value": 24,
+     "unit": "%"
+    },
+    {
+     "label": "Role vs expectation (Day 30)",
+     "value": 2,
+     "unit": "/5"
+    }
+   ],
+   "trigger": "Expectation check: gap"
+  },
+  "proposed_changes": null
+ },
+ {
+  "kind": "reminder",
+  "agent": "nudge",
+  "employee_id": "emp_sneha",
+  "task_id": null,
+  "recipient_role": "manager",
+  "recipient_id": "emp_ananya",
+  "reason": "overdue:emp_ananya",
+  "summary": "Manager & Buddy Calls for Sneha is 33 days late (+3 more) — reminder to Ananya Sharma",
+  "draft_text": "Ananya, 4 onboarding items for Sneha are overdue: “Manager & Buddy Calls” (33 days late), “Performance & Success Alignment (KRA)” (15 days late), “Functional Business Overview” (3 days late) and “Go-Live, Certification & Welcome Kit” (1 day late). Please complete or re-plan them by 25 Dec.",
+  "signals": {
+   "items": [
+    {
+     "label": "Manager & Buddy Calls",
+     "value": 33,
+     "unit": "days late"
+    },
+    {
+     "label": "Performance & Success Alignment (KRA)",
+     "value": 15,
+     "unit": "days late"
+    },
+    {
+     "label": "Functional Business Overview",
+     "value": 3,
+     "unit": "days late"
+    },
+    {
+     "label": "Go-Live, Certification & Welcome Kit",
+     "value": 1,
+     "unit": "days late"
+    }
+   ],
+   "trigger": "Overdue tasks"
+  },
+  "proposed_changes": null
+ },
+ {
+  "kind": "reminder",
+  "agent": "nudge",
+  "employee_id": "emp_sneha",
+  "task_id": null,
+  "recipient_role": "hr",
+  "recipient_id": "emp_meera",
+  "reason": "overdue:emp_meera",
+  "summary": "Business Orientation for Sneha is 30 days late (+1 more) — reminder to Meera Joshi",
+  "draft_text": "Dear Meera Joshi, the following onboarding items for Sneha Iyer are overdue: “Business Orientation” (30 days late) and “Week-4 Cohort: CEO & Unscripted” (3 days late). Kindly action them or advise a new date.",
+  "signals": {
+   "items": [
+    {
+     "label": "Business Orientation",
+     "value": 30,
+     "unit": "days late"
+    },
+    {
+     "label": "Week-4 Cohort: CEO & Unscripted",
+     "value": 3,
+     "unit": "days late"
+    }
+   ],
+   "trigger": "Overdue tasks"
+  },
+  "proposed_changes": null
+ },
+ {
+  "kind": "reminder",
+  "agent": "nudge",
+  "employee_id": "emp_sneha",
+  "task_id": null,
+  "recipient_role": "buddy",
+  "recipient_id": "emp_pooja",
+  "reason": "overdue:emp_pooja",
+  "summary": "Meet Your Buddy & Team Lunch for Sneha is 30 days late (+1 more) — reminder to Pooja Bansal",
+  "draft_text": "Pooja, 2 onboarding items for Sneha are overdue: “Meet Your Buddy & Team Lunch” (30 days late) and “Role Shadowing & Guided Practice” (3 days late). Please complete or re-plan them by 25 Dec.",
+  "signals": {
+   "items": [
+    {
+     "label": "Meet Your Buddy & Team Lunch",
+     "value": 30,
+     "unit": "days late"
+    },
+    {
+     "label": "Role Shadowing & Guided Practice",
+     "value": 3,
+     "unit": "days late"
+    }
+   ],
+   "trigger": "Overdue tasks"
+  },
+  "proposed_changes": null
+ },
+ {
+  "kind": "reminder",
+  "agent": "nudge",
+  "employee_id": "emp_sneha",
+  "task_id": null,
+  "recipient_role": "joiner",
+  "recipient_id": "emp_sneha",
+  "reason": "overdue:emp_sneha",
+  "summary": "Employee Support Directory for Sneha is 30 days late (+5 more) — reminder to Sneha",
+  "draft_text": "Hi Sneha, a friendly reminder from your onboarding plan: “Employee Support Directory” (30 days late), “Employee Data Access & Confidentiality Sign-off” (26 days late), “HRMS & ATS Tools Training” (26 days late) and “Job-Specific Training” (26 days late) are still open. Could you take care of them this week? If anything is blocking you, reply and we'll sort it out together.",
+  "signals": {
+   "items": [
+    {
+     "label": "Employee Support Directory",
+     "value": 30,
+     "unit": "days late"
+    },
+    {
+     "label": "Employee Data Access & Confidentiality Sign-off",
+     "value": 26,
+     "unit": "days late"
+    },
+    {
+     "label": "HRMS & ATS Tools Training",
+     "value": 26,
+     "unit": "days late"
+    },
+    {
+     "label": "Job-Specific Training",
+     "value": 26,
+     "unit": "days late"
+    },
+    {
+     "label": "POSH & PII Training",
+     "value": 24,
+     "unit": "days late"
+    }
+   ],
+   "trigger": "Overdue tasks"
+  },
+  "proposed_changes": null
+ },
+ {
+  "kind": "reschedule",
+  "agent": "nudge",
+  "employee_id": "emp_sneha",
+  "task_id": null,
+  "recipient_role": "manager",
+  "recipient_id": "emp_ananya",
+  "reason": "reschedule:mt_sneha_check_in_30",
+  "summary": "Reschedule: Sneha's Day-30 check-in → Thu 24 Dec, 3 notices",
+  "draft_text": "“Day-30 check-in” is moving from Tue 22 Dec, 11:30–12:00 to Thu 24 Dec, 11:30–12:00. It didn't take place as planned, so we've found a new time that works for everyone. The place stays the same (AceVector Bengaluru — meeting room 4B). Please update your calendar, and reply if the new time doesn't work for you.",
+  "signals": {
+   "items": [
+    {
+     "label": "Days since it was due",
+     "value": 1,
+     "unit": "days"
+    },
+    {
+     "label": "Attendees to notify",
+     "value": 3,
+     "unit": "people"
+    }
+   ],
+   "trigger": "Missed meeting"
+  },
+  "proposed_changes": [
+   {
+    "op": "meeting",
+    "meeting_id": "mt_sneha_check_in_30",
+    "title": "Day-30 check-in",
+    "from": {
+     "date": "2026-12-22",
+     "start": "11:30",
+     "end": "12:00"
+    },
+    "to": {
+     "date": "2026-12-24",
+     "start": "11:30",
+     "end": "12:00"
+    },
+    "why": "Missed on Tue 22 Dec — nobody marked it done",
+    "notify": [
+     "emp_sneha",
+     "emp_ananya",
+     "emp_meera"
+    ],
+    "requested_by": null
+   }
+  ]
+ }
+]

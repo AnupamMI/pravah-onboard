@@ -51,11 +51,12 @@ describe("seed: evidence rules and the brief's progress table", () => {
     expect(done.every((t) => t.verified_by === "seed")).toBe(true);
     expect(seed.tasks.some((t) => t.status === "awaiting_verification")).toBe(false);
   });
-  it("verify rule per activity: learning → quiz, compliance → quiz_ack, meetings → confirm, joining documents → hr_verify", () => {
+  it("verify rule per activity: learning → quiz, compliance → quiz_ack, meetings → confirm, KRA → joiner_confirm, joining documents → hr_verify", () => {
     const v = (key: string, tpl = "tpl_hr") => seed.activities.find((a) => a.id === `${tpl}__${key}`)!.verify;
     expect([v("posh_pii"), v("hr_data_signoff"), v("hr_labour_law"), v("business_orientation")]).toEqual(["quiz_ack", "quiz_ack", "quiz_ack", "quiz_ack"]);
     expect([v("support_directory"), v("job_training"), v("hr_tools")]).toEqual(["quiz", "quiz", "quiz"]);
-    expect([v("buddy_lunch"), v("kra"), v("skip_level"), v("mgr_buddy_calls")]).toEqual(["confirm", "confirm", "confirm", "confirm"]);
+    expect([v("buddy_lunch"), v("skip_level"), v("mgr_buddy_calls")]).toEqual(["confirm", "confirm", "confirm"]);
+    expect(v("kra")).toBe("joiner_confirm"); // the manager marks it done, the joiner confirms (AceVector's plan)
     expect(v("joining_docs")).toBe("hr_verify");
     expect(v("job_training", "tpl_default")).toBe("none"); // no learning document linked in the default plan
   });
@@ -177,10 +178,13 @@ describe("confirm and hr_verify need the counterpart", () => {
     expect(await task(LUNCH)).toMatchObject({ status: "completed", verified_by: null });
   });
 
-  it("the KRA is confirmed by the manager; joining documents are approved by HR", async () => {
-    await updateTaskStatus({ actorId: "emp_sneha", taskId: "emp_sneha__kra", status: "completed" }, store);
+  it("the KRA: the manager marks it done, the joiner confirms; joining documents are approved by HR", async () => {
+    // The joiner can't complete it first: the manager marks it done after the goals conversation.
+    await expect(updateTaskStatus({ actorId: "emp_sneha", taskId: "emp_sneha__kra", status: "completed" }, store)).rejects.toThrow(/Your manager marks this done/);
     await updateTaskStatus({ actorId: "emp_ananya", taskId: "emp_sneha__kra", status: "completed" }, store);
-    expect((await task("emp_sneha__kra")).verified_by).toBe("emp_ananya");
+    expect(await task("emp_sneha__kra")).toMatchObject({ status: "awaiting_verification", verified_by: null });
+    await updateTaskStatus({ actorId: "emp_sneha", taskId: "emp_sneha__kra", status: "completed" }, store);
+    expect(await task("emp_sneha__kra")).toMatchObject({ status: "completed", verified_by: "emp_sneha" });
 
     mem.tasks = mem.tasks.map((t) => (t.id === "emp_kabir__joining_docs" ? { ...t, status: "not_started", completed_at: null, verified_by: null } : t));
     await updateTaskStatus({ actorId: "emp_kabir", taskId: "emp_kabir__joining_docs", status: "completed" }, store);

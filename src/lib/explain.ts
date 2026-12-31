@@ -3,6 +3,7 @@
 import { EXPECT } from "./expectations";
 import { EXIT } from "./exits";
 import { PACED } from "./paced";
+import { RECOMMEND } from "./recommend";
 import { POD } from "./pods";
 import { AGENT_RULES } from "./agentRules";
 import { ANON } from "./anon";
@@ -93,6 +94,11 @@ export const EXPLAIN = {
     title: "Today's 15 minutes",
     what: `A short list of what to read today, about ${PACED.DAILY_MINUTES} minutes, released by journey day instead of everything at once.`,
     how: `An item is released on the start date of the activity that links it; most urgent first, up to ${PACED.MAX_ITEMS} items. Reading time is words ÷ ${PACED.WPM} wpm. Each document opens with a 2-minute summary (AI, from the document only, cached per version; or the first paragraphs).`,
+  },
+  recommended: {
+    title: "Recommended for you",
+    what: `Up to ${RECOMMEND.MAX_ITEMS} things to read or do next, each with the reason it was picked.`,
+    how: `Rules, in this order: a failed or retried knowledge check → a refresher on the document sections behind the missed questions; a pulse or Day-30/90 survey of ${RECOMMEND.LOW_SCORE}/5 or less (last ${RECOMMEND.SIGNAL_DAYS} days) that mentions a topic → that topic's document, or a chat with your buddy if you said "Not really" to having someone to ask; otherwise the next learning item for your plan and journey day. The AI may only reword the reason (same numbers, checked); if it is offline you see the rules wording. Your manager sees the same reasons.`,
   },
   documents: {
     title: "Documents & learning",
@@ -214,7 +220,7 @@ export const EXPLAIN = {
   verification: {
     title: "Evidence-based completion",
     what: "Some activities need proof, not a tick: a knowledge check, a confirmation from your buddy or manager, or HR's approval. Completed tasks show “Verified” or “Self-reported”.",
-    how: `Reading activities: open the linked documents (the task moves to In progress), then pass a knowledge check written only from those documents — ${VERIFY.QUIZ_PASS_PCT}% to pass, ${VERIFY.QUIZ_ACK_PASS_PCT}% plus an acknowledgement for POSH, PII and other compliance. Retries are unlimited, with fresh questions. Meetings (buddy lunch, KRA, skip-level, manager calls): the joiner marks them done, the buddy or manager confirms. Joining documents: HR approves. Self-reported mandatory items count half in the health score.`,
+    how: `Reading activities: open the linked documents (the task moves to In progress), then pass a knowledge check written only from those documents — ${VERIFY.QUIZ_PASS_PCT}% to pass, ${VERIFY.QUIZ_ACK_PASS_PCT}% plus an acknowledgement for POSH, PII and other compliance. Retries are unlimited, with fresh questions. Meetings (buddy lunch, skip-level, manager calls): the joiner marks them done, the buddy or manager confirms. KRA: the manager marks it done after the goals conversation, the joiner confirms. Joining documents: HR approves. Self-reported mandatory items count half in the health score.`,
     todo: "Managers and buddies: confirm in “Waiting for your confirmation”. HR: check “Evidence & knowledge checks” for anything flagged.",
   },
   agents: {

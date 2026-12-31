@@ -13,10 +13,10 @@ The demo has no login by design: all people and data are fictional, and anyone c
 | What an attacker can do today | Why |
 |---|---|
 | Act as anyone, including HR, in every API call | The server takes the person from `?as=` (pages, GET routes) or `actorId` (request bodies). Permission checks are real, but they check the *claimed* person. |
-| Read every row of the broadly readable tables directly, bypassing the app | The browser's publishable ("anon") key is public by nature, and the tables `employees`, `journey_templates`, `template_activities`, `tasks`, `feedback`, `nudges`, `agent_messages`, `events`, `documents`, `app_clock`, `pulses`, `meetings` and `app_settings` (the Autopilot switch) have an RLS policy `for select to anon using (true)`. Anyone with the key can call the Supabase REST API and read them all, including other joiners' feedback and pulse answers. |
+| Read every row of the broadly readable tables directly, bypassing the app | The browser's publishable ("anon") key is public by nature, and the tables `employees`, `journey_templates`, `template_activities`, `tasks`, `feedback`, `nudges`, `agent_messages`, `events`, `documents`, `app_clock`, `pulses`, `meetings`, `app_settings` (the Autopilot switch), `ai_drafts` (pre-joining drafts), `past_cohort`, `learning_plans` and `reward_events` have an RLS policy `for select to anon using (true)`. Anyone with the key can call the Supabase REST API and read them all, including other joiners' feedback and pulse answers. |
 | See other people's data in the browser | `/api/state` filters the snapshot per viewer for **display** only; since the viewer is chosen by `?as=`, it is not access control. |
 | Write to the database directly | **Not possible**: anon and authenticated have no write grants and no write policies; every write goes through server routes with the server-only key. |
-| Read the sensitive tables | **Not possible**: answer keys (`quiz_cache`, `scenario_bank`, quiz questions), anonymous questions, AI audit and usage, exits, relocation and arrival data, pre-joining documents, policy versions and the peer circle are RLS-on with no grant and no policy. |
+| Read the sensitive tables | **Not possible**: answer keys (`quiz_cache`, `scenario_bank`, quiz questions), anonymous questions, AI audit and usage, exits, relocation and arrival data, pre-joining documents, policy versions, the peer circle, HRMS events, briefs, the CEO cohort's questions and document summaries are RLS-on with no grant and no policy. |
 | Use up the AI quota | Limited by per-person and global daily limits held in the database (see [AI.md](AI.md)). |
 
 For a fictional demo this is acceptable and stated in the UI ("The person switcher is a demo — no login"). With real
@@ -70,9 +70,16 @@ employee data it is not. The design below closes the first three rows.
 | `documents`, `journey_templates`, `template_activities`, `app_clock` | all (signed in) | all | all | all |
 | `app_settings` (Autopilot switch) | read (signed in) | read | read | read; **changed only through the server**, which checks the session's employee is HR |
 | `agent_messages`, `events` | — (scoped view via the server) | — (scoped view via the server) | — | all |
+| `ai_drafts` (pre-joining pack) | the welcome email once sent, the KRAs once approved | their joiners' (all) | — | all |
+| `learning_plans` (never the check's questions or answers, nor the review) | own | their joiners' | — | all |
+| `past_cohort` (scores), `reward_events` (outcome learning), `hrms_events` | — | — (mentor name and role via the server, never scores) | — | all |
+| `cohort_questions` (anonymous: no person column, no event stored) | — | — | — | all |
+| `ai_briefs` | own morning brief | own morning brief; skip-level talking points **only as the joiner's skip-level manager** (`app_skip_level_of`, mirrors `src/data/skipLevel.ts`) — never their own joiners' | own morning brief | own morning brief, every skip-level brief, the cohort's themes |
+| `doc_summaries` | all (signed in) | all | all | all |
 | `quiz_cache`, `scenario_bank`, `anon_questions`, `ai_usage`, `ai_cache`, `ai_calls`, `pod_members`, `exits`, `exit_surveys`, `relocations`, `arrival_checkins`, `policy_versions`, `prejoin_documents`, `circle_*` | — | — | — | — (server only) |
 
 - **anon reads nothing.** The broad `*_read` policies are dropped and every grant to anon is revoked on every table.
+- **The HRMS webhook** (`POST /api/integrations/hrms/new-hire`) is a machine-to-machine call: the proxy lets it through without a session, and the route accepts it only with the shared secret (`x-hrms-secret`, env `HRMS_WEBHOOK_SECRET`, constant-time compare; 503 until set, 401 if wrong). It never reads `actorId` or a session.
 - **Writes stay in server functions only.** No INSERT/UPDATE/DELETE policy exists; the server uses the server-only
   key (`SUPABASE_SERVICE_ROLE_KEY`, which bypasses RLS) after its own permission checks, as today.
 - **Live updates** keep working: the browser's Supabase client now carries the session (`@supabase/ssr`), so Realtime
@@ -150,11 +157,16 @@ through the REST API). Keep that window short, and do step 1 to 6 in one sitting
     -- employees: every column except auth_user_id (never readable by browsers).
     grant select (id, name, department, designation, manager_id, buddy_id, joining_date, role, email, demo_added) on employees to anon;
     foreach t in array array['employees', 'journey_templates', 'template_activities', 'tasks', 'feedback', 'nudges',
-                             'agent_messages', 'events', 'documents', 'app_clock', 'pulses', 'meetings', 'app_settings'] loop
+                             'agent_messages', 'events', 'documents', 'app_clock', 'pulses', 'meetings', 'app_settings',
+                             'ai_drafts', 'past_cohort', 'learning_plans', 'reward_events'] loop
       if t <> 'employees' then execute format('grant select on %I to anon', t); end if;
       execute format('drop policy if exists %I on %I', t || '_read', t);
       execute format('create policy %I on %I for select to anon, authenticated using (true)', t || '_read', t);
     end loop;
+    -- learning_plans had a column grant to authenticated; the demo granted the whole table.
+    grant select on learning_plans to authenticated;
+    -- Migration 029's tables were never browser-readable in the demo: close them again.
+    revoke all on hrms_events, ai_briefs, cohort_questions, doc_summaries from anon, authenticated;
   end $$;
   ```
 
@@ -167,8 +179,8 @@ through the REST API). Keep that window short, and do step 1 to 6 in one sitting
 - **SAML SSO** (Okta, Entra SAML, Google Workspace SAML) needs a paid Supabase plan. It would be a configuration step in
   Supabase (Authentication → SSO) plus `signInWithSSO({ domain })` on the login page; **it is not built or claimed
   here.** OAuth with Google and Microsoft covers the same work accounts on the free plan.
-- Real HRMS sync: role and team are read from the `employees` table; keeping it in step with an HRMS is a separate
-  integration.
+- Two-way HRMS sync: the new-hire webhook creates joiners; role and team are then read from the `employees` table,
+  and keeping them in step with the HRMS (changes, leavers) is a separate integration.
 - Server-side permission checks per action already exist and are unchanged; this work changes *who* the server checks,
   not *what* each role may do.
 - Rate limiting of the login endpoints is left to Supabase Auth's built-in limits.
@@ -178,12 +190,21 @@ through the REST API). Keep that window short, and do step 1 to 6 in one sitting
 All run offline: the database tests use PGlite (real Postgres in memory) with a stubbed `auth.uid()`; the Supabase
 session is mocked. Nothing touches the live database.
 
-- `src/lib/rls.test.ts` (42 tests): every role's reads, table by table (meetings included); joiners never see other joiners or the
+- `src/lib/rls.test.ts` (67 tests): every role's reads, table by table (meetings included); joiners never see other joiners or the
   proposals about them addressed to their manager or HR; answer keys and auth ids are not readable; server-only tables
   stay closed even for HR; anon reads nothing; a signed-in user without an employee reads nothing; nobody writes directly; buddies read only
   the buddy notes they wrote and no pulses or knowledge-check attempts; the rollback SQL in section 4 restores the demo's
-  reads (without the `auth_user_id` column).
-- `src/lib/auth.test.ts` (18 tests): the `DEMO_MODE` switch; session → employee linking (verified email only, no
+  reads (without the `auth_user_id` column). The tables from migrations 025–029: pre-joining drafts (a joiner only the
+  sent welcome email and approved KRAs; managers their joiners'; no buddy), learning plans (never the check's answers),
+  past-cohort scores, outcome-learning rewards and HRMS events HR-only, the CEO cohort's questions anonymous (no person
+  column) and HR-only, skip-level talking points only for the skip-level manager and HR (not the joiner, not the
+  direct manager; the SQL helper matches `src/data/skipLevel.ts` for every employee), morning briefs their own person,
+  document summaries every signed-in person; anon reads none of them and nobody writes any of them directly.
+- `src/lib/auth.test.ts` (32 tests): the `DEMO_MODE` switch; session → employee linking (verified email only, no
   takeover of a linked record); `?as=` and `actorId` ignored with real login (`/api/state`, a write route, a GET route);
   401 without a session; the proxy's redirects, 401s, public paths and HR gate; the login callback (code exchange,
-  linking, safe `next`, no-employee sign-out, bad code) and sign-out; demo mode unchanged.
+  linking, safe `next`, no-employee sign-out, bad code) and sign-out; demo mode unchanged. The routes from 025–029 (briefs, business overview, cohort, Integrations, learning, outcome learning, pre-joining pack,
+  recommendations, AI work summary): 401 without a session even claiming HR; a joiner claiming HR can't simulate a hire,
+  group the CEO's questions or open HR summaries; skip-level talking points by the session's person; a session's
+  anonymous question stores no person or event; the HRMS webhook passes the proxy without a session and needs the
+  secret only (503 unset, 401 wrong — even with an HR session — 200 with it and no session).

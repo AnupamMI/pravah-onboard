@@ -55,7 +55,7 @@ describe("seed", () => {
     expect(joiners).toHaveLength(5);
     for (const j of joiners) {
       const mine = s.meetings.filter((m) => m.joiner_id === j.id);
-      expect(new Set(mine.map((m) => m.kind))).toEqual(new Set(["hr_session", "buddy_lunch", "buddy_coffee", "team_intro", "manager_1on1", "check_in_30", "check_in_60", "check_in_90"]));
+      expect(new Set(mine.map((m) => m.kind))).toEqual(new Set(["hr_session", "buddy_lunch", "buddy_coffee", "team_intro", "manager_1on1", "check_in_30", "check_in_60", "check_in_90", "cohort"]));
       for (const m of mine) {
         expect(toWeekday(m.date), m.id).toBe(m.date);
         expect(m.attendee_ids[0]).toBe(j.id);
@@ -65,7 +65,7 @@ describe("seed", () => {
         expect(m.status === "done").toBe(m.date < DEMO_TODAY && m.status === "done");
       }
     }
-    expect(s.meetings.length).toBe(5 * 14);
+    expect(s.meetings.length).toBe(5 * 15); // 14 per joiner + the Week-4 cohort
   });
   it("one upcoming buddy coffee per buddy–joiner pair in the next two weeks: working days, no clash, no task", () => {
     const coffees = s.meetings.filter((m) => m.kind === "buddy_coffee");
