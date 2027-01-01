@@ -1,26 +1,28 @@
-import { ArrowRight, BellRing, Building2, Calculator, ClipboardCheck, Filter, GitBranch, HeartPulse, Inbox, Lightbulb, PlayCircle, Route, ShieldCheck, Sparkles, UserCheck, UserPlus, UserRound, Users, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellRing, Building2, ClipboardCheck, Filter, GitBranch, HeartPulse, Inbox, Lightbulb, PlayCircle, Route, ShieldCheck, Sparkles, UserCheck, UserPlus, UserRound, Users, Workflow, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Fragment } from "react";
 import { Bookshelf } from "@/components/Bookshelf";
+import { Different } from "@/components/Different";
 import { INSIDE_ICON } from "@/components/insideIcons";
 import { RevealOnScroll } from "@/components/Reveal";
 import { ThemeToggle } from "@/components/ThemeToggle";
 // Imported (not a /landing/ URL string) so the URL carries a content hash: a re-cropped picture is never served stale.
 import officeHero from "../../public/landing/office-hero.webp";
-import { AGENT_COPY, COORDINATOR, CREDIT, EYEBROW, HEADLINE, HOTSPOT_COPY, HOW_TITLE, IDEAS, IDEAS_TITLE, INSIDE, INSIDE_TITLE, MORE_LABEL, ROLES, ROLES_TITLE, SCENARIOS, START_TAG, STEPS, SUBLINE, TEAM_SUB, TEAM_TITLE, TRUST, TRY_TITLE, trustChecks, trustEval } from "@/lib/landingCopy";
+import { AGENT_COPY, COORDINATOR, CREDIT, EYEBROW, HEADLINE, HOTSPOT_COPY, INSIDE, INSIDE_TITLE, MORE_LABEL, ROLES, ROLES_TITLE, SCENARIOS, START_TAG, SUBLINE, TEAM_SUB, TEAM_TITLE, TRUST, TRY_TITLE, trustChecks, trustEval } from "@/lib/landingCopy";
 import { EVAL_RESULT } from "@/lib/assistant/evalResult";
+import { landingStats } from "@/lib/server/landingStats";
 
 const REPO = "https://github.com/AnupamMI/pravah-onboard";
 /** Walkthrough video (Google Drive). Empty string shows a disabled "coming soon" button instead. */
 const VIDEO_URL = "https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing";
 /** Automated checks in the repo (keep in step with `npm test`). */
-const TEST_COUNT = 963;
+const TEST_COUNT = 980;
+/** "Pravah learns" shows live numbers (history + live reward events): rebuilt at most every 5 minutes. */
+export const revalidate = 300;
 
 // The words live in src/lib/landingCopy.ts (their length limits are tested); this file maps them to icons and layout.
 const ROLE_ICON: Record<(typeof ROLES)[number]["key"], LucideIcon> = { joiner: UserRound, manager: Users, hr: Building2 };
-const STEP_ICON: Record<(typeof STEPS)[number]["key"], LucideIcon> = { rules: Calculator, ai: Sparkles, person: UserCheck };
-const IDEA_ICON: Record<(typeof IDEAS)[number]["key"], LucideIcon> = { proof: ClipboardCheck, why: HeartPulse, approve: UserCheck };
 
 /** Hero hotspots: chips that sit NEXT TO their object, a short tail pointing at it. (x, y) is the tail's tip, in % of
  *  the 905 × 732 illustration (the office, cropped from the original 1344 × 756 at x 439, y 24), so it stays aligned
@@ -135,7 +137,8 @@ function AgentDiagram() {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const stats = await landingStats();
   return (
     <main className="mx-auto flex min-h-screen max-w-6xl flex-col gap-12 px-4 py-10 sm:px-6 lg:py-12 xl:max-w-7xl 2xl:max-w-[1560px]">
       <RevealOnScroll selector="[data-reveal-target]" />
@@ -193,30 +196,8 @@ export default function Home() {
         <HeroArt />
       </header>
 
-      {/* The story first: the three ideas everything else serves. */}
-      <section aria-labelledby="ideas-title" data-ideas>
-        <h2 id="ideas-title" className="text-[26px] leading-[32px] font-bold">{IDEAS_TITLE}</h2>
-        <ol className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-          {IDEAS.map((idea, i) => {
-            const Icon = IDEA_ICON[idea.key];
-            return (
-              <li key={idea.key} className="flex">
-                <Link href={idea.href} className="card card-link flex w-full items-start gap-3" data-idea={idea.key}>
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-edge bg-accent-soft text-fg" style={{ boxShadow: "2px 2px 0 var(--shadow-ink)" }} aria-hidden>
-                    <Icon className="h-5 w-5" strokeWidth={2.2} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[18px] leading-[24px] font-bold">
-                      {i + 1}. {idea.title}
-                    </span>
-                    <span className="mt-1 block text-[15px] leading-[1.5] text-fg-2">{idea.body}</span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
+      {/* The story first: what makes Pravah different — learning leads — and the loop it all runs on. */}
+      <Different stats={stats} />
 
       <section aria-labelledby="inside-title" data-reveal-target>
         <h2 id="inside-title" className="text-[26px] leading-[32px] font-bold">{INSIDE_TITLE}</h2>
@@ -255,28 +236,6 @@ export default function Home() {
             );
           })}
         </ul>
-      </section>
-
-      <section className="card" aria-labelledby="how-title" data-reveal-target>
-        <h2 id="how-title" className="text-[26px] leading-[32px] font-bold">{HOW_TITLE}</h2>
-        <ol className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {STEPS.map((st, i) => {
-            const Icon = STEP_ICON[st.key];
-            return (
-              <li key={st.title} className="flex items-start gap-3">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full border-2 border-edge bg-raised" style={{ boxShadow: "2px 2px 0 var(--shadow-ink)" }} aria-hidden>
-                  <Icon className="h-5 w-5" strokeWidth={2.2} />
-                </span>
-                <span>
-                  <span className="block text-[18px] leading-[24px] font-bold">
-                    {i + 1}. {st.title}
-                  </span>
-                  <span className="mt-1 block text-[15px] leading-[1.5] text-fg-2">{st.body}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
       </section>
 
       <section className="card" aria-labelledby="agents-title" data-reveal-target>

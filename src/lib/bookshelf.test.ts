@@ -169,7 +169,7 @@ describe("bookshelf: core first, then “More”", () => {
     const shelf = html.slice(html.indexOf('class="shelf-row"'), html.indexOf('class="shelf-plank"'));
     const before = shelf.slice(0, shelf.indexOf("data-shelf-more"));
     expect([...before.matchAll(/data-book="([a-z]+)"/g)].map((m) => m[1])).toEqual(BOOKS.slice(0, CORE_COUNT).map((b) => b.key));
-    expect(CORE_COUNT).toBe(5);
+    expect(CORE_COUNT).toBe(7);
     expect(shelf).toMatch(/data-shelf-more="true"><span>More<\/span><\/li>/);
   });
 });

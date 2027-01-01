@@ -931,6 +931,320 @@ h1,
   box-shadow: 2px 2px 0 #000;
 }
 
+/* ------------------------------------------------------------------ landing › What makes Pravah different (src/components/Different.tsx) */
+/* The hero card: the same ink border and hard shadow as .card, a bigger shadow and a teal-soft face to lead the page.
+   Two illustrations on the right (above the text on phones is avoided: text first, pictures after). */
+.diff-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  border: 2px solid var(--edge);
+  border-radius: 16px;
+  background: var(--accent-soft);
+  padding: 20px;
+  box-shadow: 6px 6px 0 var(--shadow-ink);
+}
+@media (min-width: 640px) {
+  .diff-hero {
+    padding: 28px;
+  }
+}
+@media (min-width: 1024px) {
+  .diff-hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 32px;
+    padding: 32px;
+  }
+}
+.diff-art {
+  display: flex;
+  gap: 12px;
+}
+.diff-art-img {
+  width: 140px;
+  height: 140px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+@media (min-width: 1024px) {
+  .diff-art {
+    flex-direction: column;
+  }
+  .diff-art-img {
+    width: 176px;
+    height: 176px;
+  }
+}
+.diff-stat {
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 12px 14px;
+  box-shadow: 3px 3px 0 var(--shadow-ink);
+}
+.diff-chip {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  border: 2px solid var(--edge);
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 4px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 2px 2px 0 var(--shadow-ink);
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+}
+.diff-chip:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--shadow-ink);
+}
+
+/* The loop. Phones: the steps stacked, an arrow down between each, and a bracket on the right going back up to the
+   first. From lg: one row, arrows across the gaps, and a return line underneath from the last step to the first. A dot
+   runs each arrow in turn (4 s round; each segment has the dot for a quarter). Only transform and opacity animate. */
+.flow-wrap {
+  position: relative;
+  --flow-gap: 30px;
+  --flow-ink: var(--fg-2);
+  padding-right: 30px;
+}
+.flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--flow-gap);
+}
+.flow-item {
+  position: relative;
+}
+.flow-step {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 10px;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 8px 12px;
+  box-shadow: 3px 3px 0 var(--shadow-ink);
+}
+.flow-arrow {
+  position: absolute;
+  left: 30px;
+  top: 100%;
+  width: 2px;
+  height: var(--flow-gap);
+  background: var(--flow-ink);
+}
+.flow-arrow::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  bottom: 0;
+  border: 5px solid transparent;
+  border-top-color: var(--flow-ink);
+  border-bottom-width: 0;
+}
+.flow-return {
+  position: absolute;
+  right: 6px;
+  top: 28px;
+  bottom: 28px;
+  width: 24px;
+  border: 2px solid var(--flow-ink);
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
+}
+.flow-return::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: -6px;
+  border: 5px solid transparent;
+  border-right-color: var(--flow-ink);
+  border-left-width: 0;
+}
+.flow-dot-track {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.flow-dot {
+  position: absolute;
+  left: -3px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.flow-return .flow-dot-track {
+  inset: auto -2px -2px auto;
+  width: 2px;
+  height: calc(100% + 4px);
+}
+.flow-return .flow-dot {
+  left: -3px;
+  top: auto;
+  bottom: -4px;
+}
+.flow-dot-track {
+  animation: flow-down 4s linear infinite;
+}
+.flow-seg-back {
+  animation-name: flow-up;
+}
+.flow-seg-1 {
+  animation-delay: -3s;
+}
+.flow-seg-2 {
+  animation-delay: -2s;
+}
+.flow-seg-back {
+  animation-delay: -1s;
+}
+@keyframes flow-down {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  24.9% {
+    transform: translateY(100%);
+    opacity: 1;
+  }
+  25%,
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+@keyframes flow-up {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  24.9% {
+    transform: translateY(-100%);
+    opacity: 1;
+  }
+  25%,
+  100% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+}
+@keyframes flow-across {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  24.9% {
+    transform: translateX(100%);
+    opacity: 1;
+  }
+  25%,
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+@keyframes flow-back {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  24.9% {
+    transform: translateX(-100%);
+    opacity: 1;
+  }
+  25%,
+  100% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+}
+@media (min-width: 1024px) {
+  .flow-wrap {
+    --flow-gap: 40px;
+    padding: 0 0 34px;
+  }
+  .flow {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .flow-step {
+    height: 100%;
+  }
+  .flow-arrow {
+    left: 100%;
+    top: 50%;
+    width: var(--flow-gap);
+    height: 2px;
+  }
+  .flow-arrow::after {
+    left: auto;
+    right: 0;
+    bottom: auto;
+    top: -4px;
+    border: 5px solid transparent;
+    border-left-color: var(--flow-ink);
+    border-right-width: 0;
+  }
+  .flow-dot {
+    left: -4px;
+    top: -3px;
+  }
+  .flow-dot-track {
+    animation-name: flow-across;
+  }
+  /* From the middle of the last step, down, left along the bottom, and up into the middle of the first. */
+  .flow-return {
+    left: calc((100% - 3 * var(--flow-gap)) / 8);
+    right: calc((100% - 3 * var(--flow-gap)) / 8);
+    top: auto;
+    bottom: 6px;
+    width: auto;
+    height: 28px;
+    border: 2px solid var(--flow-ink);
+    border-top: 0;
+    border-radius: 0 0 10px 10px;
+  }
+  .flow-return::after {
+    left: -6px;
+    top: -6px;
+    border: 5px solid transparent;
+    border-bottom-color: var(--flow-ink);
+    border-top-width: 0;
+  }
+  .flow-return .flow-dot-track {
+    inset: auto auto -2px -2px;
+    width: calc(100% + 4px);
+    height: 2px;
+    animation-name: flow-back;
+  }
+  .flow-return .flow-dot {
+    left: auto;
+    right: -4px;
+    top: -3px;
+    bottom: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .diff-chip,
+  .diff-chip:hover {
+    transition: none;
+    transform: none;
+  }
+  .flow-dot-track,
+  .flow-return .flow-dot-track {
+    animation: none;
+  }
+  .flow-dot {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------------------------ micro-interactions (src/components/Motion.tsx) */
 /* Hold to confirm: the ring sits where the icon would be; "Confirm?" (two-step) gets a dashed ink ring. */
 .hold-ring {

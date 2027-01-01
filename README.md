@@ -6,7 +6,7 @@ AI-native 90-day onboarding, built for the AceVector challenge: three connected 
 
 **Live:** https://pravah-onboard.vercel.app · three panes side by side: [/demo](https://pravah-onboard.vercel.app/demo) · no login, pick a person in the header · **Video:** [4 min walkthrough](https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing)
 
-**2-minute tour** — three ideas: *a tick isn't proof*, *every score explains itself*, *AI proposes, a person decides*.
+**2-minute tour** — what makes Pravah different: *Pravah learns*, *a tick isn't proof*, *it fixes itself, a person approves*.
 1. Open [/demo](https://pravah-onboard.vercel.app/demo): the joiner pane is **Sneha** (Day 31, falling behind), next to her manager Ananya and HR.
 2. In Sneha's pane, **POSH & PII Training**: open both documents, pass the short knowledge check, acknowledge. It turns **Verified** (not self-reported), and the Manager and HR panes update live; her health score goes up, with the "Why?" for every point.
 3. In the HR pane, open the **Approval queue** and approve an agent proposal (for example the buddy check-in for Sneha): the plan changes in every pane, with a 10-second Undo. Agents only propose; rules decide the numbers.
@@ -55,7 +55,7 @@ The demo is shared — the time slider is per browser, so use it freely; the dat
 npm install
 cp .env.example .env.local   # optional: leave it empty → in-memory store, AI offline, every feature still works
 npm run dev                  # http://localhost:3000 · /demo for three panes
-npm test                     # 963 tests · npm run lint · npm run typecheck
+npm test                     # 980 tests · npm run lint · npm run typecheck
 ```
 
 With Supabase: fill in the Supabase variables, then `npm run db:reset` (schema + seed). More in [Setup](docs/ARCHITECTURE.md#setup).

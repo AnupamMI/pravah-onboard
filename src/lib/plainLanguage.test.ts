@@ -172,17 +172,17 @@ describe("landing page stays short", () => {
     expect(words(`${L.HEADLINE.before} ${L.HEADLINE.highlight}`)).toBeLessThanOrEqual(8);
     const lines = [
       // SUBLINE is the one exception: the agreed wording is 9 words, and it is pinned word for word below.
-      L.EYEBROW, L.TRY_TITLE, L.INSIDE_TITLE, L.HOW_TITLE, L.TEAM_TITLE, L.TEAM_SUB, L.CREDIT, L.trustChecks(999), L.trustEval({ passed: 999, total: 999 }),
+      L.EYEBROW, L.TRY_TITLE, L.INSIDE_TITLE, L.TEAM_TITLE, L.TEAM_SUB, L.CREDIT, L.trustChecks(999), L.trustEval({ passed: 999, total: 999 }),
       L.ROLES_TITLE, L.START_TAG,
       ...L.ROLES.flatMap((r) => [r.label, r.who]),
       ...Object.values(L.HOTSPOT_COPY).flatMap((h) => [h.label, h.more]),
-      ...L.SCENARIOS.map((x) => x.title), ...L.INSIDE.map((t) => t.title), L.IDEAS_TITLE, L.MORE_LABEL, ...L.IDEAS.map((x) => x.title), ...L.STEPS.map((s) => s.title), ...L.TRUST,
+      ...L.SCENARIOS.map((x) => x.title), ...L.INSIDE.map((t) => t.title), L.MORE_LABEL, ...L.TRUST,
     ];
     expect(over(lines, 8)).toEqual([]);
   });
 
-  it("descriptions ≤ 6 words, AI helpers ≤ 4", () => {
-    expect(over([...L.SCENARIOS, ...L.INSIDE, ...L.STEPS, ...L.IDEAS].map((x) => x.body), 6)).toEqual([]);
+  it("descriptions ≤ 6 words, AI helpers ≤ 4 (“What makes Pravah different” has its own limit, below)", () => {
+    expect(over([...L.SCENARIOS, ...L.INSIDE].map((x) => x.body), 6)).toEqual([]);
     expect(over([L.COORDINATOR, ...Object.values(L.AGENT_COPY)].map((a) => a.body), 4)).toEqual([]);
   });
 
