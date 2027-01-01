@@ -9,6 +9,7 @@ import { listText } from "../overview";
 import type { Employee, Nudge, Snapshot } from "../types";
 import { content, queueFor, scopeIds, type RunView } from "./view";
 import { closedByAgents } from "@/lib/autopilot";
+import { sectionQuery } from "@/lib/sectionNav";
 
 const first = (name: string) => name.split(" ")[0];
 const person = (snap: Snapshot, id: string | null | undefined) => (id ? snap.employees.find((e) => e.id === id) : undefined);
@@ -55,6 +56,23 @@ export type QueueFilter = keyof typeof QUEUE_FILTERS;
 export const parseQueueFilter = (v: string | null | undefined): QueueFilter | null => (v && v in QUEUE_FILTERS ? (v as QueueFilter) : null);
 export const matchesFilter = (n: Nudge, f: QueueFilter | null) => !f || n.agent === QUEUE_FILTERS[f].agent;
 
+/** Approval-queue filter by joiner (URL: ?joiner=emp_sneha, or several comma-separated): set by "See them →" on the
+ *  board "What your AI team found". Only ids of the joiners the viewer may see ever match (queueFor is scoped). */
+export const parseJoinerFilter = (v: string | null | undefined): string[] | null => {
+  const ids = (v ?? "").split(",").map((x) => x.trim()).filter((x) => /^[a-z0-9_-]+$/i.test(x));
+  return ids.length ? [...new Set(ids)] : null;
+};
+const matchesJoiner = (n: Nudge, ids: string[] | null) => !ids || ids.includes(n.employee_id);
+/** The link to the Approval queue section filtered to some joiners: switches the sidebar section (?section=approvals),
+ *  keeps ?as= and the rest, drops a kind filter (?type=) so all of their suggestions show. No #hash: since the sidebar
+ *  shows one section at a time, a same-page anchor can't reach a section that isn't on screen. */
+export function approvalsQuery(params: URLSearchParams, joinerIds: string[]): string {
+  const next = new URLSearchParams(sectionQuery(params, "approvals").slice(1));
+  next.delete("type");
+  next.set("joiner", joinerIds.join(","));
+  return `?${next.toString()}`;
+}
+
 /** Risk list filter (URL: ?health=needs-help). */
 export const HEALTH_FILTERS = { "needs-help": { label: "Needs support", band: "needs_support" } } as const;
 export type HealthFilter = keyof typeof HEALTH_FILTERS;
@@ -62,9 +80,9 @@ export const parseHealthFilter = (v: string | null | undefined): HealthFilter | 
 
 /** The viewer's open proposals grouped by joiner: groups with urgent items first, then lowest health.
  *  With a filter, only matching proposals count; `all` is the unfiltered total. */
-export function queueGroups(snap: Snapshot, me: Employee, filter: QueueFilter | null = null): { groups: QueueGroup[]; urgent: number; canWait: number; total: number; all: number } {
+export function queueGroups(snap: Snapshot, me: Employee, filter: QueueFilter | null = null, joiners: string[] | null = null): { groups: QueueGroup[]; urgent: number; canWait: number; total: number; all: number } {
   const everything = queueFor(snap, me);
-  const queue = everything.filter((n) => matchesFilter(n, filter));
+  const queue = everything.filter((n) => matchesFilter(n, filter) && matchesJoiner(n, joiners));
   const bands = bandsFor(snap, new Set(queue.map((n) => n.employee_id)));
   const groups = new Map<string, QueueGroup>();
   for (const n of queue) {
@@ -84,7 +102,7 @@ export function queueGroups(snap: Snapshot, me: Employee, filter: QueueFilter | 
 // ------------------------------------------------------------------ board: "What your AI team found"
 export type FoundLine =
   | { kind: "joiner"; joiner: Employee; band: Band; score: number; suggestions: number; text: string }
-  | { kind: "on_track"; joiners: Employee[]; suggestions: number; text: string };
+  | { kind: "on_track"; joiners: Employee[]; suggestions: number; text: string; /** on-track joiners with suggestions */ withSuggestions: string[] };
 
 /** One line per joiner who needs attention (most urgent first), then everyone on track in one line. Scoped to the viewer. */
 export function foundLines(snap: Snapshot, me: Employee): FoundLine[] {
@@ -104,7 +122,7 @@ export function foundLines(snap: Snapshot, me: Employee): FoundLine[] {
   const ok = joiners.filter((j) => bands.get(j.id)?.band === "on_track").sort((a, b) => bands.get(a.id)!.score - bands.get(b.id)!.score);
   if (ok.length) {
     const n = ok.reduce((s, j) => s + count(j.id), 0);
-    lines.push({ kind: "on_track", joiners: ok, suggestions: n, text: `${listText(ok.map((j) => first(j.name)))} ${ok.length === 1 ? "is" : "are"} on track ✓${n ? ` · ${plural(n, "small suggestion")}` : ""}` });
+    lines.push({ kind: "on_track", joiners: ok, suggestions: n, withSuggestions: ok.filter((j) => count(j.id) > 0).map((j) => j.id), text: `${listText(ok.map((j) => first(j.name)))} ${ok.length === 1 ? "is" : "are"} on track ✓${n ? ` · ${plural(n, "small suggestion")}` : ""}` });
   }
   return lines;
 }

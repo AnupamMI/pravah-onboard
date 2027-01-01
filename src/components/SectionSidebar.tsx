@@ -15,6 +15,19 @@ import type { Employee, Snapshot } from "@/lib/types";
 import { canVerify } from "@/lib/verification";
 import { Collapse } from "./ui";
 
+/** A link to another section of this page: switches the sidebar section (?section=<id>, keeping ?as= and the rest).
+ *  Use it instead of a bare #anchor — only one section is on screen, and a #hash left in the URL would not survive a
+ *  refresh next to another ?section=. */
+export function SectionLink({ to, className, children }: { to: string; className?: string; children: React.ReactNode }) {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  return (
+    <Link href={`${pathname}${sectionQuery(new URLSearchParams(params.toString()), to)}`} scroll={false} className={className} data-section-link={to}>
+      {children}
+    </Link>
+  );
+}
+
 /** The section on screen: ?section=, else an old #hash or ?tab= link (read once, on the client), else the default. */
 export function useSection(cfg: NavConfig): string {
   const params = useSearchParams();

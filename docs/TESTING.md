@@ -3,7 +3,7 @@
 [← README](../README.md) · [Architecture & features](ARCHITECTURE.md) · [AI](AI.md) · [Testing](TESTING.md)
 
 ```bash
-npm test            # 1014 Vitest tests, no network, no live database, no model calls
+npm test            # 1024 Vitest tests, no network, no live database, no model calls
 npm run lint        # ESLint, zero warnings (--max-warnings 0 in CI-style runs)
 npm run typecheck   # tsc --noEmit
 npm run build       # production build (next build); npm start serves it — used for the load test and Lighthouse
@@ -35,6 +35,7 @@ All tests live next to the code (`src/**/*.test.ts`) and run on the in-memory st
 - **Ask Pravah:** grounding, partial grounding of multi-part questions, the HR-approved FAQ as a cited source, the offline answers to the three required questions, and the eval set below.
 - **Shared demo safety:** the time slider is a per-browser preview (the clock never moves, writes are refused with 409 and the note, `TIME_SLIDER_MODE=shared` restores the old clock), and the nightly reset (`CRON_SECRET` required, the brief's figures come back, AI tables and human review decisions kept).
 - **Copy:** plain-language limits on UI text, dead links, landing art.
+- **In-app links** (`inAppLinks.test.ts`): every internal link in the source (string and template literals) and the ones built at runtime ("See them →" on the AI board, the Control Room's nodes, the landing page) lands on a real place: a `?section=` in that page's sidebar, a `#id` the sidebar resolves, or an anchor in the same section on screen. A template-built `#anchor` fails (that was the dead "See them" link after the one-section sidebar); the joiner filter never widens what a person may see.
 
 ## Ask Pravah eval set
 

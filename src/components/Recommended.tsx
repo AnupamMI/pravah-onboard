@@ -7,6 +7,7 @@ import { useData } from "@/lib/client/data";
 import { plainOfflineReason } from "@/lib/offlineReason";
 import type { Recommendation, RecommendationsResult, RecKind } from "@/lib/recommend";
 import type { Employee, Snapshot } from "@/lib/types";
+import { SectionLink } from "./SectionSidebar";
 import { Tip, TipBody } from "./Tip";
 import { Empty, Section, Skeleton } from "./ui";
 
@@ -65,9 +66,9 @@ export function RecommendedCard({ snap, me, onOpen }: { snap: Snapshot; me: Empl
                     Open
                   </button>
                 ) : person ? (
-                  <a className="btn btn-sm shrink-0 self-start sm:self-center" href="#your-people">
+                  <SectionLink to="your-people" className="btn btn-sm shrink-0 self-start sm:self-center">
                     See {person.name.split(" ")[0]}
-                  </a>
+                  </SectionLink>
                 ) : null}
               </li>
             );

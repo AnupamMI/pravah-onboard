@@ -7,7 +7,7 @@ import { ArrowRight, ArrowUpRight, BellRing, Bot, CalendarClock, CalendarPlus, C
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { approveEffect, approveLabel, foundLines, isBulkReminder, isUrgent, needsOtherApprover, parseQueueFilter, PLAIN_BAND, plainSteps, plainTitle, QUEUE_FILTERS, queueGroups, rowAction, type QueueFilter, type QueueGroup } from "@/lib/agents/plain";
+import { approvalsQuery, approveEffect, approveLabel, foundLines, parseJoinerFilter, isBulkReminder, isUrgent, needsOtherApprover, parseQueueFilter, PLAIN_BAND, plainSteps, plainTitle, QUEUE_FILTERS, queueGroups, rowAction, type QueueFilter, type QueueGroup } from "@/lib/agents/plain";
 import { decidedFor, runsFor } from "@/lib/agents/view";
 import { AUTOPILOT_NAME, autopilotClass, isAutoApproved } from "@/lib/autopilot";
 import type { Band } from "@/lib/health";
@@ -158,6 +158,15 @@ export function AgentBoard({ snap, me, className = "" }: { snap: Snapshot; me: E
   const now = useNow(5_000);
   const lines = useMemo(() => foundLines(snap, me), [snap, me]);
   const steps = useMemo(() => (run ? plainSteps(run, snap, me) : []), [run, snap, me]);
+  // "See them →" (and a click anywhere on the row) opens the Approval queue section filtered to those joiners.
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const queueHref = (ids: string[]) => `${pathname}${approvalsQuery(new URLSearchParams(params.toString()), ids)}`;
+  const rowClick = (ids: string[]) => (e: React.MouseEvent) => {
+    if (!ids.length || interactive(e.target)) return;
+    router.push(queueHref(ids), { scroll: false });
+  };
   const [how, setHow] = useState(false);
   const explainer = useExplainer(me.role);
   const working = busy || !!run?.running;
@@ -205,16 +214,21 @@ export function AgentBoard({ snap, me, className = "" }: { snap: Snapshot; me: E
       ) : (
         <ul className="overflow-hidden rounded-[10px] border-2 border-edge bg-surface">
           {lines.map((l) => (
-            <li key={l.kind === "joiner" ? l.joiner.id : "on_track"} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t-[1.5px] border-line px-3 py-2.5 first:border-t-0">
+            <li
+              key={l.kind === "joiner" ? l.joiner.id : "on_track"}
+              className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t-[1.5px] border-line px-3 py-2.5 first:border-t-0 ${(l.kind === "joiner" ? l.suggestions : l.withSuggestions.length) ? "cursor-pointer hover:bg-raised" : ""}`}
+              onClick={rowClick(l.kind === "joiner" ? (l.suggestions ? [l.joiner.id] : []) : l.withSuggestions)}
+              data-found={l.kind === "joiner" ? l.joiner.id : "on_track"}
+            >
               {l.kind === "joiner" ? (
                 <>
                   <Avatar person={l.joiner} size={28} />
                   <span className="min-w-0 flex-1 basis-40 font-semibold">{l.text}</span>
                   <span className={`chip ${BAND_CHIP[l.band]}`}>Health {l.score}</span>
                   {l.suggestions > 0 && (
-                    <a href={`#approvals-${l.joiner.id}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-accent-text underline-offset-2 hover:underline">
+                    <Link href={queueHref([l.joiner.id])} scroll={false} className="inline-flex items-center gap-1 text-[14px] font-semibold text-accent-text underline-offset-2 hover:underline" aria-label={`See ${firstName(l.joiner.name)}'s ${l.suggestions === 1 ? "suggestion" : `${l.suggestions} suggestions`} in the approval queue`} data-see-joiner={l.joiner.id}>
                       See {l.suggestions === 1 ? "it" : "them"} <ArrowRight className="h-4 w-4" aria-hidden />
-                    </a>
+                    </Link>
                   )}
                 </>
               ) : (
@@ -225,6 +239,11 @@ export function AgentBoard({ snap, me, className = "" }: { snap: Snapshot; me: E
                     ))}
                   </span>
                   <span className="min-w-0 flex-1 basis-40 text-fg-2">{l.text}</span>
+                  {l.withSuggestions.length > 0 && (
+                    <Link href={queueHref(l.withSuggestions)} scroll={false} className="inline-flex items-center gap-1 text-[14px] font-semibold text-accent-text underline-offset-2 hover:underline" aria-label={`See the ${l.suggestions === 1 ? "small suggestion" : `${l.suggestions} small suggestions`} in the approval queue`} data-see-joiner={l.withSuggestions.join(",")}>
+                      See {l.suggestions === 1 ? "it" : "them"} <ArrowRight className="h-4 w-4" aria-hidden />
+                    </Link>
+                  )}
                 </>
               )}
             </li>
@@ -283,6 +302,10 @@ const DEMO_TIP = "Demo — not really sent. Approving records the message in the
 const FILTER_KEYS = Object.keys(QUEUE_FILTERS) as QueueFilter[];
 const FILTER_SHORT: Record<QueueFilter, string> = { "plan-change": "Plan changes", messages: "Messages", future: "Future joiners" };
 
+const firstName = (name: string) => name.split(" ")[0];
+/** "Sneha's", "Aarav and Kabir's": whose suggestions the joiner filter shows. */
+const whose = (names: string[]) => `${names.length <= 1 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`}'s`;
+
 /** The demo note is said once, at the top of the queue — not on every row. */
 const noDemo = (s: string) => s.replace(/ \(demo — not really sent\)/g, "");
 const LONG_MESSAGE = 150;
@@ -294,16 +317,26 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
   const router = useRouter();
   const pathname = usePathname();
   const filter = parseQueueFilter(params.get("type"));
+  const joinerParam = params.get("joiner");
+  const joiners = useMemo(() => parseJoinerFilter(joinerParam), [joinerParam]);
+  const joinerKey = joiners?.join(",") ?? "";
+  /** "Show all": the same section without the joiner filter. */
+  const allHref = (() => {
+    const next = new URLSearchParams(params.toString());
+    next.delete("joiner");
+    return `${pathname}?${next.toString()}`;
+  })();
   const clearFilter = () => {
     const next = new URLSearchParams(params.toString());
     next.delete("type");
     router.replace(`${pathname}?${next.toString()}#approvals`, { scroll: false });
   };
-  const q = useMemo(() => queueGroups(snap, me, filter), [snap, me, filter]);
+  const q = useMemo(() => queueGroups(snap, me, filter, joiners), [snap, me, filter, joiners]);
   const counts = useMemo(() => Object.fromEntries(FILTER_KEYS.map((f) => [f, queueGroups(snap, me, f).total])) as Record<QueueFilter, number>, [snap, me]);
   const filterHref = (f: QueueFilter | null) => {
     const next = new URLSearchParams(params.toString());
     next.delete("type");
+    next.delete("joiner");
     if (f) next.set("type", f);
     const qs = next.toString();
     return `${pathname}${qs ? `?${qs}` : ""}#approvals`;
@@ -318,18 +351,35 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const now = useNow();
   const groupKey = (g: QueueGroup) => (g.heading ? "future" : g.joiner.id);
-  const isOpen = (g: QueueGroup) => open[groupKey(g)] ?? q.groups.length === 1;
+  // Filtered to some joiners ("See them →" on the board): their groups start open.
+  const isOpen = (g: QueueGroup) => open[groupKey(g)] ?? (q.groups.length === 1 || (!!joiners && joiners.includes(groupKey(g))));
+  const shownNames = joiners ? q.groups.map((g) => firstName(g.joiner.name)) : [];
 
-  // "See them" on the board links to #approvals-<joiner>: open that group.
+  // Filtered to some joiners: bring the queue into view once the section is on screen (after the sidebar's own
+  // scroll to the top of a new section).
+  useEffect(() => {
+    if (!joinerKey) return;
+    const t = window.setTimeout(() => {
+      const el = document.getElementById(`approvals-${joinerKey.split(",")[0]}`) ?? document.getElementById("approvals");
+      if (!el || el.getBoundingClientRect().height === 0) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, [joinerKey]);
+
+  // Old links (#approvals-<joiner>, from before the one-section sidebar) become the filtered section link.
   useEffect(() => {
     const fromHash = () => {
       const m = /^#approvals-(.+)$/.exec(window.location.hash);
-      if (m) setOpen((o) => ({ ...o, [decodeURIComponent(m[1])]: true }));
+      if (!m) return;
+      const next = new URLSearchParams(window.location.search);
+      router.replace(`${window.location.pathname}${approvalsQuery(next, [decodeURIComponent(m[1])])}`, { scroll: false });
     };
     fromHash();
     window.addEventListener("hashchange", fromHash);
     return () => window.removeEventListener("hashchange", fromHash);
-  }, []);
+  }, [router]);
 
   return (
     <Section
@@ -345,7 +395,18 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
         </span>
       }
     >
-      {q.all > 0 && filterOptions.length > 2 && (
+      {joiners && q.all > 0 && (
+        <p className="mb-3 flex flex-wrap items-center gap-2" role="status" data-joiner-filter={joinerKey}>
+          <span className="chip bg-accent-soft normal-case tracking-normal">
+            <Filter className="h-3.5 w-3.5" aria-hidden /> {shownNames.length ? `Showing ${whose(shownNames)} ${q.total}` : "Nothing waiting for them"}
+          </span>
+          <span aria-hidden>·</span>
+          <Link href={allHref} scroll={false} className="text-[14px] font-semibold text-accent-text underline underline-offset-2" data-show-all>
+            Show all
+          </Link>
+        </p>
+      )}
+      {!joiners && q.all > 0 && filterOptions.length > 2 && (
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
           <nav aria-label="Filter the suggestions" className="relative flex flex-wrap gap-1 rounded-[10px] border-2 border-edge bg-surface p-1">
             <GlidePill active={filter ?? "all"} className="rounded-[8px] bg-ink" />
@@ -376,7 +437,7 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
       )}
       {q.total === 0 ? (
         <Empty
-          title={filter ? `No ${QUEUE_FILTERS[filter].label} waiting` : "Nothing waiting for you — all caught up"}
+          title={joiners ? "Nothing waiting for them" : filter ? `No ${QUEUE_FILTERS[filter].label} waiting` : "Nothing waiting for you — all caught up"}
           action={
             neverRan ? (
               <button type="button" className="btn btn-sm" disabled={runBusy} onClick={() => void startRun()}>
