@@ -29,7 +29,7 @@ const ROLE_ICON: Record<(typeof ROLES)[number]["key"], LucideIcon> = { joiner: U
  *  as the picture scales; `side` is where the chip sits relative to that point. */
 const HOTSPOTS: { key: keyof typeof HOTSPOT_COPY; href: string; x: number; y: number; side: "left" | "right" }[] = [
   { key: "timeline", href: "/joiner?as=emp_sneha#your-90-day-journey", x: 67.5, y: 19, side: "right" },
-  { key: "ai", href: "/hr/ai?as=emp_meera", x: 37.5, y: 36, side: "left" },
+  { key: "ai", href: "/hr?as=emp_meera&section=ai-control-room", x: 37.5, y: 36, side: "left" },
   { key: "buddy", href: "/joiner?as=emp_sneha", x: 35.5, y: 58, side: "left" },
   { key: "review", href: "/manager?as=emp_ananya&section=approvals", x: 70.5, y: 62, side: "right" },
 ];

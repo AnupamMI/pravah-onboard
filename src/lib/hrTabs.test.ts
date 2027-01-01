@@ -97,16 +97,30 @@ describe("HR navigation (sidebar groups → one section at a time)", () => {
     const owners: Record<string, string> = { "Waiting for your confirmation": "VerifyQueue", "Evidence & knowledge checks": "EvidenceOverview", "Add new joiner": "AddJoiner", "Journey templates": "JourneyTemplates", "Leaving or not joining": "ExitDesk", "Exit letters": "ExitLetters", "Arrival support": "ArrivalPatterns", "Pre-joining documents": "PrejoinDocsDesk", "Missing acknowledgements": "MissingAcks", "Onboarding pods": "HrPods", "Anonymous questions": "HrAnonQuestions", "Question insights": "HrAnonQuestions", "Content gaps": "ContentGaps", "Joiner Circle": "CircleModeration", "What your AI team found": "AgentBoard", "Approval queue": "ApprovalQueue", Activity: "ActivityPanel", "Early exits (first 90 days)": "EarlyExits", Meetings: "MeetingsSection", "Skip-level conversations": "SkipLevelSection", "CEO cohort questions": "CohortThemes", Integrations: "Integrations", "Business overview": "BusinessOverview" };
     for (const t of HR_TABS) for (const s of t.sections) expect(src.includes(`title="${s.title}"`) || src.includes(`<${owners[s.title]} `), s.title).toBe(true);
   });
-  it("the AI Control Room: a top-nav item after HR; on phones (no top nav) the first link in the HR sections drawer", () => {
-    const hrNav = readFileSync("src/components/HrNav.tsx", "utf8");
-    expect(hrNav).toContain('phoneLink={me?.role === "hr" ? { href: `${AI_ROOM}?as=${me.id}`, label: "AI Control Room" } : null}');
-    const nav = readFileSync("src/components/SectionSidebar.tsx", "utf8");
-    expect(nav).toMatch(/\{phoneLink && \([\s\S]*?href=\{phoneLink\.href\}[\s\S]*?md:hidden/);
-  });
-  it("top nav: AI Control Room is HR-only, after HR, with its state in the accessible name; header and page share one container", () => {
+  it("the AI Control Room is in HR's sidebar only (AI › AI Control Room), not the top nav or a second drawer link", () => {
+    expect(HR_TABS.find((t) => t.id === "ai")!.sections.map((x) => x.id)).toContain("ai-control-room");
     const shell = readFileSync("src/components/AppShell.tsx", "utf8");
-    expect(shell).toMatch(/n\.href === "\/hr" && \(me \? me\.role === "hr" : pathname\.startsWith\("\/hr"\)\) && <AiRoomLink/);
-    expect(shell).toMatch(/aria-label=\{status \? `AI Control Room, \$\{status\}` : undefined\}/);
+    const topNav = shell.slice(shell.indexOf("NAV.map"), shell.indexOf("</nav>", shell.indexOf("NAV.map")));
+    expect(topNav).not.toMatch(/AI Control Room|AiRoomLink|\/hr\/ai/);
+    expect(shell).not.toContain("AiRoomLink");
+    expect(shell).toMatch(/const NAV = \[\s*\{ href: "\/joiner", label: "New Joiner" \},\s*\{ href: "\/manager", label: "Manager" \},\s*\{ href: "\/hr", label: "HR" \},\s*\{ href: "\/demo", label: "Live demo" \},\s*\];/);
+    // On /hr/ai, "HR" is the current top-nav item.
+    expect(shell).toContain("const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);");
+    expect(readFileSync("src/components/SectionSidebar.tsx", "utf8")).not.toContain("phoneLink");
+  });
+  it("the status dot moved to the sidebar entry: running or urgent, in its accessible name, and on the closed AI group", () => {
+    const hrNav = readFileSync("src/components/HrNav.tsx", "utf8");
+    expect(hrNav).toContain('marks={ai ? { "ai-control-room": ai } : undefined}');
+    expect(hrNav).toContain('return { state: "running", label: "agents running" };');
+    expect(hrNav).toContain('{ state: "urgent", label: `${urgent} urgent` }');
+    expect(hrNav).toContain('if (me?.role !== "hr") return null;');
+    const nav = readFileSync("src/components/SectionSidebar.tsx", "utf8");
+    expect(nav).toContain("{marks[s.id] && <StatusDot mark={marks[s.id]!} />}");
+    expect(nav).toContain("const groupMark = isOpen ? undefined : g.sections.map((x) => marks[x.id]).find(Boolean);");
+    expect(nav).toMatch(/<span className="sr-only">, \{mark\.label\}<\/span>/);
+  });
+  it("header and page share one container", () => {
+    const shell = readFileSync("src/components/AppShell.tsx", "utf8");
     expect(shell.match(/\$\{CONTAINER\}/g)?.length).toBeGreaterThanOrEqual(2); // header + footer
     expect(shell).toMatch(/max-w-7xl xl:max-w-\[1480px\]/);
   });

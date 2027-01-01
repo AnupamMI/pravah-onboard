@@ -35,6 +35,16 @@ describe("landing links", () => {
   });
 });
 
+describe("the AI Control Room is reached through HR's sidebar", () => {
+  it("no landing link opens the bare /hr/ai page; the hero's AI helper opens HR › AI › AI Control Room", () => {
+    const page = readFileSync("src/app/page.tsx", "utf8");
+    const all = [...page.matchAll(/href: "([^"]+)"/g), ...readFileSync("src/lib/landingCopy.ts", "utf8").matchAll(/href: "([^"]+)"/g)].map((m) => m[1]);
+    expect(all.filter((h) => /^\/hr\/ai(\?[^#]*)?$/.test(h))).toEqual([]);
+    expect(page).toContain('{ key: "ai", href: "/hr?as=emp_meera&section=ai-control-room"');
+    expect(hrSections.has("ai-control-room")).toBe(true);
+  });
+});
+
 describe("landing numbers come from one place", () => {
   const page = readFileSync("src/app/page.tsx", "utf8");
   it("the assistant eval figure is the measured run recorded in docs/TESTING.md", () => {

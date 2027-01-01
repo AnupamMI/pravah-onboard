@@ -1,5 +1,5 @@
 "use client";
-// Runs started from this tab and still in flight — so the top nav's AI Control Room dot pulses at once for the person
+// Runs started from this tab and still in flight — so the sidebar's AI Control Room dot pulses at once for the person
 // who pressed "Run agents now" (other viewers see the run through the snapshot).
 import { useSyncExternalStore } from "react";
 
