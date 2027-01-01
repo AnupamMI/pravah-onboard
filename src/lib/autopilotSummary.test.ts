@@ -114,6 +114,17 @@ describe("Autopilot run summary: filters", () => {
     expect(ui).toContain("See what needs you");
   });
 
+  it("the toast never counts before Autopilot has finished: it waits for this tab's run, then for two refreshes", () => {
+    // Autopilot approves AFTER the run is written; a refresh in between showed "approved 0" while the queue said 3.
+    const toast = readFileSync(join(SRC, "components", "AutopilotRunToast.tsx"), "utf8");
+    expect(toast).toContain("const running = useLocalRunInFlight();");
+    expect(toast).toContain("!!snap && !running");
+    const settle = Number(toast.match(/const AUTOPILOT_SETTLE_MS = (\d+);/)?.[1]);
+    const poll = Number(readFileSync(join(SRC, "lib", "client", "data.tsx"), "utf8").match(/setInterval\(refresh, (\d+)\)/)?.[1]);
+    expect(poll).toBeGreaterThan(0);
+    expect(settle).toBeGreaterThan(2 * poll);
+  });
+
   it("the line is announced politely and the toast respects reduced motion; per-approval toasts give way to it", () => {
     const ui = readFileSync(join(SRC, "components", "Agents.tsx"), "utf8");
     expect(ui).toMatch(/role="status" aria-live="polite" data-autopilot-summary/);
