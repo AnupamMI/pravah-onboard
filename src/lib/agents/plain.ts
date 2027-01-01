@@ -7,8 +7,8 @@ import { BAND_LABEL, type Band } from "../health";
 import { joinerSummary } from "../views";
 import { listText } from "../overview";
 import type { Employee, Nudge, Snapshot } from "../types";
-import { content, queueFor, scopeIds, type RunView } from "./view";
-import { closedByAgents } from "@/lib/autopilot";
+import { content, decidedFor, queueFor, runsFor, scopeIds, type RunView } from "./view";
+import { closedByAgents, isAutoApproved } from "@/lib/autopilot";
 import { sectionQuery } from "@/lib/sectionNav";
 
 const first = (name: string) => name.split(" ")[0];
@@ -69,8 +69,44 @@ const matchesJoiner = (n: Nudge, ids: string[] | null) => !ids || ids.includes(n
 export function approvalsQuery(params: URLSearchParams, joinerIds: string[]): string {
   const next = new URLSearchParams(sectionQuery(params, "approvals").slice(1));
   next.delete("type");
+  next.delete("auto");
   next.set("joiner", joinerIds.join(","));
   return `?${next.toString()}`;
+}
+
+// ------------------------------------------------------------------ Autopilot run summary (URL: ?auto=approved | needs)
+/** "See auto-approved" / "See what needs you" on the Autopilot summary line. */
+export type AutoFilter = "approved" | "needs";
+export const parseAutoFilter = (v: string | null | undefined): AutoFilter | null => (v === "approved" || v === "needs" ? v : null);
+export function autoQuery(params: URLSearchParams, f: AutoFilter): string {
+  const next = new URLSearchParams(sectionQuery(params, "approvals").slice(1));
+  next.delete("type");
+  next.delete("joiner");
+  next.set("auto", f);
+  return `?${next.toString()}`;
+}
+const autopilotSummaryText = (approved: number, needs: number) =>
+  `Autopilot approved ${approved} low-risk step${approved === 1 ? "" : "s"} · ${needs} need${needs === 1 ? "s" : ""} a person`;
+
+export interface AutopilotSummary {
+  runId: string;
+  /** What Autopilot approved after this run started, among the proposals this viewer decides. */
+  approved: Nudge[];
+  /** Open proposals waiting for a person (this viewer's queue). */
+  needs: number;
+  text: string;
+}
+/** The latest finished agent run while Autopilot is ON: what it approved and what still needs a person. Null when
+ *  Autopilot is off (nothing changes then), when no run has finished, or when the run was before it was switched on. */
+export function autopilotRunSummary(snap: Snapshot, me: Employee): AutopilotSummary | null {
+  if (snap.autopilot?.on !== true) return null;
+  const run = runsFor(snap, me).find((r) => r.end);
+  if (!run) return null;
+  const since = run.start.created_at;
+  if (snap.autopilot.updated_at && snap.autopilot.updated_at > since) return null;
+  const approved = decidedFor(snap, me).filter((n) => isAutoApproved(n) && (n.decided_at ?? "") >= since);
+  const needs = queueFor(snap, me).length;
+  return { runId: run.run_id, approved, needs, text: autopilotSummaryText(approved.length, needs) };
 }
 
 /** Risk list filter (URL: ?health=needs-help). */

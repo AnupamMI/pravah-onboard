@@ -7,7 +7,7 @@ import { ArrowRight, ArrowUpRight, BellRing, Bot, CalendarClock, CalendarPlus, C
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { approvalsQuery, approveEffect, approveLabel, foundLines, parseJoinerFilter, isBulkReminder, isUrgent, needsOtherApprover, parseQueueFilter, PLAIN_BAND, plainSteps, plainTitle, QUEUE_FILTERS, queueGroups, rowAction, type QueueFilter, type QueueGroup } from "@/lib/agents/plain";
+import { approvalsQuery, autopilotRunSummary, autoQuery, approveEffect, approveLabel, foundLines, parseAutoFilter, parseJoinerFilter, isBulkReminder, isUrgent, needsOtherApprover, parseQueueFilter, PLAIN_BAND, plainSteps, plainTitle, QUEUE_FILTERS, queueGroups, rowAction, type QueueFilter, type QueueGroup } from "@/lib/agents/plain";
 import { decidedFor, runsFor } from "@/lib/agents/view";
 import { AUTOPILOT_NAME, autopilotClass, isAutoApproved } from "@/lib/autopilot";
 import type { Band } from "@/lib/health";
@@ -311,6 +311,7 @@ const noDemo = (s: string) => s.replace(/ \(demo — not really sent\)/g, "");
 const LONG_MESSAGE = 150;
 const interactive = (t: EventTarget | null) => t instanceof Element && !!t.closest("button, a, input, textarea, select, label");
 
+
 export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me: Employee; className?: string }) {
   // ?type=plan-change | messages — set by the AI Control Room nodes; "Clear" removes it.
   const params = useSearchParams();
@@ -320,10 +321,15 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
   const joinerParam = params.get("joiner");
   const joiners = useMemo(() => parseJoinerFilter(joinerParam), [joinerParam]);
   const joinerKey = joiners?.join(",") ?? "";
-  /** "Show all": the same section without the joiner filter. */
+  // Autopilot ON: the latest run's summary line (and ?auto=approved | needs). With Autopilot OFF nothing changes.
+  const summary = useMemo(() => autopilotRunSummary(snap, me), [snap, me]);
+  const auto = summary ? parseAutoFilter(params.get("auto")) : null;
+  const autoHref = (f: "approved" | "needs") => `${pathname}${autoQuery(new URLSearchParams(params.toString()), f)}`;
+  /** "Show all": the same section without the joiner or Autopilot filter. */
   const allHref = (() => {
     const next = new URLSearchParams(params.toString());
     next.delete("joiner");
+    next.delete("auto");
     return `${pathname}?${next.toString()}`;
   })();
   const clearFilter = () => {
@@ -337,6 +343,7 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
     const next = new URLSearchParams(params.toString());
     next.delete("type");
     next.delete("joiner");
+    next.delete("auto");
     if (f) next.set("type", f);
     const qs = next.toString();
     return `${pathname}${qs ? `?${qs}` : ""}#approvals`;
@@ -395,7 +402,34 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
         </span>
       }
     >
-      {joiners && q.all > 0 && (
+      {summary && (
+        <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[10px] border-2 border-edge bg-accent-soft px-3 py-2 text-[14px]" role="status" aria-live="polite" data-autopilot-summary>
+          <Bot className="h-4 w-4 shrink-0" aria-hidden />
+          <b className="font-semibold" data-autopilot-text>{summary.text}</b>
+          {summary.approved.length > 0 && (
+            <Link href={autoHref("approved")} scroll={false} className="font-semibold text-accent-text underline underline-offset-2" data-auto-link="approved">
+              See auto-approved
+            </Link>
+          )}
+          {summary.needs > 0 && (
+            <Link href={autoHref("needs")} scroll={false} className="font-semibold text-accent-text underline underline-offset-2" data-auto-link="needs">
+              See what needs you
+            </Link>
+          )}
+        </p>
+      )}
+      {summary && auto && (
+        <p className="mb-3 flex flex-wrap items-center gap-2" role="status" data-auto-filter={auto}>
+          <span className="chip bg-accent-soft normal-case tracking-normal">
+            <Filter className="h-3.5 w-3.5" aria-hidden /> {auto === "approved" ? `Showing ${summary.approved.length} auto-approved` : `Showing ${summary.needs} that need${summary.needs === 1 ? "s" : ""} you`}
+          </span>
+          <span aria-hidden>·</span>
+          <Link href={allHref} scroll={false} className="text-[14px] font-semibold text-accent-text underline underline-offset-2" data-show-all>
+            Show all
+          </Link>
+        </p>
+      )}
+      {!auto && joiners && q.all > 0 && (
         <p className="mb-3 flex flex-wrap items-center gap-2" role="status" data-joiner-filter={joinerKey}>
           <span className="chip bg-accent-soft normal-case tracking-normal">
             <Filter className="h-3.5 w-3.5" aria-hidden /> {shownNames.length ? `Showing ${whose(shownNames)} ${q.total}` : "Nothing waiting for them"}
@@ -406,7 +440,7 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
           </Link>
         </p>
       )}
-      {!joiners && q.all > 0 && filterOptions.length > 2 && (
+      {!joiners && !auto && q.all > 0 && filterOptions.length > 2 && (
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
           <nav aria-label="Filter the suggestions" className="relative flex flex-wrap gap-1 rounded-[10px] border-2 border-edge bg-surface p-1">
             <GlidePill active={filter ?? "all"} className="rounded-[8px] bg-ink" />
@@ -435,7 +469,13 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
           )}
         </div>
       )}
-      {q.total === 0 ? (
+      {auto === "approved" && summary ? (
+        <ul className="space-y-2" aria-label="Approved by Autopilot in the last run" data-auto-approved-list>
+          {summary.approved.map((n) => (
+            <DecidedRow key={n.id} n={n} snap={snap} me={me} now={now} />
+          ))}
+        </ul>
+      ) : q.total === 0 ? (
         <Empty
           title={joiners ? "Nothing waiting for them" : filter ? `No ${QUEUE_FILTERS[filter].label} waiting` : "Nothing waiting for you — all caught up"}
           action={
@@ -467,7 +507,7 @@ export function ApprovalQueue({ snap, me, className = "" }: { snap: Snapshot; me
           </div>
         </>
       )}
-      {decided.length > 0 && (
+      {decided.length > 0 && !auto && (
         <div className="mt-5 border-t-[1.5px] border-line pt-4">
           <button type="button" className="label inline-flex items-center gap-1.5 hover:text-fg" aria-expanded={showDecided} onClick={() => setShowDecided((o) => !o)}>
             Recently decided ({decided.length}) {showDecided ? "▴" : "▾"}
