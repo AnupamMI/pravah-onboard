@@ -35,7 +35,7 @@ export const DIFF_TITLE = "What makes Pravah different";
 /** The standout card: learning first. Its three numbers come from the live learning data (src/lib/server/landingStats.ts). */
 export const LEARNS = {
   title: "Pravah learns",
-  body: "Every result is a +1 or −1. Pravah learns from joiners who onboarded well and gets better with every one.",
+  body: "Every result is a +1 or −1. Pravah learns from joiners who onboarded well and learns which nudges work, from every result.",
   powersLabel: "Powers:",
   powers: [
     { key: "mentors", label: "Mentors for role shadowing", href: "/manager?as=emp_ananya&section=my-joiners" },
@@ -55,7 +55,7 @@ export const learnStats = (s: { strategy: { label: string; rate: number; n: numb
 /** The two cards under it. */
 export const DIFF_CARDS = [
   { key: "proof", title: "A tick isn't proof", body: "Tasks count only with evidence: a check, scenarios, a sign-off.", link: { label: "See Sneha's POSH check →", href: "/joiner?as=emp_sneha#documents-and-learning" } },
-  { key: "fix", title: "It fixes itself, a person approves", body: "Missed a meeting? Falling behind? Agents notice, propose the fix and draft the message. One click to approve; Autopilot for low-risk steps.", link: { label: "Open the approval queue →", href: "/manager?as=emp_ananya&section=approvals" } },
+  { key: "fix", title: "Spots problems early, a person approves", body: "Missed a meeting? Falling behind? Agents notice, propose the fix and draft the message. One click to approve; Autopilot for low-risk steps.", link: { label: "Open the approval queue →", href: "/manager?as=emp_ananya&section=approvals" } },
 ] as const;
 /** The loop: each result feeds the next calculation. */
 export const FLOW_LABEL = "How it runs, in a loop";
@@ -79,7 +79,7 @@ export const INSIDE = [
   { key: "past", group: "core", href: "/hr?as=emp_meera&section=what-worked-for-past-joiners", art: "/landing/past-cohort.webp", alt: "Illustration: earlier joiners guiding a newcomer along a path", title: "Learns from past joiners", body: "What worked before, with sample sizes." },
   { key: "plan", group: "core", href: "/joiner?as=emp_sneha#your-first-90-days", art: "/landing/journey-map.webp", alt: "Illustration: a winding path up a hill to a flag", title: "AceVector's 90-day plan, made live", body: "Your 22-step plan as a map." },
   { key: "pack", group: "core", href: "/manager?as=emp_ananya&section=my-joiners", art: "/landing/prejoin-pack.webp", alt: "Illustration: a welcome letter and a checklist on a desk", title: "AI pre-joining pack", body: "Welcome email, brief, KRAs — manager approves." },
-  { key: "hrms", group: "more", href: "/hr?as=emp_meera&section=integrations", art: "/landing/hrms-connect.webp", alt: "Illustration: two office buildings joined by a bridge", title: "Plugs into any HRMS", body: "Keka, Darwinbox, greytHR, BambooHR: auto set-up." },
+  { key: "hrms", group: "more", href: "/hr?as=emp_meera&section=integrations", art: "/landing/hrms-connect.webp", alt: "Illustration: two office buildings joined by a bridge", title: "Ready for any HRMS", body: "Receives new hires from any HRMS; adapters for Keka, Darwinbox, greytHR and BambooHR." },
   { key: "brief", group: "more", href: "/joiner?as=emp_sneha", art: "/landing/morning-brief.webp", alt: "Illustration: a coffee, a sunrise, a calendar and a phone", title: "Morning briefs", body: "Each person's day in one brief." },
   { key: "exit", group: "more", href: "/hr?as=emp_meera&section=exit-letters", art: "/landing/tile-exit.webp", title: "Leaving & letters", body: "Exit checklists and verifiable letters." },
   { key: "relocation", group: "more", href: "/joiner?as=emp_aarav#relocation-kit", art: "/landing/tile-relocation.webp", title: "Relocation help", body: "Commute, housing and first-week tips." },

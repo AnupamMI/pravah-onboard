@@ -9,8 +9,8 @@ import type { Employee, Snapshot } from "@/lib/types";
 import { Empty, Section, Skeleton } from "./ui";
 
 type Arm = { arm: string; label: string; plus: number; minus: number; n: number; rate: number; live: number; early: boolean };
-type Decision = { id: string; label: string; arms: Arm[]; favourite: string; favouriteLabel: string; early: boolean; default: string; chosen: number; exploring: number };
-type Panel = { label: string; minCases: number; earlyLabel: string; decisions: Decision[]; byNudge: Record<string, string[]>; recent: { decision: string; arm: string; reward: number; reason: string; on: string }[]; liveUpdates: number };
+type Decision = { id: string; label: string; arms: Arm[]; favourite: string; favouriteLabel: string; early: boolean; default: string; explore: boolean; chosen: number; exploring: number };
+type Panel = { label: string; minCases: number; earlyLabel: string; noExperiment: string; decisions: Decision[]; byNudge: Record<string, string[]>; recent: { decision: string; arm: string; reward: number; reason: string; on: string }[]; liveUpdates: number };
 
 // One request per viewer and data version, shared by every proposal row on the page.
 const cache = new Map<string, Promise<Panel | null>>();
@@ -46,7 +46,7 @@ export function StrategyLine({ nudgeId, snap, me }: { nudgeId: string; snap: Sna
 export function HowAgentsLearn({ snap, me }: { snap: Snapshot; me: Employee }) {
   const panel = usePanel(me.id, `${snap.stamp ?? ""}`);
   return (
-    <Section title="How the agents learn" subtitle="Strategies scored by results, chosen by Thompson sampling" icon={Brain}>
+    <Section title="How the agents learn" subtitle="Scored by results; only low-stakes choices explore, at-risk joiners get the best" icon={Brain}>
       {!panel ? (
         <Skeleton rows={4} />
       ) : !panel.decisions.length ? (
@@ -59,12 +59,16 @@ export function HowAgentsLearn({ snap, me }: { snap: Snapshot; me: Employee }) {
           <p className="mb-3 text-[14px] text-fg-2">
             +1 when it worked (done within 3 working days, the next pulse went up, the meeting happened); −1 when it didn&apos;t (ignored past 3 working days, the pulse dropped, or a person rejected or undid it). Starting history: <span className="chip bg-neutral-soft">{panel.label}</span> · {panel.liveUpdates} live update{panel.liveUpdates === 1 ? "" : "s"} since the reset.
           </p>
+          <p className="mb-3 rounded-[10px] border-2 border-edge bg-accent-soft px-3 py-2 text-[14px]" data-no-experiment>
+            <b>{panel.noExperiment}.</b> Random exploration is only for low-stakes choices: a reminder&apos;s send time and tone, and the welcome email&apos;s style. For a joiner at risk the agents always use the best strategy so far, and show the others with their success rates so a person can choose another.
+          </p>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" data-learning-panel>
             {panel.decisions.map((d) => (
               <div key={d.id} className="rounded-[12px] border-2 border-edge bg-raised p-3" data-decision={d.id}>
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="font-semibold">{d.label}</h4>
                   {d.early ? <span className="chip bg-warn-soft">{panel.earlyLabel}: using the default</span> : <span className="chip bg-ok-soft">Favourite: {d.favouriteLabel}</span>}
+                  {!d.explore && <span className="chip bg-accent-soft">Never explores: always the best</span>}
                 </div>
                 <table className="mt-2 w-full text-[14px]">
                   <thead>
@@ -97,7 +101,13 @@ export function HowAgentsLearn({ snap, me }: { snap: Snapshot; me: Employee }) {
                 </table>
                 <p className="meta mt-2">
                   {d.chosen ? `Chosen for ${d.chosen} open proposal${d.chosen === 1 ? "" : "s"}` : "Not used by an open proposal yet"}
-                  {d.exploring ? ` · exploring: ${d.exploring} tried a non-favourite strategy to keep learning` : d.chosen ? " · exploring: none this time — the favourite drew highest" : ""}
+                  {!d.explore
+                    ? " · no random exploration: the best strategy so far, with the others shown on each proposal for a person to choose"
+                    : d.exploring
+                      ? ` · exploring: ${d.exploring} tried a non-favourite strategy to keep learning`
+                      : d.chosen
+                        ? " · exploring: none this time — the favourite drew highest"
+                        : ""}
                 </p>
               </div>
             ))}

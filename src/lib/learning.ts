@@ -8,6 +8,9 @@
 // favourites win almost every time; uncertain ones still get tried now and then ("exploring").
 // Small-sample guard: if any strategy at a decision point has fewer than MIN_CASES cases, the numbers are shown as
 // an "Early signal (small sample)" but the agents use the default (today's rules choice).
+// Stakes guard: random exploration only where a less good pick costs little (a reminder's send time or tone, the
+// welcome email's style). For a joiner at risk, never: the agents use the best strategy so far and show the others
+// with their success rates, so a person can choose another.
 import { PAST_CASES } from "@/data/pastStrategies";
 import { addDays } from "./dates";
 
@@ -24,6 +27,9 @@ export const DECISIONS: Record<DecisionId, { label: string; arms: string[]; defa
   welcome_email: { label: "Welcome email", arms: ["short", "detailed"], default: "detailed" },
 };
 export const DECISION_ORDER = Object.keys(DECISIONS) as DecisionId[];
+/** Which decisions may explore at random (Thompson sampling). Only the low-stakes ones. */
+export const EXPLORE: Record<DecisionId, boolean> = { at_risk: false, reminder_time: true, reminder_tone: true, welcome_email: true };
+export const NO_EXPERIMENT = "We don't experiment on joiners who need help";
 export const ARM_LABEL: Record<string, string> = {
   buddy_checkin: "buddy check-in",
   manager_1on1: "manager 1:1",
@@ -141,15 +147,24 @@ export function betaSample(a: number, b: number, r: () => number): number {
 export interface Choice {
   decision: DecisionId;
   arm: string;
-  /** "thompson" = sampled; "default" = an early signal, so today's rules choice. */
-  how: "thompson" | "default";
+  /** "thompson" = sampled; "default" = an early signal, so today's rules choice; "best" = a decision that never
+   *  explores (EXPLORE), so the best strategy so far. */
+  how: "thompson" | "default" | "best";
   exploring: boolean;
   /** The arm's success rate and cases (history + live) at the time of choosing. */
   rate: number;
   n: number;
   why: string;
   draws: Record<string, number>;
+  /** For "best": the other strategies, best first, so a person can choose one instead. */
+  alternatives?: Alternative[];
 }
+export type Alternative = { arm: string; rate: number; n: number };
+
+/** The strategies other than `arm`, best success rate first. */
+export const alternativesOf = (s: DecisionStats, arm: string): Alternative[] =>
+  s.arms.filter((a) => a.arm !== arm).sort((a, b) => b.rate - a.rate || b.n - a.n).map((a) => ({ arm: a.arm, rate: a.rate, n: a.n }));
+const altText = (alts: Alternative[]) => alts.map((a) => `${ARM_LABEL[a.arm]} ${a.rate}% (${a.n} cases)`).join(", ");
 
 /** Choose a strategy for one situation (`key`: e.g. the proposal key). Same stats + key + seed → same choice. */
 export function chooseStrategy(decision: DecisionId, key: string, stats: Record<DecisionId, DecisionStats>, seed: number = LEARN_SEED): Choice {
@@ -158,6 +173,12 @@ export function chooseStrategy(decision: DecisionId, key: string, stats: Record<
   if (s.early) {
     const a = at(s.default);
     return { decision, arm: s.default, how: "default", exploring: false, rate: a.rate, n: a.n, draws: {}, why: `${EARLY_SIGNAL}: fewer than ${MIN_CASES} cases for a strategy, so the default (${ARM_LABEL[s.default]}).` };
+  }
+  if (!EXPLORE[decision]) {
+    // No random exploration here: the best strategy so far, and the others for a person to choose from.
+    const a = at(s.favourite);
+    const alternatives = alternativesOf(s, s.favourite);
+    return { decision, arm: s.favourite, how: "best", exploring: false, rate: a.rate, n: a.n, draws: {}, alternatives, why: `${NO_EXPERIMENT}: the best strategy so far, ${ARM_LABEL[s.favourite]} (${a.rate}% across ${a.n} cases). Other options: ${altText(alternatives)}.` };
   }
   const r = seededRng(hash(`${seed}|${decision}|${key}`));
   const draws: Record<string, number> = {};
@@ -178,7 +199,9 @@ export function chooseStrategy(decision: DecisionId, key: string, stats: Record<
 }
 
 /** The one line on a proposal. */
-export const choiceLine = (c: Pick<Choice, "arm" | "rate" | "n" | "how">) => `Chose ${ARM_LABEL[c.arm]}: worked ${c.rate}% across ${c.n} past cases${c.how === "default" ? ` (${EARLY_SIGNAL.toLowerCase()}: default)` : ""}.`;
+export const choiceLine = (c: Pick<Choice, "arm" | "rate" | "n" | "how" | "alternatives">) =>
+  `Chose ${ARM_LABEL[c.arm]}: worked ${c.rate}% across ${c.n} past cases${c.how === "default" ? ` (${EARLY_SIGNAL.toLowerCase()}: default)` : ""}.` +
+  (c.how === "best" && c.alternatives?.length ? ` The best so far, never an experiment; a person can choose another: ${altText(c.alternatives)}.` : "");
 
 /** Which decision points a proposal makes: the at-risk plan change; every reminder (send time + tone). */
 export function decisionsFor(p: { kind: string; reason: string }): DecisionId[] {

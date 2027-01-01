@@ -16,13 +16,13 @@ describe("what makes Pravah different: copy", () => {
   it("uses the agreed words", () => {
     expect(DIFF_TITLE).toBe("What makes Pravah different");
     expect(LEARNS.title).toBe("Pravah learns");
-    expect(LEARNS.body).toBe("Every result is a +1 or −1. Pravah learns from joiners who onboarded well and gets better with every one.");
+    expect(LEARNS.body).toBe("Every result is a +1 or −1. Pravah learns from joiners who onboarded well and learns which nudges work, from every result.");
     expect(LEARNS.powers.map((p) => p.label)).toEqual(["Mentors for role shadowing", "Recommendations", "Go-live readiness", "Agent choices"]);
     expect(LEARNS.note).toBe("Demo history is synthetic (allowed by the brief); real outcomes update it live.");
     expect(LEARNS.link.label).toBe("See how the agents learn →");
     expect(DIFF_CARDS.map((c) => [c.title, c.body])).toEqual([
       ["A tick isn't proof", "Tasks count only with evidence: a check, scenarios, a sign-off."],
-      ["It fixes itself, a person approves", "Missed a meeting? Falling behind? Agents notice, propose the fix and draft the message. One click to approve; Autopilot for low-risk steps."],
+      ["Spots problems early, a person approves", "Missed a meeting? Falling behind? Agents notice, propose the fix and draft the message. One click to approve; Autopilot for low-risk steps."],
     ]);
     expect(FLOW.map((f) => f.title)).toEqual(["Rules calculate", "AI explains and proposes", "A person approves", "Pravah learns from the result"]);
   });

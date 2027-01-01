@@ -232,7 +232,7 @@ export function JoinerLearningLine({ snap, me, joiner }: { snap: Snapshot; me: E
         <div className="flex flex-wrap items-center gap-2" data-readiness={j.readiness.verdict}>
           <GraduationCap className="h-4 w-4 text-accent-text" aria-hidden />
           <span>
-            Go-live readiness: <b>{j.readiness.score}</b> <span className="meta">(successful past joiners: {j.readiness.benchmark.score})</span>
+            Go-live readiness: <b>{j.readiness.score}</b> <span className="meta">(successful past joiners: {j.readiness.benchmark.score}) · {j.readiness.note}</span>
           </span>
           <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>
             {j.readiness.wentLive ? "See readiness" : "Review & decide"}

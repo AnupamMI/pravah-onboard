@@ -4,7 +4,7 @@
 // counts. The stats the agents choose by = the fictional earlier cohort's history + these live events. Every hook is
 // best-effort: learning never blocks the action that triggered it. No LLM anywhere here.
 import "server-only";
-import { ARM_LABEL, choiceLine, DECISION_ORDER, decisionReward, EARLY_SIGNAL, historyCases, learningStats, liveCases, MIN_CASES, pendingReward, pulseReward, REWARD, REWARD_TEXT, taskReward, type Choice, type RewardEvent, type RewardRule } from "@/lib/learning";
+import { alternativesOf, ARM_LABEL, choiceLine, DECISION_ORDER, decisionReward, EARLY_SIGNAL, EXPLORE, historyCases, learningStats, liveCases, MIN_CASES, NO_EXPERIMENT, pendingReward, pulseReward, REWARD, REWARD_TEXT, taskReward, type Choice, type RewardEvent, type RewardRule } from "@/lib/learning";
 import type { Employee, Meeting, Nudge, Task } from "@/lib/types";
 import { ActionError } from "./actions";
 import { getStore, type Store } from "./store";
@@ -122,13 +122,15 @@ export async function learningPanel(input: { actorId: string }, store: Store = g
   const byNudge: Record<string, string[]> = {};
   for (const c of choices.sort((a, b) => DECISION_ORDER.indexOf(a.decision) - DECISION_ORDER.indexOf(b.decision))) {
     const s = stats[c.decision].arms.find((a) => a.arm === c.arm)!;
-    (byNudge[c.nudge_id!] ??= []).push(choiceLine({ arm: c.arm, rate: s.rate, n: s.n, how: c.rule === "default" ? "default" : "thompson" }));
+    const how = c.rule === "default" ? "default" : c.rule === "best" ? "best" : "thompson";
+    (byNudge[c.nudge_id!] ??= []).push(choiceLine({ arm: c.arm, rate: s.rate, n: s.n, how, alternatives: how === "best" ? alternativesOf(stats[c.decision], c.arm) : undefined }));
   }
   const live = events.filter((e) => e.kind === "reward");
   return {
     label: "Fictional earlier cohort (demo data)",
     minCases: MIN_CASES,
     earlyLabel: EARLY_SIGNAL,
+    noExperiment: NO_EXPERIMENT,
     decisions: DECISION_ORDER.map((id) => {
       const s = stats[id];
       const made = choices.filter((c) => c.decision === id);
@@ -136,6 +138,7 @@ export async function learningPanel(input: { actorId: string }, store: Store = g
         ...s,
         favouriteLabel: ARM_LABEL[s.favourite],
         arms: s.arms.map((a) => ({ ...a, label: ARM_LABEL[a.arm] })),
+        explore: EXPLORE[id],
         chosen: made.length,
         exploring: made.filter((c) => c.arm !== s.favourite).length,
       };

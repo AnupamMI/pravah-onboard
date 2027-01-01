@@ -6,7 +6,7 @@ AI-native 90-day onboarding, built for the AceVector challenge: three connected 
 
 **Live:** https://pravah-onboard.vercel.app · three panes side by side: [/demo](https://pravah-onboard.vercel.app/demo) · no login, pick a person in the header · **Video:** [4 min walkthrough](https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing)
 
-**2-minute tour** — what makes Pravah different: *Pravah learns*, *a tick isn't proof*, *it fixes itself, a person approves*.
+**2-minute tour** — what makes Pravah different: *Pravah learns*, *a tick isn't proof*, *spots problems early, a person approves*.
 1. Open [/demo](https://pravah-onboard.vercel.app/demo): the joiner pane is **Sneha** (Day 31, falling behind), next to her manager Ananya and HR.
 2. In Sneha's pane, **POSH & PII Training**: open both documents, pass the short knowledge check, acknowledge. It turns **Verified** (not self-reported), and the Manager and HR panes update live; her health score goes up, with the "Why?" for every point.
 3. In the HR pane, open the **Approval queue** and approve an agent proposal (for example the buddy check-in for Sneha): the plan changes in every pane, with a 10-second Undo. Agents only propose; rules decide the numbers.
@@ -36,7 +36,7 @@ The demo resets every night, so what you change on Sneha comes back the next mor
 - **Autopilot:** HR can let low-risk reminders, buddy check-ins and welcome emails approve themselves (off by default, with Undo); everything else still needs a person.
 - **Pre-joining pack:** welcome email, manager brief, success measures, KRAs, call slots and the IT reminder, drafted at once; a person approves.
 - **Past-cohort learning:** what worked for a fictional earlier cohort, mentors in the same role, go-live readiness, AI learning plans.
-- **Outcome learning:** the agents score their strategies by results (Thompson sampling); small samples are shown but never acted on.
+- **Outcome learning:** the agents score their strategies by results (Thompson sampling, only for low-stakes choices: we don't experiment on joiners who need help); small samples are shown but never acted on.
 - **HRMS connector:** Keka, Darwinbox, greytHR and BambooHR new hires become a joiner with a plan, a pack and meetings.
 - **Morning briefs:** by role, every name and number from the data.
 - **Skip-level prep:** Day-45 talking points for the skip-level manager only.

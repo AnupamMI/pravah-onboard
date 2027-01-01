@@ -182,7 +182,9 @@ describe("landing page stays short", () => {
   });
 
   it("descriptions ≤ 6 words, AI helpers ≤ 4 (“What makes Pravah different” has its own limit, below)", () => {
-    expect(over([...L.SCENARIOS, ...L.INSIDE].map((x) => x.body), 6)).toEqual([]);
+    // The HRMS tile is the one exception: the honest wording (receives; adapters) is pinned word for word.
+    expect(over([...L.SCENARIOS, ...L.INSIDE.filter((t) => t.key !== "hrms")].map((x) => x.body), 6)).toEqual([]);
+    expect(L.INSIDE.find((t) => t.key === "hrms")!.body).toBe("Receives new hires from any HRMS; adapters for Keka, Darwinbox, greytHR and BambooHR.");
     expect(over([L.COORDINATOR, ...Object.values(L.AGENT_COPY)].map((a) => a.body), 4)).toEqual([]);
   });
 
