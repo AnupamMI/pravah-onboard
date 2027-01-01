@@ -190,7 +190,7 @@ through the REST API). Keep that window short, and do step 1 to 6 in one sitting
 All run offline: the database tests use PGlite (real Postgres in memory) with a stubbed `auth.uid()`; the Supabase
 session is mocked. Nothing touches the live database.
 
-- `src/lib/rls.test.ts` (68 tests): every table in the schema has RLS on, anon holds no privilege on any of them and no signed-in role can write directly (read from the catalog, so a new table without RLS fails the test); every role's reads, table by table (meetings included); joiners never see other joiners or the
+- `src/lib/rls.test.ts` (71 tests): every table in the schema has RLS on, anon holds no privilege on any of them and no signed-in role can write directly (read from the catalog, so a new table without RLS fails the test); every role's reads, table by table (meetings included); joiners never see other joiners or the
   proposals about them addressed to their manager or HR; answer keys and auth ids are not readable; server-only tables
   stay closed even for HR; anon reads nothing; a signed-in user without an employee reads nothing; nobody writes directly; buddies read only
   the buddy notes they wrote and no pulses or knowledge-check attempts; the rollback SQL in section 4 restores the demo's
@@ -199,7 +199,11 @@ session is mocked. Nothing touches the live database.
   past-cohort scores, outcome-learning rewards and HRMS events HR-only, the CEO cohort's questions anonymous (no person
   column) and HR-only, skip-level talking points only for the skip-level manager and HR (not the joiner, not the
   direct manager; the SQL helper matches `src/data/skipLevel.ts` for every employee), morning briefs their own person,
-  document summaries every signed-in person; anon reads none of them and nobody writes any of them directly.
+  document summaries every signed-in person; anon reads none of them and nobody writes any of them directly. Migration
+  030's columns follow their tables: the reason a person gave for saying no (`nudges.reject_reason`) is readable exactly
+  where the proposal is (the joiner hers, a manager their joiners', HR all, no buddy), the probability log
+  (`reward_events.options` / `propensity` / `window_end`) HR-only like the rewards; nobody writes either directly, not
+  even HR (`decide_nudge` and `_nudge_patch` are service-role only).
 - `src/lib/auth.test.ts` (33 tests): the `DEMO_MODE` switch; session → employee linking (verified email only, no
   takeover of a linked record); `?as=` and `actorId` ignored with real login (`/api/state`, a write route, a GET route);
   401 without a session; the proxy's redirects, 401s, public paths and HR gate; the login callback (code exchange,

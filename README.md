@@ -6,7 +6,7 @@ AI-native 90-day onboarding, built for the AceVector challenge: three connected 
 
 **Live:** https://pravah-onboard.vercel.app · three panes side by side: [/demo](https://pravah-onboard.vercel.app/demo) · no login, pick a person in the header · **Video:** [4 min walkthrough](https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing)
 
-**2-minute tour** — three ideas: *a tick isn't proof*, *every score explains itself*, *AI proposes, a person decides*.
+**2-minute tour** — what makes Pravah different: *Pravah learns*, *a tick isn't proof*, *spots problems early, a person approves*.
 1. Open [/demo](https://pravah-onboard.vercel.app/demo): the joiner pane is **Sneha** (Day 31, falling behind), next to her manager Ananya and HR.
 2. In Sneha's pane, **POSH & PII Training**: open both documents, pass the short knowledge check, acknowledge. It turns **Verified** (not self-reported), and the Manager and HR panes update live; her health score goes up, with the "Why?" for every point.
 3. In the HR pane, open the **Approval queue** and approve an agent proposal (for example the buddy check-in for Sneha): the plan changes in every pane, with a 10-second Undo. Agents only propose; rules decide the numbers.
@@ -36,7 +36,7 @@ The demo resets every night, so what you change on Sneha comes back the next mor
 - **Autopilot:** HR can let low-risk reminders, buddy check-ins and welcome emails approve themselves (off by default, with Undo); everything else still needs a person.
 - **Pre-joining pack:** welcome email, manager brief, success measures, KRAs, call slots and the IT reminder, drafted at once; a person approves.
 - **Past-cohort learning:** what worked for a fictional earlier cohort, mentors in the same role, go-live readiness, AI learning plans.
-- **Outcome learning:** the agents score their strategies by results (Thompson sampling); small samples are shown but never acted on.
+- **Outcome learning:** the agents score their strategies by results (Thompson sampling, only for low-stakes choices: we don't experiment on joiners who need help); small samples are shown but never acted on.
 - **HRMS connector:** Keka, Darwinbox, greytHR and BambooHR new hires become a joiner with a plan, a pack and meetings.
 - **Morning briefs:** by role, every name and number from the data.
 - **Skip-level prep:** Day-45 talking points for the skip-level manager only.
@@ -55,7 +55,7 @@ The demo is shared — the time slider is per browser, so use it freely; the dat
 npm install
 cp .env.example .env.local   # optional: leave it empty → in-memory store, AI offline, every feature still works
 npm run dev                  # http://localhost:3000 · /demo for three panes
-npm test                     # 1064 tests · npm run lint · npm run typecheck
+npm test                     # 1116 tests · npm run lint · npm run typecheck
 ```
 
 With Supabase: fill in the Supabase variables, then `npm run db:reset` (schema + seed). More in [Setup](docs/ARCHITECTURE.md#setup).
@@ -70,7 +70,7 @@ With Supabase: fill in the Supabase variables, then `npm run db:reset` (schema +
 |---|---|
 | **Demo identity, no real auth.** The person switcher (`?as=`) decides who you are. Every write and every assistant tool is permission-checked on the server for the person chosen. Each role's view (`/api/state`) is filtered on the server for display; this is not access control until real login exists, because anyone can pick any person. | Real login with identity from the session, not the URL — built in [draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1), not merged. |
 | **Each role's view is filtered on the server for display; this is not access control until real login exists.** The public (anon) Supabase key can read the demo tables the browser uses for live sync (people, plans, tasks, feedback, proposals, agent messages, activity, documents, pulses). Sensitive tables are server-only: letters, exits and exit surveys, anonymous questions, Joiner Circle, AI logs and usage, knowledge-check attempts, pods, relocation and pre-joining documents. | Real auth + per-role RLS policies (a joiner reads their own rows, a manager their joiners'), and Realtime on those policies — built in [draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1), not merged. |
-| **Real login and per-role database security are built but not merged.** | [Draft pull request #1](https://github.com/AnupamMI/pravah-onboard/pull/1) (branch `feat/auth-rls`): Supabase Auth with Google / Microsoft, the server takes the person only from the session, per-role RLS keyed to `auth.uid()`, all tested offline (1064 tests on the branch, including 68 for RLS and 33 for auth); not deployed, migration not applied. Design and rollout in its [docs/SECURITY.md](https://github.com/AnupamMI/pravah-onboard/blob/feat/auth-rls/docs/SECURITY.md). |
+| **Real login and per-role database security are built but not merged.** | [Draft pull request #1](https://github.com/AnupamMI/pravah-onboard/pull/1) (branch `feat/auth-rls`): Supabase Auth with Google / Microsoft, the server takes the person only from the session, per-role RLS keyed to `auth.uid()`, all tested offline (1116 tests on the branch, including 71 for RLS and 33 for auth); not deployed, migration not applied. Design and rollout in its [docs/SECURITY.md](https://github.com/AnupamMI/pravah-onboard/blob/feat/auth-rls/docs/SECURITY.md). |
 | **The demo is shared.** Writes are visible to everyone until the nightly reset; the time slider is a per-browser preview with writes off. | Real accounts (above), or one sandbox per visitor. |
 | **Health thresholds are assumptions.** Points per signal and the bands (`HEALTH` in `src/lib/health.ts`) are configurable defaults, not fitted to data. | Calibrate on real outcomes (who left early, who struggled at Day 90); review the bands with HR. |
 | **Document retrieval is BM25** with a grounding check, part by part, over the documents and the HR-approved FAQ (`src/lib/docs/`). Fine for a small policy set; misses paraphrases (the eval set's 2 misses out of 57). | Hybrid search: BM25 + embeddings in pgvector, measured on the same eval set. |

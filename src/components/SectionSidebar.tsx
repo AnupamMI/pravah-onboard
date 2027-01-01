@@ -3,7 +3,7 @@
 // the group of the section on screen stays open — and the page shows only the chosen section (?section=meetings,
 // src/lib/sectionNav.ts). Below 1280px (and in /demo panes) the same list opens from a "Sections" button as a
 // slide-in drawer. Keyboard: ↑ / ↓ / Home / End move through the items, Enter or Space opens.
-import { ArrowUpRight, ChevronDown, Menu, X } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -103,29 +103,50 @@ function useCounts(snap: Snapshot | null, me: Employee | null): Record<string, n
   }, [snap, me, dom]);
 }
 
+export type Mark = { state: "running" | "urgent"; label: string };
+type Marks = Partial<Record<string, Mark>>;
+
+/** Teal and pulsing while agents run, red when urgent items wait. The words are for screen readers. */
+function StatusDot({ mark }: { mark: Mark }) {
+  return (
+    <span className="relative flex h-2 w-2 shrink-0" data-ai-dot={mark.state}>
+      {mark.state === "running" ? (
+        <>
+          <span className="live-ping absolute inline-flex h-full w-full rounded-full bg-accent" aria-hidden />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" aria-hidden />
+        </>
+      ) : (
+        <span className="relative inline-flex h-2 w-2 rounded-full border border-edge bg-bad" aria-hidden />
+      )}
+      <span className="sr-only">, {mark.label}</span>
+    </span>
+  );
+}
+
 type Props = {
   cfg: NavConfig;
   snap: Snapshot | null;
   me: Employee | null;
   /** In /demo panes: no rail, only the "Sections" drawer. */
   compact?: boolean;
-  /** A link to another page, first in the drawer on phones (which have no top nav). */
-  phoneLink?: { href: string; label: string } | null;
+  /** A status dot on a section's entry (and on its group's heading while the group is closed), named for screen
+   *  readers: HR's AI Control Room shows whether agents are running or urgent items wait. */
+  marks?: Marks;
   /** Hover / focus on a group heading: start loading that group's code. */
   warm?: (groupId: string) => void;
 };
 
-export function SectionSidebar({ cfg, snap, me, compact = false, phoneLink = null, warm }: Props) {
+export function SectionSidebar({ cfg, snap, me, compact = false, marks = {}, warm }: Props) {
   const section = useSection(cfg);
   const counts = useCounts(snap, me);
   return (
     <>
       {!compact && (
         <nav aria-label={`${cfg.name} sections`} className="sticky top-[calc(var(--header-h,64px)+24px)] hidden max-h-[calc(100vh-var(--header-h,64px)-48px)] self-start overflow-y-auto overscroll-contain pr-1 pb-2 xl:block">
-          <Groups cfg={cfg} idPrefix="rail" section={section} counts={counts} warm={warm} />
+          <Groups cfg={cfg} idPrefix="rail" section={section} counts={counts} marks={marks} warm={warm} />
         </nav>
       )}
-      <Drawer cfg={cfg} section={section} counts={counts} compact={compact} phoneLink={phoneLink} warm={warm} />
+      <Drawer cfg={cfg} section={section} counts={counts} compact={compact} marks={marks} warm={warm} />
     </>
   );
 }
@@ -154,7 +175,7 @@ export function SectionSidebarPlaceholder({ compact = false }: { compact?: boole
   );
 }
 
-function Groups({ cfg, idPrefix, section, counts, onPick, warm }: { cfg: NavConfig; idPrefix: string; section: string; counts: Record<string, number>; onPick?: (id: string) => void; warm?: (groupId: string) => void }) {
+function Groups({ cfg, idPrefix, section, counts, marks, onPick, warm }: { cfg: NavConfig; idPrefix: string; section: string; counts: Record<string, number>; marks: Marks; onPick?: (id: string) => void; warm?: (groupId: string) => void }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const active = groupOfSection(cfg.groups, section)?.id ?? cfg.groups[0]?.id ?? "";
@@ -182,6 +203,7 @@ function Groups({ cfg, idPrefix, section, counts, onPick, warm }: { cfg: NavConf
         const isOpen = open === g.id;
         const isActive = active === g.id;
         const headingId = `${idPrefix}-g-${g.id}`;
+        const groupMark = isOpen ? undefined : g.sections.map((x) => marks[x.id]).find(Boolean);
         const panelId = `${idPrefix}-p-${g.id}`;
         return (
           <div key={g.id}>
@@ -199,6 +221,7 @@ function Groups({ cfg, idPrefix, section, counts, onPick, warm }: { cfg: NavConf
             >
               <span className="min-w-0 flex-1 truncate">{g.label}</span>
               {isActive && <span className="sr-only"> (current)</span>}
+              {groupMark && <StatusDot mark={groupMark} />}
               <ChevronDown className={`h-4 w-4 shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`} aria-hidden />
             </button>
             <Collapse open={isOpen}>
@@ -220,6 +243,7 @@ function Groups({ cfg, idPrefix, section, counts, onPick, warm }: { cfg: NavConf
                         style={on ? { boxShadow: "2px 2px 0 var(--shadow-ink)" } : undefined}
                       >
                         <span className="min-w-0 flex-1 truncate">{label}</span>
+                        {marks[s.id] && <StatusDot mark={marks[s.id]!} />}
                         {n > 0 && (
                           <span className="num shrink-0 rounded-[6px] border-[1.5px] border-edge bg-raised px-1.5 text-[12px] leading-[18px] text-fg">
                             {n}
@@ -240,7 +264,7 @@ function Groups({ cfg, idPrefix, section, counts, onPick, warm }: { cfg: NavConf
 }
 
 /** Below 1280px (always in /demo panes): a sticky "Sections" bar; the button opens the list as a slide-in drawer. */
-function Drawer({ cfg, section, counts, compact, phoneLink, warm }: { cfg: NavConfig; section: string; counts: Record<string, number>; compact: boolean; phoneLink: Props["phoneLink"]; warm?: (groupId: string) => void }) {
+function Drawer({ cfg, section, counts, compact, marks, warm }: { cfg: NavConfig; section: string; counts: Record<string, number>; compact: boolean; marks: Marks; warm?: (groupId: string) => void }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -343,14 +367,7 @@ function Drawer({ cfg, section, counts, compact, phoneLink, warm }: { cfg: NavCo
             </button>
           </div>
           <nav aria-label={`${cfg.name} sections`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
-            {phoneLink && (
-              // Phones have no top nav: the other page's link is the first one here.
-              <Link href={phoneLink.href} className="mb-3 flex min-h-11 items-center gap-2 rounded-[10px] border-2 border-edge bg-raised px-3 text-[15px] font-bold md:hidden">
-                <span className="flex-1">{phoneLink.label}</span>
-                <ArrowUpRight className="h-4 w-4" aria-hidden />
-              </Link>
-            )}
-            <Groups cfg={cfg} idPrefix="drawer" section={section} counts={counts} onPick={(id) => close(id)} warm={warm} />
+            <Groups cfg={cfg} idPrefix="drawer" section={section} counts={counts} marks={marks} onPick={(id) => close(id)} warm={warm} />
           </nav>
         </div>
       </div>

@@ -7,7 +7,7 @@ import { PAST_CASES } from "@/data/pastStrategies";
 import { buildSeed } from "@/data/seed";
 import type { LlmProvider } from "@/lib/assistant/llm-types";
 import { planRun } from "@/lib/agents/coordinator";
-import { betaSample, chooseStrategy, choiceLine, decisionReward, DECISIONS, EARLY_SIGNAL, historyCases, learningStats, liveCases, MIN_CASES, pendingReward, pulseReward, REWARD, seededRng, taskReward, workingDaysBetween, type Case, type RewardEvent } from "@/lib/learning";
+import { betaSample, chooseStrategy, choiceLine, decisionReward, DECISIONS, EARLY_SIGNAL, EXPLORE, historyCases, learningStats, liveCases, MIN_CASES, pendingReward, pulseReward, REWARD, seededRng, taskReward, workingDaysBetween, type Case, type DecisionId, type RewardEvent } from "@/lib/learning";
 import { mapTip, MIN_GROUP, patternsFor, practiceChecklist, successPatterns } from "@/lib/pastCohort";
 import type { Nudge, Pulse } from "@/lib/types";
 import { LEARNING_UPDATE_MINUTES, learningAssumption, summariseWork } from "@/lib/workSaved";
@@ -49,11 +49,13 @@ describe("rewards come from results", () => {
     expect(pulseReward(3, 3)).toBeNull();
     expect([REWARD.pulse_up, REWARD.pulse_down, REWARD.meeting_happened]).toEqual([1, -1, 1]);
   });
-  it("a person's rejection or undo is −1; an approval waits for the result", () => {
-    expect(decisionReward("rejected")).toBe("rejected");
+  it("a person's no is −1 only for a wrong recommendation; an undo is neutral; an approval waits for the result", () => {
+    expect(decisionReward("rejected")).toBe("rejected_other");
+    expect(decisionReward("rejected", "wrong_recommendation")).toBe("rejected_wrong");
     expect(decisionReward("undone")).toBe("undone");
+    expect(decisionReward("undone", "wrong_recommendation")).toBe("undone_wrong");
     expect(decisionReward("approved")).toBeNull();
-    expect([REWARD.rejected, REWARD.undone]).toEqual([-1, -1]);
+    expect([REWARD.rejected_wrong, REWARD.rejected_other, REWARD.undone, REWARD.undone_wrong]).toEqual([-1, 0, 0, -1]);
   });
 });
 
@@ -138,7 +140,8 @@ describe("the 14 seeded proposals are unchanged", () => {
     const ch = (await events()).filter((e) => e.kind === "choice");
     expect(ch).toHaveLength(1 + 2 * 11); // the at-risk plan change + 11 reminders × (send time, tone)
     expect(new Set(ch.map((c) => `${c.decision}:${c.arm}`))).toEqual(new Set(["at_risk:buddy_checkin", "reminder_time:morning", "reminder_tone:friendly"]));
-    expect(ch.every((c) => c.reward === 0 && c.rule === "thompson")).toBe(true);
+    // The at-risk intervention never explores ("best"); reminders are sampled.
+    expect(ch.every((c) => c.reward === 0 && c.rule === (c.decision === "at_risk" ? "best" : "thompson"))).toBe(true);
     expect((await events()).some((e) => e.kind === "reward")).toBe(false);
   });
   it("a re-run doesn't add choices or change the proposals", async () => {
@@ -154,12 +157,12 @@ describe("live reward events", () => {
     await runAgents({ trigger: "demo_reset", actorId: "system" }, store, OFFLINE);
   });
   const nudge = async (reason: string, emp = "emp_sneha") => (await store.all<Nudge>("nudges")).find((n) => n.reason === reason && n.employee_id === emp)!;
-  it("a person's rejection = −1 for each strategy the proposal chose", async () => {
+  it("a person's “wrong recommendation” = −1 for each strategy the proposal chose", async () => {
     const n = await nudge("overdue:emp_neha", "emp_priya");
-    await dismissNudge({ actorId: "emp_neha", nudgeId: n.id, reason: "Already on it" }, store);
+    await dismissNudge({ actorId: "emp_neha", nudgeId: n.id, reason: "Already on it", rejectReason: "wrong_recommendation" }, store);
     const rw = (await events()).filter((e) => e.kind === "reward" && e.nudge_id === n.id);
-    expect(rw.map((e) => [e.decision, e.arm, e.reward, e.rule]).sort()).toEqual([["reminder_time", "morning", -1, "rejected"], ["reminder_tone", "friendly", -1, "rejected"]]);
-    expect(rw[0].reason).toMatch(/rejected the proposal \(Neha Kapoor\)/);
+    expect(rw.map((e) => [e.decision, e.arm, e.reward, e.rule]).sort()).toEqual([["reminder_time", "morning", -1, "rejected_wrong"], ["reminder_tone", "friendly", -1, "rejected_wrong"]]);
+    expect(rw[0].reason).toMatch(/said no: wrong recommendation \(Neha Kapoor\)/);
     expect((await strategyStats(store)).reminder_tone.arms.find((a) => a.arm === "friendly")!.live).toBe(1);
   });
   it("the check-in the plan change added, done within 3 working days = +1 (one reward per choice)", async () => {
@@ -200,7 +203,12 @@ describe("the panel and the cards", () => {
     expect(p.decisions[0].arms.map((a) => a.arm)).toEqual(["buddy_checkin", "manager_1on1", "refresher_shadowing"]);
     expect(p.decisions.find((d) => d.id === "reminder_time")).toMatchObject({ chosen: 11, exploring: 0 });
     expect(Object.keys(p.byNudge)).toHaveLength(12);
-    expect(Object.values(p.byNudge).flat().every((l) => /^Chose .+: worked \d+% across \d+ past cases\.$/.test(l))).toBe(true);
+    const lines = Object.values(p.byNudge).flat();
+    expect(lines.every((l) => /^Chose .+: worked \d+% across \d+ past cases\./.test(l))).toBe(true);
+    // The at-risk line also lists the other strategies, so a person can choose one.
+    expect(lines.filter((l) => l.startsWith("Chose buddy check-in"))).toEqual(["Chose buddy check-in: worked 78% across 18 past cases. The best so far, never an experiment; a person can choose another: manager 1:1 40% (15 cases), refresher / mentor shadowing 30% (27 cases)."]);
+    expect(p.noExperiment).toBe("We don't experiment on joiners who need help");
+    expect(p.decisions.map((d) => [d.id, d.explore])).toEqual([["at_risk", false], ["reminder_time", true], ["reminder_tone", true], ["welcome_email", true]]);
     const mgr = await learningPanel({ actorId: "emp_neha" }, store);
     expect(Object.keys(mgr.byNudge)).toHaveLength(2); // Priya's two reminders
     await expect(learningPanel({ actorId: "emp_sneha" }, store)).rejects.toThrow(/HR and managers/);
@@ -226,5 +234,43 @@ describe("the panel and the cards", () => {
     expect(neha.counts.reminder).toBe(2); // Priya's two reminders (to Neha, to Priya)
     await expect(managerWorkSaved({ actorId: "emp_meera" }, store)).rejects.toThrow(/for managers/);
     await expect(workSaved({ actorId: "emp_ananya" }, store)).rejects.toThrow(/for HR/);
+  });
+});
+
+describe("stakes guard: no random exploration on joiners who need help", () => {
+  const stats = learningStats(historyCases());
+  it("only the low-stakes decisions may explore", () => {
+    expect(EXPLORE).toEqual({ at_risk: false, reminder_time: true, reminder_tone: true, welcome_email: true });
+  });
+  it("the at-risk intervention is always the best strategy so far, for every joiner, with the others listed best first", () => {
+    const keys = Array.from({ length: 300 }, (_, i) => `plan_change|emp_${i}|adaptive_journey|emp_${i}`);
+    const picks = keys.map((k) => chooseStrategy("at_risk", k, stats));
+    expect(new Set(picks.map((c) => c.arm))).toEqual(new Set(["buddy_checkin"]));
+    expect(picks.every((c) => c.how === "best" && !c.exploring && Object.keys(c.draws).length === 0)).toBe(true);
+    expect(picks[0].alternatives).toEqual([{ arm: "manager_1on1", rate: 40, n: 15 }, { arm: "refresher_shadowing", rate: 30, n: 27 }]);
+    expect(picks[0].why).toMatch(/^We don't experiment on joiners who need help: the best strategy so far, buddy check-in \(78% across 18 cases\)\. Other options: manager 1:1 40% \(15 cases\), refresher \/ mentor shadowing 30% \(27 cases\)\.$/);
+  });
+  it("even when the strategies are close (where sampling would explore), at-risk takes the leader; a reminder still explores", () => {
+    const close: Case[] = [];
+    const add = (decision: DecisionId, arm: string, plus: number, minus: number) => {
+      for (let i = 0; i < plus; i++) close.push({ decision, arm, reward: 1, source: "history" });
+      for (let i = 0; i < minus; i++) close.push({ decision, arm, reward: -1, source: "history" });
+    };
+    add("at_risk", "buddy_checkin", 11, 9); add("at_risk", "manager_1on1", 10, 10); add("at_risk", "refresher_shadowing", 10, 10);
+    add("reminder_tone", "friendly", 11, 9); add("reminder_tone", "firm", 10, 10);
+    const cs = learningStats(close);
+    const keys = Array.from({ length: 200 }, (_, i) => `k${i}`);
+    expect(keys.every((k) => chooseStrategy("at_risk", k, cs).arm === "buddy_checkin")).toBe(true);
+    expect(keys.some((k) => chooseStrategy("reminder_tone", k, cs).exploring)).toBe(true);
+  });
+  it("a small sample still uses the default (the early-signal rule comes first)", () => {
+    const s = learningStats([]);
+    expect(chooseStrategy("at_risk", "any", s)).toMatchObject({ arm: "buddy_checkin", how: "default", exploring: false });
+  });
+  it("the panel says so, and AI.md explains it", () => {
+    const ui = readFileSync("src/components/OutcomeLearning.tsx", "utf8");
+    expect(ui).toContain("<b>{panel.noExperiment}.</b> Random exploration is only for low-stakes choices");
+    expect(ui).toContain("Never explores: always the best");
+    expect(readFileSync("docs/AI.md", "utf8")).toContain("We don't experiment on joiners who need help");
   });
 });

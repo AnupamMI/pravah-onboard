@@ -145,6 +145,11 @@ export function plainStepsTagged(run: RunView, snap: Snapshot, me: Employee): Pl
       add(n ? `Left ${plural(n, "new suggestion")} for you to decide` : "Nothing new for you to decide");
       continue;
     }
+    if (c.type === "strategy_log") {
+      // HR only (audience): the probability log, one line with no names.
+      add(text);
+      continue;
+    }
     if (c.type === "insight_report") {
       let r2: RegExpMatchArray | null;
       if (/^No new feedback since the last run/.test(text)) add("No new feedback since last time");

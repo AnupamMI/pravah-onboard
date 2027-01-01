@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { EVAL_LABEL, EVAL_RESULT, evalPercent } from "@/lib/assistant/evalResult";
 import { HR_TABS } from "@/lib/hrTabs";
-import { AGENT_COPY, IDEAS, INSIDE, SCENARIOS, TEAM_SUB, trustEval } from "@/lib/landingCopy";
+import { AGENT_COPY, DIFF_CARDS, INSIDE, LEARNS, SCENARIOS, TEAM_SUB, trustEval } from "@/lib/landingCopy";
 import { MANAGER_NAV } from "@/lib/managerNav";
 
 const slug = (t: string) => t.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -19,7 +19,7 @@ const hrSections = new Set(HR_TABS.flatMap((t) => t.sections.map((s) => s.id)));
 const managerSections = new Set(MANAGER_NAV.groups.flatMap((g) => g.sections.map((s) => s.id)));
 
 describe("landing links", () => {
-  const links = [...INSIDE.map((t) => t.href), ...SCENARIOS.map((x) => x.href), ...IDEAS.map((x) => x.href)];
+  const links = [...INSIDE.map((t) => t.href), ...SCENARIOS.map((x) => x.href), ...DIFF_CARDS.map((x) => x.link.href), ...LEARNS.powers.map((x) => x.href), LEARNS.link.href];
   it.each(links)("%s goes to a real page and section", (href) => {
     const u = new URL(href, "http://x");
     expect(["/joiner", "/manager", "/hr", "/hr/ai"]).toContain(u.pathname);
@@ -32,6 +32,16 @@ describe("landing links", () => {
     expect(SCENARIOS.at(-1)!.href).toBe("/hr?as=emp_meera&section=integrations");
     expect(INSIDE.find((t) => t.key === "hrms")!.href).toBe("/hr?as=emp_meera&section=integrations");
     expect(INSIDE.find((t) => t.key === "learn")!.href).toBe(`/hr/ai?as=emp_meera#${slug("How the agents learn")}`);
+  });
+});
+
+describe("the AI Control Room is reached through HR's sidebar", () => {
+  it("no landing link opens the bare /hr/ai page; the hero's AI helper opens HR › AI › AI Control Room", () => {
+    const page = readFileSync("src/app/page.tsx", "utf8");
+    const all = [...page.matchAll(/href: "([^"]+)"/g), ...readFileSync("src/lib/landingCopy.ts", "utf8").matchAll(/href: "([^"]+)"/g)].map((m) => m[1]);
+    expect(all.filter((h) => /^\/hr\/ai(\?[^#]*)?$/.test(h))).toEqual([]);
+    expect(page).toContain('{ key: "ai", href: "/hr?as=emp_meera&section=ai-control-room"');
+    expect(hrSections.has("ai-control-room")).toBe(true);
   });
 });
 
@@ -62,15 +72,14 @@ describe("landing numbers come from one place", () => {
 
 describe("story first", () => {
   const page = readFileSync("src/app/page.tsx", "utf8");
-  it("three ideas, in this order, above “What's inside”", () => {
-    expect(IDEAS.map((x) => x.title)).toEqual(["A tick isn't proof", "Every score explains itself", "AI proposes, a person decides"]);
-    expect(page.indexOf('aria-labelledby="ideas-title"')).toBeGreaterThan(0);
-    expect(page.indexOf('aria-labelledby="ideas-title"')).toBeLessThan(page.indexOf('aria-labelledby="inside-title"'));
+  it("“What makes Pravah different” stands above “What's inside”", () => {
+    expect(page.indexOf("<Different stats={stats} />")).toBeGreaterThan(0);
+    expect(page.indexOf("<Different stats={stats} />")).toBeLessThan(page.indexOf('aria-labelledby="inside-title"'));
   });
-  it("the core books come first; everything else is grouped under “More”", () => {
+  it("the core books come first (learning among them); everything else is grouped under “More”", () => {
     const groups = INSIDE.map((t) => t.group);
     expect(groups.indexOf("more")).toBe(groups.lastIndexOf("core") + 1);
-    expect(INSIDE.filter((t) => t.group === "core").map((t) => t.key)).toEqual(["journey", "checks", "ai", "plan", "pack"]);
+    expect(INSIDE.filter((t) => t.group === "core").map((t) => t.key)).toEqual(["journey", "checks", "ai", "learn", "past", "plan", "pack"]);
     expect(page).toContain("{MORE_LABEL}");
   });
 });

@@ -1,8 +1,9 @@
 -- Real login + per-role database security (branch feat/auth-rls; NOT applied to the live database).
 -- Deliberately outside supabase/migrations/: `npm run db:migrate` must never apply it by accident. Apply it by hand
 -- (Supabase SQL Editor) as step 5 of docs/SECURITY.md › "Switching on real login: what changes".
--- Needs supabase/migrations/021–029 applied first (meetings, app_settings, ai_drafts, past_cohort, learning_plans,
--- reward_events, hrms_events, ai_briefs, cohort_questions, doc_summaries).
+-- Needs supabase/migrations/021–030 applied first (meetings, app_settings, ai_drafts, past_cohort, learning_plans,
+-- reward_events, hrms_events, ai_briefs, cohort_questions, doc_summaries; 030 adds columns only: nudges.reject_reason
+-- and reward_events.options / propensity / window_end).
 -- Apply only after DEMO_MODE=false is deployed and Supabase Auth is configured (same section, steps 1-4): it removes every
 -- anon read, so the public demo's browser reads and Realtime stop working for signed-out visitors.
 --
@@ -27,6 +28,9 @@
 --    cohort, outcome-learning rewards, HRMS events and the CEO cohort's anonymous questions HR-only; morning briefs
 --    their own person; skip-level talking points the skip-level manager and HR only; document summaries every
 --    signed-in person. Writes stay in the server routes, as everywhere.
+-- 6. Migration 030's columns follow their tables (table-wide grants, so no new policy): the reason a person gave for
+--    saying no to a proposal is readable by whoever may read that proposal; the probability log (each strategy's
+--    chance) HR-only, like the rewards. Written only by the server: decide_nudge / _nudge_patch are service-role only.
 
 alter table employees add column if not exists auth_user_id uuid unique;
 

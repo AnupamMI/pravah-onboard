@@ -59,9 +59,15 @@ describe("the pack via the rules fallback (no LLM)", () => {
     expect(res.drafts.every((d) => d.generated_by === "rules" && d.status === "draft" && !d.seeded && d.model === null)).toBe(true);
     expect(res.reason).toBe("off");
     const by = Object.fromEntries(res.drafts.map((d) => [d.kind, d.content])) as Record<DraftKind, string>;
-    // Welcome email: a personal Day-1 plan from the data.
+    // Welcome email: a personal Day-1 plan from the data. Its style is outcome learning's choice (Thompson sampling,
+    // keyed on the new joiner's id, which has a random part), so check the style that was chosen: both carry the
+    // Day-1 facts; only the detailed one has the first week.
     expect(by.welcome_email).toMatch(/^Subject: Welcome to AceVector, Tara/);
-    for (const s of ["Hi Tara,", "09:30", "AceVector Bengaluru — reception", formatDate(TARA.joiningDate), "PAN card", "Kavya Rao", "Arjun Menon", "Your first week:", "Meera Joshi"]) expect(by.welcome_email).toContain(s);
+    const style = (res.drafts.find((d) => d.kind === "welcome_email")!.data as { strategy: { arm: string } }).strategy.arm;
+    expect(["short", "detailed"]).toContain(style);
+    for (const s of ["Hi Tara,", "09:30", "AceVector Bengaluru — reception", formatDate(TARA.joiningDate), "PAN card", "Kavya Rao", "Arjun Menon", "Meera Joshi"]) expect(by.welcome_email).toContain(s);
+    if (style === "detailed") expect(by.welcome_email).toContain("Your first week:");
+    else expect(by.welcome_email).not.toContain("Your first week:");
     // Manager brief: who, first week, first projects, what to watch for.
     for (const s of ["Tara Kulkarni, Associate Product Manager, Product", "First week:", "First projects to prepare:", "Interviewing 3 customers", "What to watch for:"]) expect(by.manager_brief).toContain(s);
     // Success measures: role-specific and measurable, by Day 30 / 60 / 90.

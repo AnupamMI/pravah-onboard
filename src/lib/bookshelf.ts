@@ -18,30 +18,42 @@ export const BOOK_DESC: Record<Key, string> = {
   plan: "Your 22-step plan as a personal map: where you are, what's next, and what's waiting at Day 90.",
   pack: "AI writes the welcome email, manager brief, success measures and KRAs. The manager approves.",
   past: "Patterns from people who onboarded well guide mentors, learning and go-live, with sample sizes shown.",
-  learn: "Every result is a +1 or −1. Agents favour what works, and people's rejections count too.",
-  hrms: "A new hire in Keka, Darwinbox, greytHR or BambooHR sets up the plan, the AI pack and the meetings.",
+  learn: "Every result is a +1 or −1. Agents favour what works, and people's feedback counts.",
+  hrms: "Receives new hires from any HRMS; adapters for Keka, Darwinbox, greytHR and BambooHR set up the plan, the AI pack and the meetings.",
   brief: "Each person gets their day in one short brief: joiner, manager and HR.",
 };
 export const BOOK_DESC_MAX_WORDS = 25;
 
 const INK = "#1c1b19";
 const PAPER = "#fbf8f2";
-/** Spine colours: each book's accent, sampled from its illustration (teal, ochre, rust, sand), with ink or paper
- *  text — whichever reads at 4.5:1 or better (tested). */
-const SPINE: Record<Key, { bg: string; text: string }> = {
-  journey: { bg: "#2f6f6c", text: PAPER },
-  ai: { bg: "#d0963a", text: INK },
-  checks: { bg: "#a9502f", text: PAPER },
-  exit: { bg: "#2f4f4e", text: PAPER },
-  relocation: { bg: "#d4b47a", text: INK },
-  circle: { bg: "#3a5d5b", text: PAPER },
-  plan: { bg: "#58a09b", text: INK },
-  pack: { bg: "#d8c3a0", text: INK },
-  past: { bg: "#8fc0bc", text: INK },
-  learn: { bg: "#1f5f5b", text: PAPER },
-  hrms: { bg: "#c8743a", text: INK },
-  brief: { bg: "#2f6a52", text: PAPER },
+// ------------------------------------------------------------------ colour
+const lum = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+/** WCAG contrast ratio of two hex colours. */
+export const contrast = (a: string, b: string) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+/** The spine's text: ink on a light spine, paper on a dark one — whichever contrasts more (at least 4.5:1, tested). */
+export const spineText = (bg: string) => (contrast(bg, INK) >= contrast(bg, PAPER) ? INK : PAPER);
+/** Spine colours: each book's accent, sampled from its illustration (teal, ochre, rust, sand). */
+const SPINE_BG: Record<Key, string> = {
+  journey: "#2f6f6c",
+  ai: "#d0963a",
+  checks: "#a9502f",
+  exit: "#2f4f4e",
+  relocation: "#d4b47a",
+  circle: "#3a5d5b",
+  plan: "#58a09b",
+  pack: "#d8c3a0",
+  past: "#8fc0bc",
+  learn: "#1f5f5b",
+  hrms: "#c8743a",
+  brief: "#2f6a52",
+};
+const SPINE = Object.fromEntries(Object.entries(SPINE_BG).map(([k, bg]) => [k, { bg, text: spineText(bg) }])) as Record<Key, { bg: string; text: string }>;
 /** Spine heights as a share of the tallest (a hand-made shelf, not a bar chart). */
 const HEIGHTS = [1, 0.92, 0.97, 0.88, 0.95, 0.9, 1, 0.93, 0.86, 0.98, 0.91, 0.96];
 
@@ -98,13 +110,3 @@ export function shelfReducer(s: ShelfState, a: ShelfAction): ShelfState {
   }
 }
 
-// ------------------------------------------------------------------ colour
-const lum = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-/** WCAG contrast ratio of two hex colours. */
-export const contrast = (a: string, b: string) => {
-  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-  return (x + 0.05) / (y + 0.05);
-};

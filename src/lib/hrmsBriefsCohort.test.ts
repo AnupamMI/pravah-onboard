@@ -369,7 +369,9 @@ describe("the AI-did-this cards and the AI column", () => {
     expect(readFileSync("src/components/AiWorkCard.tsx", "utf8").match(/\.\.\.extraAssumptions\(\)/g)).toHaveLength(2);
   });
   it("live: a simulated hire, briefs and a skip-level prep show on HR's card; the skip-level manager's card counts theirs", async () => {
-    const at = new Date("2026-12-31T06:00:00Z");
+    // The records are stamped with the real clock, so read the work window at the real now (a fixed date fails once
+    // the real date passes it).
+    const at = new Date();
     await simulateNewHire({ actorId: "emp_meera" }, store, { llm: OFFLINE, runAgents: false });
     await myMorningBrief({ actorId: "emp_meera" }, store, OFFLINE);
     await skipLevelPoints({ actorId: "emp_kavya", joinerId: "emp_sneha" }, store, OFFLINE);

@@ -1,5 +1,6 @@
 // Every word on the landing page (src/app/page.tsx), kept short on purpose: the headline and each other line stay
-// within 8 words, and the descriptions within 6 (4 for the AI helpers). The limits are tested in
+// within 8 words, and the descriptions within 6 (4 for the AI helpers). The one exception is "What makes Pravah
+// different", whose cards explain an idea in a sentence or two: at most 30 words a card. The limits are tested in
 // plainLanguage.test.ts, so a longer line fails the build instead of creeping back in.
 
 export const EYEBROW = "Pravah Onboard · 90-day onboarding";
@@ -30,39 +31,59 @@ export const SCENARIOS = [
   { href: "/hr?as=emp_meera&section=integrations", tint: "bg-accent-soft", title: "HRMS new hire → plan and AI pack", body: "One click; every step shown" },
 ] as const;
 
-export const IDEAS_TITLE = "Three ideas";
-/** The story first: the three ideas everything else serves (above "What's inside"). */
-export const IDEAS = [
-  { key: "proof", href: "/joiner?as=emp_sneha#documents-and-learning", title: "A tick isn't proof", body: "Evidence-based completion: checks and sign-offs." },
-  { key: "why", href: "/manager?as=emp_ananya&section=who-needs-attention", title: "Every score explains itself", body: "A Why? behind every health point." },
-  { key: "approve", href: "/manager?as=emp_ananya&section=approvals", title: "AI proposes, a person decides", body: "Agents draft; people approve (Autopilot: low-risk)." },
+export const DIFF_TITLE = "What makes Pravah different";
+/** The standout card: learning first. Its three numbers come from the live learning data (src/lib/server/landingStats.ts). */
+export const LEARNS = {
+  title: "Pravah learns",
+  body: "Every result is a +1 or −1. Pravah learns from joiners who onboarded well and learns which nudges work, from every result.",
+  powersLabel: "Powers:",
+  powers: [
+    { key: "mentors", label: "Mentors for role shadowing", href: "/manager?as=emp_ananya&section=my-joiners" },
+    { key: "recs", label: "Recommendations", href: "/joiner?as=emp_sneha#recommended-for-you" },
+    { key: "golive", label: "Go-live readiness", href: "/manager?as=emp_ananya&section=my-joiners" },
+    { key: "choices", label: "Agent choices", href: "/hr/ai?as=emp_meera#how-the-agents-learn" },
+  ],
+  note: "Demo history is synthetic (allowed by the brief); real outcomes update it live.",
+  link: { label: "See how the agents learn →", href: "/hr/ai?as=emp_meera#how-the-agents-learn" },
+} as const;
+/** The three live numbers on the card: a value, and what it means. */
+export const learnStats = (s: { strategy: { label: string; rate: number; n: number }; pastJoiners: number; minCases: number }) => [
+  { key: "strategy", value: `${s.strategy.rate}%`, caption: `${s.strategy.label[0].toUpperCase()}${s.strategy.label.slice(1)} works for at-risk joiners (${s.strategy.n} cases)` },
+  { key: "past", value: String(s.pastJoiners), caption: "past joiners to learn from" },
+  { key: "guard", value: `${s.minCases}+`, caption: "cases before anything is acted on: small samples never are" },
+];
+/** The two cards under it. */
+export const DIFF_CARDS = [
+  { key: "proof", title: "A tick isn't proof", body: "Tasks count only with evidence: a check, scenarios, a sign-off.", link: { label: "See Sneha's POSH check →", href: "/joiner?as=emp_sneha#documents-and-learning" } },
+  { key: "fix", title: "Spots problems early, a person approves", body: "Missed a meeting? Falling behind? Agents notice, propose the fix and draft the message. One click to approve; Autopilot for low-risk steps.", link: { label: "Open the approval queue →", href: "/manager?as=emp_ananya&section=approvals" } },
+] as const;
+/** The loop: each result feeds the next calculation. */
+export const FLOW_LABEL = "How it runs, in a loop";
+export const FLOW = [
+  { key: "rules", title: "Rules calculate" },
+  { key: "ai", title: "AI explains and proposes" },
+  { key: "person", title: "A person approves" },
+  { key: "learn", title: "Pravah learns from the result" },
 ] as const;
 
 export const INSIDE_TITLE = "What's inside";
 export const MORE_LABEL = "More";
 /** `art`: a small illustration on the right of the tile (public/landing/); without one the icon shows. `alt`: what the
  *  illustration shows, for the newer tiles; the original six are decorative (alt=""). `group`: the core books first
- *  (the three ideas and the plan they run on), then the rest under "More". */
+ *  (the ideas that make Pravah different — learning included — and the plan they run on), then the rest under "More". */
 export const INSIDE = [
   { key: "journey", group: "core", href: "/joiner?as=emp_sneha#your-90-day-journey", art: "/landing/tile-journey.webp", title: "90-day journey", body: "Every step up to Day 90." },
   { key: "checks", group: "core", href: "/joiner?as=emp_sneha#documents-and-learning", art: "/landing/tile-checks.webp", title: "Knowledge checks", body: "Short quizzes with real workplace scenarios." },
   { key: "ai", group: "core", href: "/hr?as=emp_meera&section=agents", art: "/landing/tile-ai.webp", title: "AI team + approvals", body: "Low-risk on Autopilot; others need approval." },
+  { key: "learn", group: "core", href: "/hr/ai?as=emp_meera#how-the-agents-learn", art: "/landing/agents-learn.webp", alt: "Illustration: a robot at a desk reading a rising chart", title: "Agents that learn", body: "Favour what works; people's feedback counts." },
+  { key: "past", group: "core", href: "/hr?as=emp_meera&section=what-worked-for-past-joiners", art: "/landing/past-cohort.webp", alt: "Illustration: earlier joiners guiding a newcomer along a path", title: "Learns from past joiners", body: "What worked before, with sample sizes." },
   { key: "plan", group: "core", href: "/joiner?as=emp_sneha#your-first-90-days", art: "/landing/journey-map.webp", alt: "Illustration: a winding path up a hill to a flag", title: "AceVector's 90-day plan, made live", body: "Your 22-step plan as a map." },
   { key: "pack", group: "core", href: "/manager?as=emp_ananya&section=my-joiners", art: "/landing/prejoin-pack.webp", alt: "Illustration: a welcome letter and a checklist on a desk", title: "AI pre-joining pack", body: "Welcome email, brief, KRAs — manager approves." },
-  { key: "past", group: "more", href: "/hr?as=emp_meera&section=what-worked-for-past-joiners", art: "/landing/past-cohort.webp", alt: "Illustration: earlier joiners guiding a newcomer along a path", title: "Learns from past joiners", body: "What worked before, with sample sizes." },
-  { key: "learn", group: "more", href: "/hr/ai?as=emp_meera#how-the-agents-learn", art: "/landing/agents-learn.webp", alt: "Illustration: a robot at a desk reading a rising chart", title: "Agents that learn", body: "Favour what works; rejections count too." },
-  { key: "hrms", group: "more", href: "/hr?as=emp_meera&section=integrations", art: "/landing/hrms-connect.webp", alt: "Illustration: two office buildings joined by a bridge", title: "Plugs into any HRMS", body: "Keka, Darwinbox, greytHR, BambooHR: auto set-up." },
+  { key: "hrms", group: "more", href: "/hr?as=emp_meera&section=integrations", art: "/landing/hrms-connect.webp", alt: "Illustration: two office buildings joined by a bridge", title: "Ready for any HRMS", body: "Receives new hires from any HRMS; adapters for Keka, Darwinbox, greytHR and BambooHR." },
   { key: "brief", group: "more", href: "/joiner?as=emp_sneha", art: "/landing/morning-brief.webp", alt: "Illustration: a coffee, a sunrise, a calendar and a phone", title: "Morning briefs", body: "Each person's day in one brief." },
   { key: "exit", group: "more", href: "/hr?as=emp_meera&section=exit-letters", art: "/landing/tile-exit.webp", title: "Leaving & letters", body: "Exit checklists and verifiable letters." },
   { key: "relocation", group: "more", href: "/joiner?as=emp_aarav#relocation-kit", art: "/landing/tile-relocation.webp", title: "Relocation help", body: "Commute, housing and first-week tips." },
   { key: "circle", group: "more", href: "/joiner?as=emp_sneha#joiner-circle", art: "/landing/tile-circle.webp", title: "Joiner Circle", body: "Joiners meet and help each other." },
-] as const;
-
-export const HOW_TITLE = "How it works";
-export const STEPS = [
-  { key: "rules", title: "Rules calculate", body: "Clear rules set progress and health." },
-  { key: "ai", title: "AI suggests", body: "AI explains and drafts reminders." },
-  { key: "person", title: "A person approves", body: "Nothing happens until someone approves." },
 ] as const;
 
 export const TEAM_TITLE = "Meet the AI team";

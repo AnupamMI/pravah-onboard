@@ -1,4 +1,5 @@
-// Applies supabase/migrations/*.sql (idempotent ALTERs) to DATABASE_URL without touching data.
+// Applies supabase/migrations/*.sql (idempotent ALTERs), or only those named by prefix, to DATABASE_URL without
+// touching data.
 // Never prints the connection string.
 import { readdirSync, readFileSync } from "node:fs";
 import { Client } from "pg";
@@ -28,7 +29,17 @@ async function main() {
     console.error(`Could not connect: ${(e as Error).message.replace(url, "<DATABASE_URL>")}`);
     process.exit(1);
   }
-  for (const f of readdirSync("supabase/migrations").filter((x) => x.endsWith(".sql")).sort()) {
+  // Optional: only the migrations named by prefix (`npm run db:migrate -- 030`). A full replay re-runs 005, whose
+  // narrower tasks_verify_check (widened in 025) fails once rows use 'joiner_confirm'; apply new migrations by name.
+  const only = process.argv.slice(2);
+  const files = readdirSync("supabase/migrations")
+    .filter((x) => x.endsWith(".sql") && (!only.length || only.some((o) => x.startsWith(o))))
+    .sort();
+  if (only.length && !files.length) {
+    console.error(`No migration matches ${only.join(", ")}.`);
+    process.exit(1);
+  }
+  for (const f of files) {
     await client.query(readFileSync(`supabase/migrations/${f}`, "utf8"));
     console.log(`applied ${f}`);
   }

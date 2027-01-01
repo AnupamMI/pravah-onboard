@@ -15,7 +15,7 @@ How Pravah Onboard is built, every feature in detail, setup and deployment, the 
 | **AI layer** | Groq (gpt-oss-120b / 20b, qwen backup) → optional Gemini → deterministic rules. The LLM only explains, summarises, answers and drafts; it never decides a number. Every call is audited (HR › AI Control Room, optional Langfuse) · [details](AI.md#rules-vs-llm) |
 | **Guardrails** | Every score shows its signals ("Why?"). Agents only propose; messages, escalations and plan changes need a human approval click (HR's optional Autopilot approves only low-risk reminders to joiners, buddy check-ins and welcome emails, and is off by default). Document answers are grounded or "I don't know — ask {owner}". No key or a failed call → the same feature with an "AI offline" badge |
 | **Simulated** | Sending: approved reminders, escalations and letters are marked **"Demo — not really sent"**. Also the date, the HRMS check-in times and the documents' content · [full table](#built-vs-simulated) · [known limitations](../README.md#known-limitations--next-steps) |
-| **Tests** | 1064 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
+| **Tests** | 1116 Vitest tests (`npm test`, details in [TESTING.md](TESTING.md)): rules, health, permissions, agents, assistant grounding, atomic writes / 409s, AI audit, plain-language copy limits. Lint and typecheck run with zero warnings |
 
 ## Problem and users
 
@@ -250,7 +250,7 @@ Each item has a one-line "Why" built from the data ("You missed 2 questions on l
 `src/lib/learning.ts` (pure: decision points, reward rules, stats, the policy), `src/data/pastStrategies.ts` (the starting history: fictional earlier cohort), `src/lib/server/learning.ts` (choices, reward hooks, the ignored sweep, the panel), `src/app/api/outcome-learning/route.ts`, `src/components/OutcomeLearning.tsx`, migration `028_reward_events.sql`.
 
 - **Decision points.** At-risk intervention (buddy check-in / manager 1:1 / refresher & mentor shadowing — it changes the plan change's added session), reminder send time (morning / afternoon) and tone (friendly / firm — firm adds one line), welcome email (short / detailed; the pre-joining pack asks for it, records the choice on the draft as `<draft>#n`, and scores it: sent within 3 working days +1, later or unsent −1, rewritten by a person −1).
-- **Choosing.** `planRun` gets the stats (history + live rewards) and calls `chooseStrategy` per proposal key: Beta-Bernoulli Thompson sampling, seeded by `LEARN_SEED` + decision + key, so a re-run makes the same choice. Each choice is written to `reward_events` (kind `choice`, reward 0) with why. If any strategy at a decision point has fewer than 10 cases, the default is used ("Early signal (small sample)").
+- **Choosing.** `planRun` gets the stats (history + live rewards) and calls `chooseStrategy` per proposal key: Beta-Bernoulli Thompson sampling for the low-stakes decisions (`EXPLORE`: send time, tone, welcome email), the best strategy so far with its alternatives listed for the at-risk intervention (rule `best`), seeded by `LEARN_SEED` + decision + key, so a re-run makes the same choice. Each choice is written to `reward_events` (kind `choice`, reward 0) with why. If any strategy at a decision point has fewer than 10 cases, the default is used ("Early signal (small sample)").
 - **Rewards** (kind `reward`, one per choice, the first result wins): task done within 3 working days +1 (later −1, `updateTaskStatus`); pulse up +1 / down −1 (`submitPulse`); the matching meeting held +1 (`markMeetingDone`); dismissed by a person −1 (`dismissNudge`), an Autopilot approval undone −1; still undecided — or approved with its task open — 3 working days on, −1 (swept before each agent run).
 - **Seed.** The history is tuned so today's favourites are what the agents already do: the reset's run makes the same 14 proposals (test against a fixture) and records 23 choices, none exploring.
 - **Views.** AI Control Room › "How the agents learn"; one line on each proposal ("Chose friendly tone: worked 80% across 30 past cases."). HR's AI-did-this card counts learning updates (5 min each, beside the other counts); managers get "AI saved you ≈ X hours this week (estimate)" for their own joiners.
@@ -340,7 +340,7 @@ If `DATABASE_URL` is empty, paste `supabase/schema.sql`, then `supabase/seed.sql
 |---|---|
 | `npm run db:seed:gen` | Regenerates `supabase/seed.sql` (and `migrations/004_product_journey.sql`) from `src/data/seed.ts` |
 | `npm run db:reset` | Regenerates the seed, then drops, recreates and seeds every demo table; keeps `quiz_cache`, `scenario_bank`, `ai_cache`, `ai_usage` and `ai_calls` (AI output, real quota use, the AI audit) |
-| `npm run db:migrate` | Applies `supabase/migrations/*.sql` to an existing database without touching data |
+| `npm run db:migrate` | Applies `supabase/migrations/*.sql` to an existing database without touching data; `npm run db:migrate -- 030` applies only the migrations whose names start with 030 (use this for a new one on the live database: a full replay stops at 005, whose old check on `tasks.verify` predates 025) |
 | `npm run quiz:warm` | Uses the setup model (`SETUP_MODEL`, default `qwen/qwen3.8-27b`), never a live model; stops at `SETUP_DEADLINE`. Generates and caches AI knowledge-check questions for every quiz-type document, one at a time with retry + backoff on 429s; prints which documents have AI questions cached; also caches 2-minute summaries and attention insights. `db:reset` keeps this cache |
 | `npm run scenario:warm` | Fills the scenario bank with the setup model (`qwen/qwen3.8-27b`, never a live model; stops at `SETUP_DEADLINE`): by default the first 2 complete sets per knowledge-check document (enough to rotate), `--sets 5` for the full 5 × 4, validated and retried; then marks unreviewed drafts as approved by HR at demo setup (a seed approval — `--no-seed-approve` leaves them as drafts). `--export` also writes the bank to `src/data/scenarioBank.json` for the in-memory store; `--skip-generate` makes no AI calls. If the provider says its limit resets in more than 2 minutes (e.g. Groq's requests-per-day cap), it stops and leaves the gaps for the next run. `db:reset` keeps the bank. Then the AI reviewer pass over unreviewed scenarios (failed → draft with the reason; `--force-review` re-checks all, `--wait` waits out a provider limit, `--no-review` skips it); only scenarios the reviewer passed are seed-approved |
 | `npm run chips:warm` | Pre-warms each role's suggested Ask Pravah questions for the demo people (the five brief joiners, their managers and buddies, HR) against the seed data, with the setup model; `--people id,id` to choose, `--force` to redo. Personal answers are served live only while their data is unchanged, so they survive `db:reset`. Stops at `SETUP_DEADLINE` |
@@ -518,22 +518,24 @@ Status key: ✅ built.
 | Brief item | Status | Where |
 |---|---|---|
 | GitHub repo | ✅ | `AnupamMI/pravah-onboard` |
-| Tests (40+) | ✅ 1064 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
+| Tests (40+) | ✅ 1116 | `src/**/*.test.ts`: rules, health and its "Why?" sum, permissions, document search and grounding, assistant tools, agents (idempotent runs, guards, approvals, plan changes), time travel, joiners, verification and knowledge checks, review pack, pulse, `.ics`, anonymity and triage, caching and AI budgets, model fallback chain, atomic writes and 409s, AI audit and PII masking, AI Control Room, seed progress as the dashboards compute it, plain-language copy limits |
 | Vercel deploy | ✅ | Live at https://pravah-onboard.vercel.app (auto-deploys from `main`) |
 
 ## What I'd do with 2 more days
 
-1. **Roll out real login.** The code is built in [draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1) (Supabase Auth, per-role RLS keyed to `auth.uid()`; 1064 tests on the branch, 68 for RLS and 33 for auth). Not done: applying its migration to a staging copy, turning on the Google / Microsoft providers, checking Realtime under the new policies, then merging and deploying.
-2. **Real delivery** of approved nudges (Slack webhook / email) behind a feature flag, with delivery receipts in `events`.
-3. **Anonymous token at the edge:** a daily-rotating salted token issued by middleware, so the anonymous throttle never sees a network address at all.
-4. **Evaluation sets beyond Ask Pravah** (which has one): Helpdesk agent examples, review packs and morning briefs, checked in CI for grounding, routing accuracy and tone.
-5. **Template editor** in HR with versioning, so a running joiner's plan isn't changed by a template edit.
-6. **Calendar integration** (real invites instead of an `.ics` download).
-7. **History table for task changes** so time travel can also undo in-progress status changes.
-8. **Micro-checks and retention checks:** one question per document section, and a few questions again around Day 30 and Day 60, feeding the content-gap card.
-9. **The two AI rows still off:** a payroll & benefits policy document for Ask Pravah to answer from (Welcome & Joining Essentials), and an IT helpdesk integration so access issues raise a real ticket (Workspace & Systems Setup).
-10. **Two-way HRMS sync:** today the connector only receives new hires; updates (a changed joining date, a withdrawn offer) and pushing completion back to the HRMS aren't built.
-11. **A CEO view:** the CEO sees the cohort's themes through HR today; a read-only login for leadership needs real auth first.
+1. **Roll out real login.** The code is built in [draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1) (Supabase Auth, per-role RLS keyed to `auth.uid()`; 1116 tests on the branch, 71 for RLS and 33 for auth). Not done: applying its migration to a staging copy, turning on the Google / Microsoft providers, checking Realtime under the new policies, then merging and deploying.
+2. **A controlled test of adaptive vs a fixed onboarding plan:** half the joiners on today's adaptive plan, half on the fixed 22-step plan, compared on the same outcomes (time to go-live, Day-30/90 survey, 12-month retention), so the benefit is measured, not assumed.
+3. **Contextual learning by role and stage:** today's learning is a multi-armed bandit (which strategy works on average); next, learn per joiner type (role, department, journey stage), using the logged choice probabilities to evaluate it offline before it changes anything.
+4. **Real delivery** of approved nudges (Slack webhook / email) behind a feature flag, with delivery receipts in `events`.
+5. **Anonymous token at the edge:** a daily-rotating salted token issued by middleware, so the anonymous throttle never sees a network address at all.
+6. **Evaluation sets beyond Ask Pravah** (which has one): Helpdesk agent examples, review packs and morning briefs, checked in CI for grounding, routing accuracy and tone.
+7. **Template editor** in HR with versioning, so a running joiner's plan isn't changed by a template edit.
+8. **Calendar integration** (real invites instead of an `.ics` download).
+9. **History table for task changes** so time travel can also undo in-progress status changes.
+10. **Micro-checks and retention checks:** one question per document section, and a few questions again around Day 30 and Day 60, feeding the content-gap card.
+11. **The two AI rows still off:** a payroll & benefits policy document for Ask Pravah to answer from (Welcome & Joining Essentials), and an IT helpdesk integration so access issues raise a real ticket (Workspace & Systems Setup).
+12. **Two-way HRMS sync:** today the connector only receives new hires; updates (a changed joining date, a withdrawn offer) and pushing completion back to the HRMS aren't built.
+13. **A CEO view:** the CEO sees the cohort's themes through HR today; a read-only login for leadership needs real auth first.
 
 ### Why no webcam proctoring
 

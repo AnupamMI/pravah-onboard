@@ -4,7 +4,7 @@
 // counts. The stats the agents choose by = the fictional earlier cohort's history + these live events. Every hook is
 // best-effort: learning never blocks the action that triggered it. No LLM anywhere here.
 import "server-only";
-import { ARM_LABEL, choiceLine, DECISION_ORDER, decisionReward, EARLY_SIGNAL, historyCases, learningStats, liveCases, MIN_CASES, pendingReward, pulseReward, REWARD, REWARD_TEXT, taskReward, type Choice, type RewardEvent, type RewardRule } from "@/lib/learning";
+import { alternativesOf, ARM_LABEL, COUNTS_NOTE, choiceLine, DECISION_ORDER, decisionReward, EARLY_SIGNAL, EXPLORE, historyCases, learningStats, liveCases, MIN_CASES, NO_EXPERIMENT, outcomeWindow, pendingReward, pulseReward, REWARD, REWARD_TEXT, taskReward, type Choice, type RejectReason, type RewardEvent, type RewardRule } from "@/lib/learning";
 import type { Employee, Meeting, Nudge, Task } from "@/lib/types";
 import { ActionError } from "./actions";
 import { getStore, type Store } from "./store";
@@ -26,7 +26,7 @@ export async function strategyStats(store: Store) {
 export async function recordChoices(store: Store, chosen: { nudge_id: string; joiner_id: string; strategy: Choice[] }[], today: string) {
   if (!chosen.length) return;
   const at = new Date().toISOString();
-  const rows: RewardEvent[] = chosen.flatMap((c) => c.strategy.map((s) => ({ id: `ch_${c.nudge_id}_${s.decision}`, kind: "choice" as const, decision: s.decision, arm: s.arm, nudge_id: c.nudge_id, joiner_id: c.joiner_id, reward: 0, rule: s.how, reason: `${choiceLine(s)} ${s.why}`.slice(0, 500), on_date: today, created_at: at })));
+  const rows: RewardEvent[] = chosen.flatMap((c) => c.strategy.map((s) => ({ id: `ch_${c.nudge_id}_${s.decision}`, kind: "choice" as const, decision: s.decision, arm: s.arm, nudge_id: c.nudge_id, joiner_id: c.joiner_id, reward: 0, rule: s.how, reason: `${choiceLine(s)} ${s.why}`.slice(0, 500), on_date: today, created_at: at, options: s.options, propensity: s.propensity, window_end: outcomeWindow(today) })));
   await soft(store.insert("reward_events", rows as unknown as Record<string, unknown>[]), undefined);
 }
 
@@ -43,8 +43,10 @@ async function settle(store: Store, pick: (c: RewardEvent) => boolean, rule: Rew
 }
 
 /** A person rejected (dismissed) a proposal, or undid an Autopilot approval: −1 for every strategy it chose. */
-export async function rewardDecision(store: Store, nudge: Pick<Nudge, "id">, decision: "approved" | "rejected" | "undone", actor: Pick<Employee, "name">, today: string) {
-  const rule = decisionReward(decision);
+/** A person's decision. The reason decides what it means for the strategy: only "Wrong recommendation" is −1;
+ *  anything else is recorded at 0 (it closes the choice, so a later result doesn't score a proposal nobody used). */
+export async function rewardDecision(store: Store, nudge: Pick<Nudge, "id">, decision: "approved" | "rejected" | "undone", actor: Pick<Employee, "name">, today: string, reason: RejectReason = "other") {
+  const rule = decisionReward(decision, reason);
   if (!rule) return 0;
   return settle(store, (c) => c.nudge_id === nudge.id, rule, today, actor.name);
 }
@@ -109,6 +111,8 @@ export async function rewardDraftRejected(store: Store, draftId: string, actor: 
 }
 
 // ------------------------------------------------------------------ the panel ("How the agents learn") + proposal lines
+export const BANDIT_NOTE = "A multi-armed bandit: it learns which strategy works on average. Learning per joiner type (contextual) is the next step.";
+
 export async function learningPanel(input: { actorId: string }, store: Store = getStore()) {
   const people = await store.all<Employee>("employees");
   const actor = people.find((e) => e.id === input.actorId);
@@ -122,13 +126,17 @@ export async function learningPanel(input: { actorId: string }, store: Store = g
   const byNudge: Record<string, string[]> = {};
   for (const c of choices.sort((a, b) => DECISION_ORDER.indexOf(a.decision) - DECISION_ORDER.indexOf(b.decision))) {
     const s = stats[c.decision].arms.find((a) => a.arm === c.arm)!;
-    (byNudge[c.nudge_id!] ??= []).push(choiceLine({ arm: c.arm, rate: s.rate, n: s.n, how: c.rule === "default" ? "default" : "thompson" }));
+    const how = c.rule === "default" ? "default" : c.rule === "best" ? "best" : "thompson";
+    (byNudge[c.nudge_id!] ??= []).push(choiceLine({ arm: c.arm, rate: s.rate, n: s.n, how, alternatives: how === "best" ? alternativesOf(stats[c.decision], c.arm) : undefined }));
   }
   const live = events.filter((e) => e.kind === "reward");
   return {
     label: "Fictional earlier cohort (demo data)",
     minCases: MIN_CASES,
     earlyLabel: EARLY_SIGNAL,
+    noExperiment: NO_EXPERIMENT,
+    countsNote: COUNTS_NOTE,
+    banditNote: BANDIT_NOTE,
     decisions: DECISION_ORDER.map((id) => {
       const s = stats[id];
       const made = choices.filter((c) => c.decision === id);
@@ -136,12 +144,14 @@ export async function learningPanel(input: { actorId: string }, store: Store = g
         ...s,
         favouriteLabel: ARM_LABEL[s.favourite],
         arms: s.arms.map((a) => ({ ...a, label: ARM_LABEL[a.arm] })),
+        explore: EXPLORE[id],
         chosen: made.length,
         exploring: made.filter((c) => c.arm !== s.favourite).length,
       };
     }),
     byNudge,
     recent: actor.role === "hr" ? live.slice(-8).reverse().map((e) => ({ decision: e.decision, arm: ARM_LABEL[e.arm], reward: e.reward, reason: e.reason, on: e.on_date })) : [],
-    liveUpdates: live.length,
+    // Only results that changed a score; a "no" for another reason is recorded (in recent) but not counted here.
+    liveUpdates: live.filter((e) => e.reward !== 0).length,
   };
 }

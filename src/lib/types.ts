@@ -223,6 +223,8 @@ export interface Nudge {
   decided_at: string | null;
   decided_on: string | null;
   dismiss_reason: string | null;
+  /** The one-click reason a person gave for saying no (src/lib/learning.ts REJECT_REASONS); null while undecided. */
+  reject_reason?: "wrong_recommendation" | "person_unavailable" | "policy_timing" | "already_handled" | "other" | null;
   /** Simulated date the proposal was made (time travel hides later ones). */
   created_on?: string | null;
   created_at: string;

@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Bookshelf } from "@/components/Bookshelf";
-import { BOOK_DESC, BOOK_DESC_MAX_WORDS, BOOKS, bookLabel, CORE_COUNT, contrast, nextBook, SHELF_CLOSED, shelfReducer, trapFocus, words, type ShelfState } from "./bookshelf";
+import { BOOK_DESC, BOOK_DESC_MAX_WORDS, BOOKS, bookLabel, CORE_COUNT, contrast, nextBook, SHELF_CLOSED, shelfReducer, spineText, trapFocus, words, type ShelfState } from "./bookshelf";
 import { INSIDE } from "./landingCopy";
 
 // The landing page's "What's inside" as a 3D bookshelf (src/components/Bookshelf.tsx), with the card grid kept as
@@ -63,12 +63,14 @@ describe("bookshelf: in-book descriptions", () => {
 
   it("are the agreed wording", () => {
     expect(BOOK_DESC.ai).toBe("Six agents: rules decide, AI writes and explains. Low-risk steps run on Autopilot; anything consequential waits for a person.");
-    expect(BOOK_DESC.hrms).toBe("A new hire in Keka, Darwinbox, greytHR or BambooHR sets up the plan, the AI pack and the meetings.");
-    expect(BOOK_DESC.learn).toBe("Every result is a +1 or −1. Agents favour what works, and people's rejections count too.");
+    expect(BOOK_DESC.hrms).toBe("Receives new hires from any HRMS; adapters for Keka, Darwinbox, greytHR and BambooHR set up the plan, the AI pack and the meetings.");
+    expect(BOOK_DESC.learn).toBe("Every result is a +1 or −1. Agents favour what works, and people's feedback counts.");
   });
 
   it("the short lines on the spine and cover keep the 6-word limit", () => {
-    for (const b of BOOKS) expect(words(b.body), b.key).toBeLessThanOrEqual(6);
+    // One exception: the HRMS book says exactly what it does (receives; adapters), pinned word for word.
+    for (const b of BOOKS.filter((x) => x.key !== "hrms")) expect(words(b.body), b.key).toBeLessThanOrEqual(6);
+    expect(BOOKS.find((x) => x.key === "hrms")!.body).toBe("Receives new hires from any HRMS; adapters for Keka, Darwinbox, greytHR and BambooHR.");
   });
 });
 
@@ -145,16 +147,38 @@ describe("bookshelf: reduced motion, phones, look and weight", () => {
     expect(shelfCss).toContain(".shelf-cover-slot { flex: none; scroll-snap-align: start; }");
   });
 
-  it("idle sway, hover / focus tilt, CSS 3D only — no 3D library, no gradients", () => {
+  it("idle sway, hover / focus lift, CSS only — no 3D library, no gradients", () => {
     expect(shelfCss).toContain("animation: shelf-sway 7s ease-in-out infinite");
-    expect(shelfCss).toMatch(/\.shelf-book:hover \.shelf-body, \.shelf-book:focus-visible \.shelf-body \{ transform: translateY\(-12px\) translateZ\(26px\) rotateY\(-24deg\); \}/);
-    expect(shelfCss).toContain("perspective: 1300px");
+    expect(shelfCss).toMatch(/\.shelf-book:hover \.shelf-body, \.shelf-book:focus-visible \.shelf-body \{ transform: translateY\(-14px\); \}/);
     expect(shelfSrc).not.toMatch(/from "(three|@react-three\/[a-z]+|gsap)"/);
     expect(shelfCss.slice(0, shelfCss.indexOf("@media (prefers-reduced-motion"))).not.toMatch(/gradient\(|backdrop-filter|blur\(/);
   });
 
-  it("spine text reads at 4.5:1 or better on every colour", () => {
-    for (const b of BOOKS) expect(contrast(b.spine.bg, b.spine.text), b.key).toBeGreaterThanOrEqual(4.5);
+  it("spine text reads at 4.5:1 or better on all 12 colours, picked from the spine (light on dark, dark on light)", () => {
+    expect(new Set(BOOKS.map((b) => b.spine.bg)).size).toBe(12);
+    for (const b of BOOKS) {
+      expect(contrast(b.spine.bg, b.spine.text), b.key).toBeGreaterThanOrEqual(4.5);
+      expect(b.spine.text, b.key).toBe(spineText(b.spine.bg));
+    }
+    expect(spineText("#1f5f5b")).toBe("#fbf8f2"); // dark teal → paper
+    expect(spineText("#d8c3a0")).toBe("#1c1b19"); // sand → ink
+  });
+  it("no pale strip on the spines: nothing drawn behind or across the titles", () => {
+    expect(shelfCss).not.toMatch(/\.shelf-spine::(before|after)/);
+    expect(shelfCss).not.toMatch(/\.shelf-title \{[^}]*background/);
+  });
+  it("tops and sides: one fixed oblique view, attached to the spine's edges, the same at every height", () => {
+    // Fixed depth; no perspective (which shifted each book's top by its place on the shelf) and no 3D rotation.
+    expect(shelfCss).toContain("--d: 12px;");
+    expect(shelfCss.slice(0, shelfCss.indexOf(".shelf-plank"))).not.toMatch(/perspective|preserve-3d|rotateX|rotateY/);
+    const rule = (sel: string) => shelfCss.match(new RegExp(`\\${sel} \\{([^}]*)\\}`))![1];
+    // The top's bottom edge is the spine's top edge; it leans right by exactly its depth.
+    expect(rule(".shelf-top")).toMatch(/bottom: calc\(100% - 2px\); width: 100%; height: var\(--d\);[\s\S]*transform-origin: 0 100%; transform: skewX\(-45deg\);/);
+    // The side's left edge is the spine's right edge; it rises by exactly its depth, so the two meet at the corner.
+    expect(rule(".shelf-side")).toMatch(/top: 0; left: calc\(100% - 2px\); width: var\(--d\); height: 100%;[\s\S]*transform-origin: 0 0; transform: skewY\(-45deg\);/);
+    // Sizes come from the book, never from a height-dependent value.
+    expect(rule(".shelf-top")).not.toContain("--h");
+    expect(rule(".shelf-side")).not.toContain("--h");
   });
 
   it("pictures load only when a book opens (none in the closed shelf)", () => {
@@ -169,7 +193,10 @@ describe("bookshelf: core first, then “More”", () => {
     const shelf = html.slice(html.indexOf('class="shelf-row"'), html.indexOf('class="shelf-plank"'));
     const before = shelf.slice(0, shelf.indexOf("data-shelf-more"));
     expect([...before.matchAll(/data-book="([a-z]+)"/g)].map((m) => m[1])).toEqual(BOOKS.slice(0, CORE_COUNT).map((b) => b.key));
-    expect(CORE_COUNT).toBe(5);
-    expect(shelf).toMatch(/data-shelf-more="true"><span>More<\/span><\/li>/);
+    expect(CORE_COUNT).toBe(7);
+    // A bookend standing on the shelf, "More" above it (no longer a tag on the plank's edge).
+    expect(shelf).toMatch(/data-shelf-more="true"><span class="shelf-more-label">More<\/span><span class="shelf-bookend" aria-hidden="true"><\/span><\/li>/);
+    expect(shelfCss).toMatch(/\.shelf-divider \{[^}]*justify-content: flex-end;/);
+    expect(shelfCss).not.toMatch(/\.shelf-divider span \{[^}]*bottom: -/);
   });
 });

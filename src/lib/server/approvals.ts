@@ -15,6 +15,7 @@ import { noticeFor, rescheduleApprover } from "@/lib/agents/meetings";
 import { meetingsAsOf, nextFreeSlot, slotLabel, slotProblem, withPending } from "@/lib/meetings";
 import type { Employee, Meeting, Nudge, Task } from "@/lib/types";
 import { ActionError, afterTaskChange, atomically, eventRow } from "./actions";
+import type { RejectReason } from "@/lib/learning";
 import { rewardDecision } from "./learning";
 import { getStore, StoreConflict, type EventRow, type Store } from "./store";
 
@@ -160,7 +161,7 @@ export async function approveNudge(input: { actorId: string; nudgeId: string; te
  * transaction, only if it is still as Autopilot left it. Nothing was really sent (demo), so nothing is recalled.
  * Autopilot never approves it again (src/lib/server/autopilot.ts looks for this event).
  */
-export async function undoAutoApproval(input: { actorId: string; nudgeId: string; source?: string }, store: Store = getStore()) {
+export async function undoAutoApproval(input: { actorId: string; nudgeId: string; rejectReason?: RejectReason; source?: string }, store: Store = getStore()) {
   const [nudges] = await Promise.all([store.all<Nudge>("nudges")]);
   const found = nudges.find((n) => n.id === input.nudgeId);
   if (!found || found.decided_by !== AUTOPILOT_ACTOR || found.status === "proposed" || found.status === "dismissed") throw new ActionError("Only an Autopilot approval can be undone here — refreshed", 409, true);
@@ -169,7 +170,8 @@ export async function undoAutoApproval(input: { actorId: string; nudgeId: string
   const event = eventRow({ actor: actor.id, action: "nudge.auto_approval_undone", entity: "nudge", entity_id: nudge.id, before: { status: nudge.status, decided_by: AUTOPILOT_ACTOR }, after: { status: "proposed", kind: nudge.kind, employee_id: joiner.id }, source: input.source }, today);
   const patch = { status: "proposed", decided_by: null, decided_at: null, decided_on: null, updated_at: now };
   await atomically(() => store.decideNudge({ nudgeId: nudge.id, expected: nudge.status, patch, events: [event] }), DECIDED);
-  await rewardDecision(store, nudge, "undone", actor, today);
+  // Outcome learning: an undo is neutral unless the person says the recommendation itself was wrong.
+  await rewardDecision(store, nudge, "undone", actor, today, input.rejectReason ?? "other");
   return { id: nudge.id, status: "proposed" };
 }
 
@@ -180,22 +182,24 @@ export async function editNudge(input: { actorId: string; nudgeId: string; text:
   return { id: nudge.id };
 }
 
-export async function dismissNudge(input: { actorId: string; nudgeId: string; reason?: string; source?: string }, store: Store = getStore()) {
+export async function dismissNudge(input: { actorId: string; nudgeId: string; reason?: string; rejectReason?: RejectReason; source?: string }, store: Store = getStore()) {
   const { actor, nudge, today } = await context(store, input.actorId, input.nudgeId);
   const now = new Date().toISOString();
   const reason = input.reason?.trim() || null;
-  const event = eventRow({ actor: actor.id, action: "nudge.dismissed", entity: "nudge", entity_id: nudge.id, before: { status: "proposed" }, after: { status: "dismissed", reason }, source: input.source }, today);
-  const patch = { status: "dismissed", dismiss_reason: reason, decided_by: actor.id, decided_at: now, decided_on: today, updated_at: now };
+  // The one-click reason (defaults to "Other"): stored on the decision; only "Wrong recommendation" counts against the strategy.
+  const rejectReason: RejectReason = input.rejectReason ?? "other";
+  const event = eventRow({ actor: actor.id, action: "nudge.dismissed", entity: "nudge", entity_id: nudge.id, before: { status: "proposed" }, after: { status: "dismissed", reason, reject_reason: rejectReason }, source: input.source }, today);
+  const patch = { status: "dismissed", dismiss_reason: reason, reject_reason: rejectReason, decided_by: actor.id, decided_at: now, decided_on: today, updated_at: now };
   // A dismissed reschedule also clears the postpone request it came from (the meeting keeps its time).
   const change = nudge.kind === "reschedule" ? meetingChange(nudge) : null;
   const meeting = change ? (await store.all<Meeting>("meetings")).find((m) => m.id === change.meeting_id) : undefined;
   if (change && meeting?.request) {
     await atomically(() => store.decideReschedule({ nudgeId: nudge.id, expected: "proposed", patch, events: [event], meeting: { id: meeting.id, expected: change.from, patch: { request: null } } }), DECIDED);
-    await rewardDecision(store, nudge, "rejected", actor, today);
+    await rewardDecision(store, nudge, "rejected", actor, today, rejectReason);
     return { id: nudge.id, status: "dismissed" };
   }
-  await atomically(() => store.decideNudge({ nudgeId: nudge.id, expected: "proposed", patch: { status: "dismissed", dismiss_reason: reason, decided_by: actor.id, decided_at: now, decided_on: today, updated_at: now }, events: [event] }), DECIDED);
-  // Outcome learning: a person's rejection is negative feedback (−1) for the strategies this proposal chose.
-  await rewardDecision(store, nudge, "rejected", actor, today);
+  await atomically(() => store.decideNudge({ nudgeId: nudge.id, expected: "proposed", patch, events: [event] }), DECIDED);
+  // Outcome learning: −1 for the strategies this proposal chose only if the recommendation was wrong; else recorded at 0.
+  await rewardDecision(store, nudge, "rejected", actor, today, rejectReason);
   return { id: nudge.id, status: "dismissed" };
 }

@@ -1,17 +1,15 @@
 "use client";
 import * as Popover from "@radix-ui/react-popover";
 import { ArrowRight, BadgeCheck, BellRing, CalendarDays, Check, ChevronDown, Radio, RotateCcw } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { TOAST_MS, useData, type Toast } from "@/lib/client/data";
 import { dashboardFor, useEmbed } from "@/lib/client/identity";
-import { buildControlRoom } from "@/lib/controlRoom";
 import { DEMO_TODAY } from "@/data/constants";
 import { formatDate } from "@/lib/dates";
 import { PREVIEW_NOTE } from "@/lib/preview";
-import type { Employee, Snapshot } from "@/lib/types";
-import { useLocalRunInFlight } from "@/lib/client/runInFlight";
+import type { Employee } from "@/lib/types";
 import { AssistantButton } from "./AssistantButton";
 import { MotionRoot } from "./Motion";
 import { QueueBadge } from "./QueueBadge";
@@ -27,10 +25,8 @@ const NAV = [
   { href: "/hr", label: "HR" },
   { href: "/demo", label: "Live demo" },
 ];
-const AI_ROOM = "/hr/ai";
-/** /hr/ai belongs to "AI Control Room", not to "HR". */
-const isActive = (pathname: string, href: string) =>
-  href === AI_ROOM ? pathname === AI_ROOM || pathname.startsWith(`${AI_ROOM}/`) : (pathname === href || pathname.startsWith(`${href}/`)) && !(href === "/hr" && pathname.startsWith(AI_ROOM));
+/** /hr/ai (the AI Control Room) is an HR page, so "HR" is the current item there. */
+const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 const navCls = (on: boolean) => `rounded-[8px] border-2 px-2 py-1 text-sm font-semibold transition-colors ${on ? "border-edge bg-accent-soft text-fg" : "border-transparent text-fg-2 hover:text-fg"}`;
 /** Same width as <main>, so the logo, the "On this page" rail and the page content share one left edge. */
 const CONTAINER = "max-w-7xl xl:max-w-[1480px]";
@@ -75,14 +71,11 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
           </Link>
           {!embed && (
             <nav className="hidden items-center gap-0.5 md:flex">
+              {/* The AI Control Room is not here: it lives in HR's sidebar (AI › AI Control Room), with its status dot. */}
               {NAV.map((n) => (
-                <span key={n.href} className="contents">
-                  <Link href={n.href} aria-current={isActive(pathname, n.href) ? "page" : undefined} className={navCls(isActive(pathname, n.href))}>
-                    {n.label}
-                  </Link>
-                  {/* HR only (an /hr page always resolves to an HR person, so it's known before the data loads). */}
-                  {n.href === "/hr" && (me ? me.role === "hr" : pathname.startsWith("/hr")) && <AiRoomLink snap={snap} me={me} active={isActive(pathname, AI_ROOM)} />}
-                </span>
+                <Link key={n.href} href={n.href} aria-current={isActive(pathname, n.href) ? "page" : undefined} className={navCls(isActive(pathname, n.href))}>
+                  {n.label}
+                </Link>
               ))}
             </nav>
           )}
@@ -140,7 +133,6 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
           )
         ) : sideNav ? (
           <div className={SIDEBAR_GRID}>
-            {/* The AI Control Room is a top-nav item; on phones (no top nav) it's the first link in the drawer. */}
             <Side snap={snap} me={me} />
             <RevealOnScroll selector="main [data-section]" version={pageKey} />
             <div className="min-w-0">{children}</div>
@@ -184,49 +176,6 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
       )}
     </div>
     </MotionRoot>
-  );
-}
-
-/** A tiny drawing of the core for the nav item (matches the Control Room's core). */
-function CoreIcon() {
-  return (
-    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5">
-      <circle cx="8" cy="8" r="6.25" />
-      <ellipse cx="8" cy="8" rx="6.25" ry="2.4" />
-      <circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-/** Top-nav "AI Control Room" (HR). One status dot in a fixed slot: teal and pulsing while an agent run is in progress,
- *  red when urgent items wait for a person (the same numbers as the Control Room). The state is in the link's name. */
-function AiRoomLink({ snap, me, active }: { snap: Snapshot | null; me: Employee | null; active: boolean }) {
-  const room = useMemo(() => (snap && me ? buildControlRoom(snap, me, [], Date.parse(`${snap.today}T12:00:00Z`)) : null), [snap, me]);
-  const local = useLocalRunInFlight();
-  const running = local || room?.run?.running === true;
-  const urgent = room?.waiting.urgent ?? 0;
-  const status = [running && "agents running", urgent > 0 && `${urgent} urgent`].filter(Boolean).join(", ");
-  return (
-    <Link
-      href={`${AI_ROOM}${me ? `?as=${me.id}` : ""}`}
-      aria-current={active ? "page" : undefined}
-      aria-label={status ? `AI Control Room, ${status}` : undefined}
-      title={status ? `AI Control Room — ${status}` : undefined}
-      className={`${navCls(active)} inline-flex items-center gap-1.5`}
-    >
-      <CoreIcon />
-      AI Control Room
-      <span className="relative flex h-2 w-2 shrink-0" aria-hidden data-ai-dot={running ? "running" : urgent ? "urgent" : "none"}>
-        {running ? (
-          <>
-            <span className="live-ping absolute inline-flex h-full w-full rounded-full bg-accent" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
-          </>
-        ) : urgent > 0 ? (
-          <span className="relative inline-flex h-2 w-2 rounded-full border border-edge bg-bad" />
-        ) : null}
-      </span>
-    </Link>
   );
 }
 

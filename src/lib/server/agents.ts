@@ -24,6 +24,8 @@ import { learningLine } from "@/lib/agents/exit";
 import { autopilotOn, runAutopilot } from "./autopilot";
 import { fillPacks } from "./prejoinPack";
 import { recordChoices, strategyStats, sweepIgnored } from "./learning";
+import { strategyLog, strategyLogText } from "@/lib/learning";
+import { formatDate } from "@/lib/dates";
 import { getLlm } from "./llm";
 import { getStore, loadSnapshot, StoreConflict, type Store } from "./store";
 import { recordAgentRun, recordAiCall, withAudit } from "./audit";
@@ -117,11 +119,13 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     joiner_ids: full ? undefined : opts.joinerIds,
   });
 
-  // Reserve one slot for the Insight line in full runs; the cap keeps start + lines + end ≤ MAX.
+  // Reserve one slot for the Insight line in full runs, and one for the probability log when new proposals choose a
+  // strategy; the cap keeps start + lines + end ≤ MAX.
+  const logs = plan.planned.some((p) => p.state === "new" && p.strategy?.length) ? 1 : 0;
   const body: Line[] = [...(opts.notes ?? []), { from: "coordinator", to: "risk", text: "Recompute health with the rules and report band changes." }, ...plan.lines.risk];
   if (plan.lines.journey.length) body.push({ from: "coordinator", to: "journey", text: "Some joiners hit the adaptive-journey triggers — propose plan changes." }, ...plan.lines.journey);
   body.push({ from: "coordinator", to: "nudge", text: "Check overdue work, missing feedback, milestones and pre-joining readiness." }, ...plan.lines.nudge);
-  const { kept, limited } = capLines(body, AGENT_RULES.MAX_MESSAGES, full ? 1 : 0);
+  const { kept, limited } = capLines(body, AGENT_RULES.MAX_MESSAGES, (full ? 1 : 0) + logs);
   for (const l of kept) await line(l, l.text.startsWith("Message limit reached") ? { limit: true } : {});
 
   // ---- Triage agent: anonymous-question decisions since the last run. Batched into runs on purpose: a board line
@@ -220,8 +224,11 @@ async function doRun(opts: RunOptions, store: Store, llm: LlmProvider): Promise<
     const open = current.nudges.filter((n) => n.status === "proposed").length + created - closed;
     const duration_ms = Date.now() - t0;
     const bands = { ...(previousBands ?? {}), ...plan.bands };
+    // The probability log: every strategy chosen in this run, with the chance it had (HR's trace; stored with each choice too).
+    const log = strategyLog(chosen, current.today, now);
     const messages = [
       ...(insightMsg ? [message(insightMsg.from, insightMsg.to, insightMsg.content)] : []),
+      ...(log.length ? [message("coordinator", "coordinator", { type: "strategy_log", text: strategyLogText(log, formatDate(log[0].window_end)), entries: log, audience: "hr" })] : []),
       message("coordinator", "queue", {
         type: "run_end",
         text: `Done in ${(duration_ms / 1000).toFixed(1)} s: ${created} new, ${updated} updated, ${closed} closed${needDraft.length ? ` (${llmDrafts ? `${llmDrafts} worded by the LLM` : "template drafts — AI offline"})` : ""}.${autopilot ? " Autopilot is on: it approves low-risk reminders to joiners; everything else waits for a person." : " Nothing is sent until a person approves it."}`,

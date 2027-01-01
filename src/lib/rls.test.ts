@@ -240,6 +240,54 @@ describe("app_settings (Autopilot switch)", () => {
 
 // The rollback in docs/SECURITY.md › "Switching on real login" must really bring the demo's reads back — run the SQL
 // exactly as the document prints it, on a fresh database with the migration applied.
+// Migration 030: the reason a person gave for saying no (nudges.reject_reason) and the probability log
+// (reward_events.options / propensity / window_end) follow their tables' rules — readable by whoever may read the
+// proposal or the rewards, written only by the server (service role, through decide_nudge / _nudge_patch).
+describe("migration 030: rejection reasons and the probability log", () => {
+  beforeAll(async () => {
+    await db.exec(`
+      update nudges set status = 'dismissed', reject_reason = 'person_unavailable' where id in ('n_to_sneha', 'n_to_manager_about_sneha', 'n_to_aarav');
+      insert into reward_events (id, kind, decision, arm, joiner_id, reward, reason, on_date, options, propensity, window_end) values
+        ('ch_030', 'choice', 'reminder_tone', 'friendly', 'emp_sneha', 0, 'chosen', '2026-12-23', '[{"arm":"friendly","p":0.996},{"arm":"firm","p":0.004}]', 0.996, '2026-12-28');
+    `);
+  });
+  const reasons = async (who: keyof typeof UID) => (await as<{ id: string; reject_reason: string | null }>(who, "select id, reject_reason from nudges where reject_reason is not null order by id")).map((r) => `${r.id}:${r.reject_reason}`);
+
+  it("the reason is readable exactly where the proposal is: the joiner hers, the manager her joiners', HR all, the buddy none", async () => {
+    expect(await reasons("sneha")).toEqual(["n_to_sneha:person_unavailable"]);
+    expect(await reasons("ananya")).toEqual(["n_to_manager_about_sneha:person_unavailable", "n_to_sneha:person_unavailable"]);
+    expect(await reasons("rahul")).toEqual(["n_to_aarav:person_unavailable"]);
+    expect(await reasons("meera")).toEqual(["n_to_aarav:person_unavailable", "n_to_manager_about_sneha:person_unavailable", "n_to_sneha:person_unavailable"]);
+    expect(await reasons("pooja")).toEqual([]);
+    expect(await reasons("stranger")).toEqual([]);
+    await expect(as("anon", "select reject_reason from nudges")).rejects.toThrow(/permission denied/);
+  });
+  it("the probability log is HR-only, like the rewards", async () => {
+    const log = "select id, options, propensity, window_end from reward_events where kind = 'choice' and propensity is not null";
+    expect((await as<{ id: string; propensity: string }>("meera", log)).map((r) => [r.id, Number(r.propensity)])).toEqual([["ch_030", 0.996]]);
+    for (const who of ["sneha", "ananya", "pooja", "kavya", "stranger"] as const) expect(await as(who, log), who).toEqual([]);
+    await expect(as("anon", log)).rejects.toThrow(/permission denied/);
+  });
+  it("nobody writes either directly — not even HR; the server does (decide_nudge and _nudge_patch are service-role only)", async () => {
+    await expect(as("meera", "update nudges set reject_reason = 'wrong_recommendation' where id = 'n_to_sneha'")).rejects.toThrow(/permission denied/);
+    await expect(as("ananya", "update nudges set reject_reason = 'other' where id = 'n_to_manager_about_sneha'")).rejects.toThrow(/permission denied/);
+    await expect(as("meera", "update reward_events set propensity = 1 where id = 'ch_030'")).rejects.toThrow(/permission denied/);
+    await expect(as("meera", "insert into reward_events (id, kind, decision, arm, joiner_id, reward, reason, on_date, propensity) values ('x', 'choice', 'at_risk', 'buddy_checkin', 'emp_sneha', 0, 'r', '2026-12-23', 1)")).rejects.toThrow(/permission denied/);
+    for (const who of ["meera", "ananya", "sneha"] as const) {
+      await expect(as(who, "select decide_nudge('n_to_rohan', 'proposed', '{\"status\":\"dismissed\",\"reject_reason\":\"other\"}'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, null)"), who).rejects.toThrow(/permission denied/);
+      await expect(as(who, "select _nudge_patch('n_to_rohan', '{\"reject_reason\":\"other\"}'::jsonb)"), who).rejects.toThrow(/permission denied/);
+    }
+    expect((await db.query<{ r: string | null }>("select reject_reason r from nudges where id = 'n_to_rohan'")).rows[0].r).toBeNull();
+    // The server can: service_role holds execute on both (in Supabase it also bypasses RLS and owns the table grants;
+    // the harness plays the server as the owner role, as in the other tests).
+    const can = async (fn: string) => (await db.query<{ ok: boolean }>(`select has_function_privilege('service_role', '${fn}', 'execute') ok`)).rows[0].ok;
+    expect(await can("decide_nudge(text, text, jsonb, jsonb, jsonb, jsonb, text)")).toBe(true);
+    expect(await can("_nudge_patch(text, jsonb)")).toBe(true);
+    await db.query("select decide_nudge('n_to_rohan', 'proposed', '{\"status\":\"dismissed\",\"reject_reason\":\"already_handled\"}'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, null)");
+    expect((await db.query<{ r: string }>("select reject_reason r from nudges where id = 'n_to_rohan'")).rows[0].r).toBe("already_handled");
+  });
+});
+
 describe("rollback SQL from docs/SECURITY.md", () => {
   it("restores the demo's anon reads on every demo table, but never the auth_user_id column", async () => {
     const doc = readFileSync("docs/SECURITY.md", "utf8");
