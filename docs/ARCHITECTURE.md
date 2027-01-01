@@ -523,7 +523,7 @@ Status key: ✅ built.
 
 ## What I'd do with 2 more days
 
-1. **Roll out real login.** The code is built in [draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1) (Supabase Auth, per-role RLS keyed to `auth.uid()`; 1116 tests on the branch, 71 for RLS and 33 for auth). Not done: applying its migration to a staging copy, turning on the Google / Microsoft providers, checking Realtime under the new policies, then merging and deploying.
+1. **Roll out real login.** The code is built in [draft PR #1](https://github.com/AnupamMI/pravah-onboard/pull/1) (Supabase Auth, per-role RLS keyed to `auth.uid()`; 1118 tests on the branch, 71 for RLS and 33 for auth). Not done: applying its migration to a staging copy, turning on the Google / Microsoft providers, checking Realtime under the new policies, then merging and deploying.
 2. **A controlled test of adaptive vs a fixed onboarding plan:** half the joiners on today's adaptive plan, half on the fixed 22-step plan, compared on the same outcomes (time to go-live, Day-30/90 survey, 12-month retention), so the benefit is measured, not assumed.
 3. **Contextual learning by role and stage:** today's learning is a multi-armed bandit (which strategy works on average); next, learn per joiner type (role, department, journey stage), using the logged choice probabilities to evaluate it offline before it changes anything.
 4. **Real delivery** of approved nudges (Slack webhook / email) behind a feature flag, with delivery receipts in `events`.
