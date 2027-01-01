@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { AI_LIMITS } from "@/lib/aiUsage";
+import { addDays } from "@/lib/dates";
 import { anonKey, anonThrottle, takeUserQuota } from "@/lib/server/ai";
 import { freshMemory, memoryStore, type Store } from "@/lib/server/store";
 
@@ -40,7 +41,7 @@ describe("daily limits live in the database (atomic counter rows in ai_usage)", 
     const d = today();
     expect(anonKey("203.0.113.7", d)).toBe(anonKey("203.0.113.7", d));
     expect(anonKey("203.0.113.7", d)).not.toBe(anonKey("203.0.113.8", d));
-    expect(anonKey("203.0.113.7", d)).not.toBe(anonKey("203.0.113.7", "2027-01-01"));
+    expect(anonKey("203.0.113.7", d)).not.toBe(anonKey("203.0.113.7", addDays(d, 1))); // tomorrow, whatever today is
     expect(anonKey("203.0.113.7", d)).toMatch(/^anon:[0-9a-f]{16}$/);
   });
 
