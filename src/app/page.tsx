@@ -14,7 +14,7 @@ import { landingStats } from "@/lib/server/landingStats";
 
 const REPO = "https://github.com/AnupamMI/pravah-onboard";
 /** Walkthrough video (Google Drive). Empty string shows a disabled "coming soon" button instead. */
-const VIDEO_URL = "https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing";
+const VIDEO_URL = "https://drive.google.com/file/d/1H82GT6PQjP9e0sWyzuejgdFFmqMaRV4c/view?usp=sharing";
 /** Automated checks in the repo (keep in step with `npm test`). */
 const TEST_COUNT = 1033;
 /** "Pravah learns" shows live numbers (history + live reward events): rebuilt at most every 5 minutes. */

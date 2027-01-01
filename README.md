@@ -4,7 +4,7 @@
 
 AI-native 90-day onboarding, built for the AceVector challenge: three connected dashboards (New Joiner, Hiring Manager, HR) on one live database, plus a team of six agents: rules decide, AI writes and explains (a Coordinator plus Risk, Journey, Follow-up, Analyst and Helpdesk). They spot trouble early and **propose** what to do. **Rules decide the numbers, agents propose, people approve.** (HR can switch on **Autopilot** for low-risk reminders and welcome emails only; it's off by default.) All people and data are fictional.
 
-**Live:** https://pravah-onboard.vercel.app · three panes side by side: [/demo](https://pravah-onboard.vercel.app/demo) · no login, pick a person in the header · **Video:** [4 min walkthrough](https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing)
+**Live:** https://pravah-onboard.vercel.app · three panes side by side: [/demo](https://pravah-onboard.vercel.app/demo) · no login, pick a person in the header · **Video:** [5 min walkthrough](https://drive.google.com/file/d/1H82GT6PQjP9e0sWyzuejgdFFmqMaRV4c/view?usp=sharing)
 
 **2-minute tour** — what makes Pravah different: *Pravah learns*, *a tick isn't proof*, *spots problems early, a person approves*.
 1. Open [/demo](https://pravah-onboard.vercel.app/demo): the joiner pane is **Sneha** (Day 31, falling behind), next to her manager Ananya and HR.
