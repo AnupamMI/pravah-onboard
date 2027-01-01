@@ -49,11 +49,13 @@ describe("rewards come from results", () => {
     expect(pulseReward(3, 3)).toBeNull();
     expect([REWARD.pulse_up, REWARD.pulse_down, REWARD.meeting_happened]).toEqual([1, -1, 1]);
   });
-  it("a person's rejection or undo is −1; an approval waits for the result", () => {
-    expect(decisionReward("rejected")).toBe("rejected");
+  it("a person's no is −1 only for a wrong recommendation; an undo is neutral; an approval waits for the result", () => {
+    expect(decisionReward("rejected")).toBe("rejected_other");
+    expect(decisionReward("rejected", "wrong_recommendation")).toBe("rejected_wrong");
     expect(decisionReward("undone")).toBe("undone");
+    expect(decisionReward("undone", "wrong_recommendation")).toBe("undone_wrong");
     expect(decisionReward("approved")).toBeNull();
-    expect([REWARD.rejected, REWARD.undone]).toEqual([-1, -1]);
+    expect([REWARD.rejected_wrong, REWARD.rejected_other, REWARD.undone, REWARD.undone_wrong]).toEqual([-1, 0, 0, -1]);
   });
 });
 
@@ -155,12 +157,12 @@ describe("live reward events", () => {
     await runAgents({ trigger: "demo_reset", actorId: "system" }, store, OFFLINE);
   });
   const nudge = async (reason: string, emp = "emp_sneha") => (await store.all<Nudge>("nudges")).find((n) => n.reason === reason && n.employee_id === emp)!;
-  it("a person's rejection = −1 for each strategy the proposal chose", async () => {
+  it("a person's “wrong recommendation” = −1 for each strategy the proposal chose", async () => {
     const n = await nudge("overdue:emp_neha", "emp_priya");
-    await dismissNudge({ actorId: "emp_neha", nudgeId: n.id, reason: "Already on it" }, store);
+    await dismissNudge({ actorId: "emp_neha", nudgeId: n.id, reason: "Already on it", rejectReason: "wrong_recommendation" }, store);
     const rw = (await events()).filter((e) => e.kind === "reward" && e.nudge_id === n.id);
-    expect(rw.map((e) => [e.decision, e.arm, e.reward, e.rule]).sort()).toEqual([["reminder_time", "morning", -1, "rejected"], ["reminder_tone", "friendly", -1, "rejected"]]);
-    expect(rw[0].reason).toMatch(/rejected the proposal \(Neha Kapoor\)/);
+    expect(rw.map((e) => [e.decision, e.arm, e.reward, e.rule]).sort()).toEqual([["reminder_time", "morning", -1, "rejected_wrong"], ["reminder_tone", "friendly", -1, "rejected_wrong"]]);
+    expect(rw[0].reason).toMatch(/said no: wrong recommendation \(Neha Kapoor\)/);
     expect((await strategyStats(store)).reminder_tone.arms.find((a) => a.arm === "friendly")!.live).toBe(1);
   });
   it("the check-in the plan change added, done within 3 working days = +1 (one reward per choice)", async () => {

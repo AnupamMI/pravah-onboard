@@ -3,7 +3,7 @@
 [← README](../README.md) · [Architecture & features](ARCHITECTURE.md) · [AI](AI.md) · [Testing](TESTING.md)
 
 ```bash
-npm test            # 989 Vitest tests, no network, no live database, no model calls
+npm test            # 1012 Vitest tests, no network, no live database, no model calls
 npm run lint        # ESLint, zero warnings (--max-warnings 0 in CI-style runs)
 npm run typecheck   # tsc --noEmit
 npm run build       # production build (next build); npm start serves it — used for the load test and Lighthouse

@@ -13,6 +13,7 @@
 // with their success rates, so a person can choose another.
 import { PAST_CASES } from "@/data/pastStrategies";
 import { addDays } from "./dates";
+import type { RejectReason } from "./rejectReasons";
 
 const LEARN_SEED = 20261231;
 export const MIN_CASES = 10;
@@ -45,8 +46,19 @@ export const ARM_LABEL: Record<string, string> = {
 export const FIRM_LINE = " This is now holding up the plan, so please treat it as a priority.";
 
 // ------------------------------------------------------------------ rewards (results, not just completion)
-export type RewardRule = "done_in_time" | "done_late" | "ignored" | "pulse_up" | "pulse_down" | "meeting_happened" | "rejected" | "undone";
-export const REWARD: Record<RewardRule, 1 | -1> = { done_in_time: 1, pulse_up: 1, meeting_happened: 1, done_late: -1, ignored: -1, pulse_down: -1, rejected: -1, undone: -1 };
+export { COUNTS_NOTE, REJECT_REASON_IDS, REJECT_REASONS, type RejectReason } from "./rejectReasons";
+
+export type RewardRule =
+  | "done_in_time" | "done_late" | "ignored" | "pulse_up" | "pulse_down" | "meeting_happened"
+  | "rejected" // a person rewrote a welcome-email draft (pre-joining pack)
+  | "rejected_wrong" | "rejected_unavailable" | "rejected_policy" | "rejected_handled" | "rejected_other"
+  | "undone" | "undone_wrong";
+/** +1 worked, −1 didn't, 0 recorded but not counted (the reason says it wasn't the strategy's fault). */
+export const REWARD: Record<RewardRule, 1 | 0 | -1> = {
+  done_in_time: 1, pulse_up: 1, meeting_happened: 1, done_late: -1, ignored: -1, pulse_down: -1, rejected: -1,
+  rejected_wrong: -1, rejected_unavailable: 0, rejected_policy: 0, rejected_handled: 0, rejected_other: 0,
+  undone: 0, undone_wrong: -1,
+};
 export const REWARD_TEXT: Record<RewardRule, string> = {
   done_in_time: "done within 3 working days",
   done_late: "done only after 3 working days",
@@ -54,9 +66,16 @@ export const REWARD_TEXT: Record<RewardRule, string> = {
   pulse_up: "the next pulse went up",
   pulse_down: "the next pulse went down",
   meeting_happened: "the meeting happened",
-  rejected: "a person rejected the proposal",
-  undone: "a person undid the proposal",
+  rejected: "a person rewrote the draft",
+  rejected_wrong: "a person said no: wrong recommendation",
+  rejected_unavailable: "a person said no: person unavailable (not counted)",
+  rejected_policy: "a person said no: policy / timing (not counted)",
+  rejected_handled: "a person said no: already handled (not counted)",
+  rejected_other: "a person said no: other reason (neutral)",
+  undone: "a person undid it (neutral)",
+  undone_wrong: "a person undid it: wrong recommendation",
 };
+const REJECT_RULE: Record<RejectReason, RewardRule> = { wrong_recommendation: "rejected_wrong", person_unavailable: "rejected_unavailable", policy_timing: "rejected_policy", already_handled: "rejected_handled", other: "rejected_other" };
 
 /** Weekdays after `from` up to and including `to` (Sat/Sun don't count). */
 export function workingDaysBetween(from: string, to: string): number {
@@ -73,8 +92,23 @@ export const taskReward = (proposedOn: string, doneOn: string): RewardRule => (w
 export const pendingReward = (proposedOn: string, today: string): RewardRule | null => (workingDaysBetween(proposedOn, today) > REWARD_DAYS ? "ignored" : null);
 /** The next pulse vs the one before: up +1, down −1, the same 0 (no event). */
 export const pulseReward = (before: number, after: number): RewardRule | null => (after > before ? "pulse_up" : after < before ? "pulse_down" : null);
-/** A person's decision on the proposal: a rejection or an undo is −1; an approval waits for the result (0). */
-export const decisionReward = (d: "approved" | "rejected" | "undone"): RewardRule | null => (d === "rejected" ? "rejected" : d === "undone" ? "undone" : null);
+/** A person's decision on the proposal, by their reason: only "Wrong recommendation" is −1 (a rejection or an undo);
+ *  other reasons are recorded at 0; an approval waits for the result. */
+export const decisionReward = (d: "approved" | "rejected" | "undone", reason: RejectReason = "other"): RewardRule | null =>
+  d === "rejected" ? REJECT_RULE[reason] : d === "undone" ? (reason === "wrong_recommendation" ? "undone_wrong" : "undone") : null;
+
+/** `n` working days after `from` (Sat/Sun skipped): the end of a choice's outcome window. */
+function addWorkingDays(from: string, n: number): string {
+  let d = from;
+  for (let left = n; left > 0; ) {
+    d = addDays(d, 1);
+    const wd = new Date(`${d}T00:00:00Z`).getUTCDay();
+    if (wd !== 0 && wd !== 6) left--;
+  }
+  return d;
+}
+/** When a choice made on `on` is scored at the latest: after REWARD_DAYS working days it counts as ignored. */
+export const outcomeWindow = (on: string) => addWorkingDays(on, REWARD_DAYS);
 
 // ------------------------------------------------------------------ stats
 export interface Case {
@@ -158,6 +192,10 @@ export interface Choice {
   draws: Record<string, number>;
   /** For "best": the other strategies, best first, so a person can choose one instead. */
   alternatives?: Alternative[];
+  /** The chance this strategy had of being chosen (Thompson sampling), and every strategy's chance: logged so the
+   *  policy can be evaluated offline later (inverse propensity scoring). 1 when nothing was left to chance. */
+  propensity: number;
+  options: { arm: string; p: number }[];
 }
 export type Alternative = { arm: string; rate: number; n: number };
 
@@ -166,19 +204,47 @@ export const alternativesOf = (s: DecisionStats, arm: string): Alternative[] =>
   s.arms.filter((a) => a.arm !== arm).sort((a, b) => b.rate - a.rate || b.n - a.n).map((a) => ({ arm: a.arm, rate: a.rate, n: a.n }));
 const altText = (alts: Alternative[]) => alts.map((a) => `${ARM_LABEL[a.arm]} ${a.rate}% (${a.n} cases)`).join(", ");
 
+/** Thompson sampling's chance of choosing each strategy: P(its Beta(1 + plus, 1 + minus) draw is the highest),
+ *  integrated numerically on a fine grid (exact to ~0.001; no randomness, so a run and its log agree). */
+export function thompsonProbabilities(arms: { arm: string; plus: number; minus: number }[], steps = 2000): Record<string, number> {
+  const xs = Array.from({ length: steps }, (_, i) => (i + 0.5) / steps);
+  const curves = arms.map((a) => {
+    const logPdf = xs.map((x) => a.plus * Math.log(x) + a.minus * Math.log(1 - x));
+    const top = Math.max(...logPdf);
+    const pdf = logPdf.map((l) => Math.exp(l - top));
+    const sum = pdf.reduce((m, v) => m + v, 0);
+    const dens = pdf.map((v) => v / sum);
+    let acc = 0;
+    const cdf = dens.map((v) => (acc += v) - v / 2);
+    return { arm: a.arm, dens, cdf };
+  });
+  const out: Record<string, number> = {};
+  for (const c of curves) {
+    let p = 0;
+    for (let i = 0; i < steps; i++) p += c.dens[i] * curves.reduce((m, o) => (o === c ? m : m * o.cdf[i]), 1);
+    out[c.arm] = p;
+  }
+  // Six decimals; a sampled strategy always keeps some chance (never exactly 0 or 1), so the log stays usable for
+  // inverse propensity scoring.
+  const total = Object.values(out).reduce((m, v) => m + v, 0);
+  for (const k of Object.keys(out)) out[k] = Math.min(1 - 1e-6, Math.max(1e-6, Math.round((out[k] / total) * 1e6) / 1e6));
+  return out;
+}
+const certain = (s: DecisionStats, arm: string) => s.arms.map((a) => ({ arm: a.arm, p: a.arm === arm ? 1 : 0 }));
+
 /** Choose a strategy for one situation (`key`: e.g. the proposal key). Same stats + key + seed → same choice. */
 export function chooseStrategy(decision: DecisionId, key: string, stats: Record<DecisionId, DecisionStats>, seed: number = LEARN_SEED): Choice {
   const s = stats[decision];
   const at = (arm: string) => s.arms.find((a) => a.arm === arm)!;
   if (s.early) {
     const a = at(s.default);
-    return { decision, arm: s.default, how: "default", exploring: false, rate: a.rate, n: a.n, draws: {}, why: `${EARLY_SIGNAL}: fewer than ${MIN_CASES} cases for a strategy, so the default (${ARM_LABEL[s.default]}).` };
+    return { decision, arm: s.default, how: "default", exploring: false, rate: a.rate, n: a.n, draws: {}, propensity: 1, options: certain(s, s.default), why: `${EARLY_SIGNAL}: fewer than ${MIN_CASES} cases for a strategy, so the default (${ARM_LABEL[s.default]}).` };
   }
   if (!EXPLORE[decision]) {
     // No random exploration here: the best strategy so far, and the others for a person to choose from.
     const a = at(s.favourite);
     const alternatives = alternativesOf(s, s.favourite);
-    return { decision, arm: s.favourite, how: "best", exploring: false, rate: a.rate, n: a.n, draws: {}, alternatives, why: `${NO_EXPERIMENT}: the best strategy so far, ${ARM_LABEL[s.favourite]} (${a.rate}% across ${a.n} cases). Other options: ${altText(alternatives)}.` };
+    return { decision, arm: s.favourite, how: "best", exploring: false, rate: a.rate, n: a.n, draws: {}, alternatives, propensity: 1, options: certain(s, s.favourite), why: `${NO_EXPERIMENT}: the best strategy so far, ${ARM_LABEL[s.favourite]} (${a.rate}% across ${a.n} cases). Other options: ${altText(alternatives)}.` };
   }
   const r = seededRng(hash(`${seed}|${decision}|${key}`));
   const draws: Record<string, number> = {};
@@ -186,6 +252,7 @@ export function chooseStrategy(decision: DecisionId, key: string, stats: Record<
   const arm = s.arms.map((a) => a.arm).sort((x, y) => draws[y] - draws[x])[0];
   const a = at(arm);
   const exploring = arm !== s.favourite;
+  const probs = thompsonProbabilities(s.arms);
   return {
     decision,
     arm,
@@ -194,6 +261,8 @@ export function chooseStrategy(decision: DecisionId, key: string, stats: Record<
     rate: a.rate,
     n: a.n,
     draws,
+    propensity: probs[arm],
+    options: s.arms.map((x) => ({ arm: x.arm, p: probs[x.arm] })),
     why: `Thompson sampling: ${s.arms.map((x) => `${ARM_LABEL[x.arm]} ${x.plus}+/${x.minus}−`).join(", ")}; ${exploring ? `exploring ${ARM_LABEL[arm]} this time (favourite: ${ARM_LABEL[s.favourite]})` : `${ARM_LABEL[arm]} drew highest`}.`,
   };
 }
@@ -210,6 +279,37 @@ export function decisionsFor(p: { kind: string; reason: string }): DecisionId[] 
   return [];
 }
 
+// ------------------------------------------------------------------ the probability log (in the run trace)
+/** One strategy choice, as logged: the decision point, every strategy with its chance, the one chosen and its chance
+ *  (1 for the at-risk intervention, which never explores), when, and until when its result is watched. Logged so the
+ *  policy can be evaluated offline later (inverse propensity scoring). */
+export interface StrategyLogEntry {
+  decision: DecisionId;
+  options: { arm: string; p: number }[];
+  arm: string;
+  propensity: number;
+  at: string;
+  window_end: string;
+  joiner_id: string;
+  nudge_id: string;
+}
+const SHORT: Record<DecisionId, string> = { at_risk: "at-risk help", reminder_time: "send time", reminder_tone: "tone", welcome_email: "welcome email" };
+/** 100% only when nothing was left to chance; a sampled choice near-certain reads ">99.9%". */
+const pct = (p: number) => (p === 1 ? "100%" : p > 0.999 ? ">99.9%" : `${(Math.floor(p * 1000) / 10).toFixed(1)}%`);
+export function strategyLog(chosen: { nudge_id: string; joiner_id: string; strategy: Choice[] }[], today: string, at: string): StrategyLogEntry[] {
+  return chosen.flatMap((c) => c.strategy.map((s) => ({ decision: s.decision, options: s.options, arm: s.arm, propensity: s.propensity, at, window_end: outcomeWindow(today), joiner_id: c.joiner_id, nudge_id: c.nudge_id })));
+}
+/** The trace's one line: per decision point, each strategy chosen with its chance and how many times. No names. */
+export function strategyLogText(entries: StrategyLogEntry[], windowLabel: string): string {
+  const parts = DECISION_ORDER.flatMap((d) => {
+    const mine = entries.filter((e) => e.decision === d);
+    const byArm = new Map<string, { p: number; n: number }>();
+    for (const e of mine) byArm.set(e.arm, { p: e.propensity, n: (byArm.get(e.arm)?.n ?? 0) + 1 });
+    return [...byArm].map(([arm, v]) => `${SHORT[d]}: ${ARM_LABEL[arm]} ${pct(v.p)}${d === "at_risk" ? " (never explores)" : ""} ×${v.n}`);
+  });
+  return `Logged ${entries.length} choice${entries.length === 1 ? "" : "s"} with the chance each had of being picked, to check the approach offline later: ${parts.join("; ")}. Results are watched until ${windowLabel}.`;
+}
+
 /** A stored reward event (table reward_events). `kind` choice = the strategy chosen (reward 0 while pending). */
 export interface RewardEvent {
   id: string;
@@ -223,5 +323,10 @@ export interface RewardEvent {
   reason: string;
   on_date: string;
   created_at: string;
+  /** A choice's log: every strategy with its chance of being chosen, the chosen one's chance, and the last day of its
+   *  outcome window (null on rewards and on older rows). */
+  options?: { arm: string; p: number }[] | null;
+  propensity?: number | null;
+  window_end?: string | null;
 }
 export const liveCases = (events: Pick<RewardEvent, "kind" | "decision" | "arm" | "reward">[]): Case[] => events.filter((e) => e.kind === "reward" && e.reward !== 0).map((e) => ({ decision: e.decision, arm: e.arm, reward: e.reward, source: "live" }));

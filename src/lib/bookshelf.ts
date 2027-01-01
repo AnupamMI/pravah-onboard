@@ -18,8 +18,8 @@ export const BOOK_DESC: Record<Key, string> = {
   plan: "Your 22-step plan as a personal map: where you are, what's next, and what's waiting at Day 90.",
   pack: "AI writes the welcome email, manager brief, success measures and KRAs. The manager approves.",
   past: "Patterns from people who onboarded well guide mentors, learning and go-live, with sample sizes shown.",
-  learn: "Every result is a +1 or −1. Agents favour what works, and people's rejections count too.",
-  hrms: "A new hire in Keka, Darwinbox, greytHR or BambooHR sets up the plan, the AI pack and the meetings.",
+  learn: "Every result is a +1 or −1. Agents favour what works, and people's feedback counts.",
+  hrms: "Receives new hires from any HRMS; adapters for Keka, Darwinbox, greytHR and BambooHR set up the plan, the AI pack and the meetings.",
   brief: "Each person gets their day in one short brief: joiner, manager and HR.",
 };
 export const BOOK_DESC_MAX_WORDS = 25;

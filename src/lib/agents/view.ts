@@ -6,7 +6,7 @@ import type { InsightReport, Trigger } from "./types";
 import { closedByAgents } from "@/lib/autopilot";
 
 export interface MsgContent {
-  type: "run_start" | "line" | "insight_report" | "run_end";
+  type: "run_start" | "line" | "insight_report" | "strategy_log" | "run_end";
   text?: string;
   seq: number;
   joiner_ids?: string[];

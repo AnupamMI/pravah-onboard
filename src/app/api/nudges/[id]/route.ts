@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { runAgents } from "@/lib/server/agents";
 import { approveNudge, dismissNudge, editNudge, undoAutoApproval } from "@/lib/server/approvals";
+import { REJECT_REASON_IDS } from "@/lib/learning";
 import { handle, id, source } from "@/lib/server/http";
 
 export const maxDuration = 60;
@@ -9,9 +10,10 @@ export const maxDuration = 60;
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("approve"), actorId: id, text: z.string().min(1).max(1500).optional(), source }),
   z.object({ action: z.literal("edit"), actorId: id, text: z.string().min(1).max(1500), source }),
-  z.object({ action: z.literal("dismiss"), actorId: id, reason: z.string().max(300).optional(), source }),
-  // Undo an Autopilot approval (back to "proposed" for a person to decide).
-  z.object({ action: z.literal("undo_auto"), actorId: id, source }),
+  // rejectReason: the one-click reason (optional; "other" when missing). Only "wrong_recommendation" counts against the strategy.
+  z.object({ action: z.literal("dismiss"), actorId: id, reason: z.string().max(300).optional(), rejectReason: z.enum(REJECT_REASON_IDS).optional(), source }),
+  // Undo an Autopilot approval (back to "proposed" for a person to decide); neutral unless the reason is a wrong recommendation.
+  z.object({ action: z.literal("undo_auto"), actorId: id, rejectReason: z.enum(REJECT_REASON_IDS).optional(), source }),
 ]);
 
 export async function POST(req: Request, ctx: RouteContext<"/api/nudges/[id]">) {

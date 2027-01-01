@@ -17,7 +17,7 @@ const REPO = "https://github.com/AnupamMI/pravah-onboard";
 /** Walkthrough video (Google Drive). Empty string shows a disabled "coming soon" button instead. */
 const VIDEO_URL = "https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing";
 /** Automated checks in the repo (keep in step with `npm test`). */
-const TEST_COUNT = 989;
+const TEST_COUNT = 1012;
 /** "Pravah learns" shows live numbers (history + live reward events): rebuilt at most every 5 minutes. */
 export const revalidate = 300;
 

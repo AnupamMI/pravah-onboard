@@ -63,8 +63,8 @@ describe("bookshelf: in-book descriptions", () => {
 
   it("are the agreed wording", () => {
     expect(BOOK_DESC.ai).toBe("Six agents: rules decide, AI writes and explains. Low-risk steps run on Autopilot; anything consequential waits for a person.");
-    expect(BOOK_DESC.hrms).toBe("A new hire in Keka, Darwinbox, greytHR or BambooHR sets up the plan, the AI pack and the meetings.");
-    expect(BOOK_DESC.learn).toBe("Every result is a +1 or −1. Agents favour what works, and people's rejections count too.");
+    expect(BOOK_DESC.hrms).toBe("Receives new hires from any HRMS; adapters for Keka, Darwinbox, greytHR and BambooHR set up the plan, the AI pack and the meetings.");
+    expect(BOOK_DESC.learn).toBe("Every result is a +1 or −1. Agents favour what works, and people's feedback counts.");
   });
 
   it("the short lines on the spine and cover keep the 6-word limit", () => {

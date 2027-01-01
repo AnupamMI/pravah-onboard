@@ -15,6 +15,7 @@ import { useData } from "@/lib/client/data";
 import { setInFlight } from "@/lib/client/runInFlight";
 import { UNDO_MS } from "@/lib/client/deferred";
 import { formatDate } from "@/lib/dates";
+import { COUNTS_NOTE, REJECT_REASONS, rejectLabel, type RejectReason } from "@/lib/rejectReasons";
 import { EXIT_STATE_LABEL, exitOf, exitState } from "@/lib/exits";
 import type { Employee, Nudge, NudgeSignal, PlanChange, Snapshot } from "@/lib/types";
 import { GlidePill, ProgressButton } from "./Motion";
@@ -494,11 +495,12 @@ function DecidedRow({ n, snap, me, now }: { n: Nudge; snap: Snapshot; me: Employ
   const auto = isAutoApproved(n);
   const who = auto ? AUTOPILOT_NAME : (snap.employees.find((e) => e.id === n.decided_by)?.name ?? n.decided_by);
   // Undo an Autopilot approval: back to "Waiting" for a person (nothing was really sent — demo).
-  const undoAuto = async () => {
+  const [asking, setAsking] = useState(false);
+  const undoAuto = async (rejectReason: RejectReason = "other") => {
     setBusy(true);
     setErr(null);
     try {
-      await post(`/api/nudges/${n.id}`, { action: "undo_auto", actorId: me.id });
+      await post(`/api/nudges/${n.id}`, { action: "undo_auto", actorId: me.id, rejectReason });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -516,13 +518,15 @@ function DecidedRow({ n, snap, me, now }: { n: Nudge; snap: Snapshot; me: Employ
       <span className="min-w-0 flex-1 truncate text-fg-2" title={n.summary}>{n.summary}</span>
       <span className="meta whitespace-nowrap">
         {who} · {n.decided_at ? ago(n.decided_at, now) : ""}
+        {n.reject_reason ? ` · ${rejectLabel(n.reject_reason)}` : ""}
         {n.dismiss_reason ? ` · “${n.dismiss_reason}”` : ""}
       </span>
-      {auto && (
-        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void undoAuto()} aria-label={`Undo Autopilot's approval: ${n.summary}`}>
+      {auto && !asking && (
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsking(true)} aria-label={`Undo Autopilot's approval: ${n.summary}`}>
           <Undo2 className="h-4 w-4" aria-hidden /> Undo
         </button>
       )}
+      {auto && asking && <ReasonChoice label="Why undo? One click" busy={busy} onPick={(r) => void undoAuto(r)} onCancel={() => setAsking(false)} doneLabel="Undo" />}
       {err && (
         <span className="w-full text-[14px] font-semibold text-bad" role="alert">
           {err}
@@ -598,6 +602,31 @@ function Changes({ changes, snap }: { changes: PlanChange[]; snap: Snapshot }) {
         ),
       )}
     </ul>
+  );
+}
+
+/** The one-click reason for a "no": each button decides at once. "Other" is what a plain "Not now" / "Undo" sends.
+ *  Only "Wrong recommendation" counts against the strategy the agents chose (src/lib/learning.ts). */
+function ReasonChoice({ label, busy, onPick, onCancel, doneLabel }: { label: string; busy: boolean; onPick: (r: RejectReason) => void; onCancel?: () => void; doneLabel?: string }) {
+  return (
+    <fieldset className="w-full" data-reject-reasons>
+      <legend className="label">{label}</legend>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        {REJECT_REASONS.map((r) => (
+          <button key={r.id} type="button" className="btn btn-sm" disabled={busy} onClick={() => onPick(r.id)} data-reason={r.id}>
+            {r.label}
+          </button>
+        ))}
+        {onCancel && (
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
+      <p className="meta mt-1">
+        {COUNTS_NOTE}.{doneLabel ? ` ${doneLabel} with no reason = Other.` : ""}
+      </p>
+    </fieldset>
   );
 }
 
@@ -744,8 +773,11 @@ function ProposalRow({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; m
           </div>
 
           {mode === "dismiss" && (
+            <ReasonChoice label="Why not? One click (optional)" busy={!!busy} onPick={(r) => act("dismiss", { rejectReason: r, ...(reason.trim() ? { reason } : {}) })} />
+          )}
+          {mode === "dismiss" && (
             <label className="block">
-              <span className="label">Why not now? (optional)</span>
+              <span className="label">A note (optional)</span>
               <input className="input mt-1 text-[14px]" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Already spoke to her today" maxLength={300} autoFocus />
             </label>
           )}
@@ -784,7 +816,7 @@ function ProposalRow({ n, snap, me, now, urgent }: { n: Nudge; snap: Snapshot; m
                 </>
               ) : (
                 <>
-                  <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => act("dismiss", reason.trim() ? { reason } : {})}>
+                  <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => act("dismiss", { rejectReason: "other", ...(reason.trim() ? { reason } : {}) })}>
                     {busy === "dismiss" ? <Loader2 className="spin h-4 w-4" aria-hidden /> : <X className="h-4 w-4" aria-hidden />} Not now
                   </button>
                   <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => setMode("view")}>
