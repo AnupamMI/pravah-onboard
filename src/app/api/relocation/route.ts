@@ -1,3 +1,4 @@
+import { requestActor } from "@/lib/server/auth/identity";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { runAgents } from "@/lib/server/agents";
@@ -11,7 +12,7 @@ export const maxDuration = 60;
 // The joiner's own pre-joining relocation answer and kit. Server only: nobody else reads where a joiner lives.
 export async function GET(req: Request) {
   try {
-    const result = await myRelocation(new URL(req.url).searchParams.get("actorId") ?? "");
+    const result = await myRelocation(await requestActor(req));
     return NextResponse.json({ ok: true, result }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     const status = e instanceof ActionError ? e.status : 500;

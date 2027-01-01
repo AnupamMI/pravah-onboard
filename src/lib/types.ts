@@ -32,6 +32,8 @@ export interface Employee {
   email: string; // fictional
   /** Added through the HR "Add new joiner" form (can be removed again between rehearsals). */
   demo_added?: boolean;
+  /** Real login (DEMO_MODE=false): the Supabase Auth user this person signs in as. Never sent to browsers. */
+  auth_user_id?: string | null;
 }
 
 export interface MatchRule {
@@ -338,6 +340,10 @@ export interface Snapshot {
   today: string;
   /** Set while this browser previews another date with the time slider: the shared (demo) date. Writes are off. */
   preview?: { clock: string } | null;
+  /** How the viewer was identified: "demo" (?as=, the person switcher) or "session" (real login, DEMO_MODE=false). */
+  auth?: "demo" | "session";
+  /** With real login: the signed-in person (the server's choice, never the URL's). */
+  viewer?: string | null;
   mode: "supabase" | "memory";
   employees: Employee[];
   templates: JourneyTemplate[];

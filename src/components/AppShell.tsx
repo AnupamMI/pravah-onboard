@@ -84,7 +84,7 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
             <LivePulse />
             {snap && me && <QueueBadge snap={snap} me={me} />}
             {snap && <DateChip today={snap.today} preview={snap.preview ?? null} me={me} />}
-            {snap && me && <RoleSwitcher me={me} people={snap.employees} />}
+            {snap && me && (snap.auth === "session" ? <SignOut me={me} /> : <RoleSwitcher me={me} people={snap.employees} />)}
             {/* Before the data: keep the queue badge, date chip and person switcher's space, so the header (and the
                 page under it) doesn't grow when they appear. */}
             {!snap && !embed && (
@@ -166,7 +166,7 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
             <span>
               Updates: <b className="font-semibold text-fg">{sync === "realtime" ? "Instant" : sync === "polling" ? "Every 2 seconds" : "connecting…"}</b>
             </span>
-            <span>The person switcher is a demo — no login. All people are fictional.</span>
+            <span>{snap?.auth === "session" ? "Signed in with your work account." : "The person switcher is a demo — no login."} All people are fictional.</span>
             <span>Demo data resets every night (around 3:30 AM IST).</span>
             {me && (
               <button type="button" className="font-semibold text-accent-text underline-offset-2 hover:underline" onClick={restartTour}>
@@ -185,6 +185,18 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
  * "View as" person switcher: a button that opens a menu of people (links, grouped by role) growing out of the
  * button. ↑/↓, Home/End move through the people; Esc closes and returns focus to the button. Same width as before.
  */
+/** Real login (DEMO_MODE=false): who you are (from the session) and Sign out — no person switcher. */
+function SignOut({ me }: { me: Employee }) {
+  return (
+    <form method="post" action="/auth/signout" className="flex items-center gap-2">
+      <span className="chip normal-case tracking-normal bg-raised">{me.name}</span>
+      <button type="submit" className="btn btn-sm">
+        Sign out
+      </button>
+    </form>
+  );
+}
+
 function RoleSwitcher({ me, people }: { me: Employee; people: Employee[] }) {
   const embed = useEmbed();
   const [open, setOpen] = useState(false);

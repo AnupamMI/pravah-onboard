@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ActionError } from "./actions";
 import { withAiContext } from "./audit";
+import { isDemoMode } from "@/lib/authMode";
+import { resolveActorId } from "./auth/identity";
 import { assertNotPreviewing } from "./preview";
 import { getStore } from "./store";
 
@@ -23,6 +25,8 @@ export async function handle<S extends z.ZodType>(req: Request, schema: S, fn: (
     return NextResponse.json({ error: "Invalid request", issues: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, { status: 400 });
   }
   try {
+    // Real login (DEMO_MODE=false): the acting person is the verified session's, whatever actorId the body claims.
+    if (!isDemoMode() && parsed.data && typeof parsed.data === "object" && "actorId" in parsed.data) (parsed.data as { actorId: string }).actorId = await resolveActorId(req, null);
     const read = typeof opts.read === "function" ? opts.read(parsed.data) : !!opts.read;
     if (!read) await assertNotPreviewing(req, getStore());
     // The caller's id is kept in memory for the AI audit to record their role (never the id itself).

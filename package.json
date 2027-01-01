@@ -30,6 +30,7 @@
     "@opentelemetry/sdk-trace-base": "^2.12.2",
     "@radix-ui/react-popover": "^1.4.1",
     "@radix-ui/react-tooltip": "^1.5.1",
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",

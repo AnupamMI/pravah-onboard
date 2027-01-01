@@ -213,6 +213,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refresh = useCallback(async () => {
+    // Sign-in pages (real login) have no data to show.
+    if (typeof window !== "undefined" && /^\/(login|auth)(\/|$)/.test(location.pathname)) return;
     try {
       // The first load usually comes from the request the HTML already started (statePrefetch.ts).
       const viewer = currentViewer();
@@ -225,6 +227,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       let text = await takePrefetchedState(viewer);
       if (text === null) {
         const res = await fetch(stateUrl(viewer), { cache: "no-store" });
+        // Real login: the session ended → sign in again, then come back here.
+        if (res.status === 401) {
+          const to = new URL("/login", location.origin);
+          to.searchParams.set("next", location.pathname + location.search);
+          location.assign(to); // a full load, so the page starts with fresh session cookies
+          return;
+        }
         if (!res.ok) throw new Error((await res.json()).error ?? res.statusText);
         text = await res.text();
       }

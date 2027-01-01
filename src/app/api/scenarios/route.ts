@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requestActor } from "@/lib/server/auth/identity";
 import { z } from "zod";
 import { ActionError } from "@/lib/server/actions";
 import { handle, id, source } from "@/lib/server/http";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 // HR › AI Control Room › Scenario bank. HR only (the page is also HR-only in src/proxy.ts). The bank holds the
 // correct answers, so nobody else gets it — joiners only ever see approved scenarios inside an attempt, without answers.
 export async function GET(req: Request) {
-  const actorId = new URL(req.url).searchParams.get("actorId") ?? "";
+  const actorId = await requestActor(req); // ?actorId= in demo mode; the signed-in person with real login
   try {
     return NextResponse.json({ ok: true, result: await scenarioBankForHr(actorId) }, { headers: { "cache-control": "no-store" } });
   } catch (e) {

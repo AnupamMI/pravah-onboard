@@ -11,12 +11,15 @@ const DEFAULT_AS: Record<"joiner" | "manager" | "hr", string> = DEFAULT_VIEWER;
 
 export function useIdentity(snap: Snapshot | null, page: "joiner" | "manager" | "hr"): Employee | null {
   const params = useSearchParams();
+  // Real login: the server says who you are (the verified session); ?as= means nothing.
+  const signedIn = snap?.auth === "session" ? (snap.employees.find((e) => e.id === snap.viewer) ?? null) : undefined;
   const wanted = params.get("as") ?? DEFAULT_AS[page];
   // Switching person refetches: /api/state sends each person only the activity events they may see.
   const { ensureViewer } = useData();
   useEffect(() => ensureViewer(), [wanted, ensureViewer]);
   // Buddies use the manager page in a slim "buddy" mode (their joiners, what they confirm).
   const allowed: Role[] = page === "hr" ? ["hr"] : page === "manager" ? ["manager", "buddy"] : ["joiner"];
+  if (signedIn !== undefined) return signedIn;
   const found = snap?.employees.find((e) => e.id === wanted && allowed.includes(e.role));
   return found ?? snap?.employees.find((e) => e.id === DEFAULT_AS[page]) ?? null;
 }

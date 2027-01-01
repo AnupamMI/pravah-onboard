@@ -147,7 +147,9 @@ describe("AI audit: HR only", () => {
 
   it("the page answers HTTP 403 with “Not allowed — HR only” for anyone but HR (no experimental flag)", async () => {
     const { proxy, config } = await import("@/proxy");
-    expect(config.matcher).toContain("/hr/ai");
+    // The proxy runs on /hr/ai (and, for real login, on every page); in demo mode it gates only /hr/ai.
+    expect(config.matcher.some((m) => new RegExp(`^${m.replace("/((?!", "/(?!(?:").replace(").*)", ")).*")}$`).test("/hr/ai"))).toBe(true);
+    expect((await proxy(new NextRequest("http://x/joiner?as=emp_sneha"))).headers.get("x-middleware-rewrite")).toBeNull();
     const at = async (as: string | null) => proxy(new NextRequest(`http://x/hr/ai${as ? `?as=${as}` : ""}`));
     for (const who of ["emp_ananya", "emp_sneha", "emp_nobody"]) {
       const res = await at(who);

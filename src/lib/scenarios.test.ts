@@ -265,7 +265,7 @@ describe("Scenario bank: HR review (HR only)", () => {
     const route = readFileSync("src/app/api/scenarios/route.ts", "utf8");
     expect(route).toContain("scenarioBankForHr(actorId)");
     expect(route).toContain("reviewScenario(b)");
-    expect(readFileSync("src/proxy.ts", "utf8")).toContain('matcher: ["/hr/ai"]');
+    expect(readFileSync("src/proxy.ts", "utf8")).toMatch(/const HR_ONLY = \/\^\\\/hr\\\/ai/);
   });
   it("approve / reject are recorded as a person's decision; edit is checked by the same rules and marked 'Edited by a person'", async () => {
     setBank(bankFor(["doc_pii"], "draft"));
