@@ -56,10 +56,11 @@ export function Bookshelf() {
             const Icon = INSIDE_ICON[b.key];
             return (
               <Fragment key={b.key}>
-                {/* The rest of the books stand after a gap, under "More" (arrow keys skip it: it has no button). */}
+                {/* The rest of the books stand after a bookend, under "More" (arrow keys skip it: it has no button). */}
                 {i === CORE_COUNT && (
                   <li className="shelf-divider" data-shelf-more>
-                    <span>{MORE_LABEL}</span>
+                    <span className="shelf-more-label">{MORE_LABEL}</span>
+                    <span className="shelf-bookend" aria-hidden />
                   </li>
                 )}
               <li className="shelf-slot" style={{ "--i": i } as React.CSSProperties}>

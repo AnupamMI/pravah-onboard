@@ -1273,49 +1273,56 @@ h1,
 
 
 /* ------------------------------------------------------------------ "What's inside" bookshelf (src/components/Bookshelf.tsx)
-   Each book is a box of three faces (spine, side, page tops) in CSS 3D, seen from a little above. Per frame only
-   transforms and opacity change. No gradients: flat colour, ink borders, hard shadows. */
-.bookshelf { --sh: 250px; --sw: clamp(46px, 5.6vw, 70px); --cw: 150px; }
+   Each book is a spine with two flat faces drawn in one fixed oblique view (seen from a little above and to the
+   right): the page tops above, the cover's side to the right, both --d deep and attached to the spine's edges, so
+   every book has the same offset whatever its height or place on the shelf. A book to the right covers its
+   neighbour's side, as on a real shelf. Per frame only transforms and opacity change. No gradients. */
+.bookshelf { --sh: 250px; --sw: clamp(46px, 5.6vw, 70px); --d: 12px; }
 .shelf-stage { position: relative; padding: 18px 8px 0; }
 .shelf-row {
   display: flex; align-items: flex-end; justify-content: center; gap: clamp(5px, 0.7vw, 10px);
-  height: calc(var(--sh) + 26px); perspective: 1300px; perspective-origin: 50% -8%;
+  height: calc(var(--sh) + 26px);
 }
-.shelf-slot { transform-style: preserve-3d; transform-origin: 50% 100%; animation: shelf-sway 7s ease-in-out infinite; animation-delay: calc(var(--i) * -0.61s); }
+.shelf-slot { transform-origin: 50% 100%; animation: shelf-sway 7s ease-in-out infinite; animation-delay: calc(var(--i) * -0.61s); }
 @keyframes shelf-sway { 0%, 100% { transform: rotateZ(-0.35deg); } 50% { transform: rotateZ(0.35deg); } }
-.shelf-book { display: block; width: var(--sw); height: calc(var(--sh) * var(--h)); padding: 0; border: 0; background: none; cursor: pointer; transform-style: preserve-3d; border-radius: 4px; }
-.shelf-body { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1); }
-.shelf-book:hover .shelf-body, .shelf-book:focus-visible .shelf-body { transform: translateY(-12px) translateZ(26px) rotateY(-24deg); }
+.shelf-book { display: block; width: var(--sw); height: calc(var(--sh) * var(--h)); padding: 0; border: 0; background: none; cursor: pointer; border-radius: 4px; }
+.shelf-body { position: relative; display: block; width: 100%; height: 100%; transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1); }
+.shelf-book:hover .shelf-body, .shelf-book:focus-visible .shelf-body { transform: translateY(-14px); }
 .shelf-book[data-open] .shelf-body { opacity: 0; transition: none; }
 .shelf-spine {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 4px 12px;
-  background: var(--spine); color: var(--spine-text); border: 2px solid var(--edge); border-radius: 4px 4px 2px 2px;
-  box-shadow: 3px 3px 0 var(--shadow-ink); backface-visibility: hidden;
+  position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 4px 12px;
+  background: var(--spine); color: var(--spine-text); border: 2px solid var(--edge); border-radius: 2px;
 }
-/* two thin bands across the spine, like a cloth binding */
-.shelf-spine::before, .shelf-spine::after { content: ""; position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid currentColor; opacity: 0.35; }
-.shelf-spine::before { top: 42px; }
-.shelf-spine::after { bottom: 9px; }
 .shelf-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 999px; border: 1.5px solid currentColor; }
 .shelf-title { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; font-size: clamp(12px, 1.05vw, 14px); line-height: 1.15; text-align: left; overflow: hidden; max-height: calc(100% - 52px); }
-.shelf-side {
-  position: absolute; top: 0; left: 100%; width: var(--cw); height: 100%; transform-origin: 0 50%; transform: rotateY(90deg);
-  background: var(--spine); border: 2px solid var(--edge); border-radius: 2px; filter: brightness(0.82);
-}
+/* The page tops: a parallelogram whose bottom edge is the spine's top edge (the borders overlap by 2px). */
 .shelf-top {
-  position: absolute; top: 0; left: 0; width: 100%; height: var(--cw); transform-origin: 50% 0; transform: rotateX(-90deg);
+  position: absolute; left: 0; bottom: calc(100% - 2px); width: 100%; height: var(--d);
+  transform-origin: 0 100%; transform: skewX(-45deg);
   background: var(--raised); border: 2px solid var(--edge);
+}
+/* The cover's side: a parallelogram whose left edge is the spine's right edge; it meets the top at its corner. */
+.shelf-side {
+  position: absolute; top: 0; left: calc(100% - 2px); width: var(--d); height: 100%;
+  transform-origin: 0 0; transform: skewY(-45deg);
+  background: var(--spine); border: 2px solid var(--edge); filter: brightness(0.78);
 }
 .shelf-book:focus-visible { outline: none; }
 .shelf-book:focus-visible .shelf-spine { outline: 3px solid var(--accent); outline-offset: 3px; }
 .shelf-plank { height: 20px; margin: 0 -8px; background: var(--accent); border: 2px solid var(--edge); border-radius: 4px; box-shadow: 0 5px 0 var(--shadow-ink); }
 
-/* "More": a gap on the shelf with the word painted on the plank below the rest of the books. */
-.shelf-divider { position: relative; align-self: stretch; width: clamp(14px, 2vw, 28px); }
-.shelf-divider span {
-  position: absolute; bottom: -22px; left: 50%; transform: translateX(-10%); white-space: nowrap; z-index: 1;
-  font-weight: 700; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg);
-  background: var(--surface); border: 2px solid var(--edge); border-radius: 6px; padding: 0 6px; line-height: 18px;
+/* "More": a bookend standing on the shelf between the core books and the rest, with the word above it. */
+.shelf-divider { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; align-self: stretch; padding: 0 clamp(4px, 0.8vw, 12px); }
+.shelf-more-label { font-weight: 700; font-size: 12px; line-height: 16px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-2); }
+/* An L-shaped metal bookend seen side-on: an upright plate and a foot on the plank. */
+.shelf-bookend { position: relative; display: block; width: 26px; height: 96px; }
+.shelf-bookend::before {
+  content: ""; position: absolute; left: 4px; bottom: 0; width: 8px; height: 100%;
+  background: var(--fg-2); border: 2px solid var(--edge); border-radius: 3px 3px 0 0;
+}
+.shelf-bookend::after {
+  content: ""; position: absolute; left: 0; bottom: 0; width: 26px; height: 8px;
+  background: var(--fg-2); border: 2px solid var(--edge); border-radius: 2px;
 }
 .shelf-cover-divider { flex: none; display: flex; align-items: center; scroll-snap-align: start; }
 .shelf-cover-divider span { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-2); }
