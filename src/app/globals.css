@@ -932,12 +932,36 @@ h1,
 }
 
 /* ------------------------------------------------------------------ landing › What makes Pravah different (src/components/Different.tsx) */
-/* The hero card: the same ink border and hard shadow as .card, a bigger shadow and a teal-soft face to lead the page.
-   Two illustrations on the right (above the text on phones is avoided: text first, pictures after). */
-.diff-hero {
+/* "What makes Pravah different" as a bento: one column on phones; from 768px the learning card full width with the
+   two cards side by side under it; from 1024px the learning card on the left (60%, spanning both rows) and the two
+   cards stacked on the right (40%), together as tall as it (the grid stretches them). */
+.diff-bento {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: 16px;
+}
+@media (min-width: 768px) {
+  .diff-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .diff-hero {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1024px) {
+  .diff-bento {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .diff-hero {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+}
+/* The learning card: the same ink border and hard shadow as .card, a bigger shadow and a teal-soft face to lead. */
+.diff-hero {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   border: 2px solid var(--edge);
   border-radius: 16px;
   background: var(--accent-soft);
@@ -946,52 +970,54 @@ h1,
 }
 @media (min-width: 640px) {
   .diff-hero {
-    padding: 28px;
+    padding: 24px;
   }
 }
-@media (min-width: 1024px) {
-  .diff-hero {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 32px;
-    padding: 32px;
-  }
-}
-.diff-art {
-  display: flex;
-  gap: 12px;
-}
+/* One small illustration, top right inside the card. */
 .diff-art-img {
-  width: 140px;
-  height: 140px;
+  flex: none;
+  width: 72px;
+  height: 72px;
   border-radius: 12px;
   background: var(--surface);
 }
 @media (min-width: 1024px) {
-  .diff-art {
-    flex-direction: column;
-  }
   .diff-art-img {
-    width: 176px;
-    height: 176px;
+    width: 96px;
+    height: 96px;
   }
 }
-.diff-stat {
-  border: 2px solid var(--edge);
-  border-radius: 12px;
-  background: var(--surface);
-  padding: 12px 14px;
-  box-shadow: 3px 3px 0 var(--shadow-ink);
-}
-.diff-chip {
+/* The live numbers: small pills, the number and a short label inline. */
+.diff-pill {
   display: inline-flex;
-  min-height: 36px;
-  align-items: center;
+  align-items: baseline;
+  gap: 6px;
   border: 2px solid var(--edge);
   border-radius: 999px;
   background: var(--surface);
   padding: 4px 12px;
-  font-size: 14px;
+  box-shadow: 2px 2px 0 var(--shadow-ink);
+}
+/* The two smaller cards: padding sized to what they hold. */
+.diff-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 2px solid var(--edge);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 16px 18px;
+  box-shadow: 4px 4px 0 var(--shadow-ink);
+}
+.diff-chip {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  border: 2px solid var(--edge);
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 3px 10px;
+  font-size: 12.5px;
   font-weight: 600;
   box-shadow: 2px 2px 0 var(--shadow-ink);
   transition: transform 120ms ease-out, box-shadow 120ms ease-out;
@@ -1311,21 +1337,6 @@ h1,
 .shelf-book:focus-visible .shelf-spine { outline: 3px solid var(--accent); outline-offset: 3px; }
 .shelf-plank { height: 20px; margin: 0 -8px; background: var(--accent); border: 2px solid var(--edge); border-radius: 4px; box-shadow: 0 5px 0 var(--shadow-ink); }
 
-/* "More": a bookend standing on the shelf between the core books and the rest, with the word above it. */
-.shelf-divider { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; align-self: stretch; padding: 0 clamp(4px, 0.8vw, 12px); }
-.shelf-more-label { font-weight: 700; font-size: 12px; line-height: 16px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-2); }
-/* An L-shaped metal bookend seen side-on: an upright plate and a foot on the plank. */
-.shelf-bookend { position: relative; display: block; width: 26px; height: 96px; }
-.shelf-bookend::before {
-  content: ""; position: absolute; left: 4px; bottom: 0; width: 8px; height: 100%;
-  background: var(--fg-2); border: 2px solid var(--edge); border-radius: 3px 3px 0 0;
-}
-.shelf-bookend::after {
-  content: ""; position: absolute; left: 0; bottom: 0; width: 26px; height: 8px;
-  background: var(--fg-2); border: 2px solid var(--edge); border-radius: 2px;
-}
-.shelf-cover-divider { flex: none; display: flex; align-items: center; scroll-snap-align: start; }
-.shelf-cover-divider span { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-2); }
 .shelf-carousel { display: none; }
 @media (max-width: 767px) {
   .shelf-stage { display: none; }

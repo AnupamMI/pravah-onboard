@@ -176,7 +176,7 @@ describe("landing page stays short", () => {
       L.ROLES_TITLE, L.START_TAG,
       ...L.ROLES.flatMap((r) => [r.label, r.who]),
       ...Object.values(L.HOTSPOT_COPY).flatMap((h) => [h.label, h.more]),
-      ...L.SCENARIOS.map((x) => x.title), ...L.INSIDE.map((t) => t.title), L.MORE_LABEL, ...L.TRUST,
+      ...L.SCENARIOS.map((x) => x.title), ...L.INSIDE.map((t) => t.title), ...L.TRUST,
     ];
     expect(over(lines, 8)).toEqual([]);
   });

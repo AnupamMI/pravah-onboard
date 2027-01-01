@@ -76,10 +76,10 @@ describe("story first", () => {
     expect(page.indexOf("<Different stats={stats} />")).toBeGreaterThan(0);
     expect(page.indexOf("<Different stats={stats} />")).toBeLessThan(page.indexOf('aria-labelledby="inside-title"'));
   });
-  it("the core books come first (learning among them); everything else is grouped under “More”", () => {
+  it("the core books come first (learning among them), then the rest — with no “More” heading in the card grid", () => {
     const groups = INSIDE.map((t) => t.group);
     expect(groups.indexOf("more")).toBe(groups.lastIndexOf("core") + 1);
     expect(INSIDE.filter((t) => t.group === "core").map((t) => t.key)).toEqual(["journey", "checks", "ai", "learn", "past", "plan", "pack"]);
-    expect(page).toContain("{MORE_LABEL}");
+    expect(page).not.toMatch(/MORE_LABEL|data-inside-more/);
   });
 });

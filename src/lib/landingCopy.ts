@@ -35,7 +35,7 @@ export const DIFF_TITLE = "What makes Pravah different";
 /** The standout card: learning first. Its three numbers come from the live learning data (src/lib/server/landingStats.ts). */
 export const LEARNS = {
   title: "Pravah learns",
-  body: "Every result is a +1 or −1. Pravah learns from joiners who onboarded well and learns which nudges work, from every result.",
+  body: "Every result is a +1 or −1, so Pravah learns which nudges work, starting from joiners who onboarded well.",
   powersLabel: "Powers:",
   powers: [
     { key: "mentors", label: "Mentors for role shadowing", href: "/manager?as=emp_ananya&section=my-joiners" },
@@ -46,16 +46,17 @@ export const LEARNS = {
   note: "Demo history is synthetic (allowed by the brief); real outcomes update it live.",
   link: { label: "See how the agents learn →", href: "/hr/ai?as=emp_meera#how-the-agents-learn" },
 } as const;
-/** The three live numbers on the card: a value, and what it means. */
+/** The three live numbers on the card, as small pills: a value and a short label. `title`: the longer meaning (hover
+ *  and screen readers). The case count stays on the strategy's pill: a rate never shows without its evidence. */
 export const learnStats = (s: { strategy: { label: string; rate: number; n: number }; pastJoiners: number; minCases: number }) => [
-  { key: "strategy", value: `${s.strategy.rate}%`, caption: `${s.strategy.label[0].toUpperCase()}${s.strategy.label.slice(1)} works for at-risk joiners (${s.strategy.n} cases)` },
-  { key: "past", value: String(s.pastJoiners), caption: "past joiners to learn from" },
-  { key: "guard", value: `${s.minCases}+`, caption: "cases before anything is acted on: small samples never are" },
+  { key: "strategy", value: `${s.strategy.rate}%`, caption: `${s.strategy.label} works (${s.strategy.n} cases)`, title: `${s.strategy.label[0].toUpperCase()}${s.strategy.label.slice(1)} works for ${s.strategy.rate}% of at-risk joiners (${s.strategy.n} cases)` },
+  { key: "past", value: String(s.pastJoiners), caption: "past joiners", title: `${s.pastJoiners} past joiners to learn from` },
+  { key: "guard", value: `${s.minCases}+`, caption: "cases before acting", title: `${s.minCases}+ cases before anything is acted on: small samples never are` },
 ];
 /** The two cards under it. */
 export const DIFF_CARDS = [
   { key: "proof", title: "A tick isn't proof", body: "Tasks count only with evidence: a check, scenarios, a sign-off.", link: { label: "See Sneha's POSH check →", href: "/joiner?as=emp_sneha#documents-and-learning" } },
-  { key: "fix", title: "Spots problems early, a person approves", body: "Missed a meeting? Falling behind? Agents notice, propose the fix and draft the message. One click to approve; Autopilot for low-risk steps.", link: { label: "Open the approval queue →", href: "/manager?as=emp_ananya&section=approvals" } },
+  { key: "fix", title: "Spots problems early, a person approves", body: "Agents spot slips and draft the fix; Autopilot for low-risk steps.", link: { label: "Open the approval queue →", href: "/manager?as=emp_ananya&section=approvals" } },
 ] as const;
 /** The loop: each result feeds the next calculation. */
 export const FLOW_LABEL = "How it runs, in a loop";
@@ -67,10 +68,10 @@ export const FLOW = [
 ] as const;
 
 export const INSIDE_TITLE = "What's inside";
-export const MORE_LABEL = "More";
 /** `art`: a small illustration on the right of the tile (public/landing/); without one the icon shows. `alt`: what the
- *  illustration shows, for the newer tiles; the original six are decorative (alt=""). `group`: the core books first
- *  (the ideas that make Pravah different — learning included — and the plan they run on), then the rest under "More". */
+ *  illustration shows, for the newer tiles; the original six are decorative (alt=""). `group`: the order — the core
+ *  books first (the ideas that make Pravah different — learning included — and the plan they run on), then the rest,
+ *  all on one shelf with no divider. */
 export const INSIDE = [
   { key: "journey", group: "core", href: "/joiner?as=emp_sneha#your-90-day-journey", art: "/landing/tile-journey.webp", title: "90-day journey", body: "Every step up to Day 90." },
   { key: "checks", group: "core", href: "/joiner?as=emp_sneha#documents-and-learning", art: "/landing/tile-checks.webp", title: "Knowledge checks", body: "Short quizzes with real workplace scenarios." },

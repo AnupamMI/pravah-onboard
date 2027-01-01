@@ -11,10 +11,9 @@
 import { ArrowRight, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BOOKS, bookLabel, CORE_COUNT, nextBook, SHELF_CLOSED, shelfReducer, trapFocus, type Book } from "@/lib/bookshelf";
-import { MORE_LABEL } from "@/lib/landingCopy";
+import { BOOKS, bookLabel, nextBook, SHELF_CLOSED, shelfReducer, trapFocus, type Book } from "@/lib/bookshelf";
 import { INSIDE_ICON } from "./insideIcons";
 
 const EASE_OUT = "cubic-bezier(.23,1,.32,1)";
@@ -51,19 +50,11 @@ export function Bookshelf() {
     <div className="bookshelf mt-4 motion-reduce:hidden" data-bookshelf>
       {/* Desktop and tablet: the shelf. */}
       <div className="shelf-stage">
-        <ul className="shelf-row" aria-label={`What's inside: ${BOOKS.length} books, the core ${CORE_COUNT} first, then more — arrow keys move between them`} onKeyDown={arrows}>
+        <ul className="shelf-row" aria-label={`What's inside: ${BOOKS.length} books — arrow keys move between them`} onKeyDown={arrows}>
           {BOOKS.map((b, i) => {
             const Icon = INSIDE_ICON[b.key];
             return (
-              <Fragment key={b.key}>
-                {/* The rest of the books stand after a bookend, under "More" (arrow keys skip it: it has no button). */}
-                {i === CORE_COUNT && (
-                  <li className="shelf-divider" data-shelf-more>
-                    <span className="shelf-more-label">{MORE_LABEL}</span>
-                    <span className="shelf-bookend" aria-hidden />
-                  </li>
-                )}
-              <li className="shelf-slot" style={{ "--i": i } as React.CSSProperties}>
+              <li key={b.key} className="shelf-slot" style={{ "--i": i } as React.CSSProperties}>
                 <button
                   type="button"
                   className="shelf-book"
@@ -86,7 +77,6 @@ export function Bookshelf() {
                   </span>
                 </button>
               </li>
-              </Fragment>
             );
           })}
         </ul>
@@ -94,17 +84,11 @@ export function Bookshelf() {
       </div>
 
       {/* Phones: the covers in a row to swipe. */}
-      <ul className="shelf-carousel" aria-label={`What's inside: ${BOOKS.length} books, the core ${CORE_COUNT} first, then more — swipe or use the arrow keys`} onKeyDown={arrows}>
-        {BOOKS.map((b, i) => {
+      <ul className="shelf-carousel" aria-label={`What's inside: ${BOOKS.length} books — swipe or use the arrow keys`} onKeyDown={arrows}>
+        {BOOKS.map((b) => {
           const Icon = INSIDE_ICON[b.key];
           return (
-            <Fragment key={b.key}>
-              {i === CORE_COUNT && (
-                <li className="shelf-cover-divider" data-cover-more>
-                  <span>{MORE_LABEL}</span>
-                </li>
-              )}
-            <li className="shelf-cover-slot">
+            <li key={b.key} className="shelf-cover-slot">
               <button
                 type="button"
                 className="shelf-cover-card"
@@ -121,7 +105,6 @@ export function Bookshelf() {
                 <span className="mt-1 block text-[14px] leading-[19px] opacity-90">{b.body}</span>
               </button>
             </li>
-            </Fragment>
           );
         })}
       </ul>
