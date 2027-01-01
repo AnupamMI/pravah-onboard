@@ -1,7 +1,6 @@
 import { ArrowRight, BellRing, Building2, ClipboardCheck, Filter, GitBranch, HeartPulse, Inbox, Lightbulb, PlayCircle, Route, ShieldCheck, Sparkles, UserCheck, UserPlus, UserRound, Users, Workflow, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { Fragment } from "react";
 import { Bookshelf } from "@/components/Bookshelf";
 import { Different } from "@/components/Different";
 import { INSIDE_ICON } from "@/components/insideIcons";
@@ -9,7 +8,7 @@ import { RevealOnScroll } from "@/components/Reveal";
 import { ThemeToggle } from "@/components/ThemeToggle";
 // Imported (not a /landing/ URL string) so the URL carries a content hash: a re-cropped picture is never served stale.
 import officeHero from "../../public/landing/office-hero.webp";
-import { AGENT_COPY, COORDINATOR, CREDIT, EYEBROW, HEADLINE, HOTSPOT_COPY, INSIDE, INSIDE_TITLE, MORE_LABEL, ROLES, ROLES_TITLE, SCENARIOS, START_TAG, SUBLINE, TEAM_SUB, TEAM_TITLE, TRUST, TRY_TITLE, trustChecks, trustEval } from "@/lib/landingCopy";
+import { AGENT_COPY, COORDINATOR, CREDIT, EYEBROW, HEADLINE, HOTSPOT_COPY, INSIDE, INSIDE_TITLE, ROLES, ROLES_TITLE, SCENARIOS, START_TAG, SUBLINE, TEAM_SUB, TEAM_TITLE, TRUST, TRY_TITLE, trustChecks, trustEval } from "@/lib/landingCopy";
 import { EVAL_RESULT } from "@/lib/assistant/evalResult";
 import { landingStats } from "@/lib/server/landingStats";
 
@@ -17,7 +16,7 @@ const REPO = "https://github.com/AnupamMI/pravah-onboard";
 /** Walkthrough video (Google Drive). Empty string shows a disabled "coming soon" button instead. */
 const VIDEO_URL = "https://drive.google.com/file/d/1M6-Q6b62rWxkBMWsFDtiNWt-pqh1b_0c/view?usp=sharing";
 /** Automated checks in the repo (keep in step with `npm test`). */
-const TEST_COUNT = 1116;
+const TEST_COUNT = 1118;
 /** "Pravah learns" shows live numbers (history + live reward events): rebuilt at most every 5 minutes. */
 export const revalidate = 300;
 
@@ -205,20 +204,13 @@ export default async function Home() {
             below instead — chosen by CSS, so there's no jump and no flash either way. */}
         <Bookshelf />
         <ul className="inside-grid mt-4 hidden grid-cols-1 gap-4 motion-reduce:grid sm:grid-cols-2 lg:grid-cols-3" data-inside-grid>
-          {INSIDE.map((t, i) => {
+          {INSIDE.map((t) => {
             const Icon = INSIDE_ICON[t.key];
-            const moreStart = t.group === "more" && INSIDE[i - 1]?.group === "core";
             const art: string | undefined = t.art;
             // The newer tiles describe their illustration; the original six are decorative.
             const alt: string = "alt" in t ? t.alt : "";
             return (
-              <Fragment key={t.title}>
-                {moreStart && (
-                  <li className="col-span-full mt-2" data-inside-more>
-                    <h3 className="label">{MORE_LABEL}</h3>
-                  </li>
-                )}
-              <li>
+              <li key={t.title}>
                 <Link href={t.href} className="card card-link flex h-full items-center gap-4">
                   {!art && (
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border-2 border-edge bg-accent-soft text-fg" style={{ boxShadow: "2px 2px 0 var(--shadow-ink)" }} aria-hidden>
@@ -232,7 +224,6 @@ export default async function Home() {
                   {art && <Image src={art} alt={alt} width={400} height={400} sizes="80px" className="tile-art h-20 w-20 shrink-0 rounded-[10px]" />}
                 </Link>
               </li>
-              </Fragment>
             );
           })}
         </ul>

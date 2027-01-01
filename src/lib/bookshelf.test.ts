@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Bookshelf } from "@/components/Bookshelf";
-import { BOOK_DESC, BOOK_DESC_MAX_WORDS, BOOKS, bookLabel, CORE_COUNT, contrast, nextBook, SHELF_CLOSED, shelfReducer, spineText, trapFocus, words, type ShelfState } from "./bookshelf";
+import { BOOK_DESC, BOOK_DESC_MAX_WORDS, BOOKS, bookLabel, contrast, nextBook, SHELF_CLOSED, shelfReducer, spineText, trapFocus, words, type ShelfState } from "./bookshelf";
 import { INSIDE } from "./landingCopy";
 
 // The landing page's "What's inside" as a 3D bookshelf (src/components/Bookshelf.tsx), with the card grid kept as
@@ -186,17 +186,20 @@ describe("bookshelf: reduced motion, phones, look and weight", () => {
   });
 });
 
-describe("bookshelf: core first, then “More”", () => {
-  it("one “More” divider on the shelf and one on the phone row, right after the core books, with no button", () => {
-    expect(html.match(/data-shelf-more/g)).toHaveLength(1);
-    expect(html.match(/data-cover-more/g)).toHaveLength(1);
+describe("bookshelf: one shelf, no “More”", () => {
+  it("all 12 books stand together, core books first in the current order; no divider on the shelf or the phone row", () => {
     const shelf = html.slice(html.indexOf('class="shelf-row"'), html.indexOf('class="shelf-plank"'));
-    const before = shelf.slice(0, shelf.indexOf("data-shelf-more"));
-    expect([...before.matchAll(/data-book="([a-z]+)"/g)].map((m) => m[1])).toEqual(BOOKS.slice(0, CORE_COUNT).map((b) => b.key));
-    expect(CORE_COUNT).toBe(7);
-    // A bookend standing on the shelf, "More" above it (no longer a tag on the plank's edge).
-    expect(shelf).toMatch(/data-shelf-more="true"><span class="shelf-more-label">More<\/span><span class="shelf-bookend" aria-hidden="true"><\/span><\/li>/);
-    expect(shelfCss).toMatch(/\.shelf-divider \{[^}]*justify-content: flex-end;/);
-    expect(shelfCss).not.toMatch(/\.shelf-divider span \{[^}]*bottom: -/);
+    expect([...shelf.matchAll(/data-book="([a-z]+)"/g)].map((m) => m[1])).toEqual(BOOKS.map((b) => b.key));
+    expect(BOOKS.map((b) => b.key)).toEqual(["journey", "checks", "ai", "learn", "past", "plan", "pack", "hrms", "brief", "exit", "relocation", "circle"]);
+    const covers = html.slice(html.indexOf('class="shelf-carousel"'));
+    expect([...covers.matchAll(/data-cover="([a-z]+)"/g)].map((m) => m[1])).toEqual(BOOKS.map((b) => b.key));
+    expect(html).not.toMatch(/data-shelf-more|data-cover-more|shelf-divider|shelf-bookend|cover-divider|>More</);
+    // Only books on the row, one after another: every item is a book slot.
+    expect(shelf.match(/<li /g)).toHaveLength(12);
+    expect(shelf.match(/<li class="shelf-slot"/g)).toHaveLength(12);
+    expect(shelfCss).not.toMatch(/shelf-divider|shelf-bookend|shelf-more-label|shelf-cover-divider/);
+  });
+  it("evenly spaced: one gap between every pair of books", () => {
+    expect(shelfCss).toMatch(/\.shelf-row \{[^}]*justify-content: center; gap: clamp\(5px, 0\.7vw, 10px\);/);
   });
 });

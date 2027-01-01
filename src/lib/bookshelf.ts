@@ -69,8 +69,6 @@ export const BOOKS = INSIDE.map((t, i) => ({
   height: HEIGHTS[i % HEIGHTS.length],
 }));
 export type Book = (typeof BOOKS)[number];
-/** The core books stand first; the rest follow under "More" (INSIDE's `group`). */
-export const CORE_COUNT = INSIDE.filter((t) => t.group === "core").length;
 
 /** The book's accessible name: its visible title first (voice control), then what it is and what pressing does. */
 export const bookLabel = (b: Pick<Book, "title" | "body">) => `${b.title} — ${b.body} Open the book.`;
