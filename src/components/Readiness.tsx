@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/dates";
 import { buildIcs, day1Events, daysToStart, OFFICE } from "@/lib/ics";
 import type { Employee, Snapshot } from "@/lib/types";
 import { joinerSummary } from "@/lib/views";
+import { SectionLink } from "./SectionSidebar";
 import { PersonRow, Section } from "./ui";
 
 export function Day1Readiness({ snap, me }: { snap: Snapshot; me: Employee }) {
@@ -115,9 +116,9 @@ export function Day1Readiness({ snap, me }: { snap: Snapshot; me: Employee }) {
                 <li className="flex items-start gap-2">
                   {expDone ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" aria-label="Done" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-fg-2" aria-label="Not done yet" />}
                   <span className="min-w-0">
-                    <a href="#expectations" className={expDone ? "text-fg-2 line-through" : "font-semibold text-accent-text underline-offset-2 hover:underline"}>
+                    <SectionLink to="expectations" className={expDone ? "text-fg-2 line-through" : "font-semibold text-accent-text underline-offset-2 hover:underline"}>
                       Expectation check: 3 short questions
-                    </a>
+                    </SectionLink>
                     <span className="meta block">You · before Day 1 (not a plan task)</span>
                   </span>
                 </li>

@@ -15,6 +15,7 @@ import { MotionRoot } from "./Motion";
 import { QueueBadge } from "./QueueBadge";
 import { ThemeToggle } from "./ThemeToggle";
 import { GuidedTour, restartTour, SectionNav, SectionNavPlaceholder } from "./PageNav";
+import { AutopilotRunToast } from "./AutopilotRunToast";
 import { HrNav, JoinerNav, ManagerNav } from "./HrNav";
 import { RevealOnScroll } from "./Reveal";
 import { QuizHost } from "./Verification";
@@ -149,6 +150,7 @@ export function AppShell({ me, children, plain = false, loading }: { me: Employe
         {snap && me && !embed && !plain && <GuidedTour key={pageKey} role={me.role} version={pageKey} />}
         {snap && me && <AssistantButton me={me} />}
         {snap && <QuizHost snap={snap} />}
+        {snap && me && <AutopilotRunToast snap={snap} me={me} />}
         <Toasts />
       </div>
 

@@ -25,6 +25,9 @@ export function blockedByPreview(snap: Pick<Snapshot, "preview"> | null, url: st
 }
 
 /** Identifies this browser tab, so it can tell its own writes from writes made elsewhere. */
+/** Events the Autopilot run summary covers (src/components/Agents.tsx › useAutopilotRunToast): its approvals of queue
+ *  proposals. Welcome emails it sends (draft.auto_approved) aren't queue items and keep their own toast. */
+const autopilotSummarised = (action: string) => action === "nudge.auto_approved";
 const TAB_ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : "tab";
 
 /** verified = teal check · approval = amber (approvals, escalations, conflicts) · plan = teal arrow · info = teal dot. */
@@ -247,7 +250,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         // Everything new since the last refresh, from other tabs; people's decisions before agent runs.
         const seen = next.events.findIndex((e) => e.id === lastEventId.current);
         const fresh = next.events.slice(0, seen < 0 ? 1 : seen).filter((e) => e.source !== TAB_ID && !e.action.endsWith("_by_plan_change") && e.action !== "quiz.reflection_added" && !(e.actor === AUTOPILOT_ACTOR && e.action === "nudge.sent_simulated"));
-        const picked = [...fresh.filter((e) => e.action !== "agents.run"), ...fresh.filter((e) => e.action === "agents.run")].slice(0, TOAST_MAX).reverse();
+        // HR and managers get ONE Autopilot summary per run (the approval queue's toast), not one toast per approval.
+        const role = next.employees.find((x) => x.id === viewer)?.role;
+        const toastable = role === "joiner" || role === undefined ? fresh : fresh.filter((e) => !autopilotSummarised(e.action));
+        const picked = [...toastable.filter((e) => e.action !== "agents.run"), ...toastable.filter((e) => e.action === "agents.run")].slice(0, TOAST_MAX).reverse();
         for (const ev of picked) push(describeEvent(ev, next), toastKind(ev), true);
       }
       lastEventId.current = newest?.id ?? null;
